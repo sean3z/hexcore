@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0
+#pragma once
+
+#include <string>
+
+namespace hexcore {
+
+// Optional rules from the 2014 core books. Homebrew is out of scope.
+struct RulesConfig {
+  int schema_version = 0;
+  int max_party_size = 6;
+  bool feats = false;
+  bool multiclassing = false;
+  bool flanking = false;
+  bool variant_encumbrance = false;
+  bool lingering_injuries = false;
+  bool massive_damage = false;
+  bool inspiration = true;
+};
+
+RulesConfig load_rules_file(const std::string& path, const std::string& schema_path);
+RulesConfig load_rules_yaml(const std::string& yaml, const std::string& schema_yaml);
+
+}  // namespace hexcore

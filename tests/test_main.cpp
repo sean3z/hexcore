@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "test_harness.hpp"
+
+int main() {
+  test_dice();
+  test_ability();
+  test_checks();
+  test_initiative();
+  test_modifiers();
+  test_content();
+
+  std::cout << g_checks << " checks, " << g_failures << " failures\n";
+  return g_failures == 0 ? 0 : 1;
+}

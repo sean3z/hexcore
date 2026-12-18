@@ -1,0 +1,10 @@
+schema_version: 1
+max_party_size: 6
+optional:
+  feats: false
+  multiclassing: false
+  flanking: false
+  variant_encumbrance: false
+  lingering_injuries: false
+  massive_damage: false
+  inspiration: true

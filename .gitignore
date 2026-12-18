@@ -1,0 +1,35 @@
+# Build
+/build/
+/build-*/
+/cmake-build-*/
+/out/
+compile_commands.json
+CMakeUserPresets.json
+
+# GDExtension / godot-cpp
+/gdextension/bin/
+/gdextension/godot-cpp/
+*.os
+*.o
+*.a
+*.so
+*.dll
+*.dylib
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# Godot
+.godot/
+*.translation
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db

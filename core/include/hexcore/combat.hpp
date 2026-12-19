@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace hexcore {
@@ -160,6 +161,14 @@ class Encounter {
   LightLevel perceived_light_of(const Actor& viewer, const Actor& target) const;
   bool party_can_see_actor(const Actor& target) const;
   FogState party_fog_at(GridPos cell) const;
+  bool shared_party_vision() const { return rules_.shared_party_vision; }
+  void set_shared_party_vision(bool enabled) { rules_.shared_party_vision = enabled; }
+  std::string vision_owner_of(const Actor& actor) const;
+  bool actor_contributes_vision_to(const Actor& viewer, const std::string& player_id) const;
+  bool player_can_see_actor(const std::string& player_id, const Actor& target) const;
+  FogState player_fog_at(const std::string& player_id, GridPos cell) const;
+  void assign_control_ai(const std::string& actor_id);
+  void restore_player_control(const std::string& actor_id, const std::string& player_id);
   NoticeResult notice_check(const Actor& observer, Actor& subject);
   RollMode attack_mode_for_test(const std::string& attacker_id,
                                 const std::string& target_id,
@@ -282,6 +291,7 @@ class Encounter {
   std::vector<CombatLogLine> combat_log_;
   std::vector<LightSource> lights_;
   std::vector<char> party_explored_;
+  std::unordered_map<std::string, std::vector<char>> player_explored_;
   std::vector<std::string> deferred_join_ids_;
   AmbientLight ambient_ = AmbientLight::Bright;
   PlayMode mode_ = PlayMode::Combat;

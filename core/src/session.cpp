@@ -1,0 +1,699 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "hexcore/session.hpp"
+
+#include "hexcore/condition.hpp"
+#include "hexcore/error.hpp"
+
+#include <algorithm>
+
+namespace hexcore {
+namespace {
+
+const char* fog_name(FogState state) {
+  switch (state) {
+    case FogState::Visible:
+      return "visible";
+    case FogState::Explored:
+      return "explored";
+    case FogState::Unseen:
+      return "unseen";
+  }
+  return "unseen";
+}
+
+}  // namespace
+
+HostSession::HostSession() = default;
+
+void HostSession::start_exploration(const std::string& data_root, std::uint64_t seed,
+                                    int max_players) {
+  seed_ = seed;
+  dice_ = std::make_unique<DiceEngine>(seed);
+  encounter_ = std::make_unique<Encounter>(*dice_);
+  encounter_->load_from_data_root(data_root, "srd51/encounters/sample_exploration.yaml");
+  encounter_->start_exploration();
+  encounter_->set_prompt_reactions(true);
+  max_players_ = max_players > 0 ? max_players : encounter_->rules().max_players;
+  if (max_players_ < 1) {
+    max_players_ = 1;
+  }
+  if (max_players_ > kMaxPartySize) {
+    max_players_ = kMaxPartySize;
+  }
+  reaction_timeout_ms_ = encounter_->rules().reaction_timeout_ms;
+  disconnect_policy_ = encounter_->rules().disconnect_policy;
+  slots_.assign(static_cast<std::size_t>(max_players_), Slot{});
+  player_slots_.clear();
+  for (int i = 0; i < max_players_; ++i) {
+    slots_[static_cast<std::size_t>(i)].index = i;
+  }
+  phase_ = SessionPhase::Lobby;
+  paused_ = false;
+  pause_reason_.clear();
+  tick_ = 0;
+  reaction_elapsed_ms_ = 0.0f;
+  reaction_owner_.clear();
+
+  JoinResult host = join("Host");
+  if (!host.ok) {
+    throw Error(host.error);
+  }
+  host_player_id_ = host.player_id;
+}
+
+JoinResult HostSession::join(const std::string& display_name, const std::string& rejoin_token) {
+  JoinResult result;
+  if (!encounter_) {
+    result.error = "session has not started";
+    return result;
+  }
+  if (!rejoin_token.empty()) {
+    Slot* existing = find_token(rejoin_token);
+    if (existing == nullptr) {
+      result.error = "unknown rejoin token";
+      return result;
+    }
+    existing->connected = true;
+    existing->display_name = display_name.empty() ? existing->display_name : display_name;
+    restore_slot_control(*existing);
+    if (paused_ && disconnect_policy_ == "pause") {
+      paused_ = false;
+      pause_reason_.clear();
+    }
+    existing->has_snapshot = false;
+    result.ok = true;
+    result.player_id = existing->player_id;
+    result.slot = existing->index;
+    result.rejoin_token = existing->rejoin_token;
+    result.rejoined = true;
+    return result;
+  }
+  for (Slot& slot : slots_) {
+    if (slot.occupied) {
+      continue;
+    }
+    slot.occupied = true;
+    slot.connected = true;
+    slot.ready = false;
+    slot.index = slot.index;
+    slot.player_id = "player-" + std::to_string(slot.index + 1);
+    slot.display_name = display_name.empty() ? slot.player_id : display_name;
+    slot.rejoin_token = make_token(slot.index);
+    slot.claimed.clear();
+    slot.has_snapshot = false;
+    player_slots_[slot.player_id] = slot.index;
+    result.ok = true;
+    result.player_id = slot.player_id;
+    result.slot = slot.index;
+    result.rejoin_token = slot.rejoin_token;
+    return result;
+  }
+  result.error = "session is full";
+  return result;
+}
+
+IntentResult HostSession::claim(const std::string& player_id, const std::string& actor_id) {
+  Slot* slot = find_slot(player_id);
+  if (slot == nullptr || !slot->connected) {
+    return reject("unknown player");
+  }
+  Actor* actor = encounter_->find_actor(actor_id);
+  if (actor == nullptr || actor->side != Side::Party) {
+    return reject("can only claim a party character");
+  }
+  if (actor->control.kind == ControlKind::Player && actor->control.player_id != player_id) {
+    const Slot* owner = find_slot(actor->control.player_id);
+    if (owner != nullptr && owner->connected) {
+      return reject("character is already claimed");
+    }
+  }
+  Intent intent;
+  intent.type = IntentType::ClaimControl;
+  intent.actor_id = actor_id;
+  intent.player_id = player_id;
+  const IntentResult result = encounter_->submit(intent);
+  if (result.ok) {
+    refresh_claimed(*slot);
+    slot->ready = false;
+  }
+  return result;
+}
+
+IntentResult HostSession::set_ready(const std::string& player_id, bool ready) {
+  Slot* slot = find_slot(player_id);
+  if (slot == nullptr || !slot->connected) {
+    return reject("unknown player");
+  }
+  if (ready && slot->claimed.empty()) {
+    refresh_claimed(*slot);
+  }
+  if (ready && slot->claimed.empty()) {
+    return reject("claim a character before ready-up");
+  }
+  slot->ready = ready;
+  try_start_play();
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+bool HostSession::try_start_play() {
+  if (phase_ == SessionPhase::Playing) {
+    return true;
+  }
+  int connected = 0;
+  for (const Slot& slot : slots_) {
+    if (!slot.occupied || !slot.connected) {
+      continue;
+    }
+    ++connected;
+    if (!slot.ready || slot.claimed.empty()) {
+      return false;
+    }
+  }
+  if (connected < 1) {
+    return false;
+  }
+  phase_ = SessionPhase::Playing;
+  std::vector<std::string> party_ids;
+  for (const Actor& actor : encounter_->actors()) {
+    if (actor.side == Side::Party) {
+      party_ids.push_back(actor.id);
+    }
+  }
+  for (const std::string& id : party_ids) {
+    Actor* actor = encounter_->find_actor(id);
+    if (actor != nullptr && actor->control.kind != ControlKind::Player) {
+      actor->control = ai_owner();
+    }
+  }
+  return true;
+}
+
+IntentResult HostSession::submit_intent(const std::string& player_id, Intent intent) {
+  if (paused_) {
+    return reject("session is paused");
+  }
+  if (phase_ != SessionPhase::Playing && intent.type != IntentType::ClaimControl) {
+    return reject("session is still in the lobby");
+  }
+  Slot* slot = find_slot(player_id);
+  if (slot == nullptr || !slot->connected) {
+    return reject("unknown player");
+  }
+  intent.player_id = player_id;
+  const IntentResult allowed = validate_intent(player_id, intent);
+  if (!allowed.ok) {
+    return allowed;
+  }
+  return encounter_->submit(intent);
+}
+
+void HostSession::set_disconnect_policy(const std::string& policy) {
+  if (policy != "ai" && policy != "pause") {
+    throw Error("disconnect_policy must be \"ai\" or \"pause\"");
+  }
+  disconnect_policy_ = policy;
+}
+
+void HostSession::disconnect(const std::string& player_id) {
+  Slot* slot = find_slot(player_id);
+  if (slot == nullptr) {
+    return;
+  }
+  slot->connected = false;
+  slot->ready = false;
+  apply_disconnect_policy(*slot);
+}
+
+void HostSession::tick(float seconds) {
+  if (!encounter_ || phase_ != SessionPhase::Playing) {
+    return;
+  }
+  ++tick_;
+  if (paused_) {
+    return;
+  }
+  maybe_timeout_reaction(seconds);
+  if (encounter_->pending_reaction().active) {
+    queue_views();
+    return;
+  }
+  if (encounter_->mode() == PlayMode::Exploration || encounter_->combat_active()) {
+    encounter_->advance_exploration(seconds);
+  }
+  run_host_ai();
+  queue_views();
+}
+
+ViewState HostSession::snapshot_for(const std::string& player_id) const {
+  ViewState view;
+  if (!encounter_) {
+    return view;
+  }
+  view.tick = tick_;
+  view.playing = phase_ == SessionPhase::Playing;
+  view.paused = paused_;
+  view.pause_reason = pause_reason_;
+  view.mode = play_mode_name(encounter_->mode());
+  view.round = encounter_->round();
+  const Actor* current = encounter_->current_actor();
+  view.current = current ? current->id : std::string();
+  view.current_side =
+      current ? (current->side == Side::Party ? "party" : "enemy") : std::string();
+  view.finished = encounter_->finished();
+  view.winner = encounter_->winner();
+  view.width = encounter_->map().width;
+  view.height = encounter_->map().height;
+  view.leader = encounter_->leader_id();
+  view.join_radius_feet = encounter_->join_radius_feet();
+  view.combat_active = encounter_->combat_active();
+  const WorldPos zone = encounter_->combat_zone_center();
+  view.zone_x_feet = zone.x;
+  view.zone_y_feet = zone.y;
+  const PendingReaction& pending = encounter_->pending_reaction();
+  const Actor* reactor = pending.active ? encounter_->find_actor(pending.reactor_id) : nullptr;
+  const bool owns_reaction =
+      reactor != nullptr && reactor->control.kind == ControlKind::Player &&
+      reactor->control.player_id == player_id;
+  view.pending_reaction = pending.active && owns_reaction;
+  if (view.pending_reaction) {
+    view.reactor = pending.reactor_id;
+    view.reaction_kind = pending.kind;
+    view.reaction_trigger = pending.trigger_id;
+    view.reaction_attack = pending.attack_name;
+    view.reaction_timeout_ms = reaction_timeout_ms_;
+  }
+  view.turn_order = encounter_->turn_order();
+  for (const Actor& actor : encounter_->actors()) {
+    if (actor.side == Side::Enemy &&
+        !encounter_->player_can_see_actor(player_id, actor)) {
+      continue;
+    }
+    if (actor.side == Side::Party && !encounter_->shared_party_vision() &&
+        !encounter_->player_can_see_actor(player_id, actor) &&
+        encounter_->vision_owner_of(actor) != player_id) {
+      continue;
+    }
+    view.actors.push_back(view_actor(actor, player_id));
+  }
+  for (int y = 0; y < encounter_->map().height; ++y) {
+    for (int x = 0; x < encounter_->map().width; ++x) {
+      const GridPos pos{x, y};
+      ViewFogCell cell;
+      cell.x = x;
+      cell.y = y;
+      cell.state = fog_name(encounter_->player_fog_at(player_id, pos));
+      view.fog.push_back(cell);
+      if (encounter_->map().is_blocked(pos)) {
+        view.blocked.push_back(ViewCell{x, y});
+      }
+      if (encounter_->map().is_difficult(pos)) {
+        view.difficult.push_back(ViewCell{x, y});
+      }
+    }
+  }
+  for (const LightSource& light : encounter_->lights()) {
+    ViewLight view_light;
+    view_light.id = light.id;
+    view_light.kind = light.kind;
+    view_light.x_feet = light.position.x;
+    view_light.y_feet = light.position.y;
+    view_light.bright_feet = light.bright_feet;
+    view_light.dim_feet = light.dim_feet;
+    view.lights.push_back(view_light);
+  }
+  for (const CombatLogLine& line : encounter_->combat_log()) {
+    if (log_visible_to(player_id, line.text)) {
+      view.log.push_back(line.text);
+    }
+  }
+  for (const RollLogEntry& entry : dice_->log()) {
+    ViewDice roll;
+    roll.sequence = entry.sequence;
+    roll.notation = entry.notation;
+    roll.total = entry.total;
+    roll.faces = entry.dice;
+    view.dice.push_back(std::move(roll));
+  }
+  view.lobby = lobby();
+  return view;
+}
+
+ViewState HostSession::delta_for(const std::string& player_id) {
+  ViewState full = snapshot_for(player_id);
+  Slot* slot = find_slot(player_id);
+  if (slot == nullptr || !slot->has_snapshot) {
+    if (slot != nullptr) {
+      slot->last_sent = full;
+      slot->has_snapshot = true;
+    }
+    return full;
+  }
+  ViewState delta = full;
+  if (slot->last_sent.log.size() <= full.log.size()) {
+    delta.log.assign(full.log.begin() + static_cast<std::ptrdiff_t>(slot->last_sent.log.size()),
+                     full.log.end());
+  }
+  if (slot->last_sent.dice.size() <= full.dice.size()) {
+    delta.dice.assign(full.dice.begin() + static_cast<std::ptrdiff_t>(slot->last_sent.dice.size()),
+                      full.dice.end());
+  }
+  slot->last_sent = full;
+  return delta;
+}
+
+LobbyMsg HostSession::lobby() const {
+  LobbyMsg lobby;
+  lobby.playing = phase_ == SessionPhase::Playing;
+  lobby.paused = paused_;
+  for (const Slot& slot : slots_) {
+    LobbySlot view;
+    view.slot = slot.index;
+    view.player_id = slot.player_id;
+    view.display_name = slot.display_name;
+    view.connected = slot.connected;
+    view.ready = slot.ready;
+    view.claimed = slot.claimed;
+    lobby.slots.push_back(std::move(view));
+  }
+  return lobby;
+}
+
+std::vector<NetMessage> HostSession::drain_outbox(const std::string& player_id) {
+  Slot* slot = find_slot(player_id);
+  if (slot == nullptr) {
+    return {};
+  }
+  std::vector<NetMessage> out = std::move(slot->outbox);
+  slot->outbox.clear();
+  return out;
+}
+
+NetMessage HostSession::handle_client_message(const std::string& player_id,
+                                              const NetMessage& incoming) {
+  NetMessage reply;
+  if (incoming.type == MsgType::Claim) {
+    const IntentResult result = claim(player_id, incoming.claim.actor_id);
+    reply.type = MsgType::IntentAck;
+    reply.ack.ok = result.ok;
+    reply.ack.error = result.error;
+    return reply;
+  }
+  if (incoming.type == MsgType::Ready) {
+    const IntentResult result = set_ready(player_id, incoming.ready.ready);
+    reply.type = MsgType::IntentAck;
+    reply.ack.ok = result.ok;
+    reply.ack.error = result.error;
+    return reply;
+  }
+  if (incoming.type == MsgType::Intent) {
+    const IntentResult result = submit_intent(player_id, incoming.intent);
+    reply.type = MsgType::IntentAck;
+    reply.ack.ok = result.ok;
+    reply.ack.error = result.error;
+    return reply;
+  }
+  reply.type = MsgType::Error;
+  reply.error.message = "unsupported client message";
+  return reply;
+}
+
+std::vector<std::uint8_t> HostSession::encode_snapshot_message(
+    const std::string& player_id) const {
+  NetMessage message;
+  message.type = MsgType::Snapshot;
+  message.snapshot = snapshot_for(player_id);
+  return encode_message(message);
+}
+
+HostSession::Slot* HostSession::find_slot(const std::string& player_id) {
+  const auto found = player_slots_.find(player_id);
+  if (found == player_slots_.end()) {
+    return nullptr;
+  }
+  return &slots_[static_cast<std::size_t>(found->second)];
+}
+
+const HostSession::Slot* HostSession::find_slot(const std::string& player_id) const {
+  const auto found = player_slots_.find(player_id);
+  if (found == player_slots_.end()) {
+    return nullptr;
+  }
+  return &slots_[static_cast<std::size_t>(found->second)];
+}
+
+HostSession::Slot* HostSession::find_token(const std::string& token) {
+  for (Slot& slot : slots_) {
+    if (slot.occupied && slot.rejoin_token == token) {
+      return &slot;
+    }
+  }
+  return nullptr;
+}
+
+std::string HostSession::make_token(int slot) const {
+  return "hx-" + std::to_string(seed_) + "-" + std::to_string(slot) + "-" +
+         std::to_string(seed_ * 1103515245u + static_cast<std::uint64_t>(slot) + 12345u);
+}
+
+IntentResult HostSession::reject(const std::string& error) const {
+  IntentResult result;
+  result.ok = false;
+  result.error = error;
+  return result;
+}
+
+IntentResult HostSession::validate_intent(const std::string& player_id,
+                                          const Intent& intent) const {
+  if (intent.type == IntentType::React || intent.type == IntentType::DeclineReaction) {
+    const PendingReaction& pending = encounter_->pending_reaction();
+    if (!pending.active) {
+      return reject("no reaction is pending");
+    }
+    if (!intent.actor_id.empty() && intent.actor_id != pending.reactor_id) {
+      return reject("that actor is not the pending reactor");
+    }
+    const Actor* reactor = encounter_->find_actor(pending.reactor_id);
+    if (reactor == nullptr || reactor->control.kind != ControlKind::Player ||
+        reactor->control.player_id != player_id) {
+      return reject("only the owning player can answer this reaction");
+    }
+    IntentResult ok;
+    ok.ok = true;
+    return ok;
+  }
+
+  const Actor* actor = encounter_->find_actor(intent.actor_id);
+  if (actor == nullptr) {
+    return reject("unknown actor");
+  }
+  if (actor->control.kind != ControlKind::Player || actor->control.player_id != player_id) {
+    return reject("player does not control that character");
+  }
+  if (encounter_->mode() == PlayMode::Combat && actor->in_combat &&
+      intent.type != IntentType::ExploreMove) {
+    const Actor* current = encounter_->current_actor();
+    if (current == nullptr || current->id != actor->id) {
+      return reject("it is not this actor's turn");
+    }
+  }
+  IntentResult ok;
+  ok.ok = true;
+  return ok;
+}
+
+void HostSession::apply_disconnect_policy(Slot& slot) {
+  refresh_claimed(slot);
+  if (disconnect_policy_ == "pause") {
+    paused_ = true;
+    pause_reason_ = slot.player_id + " disconnected";
+    return;
+  }
+  for (const std::string& actor_id : slot.claimed) {
+    encounter_->assign_control_ai(actor_id);
+  }
+}
+
+void HostSession::restore_slot_control(Slot& slot) {
+  for (const std::string& actor_id : slot.claimed) {
+    encounter_->restore_player_control(actor_id, slot.player_id);
+  }
+}
+
+void HostSession::run_host_ai() {
+  if (!encounter_->combat_active() || encounter_->pending_reaction().active) {
+    return;
+  }
+  int guard = 0;
+  while (guard < 12 && encounter_->combat_active() &&
+         !encounter_->pending_reaction().active) {
+    const Actor* current = encounter_->current_actor();
+    if (current == nullptr) {
+      break;
+    }
+    if (current->side == Side::Enemy) {
+      if (!encounter_->run_ai_if_needed()) {
+        break;
+      }
+      ++guard;
+      continue;
+    }
+    if (current->control.kind == ControlKind::Ai) {
+      Intent end;
+      end.type = IntentType::EndTurn;
+      end.actor_id = current->id;
+      encounter_->submit(end);
+      ++guard;
+      continue;
+    }
+    break;
+  }
+}
+
+void HostSession::maybe_timeout_reaction(float seconds) {
+  const PendingReaction& pending = encounter_->pending_reaction();
+  if (!pending.active) {
+    reaction_elapsed_ms_ = 0.0f;
+    reaction_owner_.clear();
+    return;
+  }
+  const Actor* reactor = encounter_->find_actor(pending.reactor_id);
+  std::string owner;
+  if (reactor != nullptr && reactor->control.kind == ControlKind::Player) {
+    owner = reactor->control.player_id;
+  }
+  if (owner != reaction_owner_) {
+    reaction_owner_ = owner;
+    reaction_elapsed_ms_ = 0.0f;
+  }
+  if (owner.empty()) {
+    Intent decline;
+    decline.type = IntentType::DeclineReaction;
+    decline.actor_id = pending.reactor_id;
+    encounter_->submit(decline);
+    reaction_elapsed_ms_ = 0.0f;
+    return;
+  }
+  const Slot* slot = find_slot(owner);
+  if (slot == nullptr || !slot->connected) {
+    Intent decline;
+    decline.type = IntentType::DeclineReaction;
+    decline.actor_id = pending.reactor_id;
+    encounter_->submit(decline);
+    return;
+  }
+  reaction_elapsed_ms_ += seconds * 1000.0f;
+  if (reaction_timeout_ms_ > 0 && reaction_elapsed_ms_ >= static_cast<float>(reaction_timeout_ms_)) {
+    Intent decline;
+    decline.type = IntentType::DeclineReaction;
+    decline.actor_id = pending.reactor_id;
+    decline.player_id = owner;
+    encounter_->submit(decline);
+    reaction_elapsed_ms_ = 0.0f;
+  }
+}
+
+void HostSession::queue_views() {
+  for (Slot& slot : slots_) {
+    if (!slot.occupied || !slot.connected) {
+      continue;
+    }
+    NetMessage message;
+    if (!slot.has_snapshot) {
+      message.type = MsgType::Snapshot;
+      message.snapshot = snapshot_for(slot.player_id);
+      slot.last_sent = message.snapshot;
+      slot.has_snapshot = true;
+    } else {
+      message.type = MsgType::Delta;
+      message.delta = delta_for(slot.player_id);
+    }
+    slot.outbox.push_back(std::move(message));
+  }
+}
+
+ViewActor HostSession::view_actor(const Actor& actor, const std::string& player_id) const {
+  ViewActor view;
+  view.id = actor.id;
+  view.name = actor.name;
+  view.side = actor.side == Side::Party ? "party" : "enemy";
+  view.hp = actor.hp;
+  view.max_hp = actor.max_hp;
+  view.ac = actor.armor_class;
+  view.x = actor.position.x;
+  view.y = actor.position.y;
+  view.world_x_feet = actor.world.x;
+  view.world_y_feet = actor.world.y;
+  view.in_combat = actor.in_combat;
+  view.visible = actor.side == Side::Party
+                     ? encounter_->player_can_see_actor(player_id, actor) ||
+                           encounter_->vision_owner_of(actor) == player_id
+                     : encounter_->player_can_see_actor(player_id, actor);
+  view.hidden = actor.hidden;
+  view.control = control_kind_name(actor.control.kind);
+  view.player_id = actor.control.player_id;
+  view.follow = actor.follow_target_id;
+  view.speed = actor.speed;
+  view.movement = actor.movement_remaining;
+  view.action = actor.action_available;
+  view.bonus = actor.bonus_available;
+  view.reaction = actor.reaction_available;
+  view.conscious = actor.conscious();
+  view.alive = actor.alive();
+  view.prone = has_condition(actor.conditions, Condition::Prone);
+  for (Condition condition : actor.conditions) {
+    view.conditions.push_back(condition_name(condition));
+  }
+  for (const WeaponAttack& attack : actor.attacks) {
+    view.attacks.push_back(attack.name);
+  }
+  view.spells = actor.spellcasting.spells;
+  view.darkvision = actor.darkvision_feet;
+  return view;
+}
+
+bool HostSession::log_visible_to(const std::string& player_id, const std::string& line) const {
+  for (const Actor& actor : encounter_->actors()) {
+    if (actor.side != Side::Enemy) {
+      continue;
+    }
+    if (encounter_->player_can_see_actor(player_id, actor)) {
+      continue;
+    }
+    if (line.find(actor.name) != std::string::npos ||
+        line.find(actor.id) != std::string::npos) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void HostSession::refresh_claimed(Slot& slot) {
+  slot.claimed.clear();
+  for (const Actor& actor : encounter_->actors()) {
+    if (actor.control.kind == ControlKind::Player && actor.control.player_id == slot.player_id) {
+      slot.claimed.push_back(actor.id);
+    }
+  }
+}
+
+void ClientReplica::apply_snapshot(const ViewState& snapshot) {
+  view_ = snapshot;
+  has_snapshot_ = true;
+}
+
+void ClientReplica::apply_delta(const ViewState& delta) {
+  if (!has_snapshot_) {
+    apply_snapshot(delta);
+    return;
+  }
+  ViewState next = delta;
+  next.log = view_.log;
+  next.log.insert(next.log.end(), delta.log.begin(), delta.log.end());
+  next.dice = view_.dice;
+  next.dice.insert(next.dice.end(), delta.dice.begin(), delta.dice.end());
+  view_ = std::move(next);
+}
+
+}  // namespace hexcore

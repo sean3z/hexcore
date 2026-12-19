@@ -3,6 +3,7 @@
 
 #include "hexcore_dice.h"
 #include "hexcore_encounter.h"
+#include "hexcore_session.h"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/core/defs.hpp>
@@ -16,6 +17,7 @@ void initialize_hexcore_module(ModuleInitializationLevel level) {
   }
   GDREGISTER_CLASS(HexcoreDice);
   GDREGISTER_CLASS(HexcoreEncounter);
+  GDREGISTER_CLASS(HexcoreSession);
 }
 
 void uninitialize_hexcore_module(ModuleInitializationLevel level) {

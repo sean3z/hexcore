@@ -40,6 +40,22 @@ RulesConfig load_rules_yaml(const std::string& yaml, const std::string& schema_y
   if (rules.combat_join_radius_feet < 0) {
     throw Error("combat_join_radius_feet must be non-negative");
   }
+  rules.max_players = yaml_io::optional_int(root, "max_players", kMaxPartySize);
+  if (rules.max_players < 1 || rules.max_players > kMaxPartySize) {
+    throw Error("max_players must be between 1 and 6");
+  }
+  rules.shared_party_vision =
+      yaml_io::optional_bool(root, "shared_party_vision", false);
+  rules.reaction_timeout_ms =
+      yaml_io::optional_int(root, "reaction_timeout_ms", 15000);
+  if (rules.reaction_timeout_ms < 0) {
+    throw Error("reaction_timeout_ms must be non-negative");
+  }
+  rules.disconnect_policy =
+      yaml_io::optional_string(root, "disconnect_policy", "ai");
+  if (rules.disconnect_policy != "ai" && rules.disconnect_policy != "pause") {
+    throw Error("disconnect_policy must be \"ai\" or \"pause\"");
+  }
   return rules;
 }
 

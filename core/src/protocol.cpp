@@ -1,0 +1,635 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "hexcore/protocol.hpp"
+
+#include "hexcore/error.hpp"
+
+#include <cstring>
+#include <string>
+
+namespace hexcore {
+namespace {
+
+class Writer {
+ public:
+  void u8(std::uint8_t value) { bytes_.push_back(value); }
+  void u16(std::uint16_t value) {
+    u8(static_cast<std::uint8_t>(value & 0xff));
+    u8(static_cast<std::uint8_t>((value >> 8) & 0xff));
+  }
+  void u32(std::uint32_t value) {
+    u16(static_cast<std::uint16_t>(value & 0xffff));
+    u16(static_cast<std::uint16_t>((value >> 16) & 0xffff));
+  }
+  void u64(std::uint64_t value) {
+    u32(static_cast<std::uint32_t>(value & 0xffffffffu));
+    u32(static_cast<std::uint32_t>(value >> 32));
+  }
+  void i32(int value) { u32(static_cast<std::uint32_t>(value)); }
+  void f32(float value) {
+    std::uint32_t bits = 0;
+    static_assert(sizeof(float) == 4, "float must be 32-bit");
+    std::memcpy(&bits, &value, 4);
+    u32(bits);
+  }
+  void boolean(bool value) { u8(value ? 1 : 0); }
+  void str(const std::string& value) {
+    if (value.size() > 65535) {
+      throw Error("protocol string too long");
+    }
+    u16(static_cast<std::uint16_t>(value.size()));
+    bytes_.insert(bytes_.end(), value.begin(), value.end());
+  }
+  const std::vector<std::uint8_t>& bytes() const { return bytes_; }
+
+ private:
+  std::vector<std::uint8_t> bytes_;
+};
+
+class Reader {
+ public:
+  explicit Reader(const std::vector<std::uint8_t>& bytes) : bytes_(bytes) {}
+
+  std::uint8_t u8() {
+    need(1);
+    return bytes_[index_++];
+  }
+  std::uint16_t u16() {
+    const std::uint16_t lo = u8();
+    const std::uint16_t hi = u8();
+    return static_cast<std::uint16_t>(lo | (hi << 8));
+  }
+  std::uint32_t u32() {
+    const std::uint32_t lo = u16();
+    const std::uint32_t hi = u16();
+    return lo | (hi << 16);
+  }
+  std::uint64_t u64() {
+    const std::uint64_t lo = u32();
+    const std::uint64_t hi = u32();
+    return lo | (hi << 32);
+  }
+  int i32() { return static_cast<int>(u32()); }
+  float f32() {
+    const std::uint32_t bits = u32();
+    float value = 0.0f;
+    std::memcpy(&value, &bits, 4);
+    return value;
+  }
+  bool boolean() { return u8() != 0; }
+  std::string str() {
+    const std::uint16_t length = u16();
+    need(length);
+    std::string out(reinterpret_cast<const char*>(bytes_.data() + index_), length);
+    index_ += length;
+    return out;
+  }
+  bool done() const { return index_ == bytes_.size(); }
+
+ private:
+  void need(std::size_t count) const {
+    if (index_ + count > bytes_.size()) {
+      throw Error("truncated protocol message");
+    }
+  }
+
+  const std::vector<std::uint8_t>& bytes_;
+  std::size_t index_ = 0;
+};
+
+void write_intent(Writer& out, const Intent& intent) {
+  out.str(intent_type_name(intent.type));
+  out.str(intent.actor_id);
+  out.str(intent.target_id);
+  out.str(intent.action_id);
+  out.str(intent.player_id);
+  out.i32(intent.destination.x);
+  out.i32(intent.destination.y);
+  out.i32(intent.aim.x);
+  out.i32(intent.aim.y);
+  out.f32(intent.dest_x_feet);
+  out.f32(intent.dest_y_feet);
+  out.boolean(intent.world_destination);
+  out.u16(static_cast<std::uint16_t>(intent.missile_targets.size()));
+  for (const std::string& id : intent.missile_targets) {
+    out.str(id);
+  }
+  out.u16(static_cast<std::uint16_t>(intent.bless_targets.size()));
+  for (const std::string& id : intent.bless_targets) {
+    out.str(id);
+  }
+  out.i32(intent.slot_level);
+  out.boolean(intent.ritual);
+  out.i32(intent.hit_dice);
+}
+
+Intent read_intent(Reader& in) {
+  Intent intent;
+  intent.type = parse_intent_type(in.str());
+  intent.actor_id = in.str();
+  intent.target_id = in.str();
+  intent.action_id = in.str();
+  intent.player_id = in.str();
+  intent.destination = GridPos{in.i32(), in.i32()};
+  intent.aim = GridPos{in.i32(), in.i32()};
+  intent.dest_x_feet = in.f32();
+  intent.dest_y_feet = in.f32();
+  intent.world_destination = in.boolean();
+  const std::uint16_t missiles = in.u16();
+  for (std::uint16_t i = 0; i < missiles; ++i) {
+    intent.missile_targets.push_back(in.str());
+  }
+  const std::uint16_t bless = in.u16();
+  for (std::uint16_t i = 0; i < bless; ++i) {
+    intent.bless_targets.push_back(in.str());
+  }
+  intent.slot_level = in.i32();
+  intent.ritual = in.boolean();
+  intent.hit_dice = in.i32();
+  return intent;
+}
+
+void write_lobby(Writer& out, const LobbyMsg& lobby) {
+  out.boolean(lobby.playing);
+  out.boolean(lobby.paused);
+  out.u16(static_cast<std::uint16_t>(lobby.slots.size()));
+  for (const LobbySlot& slot : lobby.slots) {
+    out.i32(slot.slot);
+    out.str(slot.player_id);
+    out.str(slot.display_name);
+    out.boolean(slot.connected);
+    out.boolean(slot.ready);
+    out.u16(static_cast<std::uint16_t>(slot.claimed.size()));
+    for (const std::string& id : slot.claimed) {
+      out.str(id);
+    }
+  }
+}
+
+LobbyMsg read_lobby(Reader& in) {
+  LobbyMsg lobby;
+  lobby.playing = in.boolean();
+  lobby.paused = in.boolean();
+  const std::uint16_t count = in.u16();
+  for (std::uint16_t i = 0; i < count; ++i) {
+    LobbySlot slot;
+    slot.slot = in.i32();
+    slot.player_id = in.str();
+    slot.display_name = in.str();
+    slot.connected = in.boolean();
+    slot.ready = in.boolean();
+    const std::uint16_t claimed = in.u16();
+    for (std::uint16_t c = 0; c < claimed; ++c) {
+      slot.claimed.push_back(in.str());
+    }
+    lobby.slots.push_back(std::move(slot));
+  }
+  return lobby;
+}
+
+void write_actor(Writer& out, const ViewActor& actor) {
+  out.str(actor.id);
+  out.str(actor.name);
+  out.str(actor.side);
+  out.i32(actor.hp);
+  out.i32(actor.max_hp);
+  out.i32(actor.ac);
+  out.i32(actor.x);
+  out.i32(actor.y);
+  out.f32(actor.world_x_feet);
+  out.f32(actor.world_y_feet);
+  out.boolean(actor.in_combat);
+  out.boolean(actor.visible);
+  out.boolean(actor.hidden);
+  out.str(actor.control);
+  out.str(actor.player_id);
+  out.str(actor.follow);
+  out.i32(actor.speed);
+  out.i32(actor.movement);
+  out.boolean(actor.action);
+  out.boolean(actor.bonus);
+  out.boolean(actor.reaction);
+  out.boolean(actor.conscious);
+  out.boolean(actor.alive);
+  out.boolean(actor.prone);
+  out.u16(static_cast<std::uint16_t>(actor.conditions.size()));
+  for (const std::string& condition : actor.conditions) {
+    out.str(condition);
+  }
+  out.u16(static_cast<std::uint16_t>(actor.attacks.size()));
+  for (const std::string& attack : actor.attacks) {
+    out.str(attack);
+  }
+  out.u16(static_cast<std::uint16_t>(actor.spells.size()));
+  for (const std::string& spell : actor.spells) {
+    out.str(spell);
+  }
+  out.i32(actor.darkvision);
+}
+
+ViewActor read_actor(Reader& in) {
+  ViewActor actor;
+  actor.id = in.str();
+  actor.name = in.str();
+  actor.side = in.str();
+  actor.hp = in.i32();
+  actor.max_hp = in.i32();
+  actor.ac = in.i32();
+  actor.x = in.i32();
+  actor.y = in.i32();
+  actor.world_x_feet = in.f32();
+  actor.world_y_feet = in.f32();
+  actor.in_combat = in.boolean();
+  actor.visible = in.boolean();
+  actor.hidden = in.boolean();
+  actor.control = in.str();
+  actor.player_id = in.str();
+  actor.follow = in.str();
+  actor.speed = in.i32();
+  actor.movement = in.i32();
+  actor.action = in.boolean();
+  actor.bonus = in.boolean();
+  actor.reaction = in.boolean();
+  actor.conscious = in.boolean();
+  actor.alive = in.boolean();
+  actor.prone = in.boolean();
+  const std::uint16_t conditions = in.u16();
+  for (std::uint16_t i = 0; i < conditions; ++i) {
+    actor.conditions.push_back(in.str());
+  }
+  const std::uint16_t attacks = in.u16();
+  for (std::uint16_t i = 0; i < attacks; ++i) {
+    actor.attacks.push_back(in.str());
+  }
+  const std::uint16_t spells = in.u16();
+  for (std::uint16_t i = 0; i < spells; ++i) {
+    actor.spells.push_back(in.str());
+  }
+  actor.darkvision = in.i32();
+  return actor;
+}
+
+void write_view(Writer& out, const ViewState& view) {
+  out.u64(view.tick);
+  out.boolean(view.playing);
+  out.boolean(view.paused);
+  out.str(view.pause_reason);
+  out.str(view.mode);
+  out.i32(view.round);
+  out.str(view.current);
+  out.str(view.current_side);
+  out.boolean(view.finished);
+  out.str(view.winner);
+  out.i32(view.width);
+  out.i32(view.height);
+  out.str(view.leader);
+  out.i32(view.join_radius_feet);
+  out.boolean(view.combat_active);
+  out.f32(view.zone_x_feet);
+  out.f32(view.zone_y_feet);
+  out.boolean(view.pending_reaction);
+  out.str(view.reactor);
+  out.str(view.reaction_kind);
+  out.str(view.reaction_trigger);
+  out.str(view.reaction_attack);
+  out.i32(view.reaction_timeout_ms);
+  out.u16(static_cast<std::uint16_t>(view.turn_order.size()));
+  for (const std::string& id : view.turn_order) {
+    out.str(id);
+  }
+  out.u16(static_cast<std::uint16_t>(view.actors.size()));
+  for (const ViewActor& actor : view.actors) {
+    write_actor(out, actor);
+  }
+  out.u16(static_cast<std::uint16_t>(view.fog.size()));
+  for (const ViewFogCell& cell : view.fog) {
+    out.i32(cell.x);
+    out.i32(cell.y);
+    out.str(cell.state);
+  }
+  out.u16(static_cast<std::uint16_t>(view.blocked.size()));
+  for (const ViewCell& cell : view.blocked) {
+    out.i32(cell.x);
+    out.i32(cell.y);
+  }
+  out.u16(static_cast<std::uint16_t>(view.difficult.size()));
+  for (const ViewCell& cell : view.difficult) {
+    out.i32(cell.x);
+    out.i32(cell.y);
+  }
+  out.u16(static_cast<std::uint16_t>(view.lights.size()));
+  for (const ViewLight& light : view.lights) {
+    out.str(light.id);
+    out.str(light.kind);
+    out.f32(light.x_feet);
+    out.f32(light.y_feet);
+    out.i32(light.bright_feet);
+    out.i32(light.dim_feet);
+  }
+  out.u16(static_cast<std::uint16_t>(view.log.size()));
+  for (const std::string& line : view.log) {
+    out.str(line);
+  }
+  out.u16(static_cast<std::uint16_t>(view.dice.size()));
+  for (const ViewDice& roll : view.dice) {
+    out.u64(roll.sequence);
+    out.str(roll.notation);
+    out.i32(roll.total);
+    out.u16(static_cast<std::uint16_t>(roll.faces.size()));
+    for (int face : roll.faces) {
+      out.i32(face);
+    }
+  }
+  write_lobby(out, view.lobby);
+}
+
+ViewState read_view(Reader& in) {
+  ViewState view;
+  view.tick = in.u64();
+  view.playing = in.boolean();
+  view.paused = in.boolean();
+  view.pause_reason = in.str();
+  view.mode = in.str();
+  view.round = in.i32();
+  view.current = in.str();
+  view.current_side = in.str();
+  view.finished = in.boolean();
+  view.winner = in.str();
+  view.width = in.i32();
+  view.height = in.i32();
+  view.leader = in.str();
+  view.join_radius_feet = in.i32();
+  view.combat_active = in.boolean();
+  view.zone_x_feet = in.f32();
+  view.zone_y_feet = in.f32();
+  view.pending_reaction = in.boolean();
+  view.reactor = in.str();
+  view.reaction_kind = in.str();
+  view.reaction_trigger = in.str();
+  view.reaction_attack = in.str();
+  view.reaction_timeout_ms = in.i32();
+  const std::uint16_t order = in.u16();
+  for (std::uint16_t i = 0; i < order; ++i) {
+    view.turn_order.push_back(in.str());
+  }
+  const std::uint16_t actors = in.u16();
+  for (std::uint16_t i = 0; i < actors; ++i) {
+    view.actors.push_back(read_actor(in));
+  }
+  const std::uint16_t fog = in.u16();
+  for (std::uint16_t i = 0; i < fog; ++i) {
+    ViewFogCell cell;
+    cell.x = in.i32();
+    cell.y = in.i32();
+    cell.state = in.str();
+    view.fog.push_back(cell);
+  }
+  const std::uint16_t blocked = in.u16();
+  for (std::uint16_t i = 0; i < blocked; ++i) {
+    ViewCell cell;
+    cell.x = in.i32();
+    cell.y = in.i32();
+    view.blocked.push_back(cell);
+  }
+  const std::uint16_t difficult = in.u16();
+  for (std::uint16_t i = 0; i < difficult; ++i) {
+    ViewCell cell;
+    cell.x = in.i32();
+    cell.y = in.i32();
+    view.difficult.push_back(cell);
+  }
+  const std::uint16_t lights = in.u16();
+  for (std::uint16_t i = 0; i < lights; ++i) {
+    ViewLight light;
+    light.id = in.str();
+    light.kind = in.str();
+    light.x_feet = in.f32();
+    light.y_feet = in.f32();
+    light.bright_feet = in.i32();
+    light.dim_feet = in.i32();
+    view.lights.push_back(light);
+  }
+  const std::uint16_t logs = in.u16();
+  for (std::uint16_t i = 0; i < logs; ++i) {
+    view.log.push_back(in.str());
+  }
+  const std::uint16_t dice = in.u16();
+  for (std::uint16_t i = 0; i < dice; ++i) {
+    ViewDice roll;
+    roll.sequence = in.u64();
+    roll.notation = in.str();
+    roll.total = in.i32();
+    const std::uint16_t faces = in.u16();
+    for (std::uint16_t f = 0; f < faces; ++f) {
+      roll.faces.push_back(in.i32());
+    }
+    view.dice.push_back(std::move(roll));
+  }
+  view.lobby = read_lobby(in);
+  return view;
+}
+
+}  // namespace
+
+const char* msg_type_name(MsgType type) {
+  switch (type) {
+    case MsgType::Hello:
+      return "hello";
+    case MsgType::Welcome:
+      return "welcome";
+    case MsgType::Claim:
+      return "claim";
+    case MsgType::Ready:
+      return "ready";
+    case MsgType::Lobby:
+      return "lobby";
+    case MsgType::Intent:
+      return "intent";
+    case MsgType::IntentAck:
+      return "intent_ack";
+    case MsgType::Snapshot:
+      return "snapshot";
+    case MsgType::Delta:
+      return "delta";
+    case MsgType::ReactionPrompt:
+      return "reaction_prompt";
+    case MsgType::Pause:
+      return "pause";
+    case MsgType::Rejoin:
+      return "rejoin";
+    case MsgType::Error:
+      return "error";
+    case MsgType::StartPlay:
+      return "start_play";
+  }
+  return "unknown";
+}
+
+std::vector<std::uint8_t> encode_intent_payload(const Intent& intent) {
+  Writer out;
+  write_intent(out, intent);
+  return out.bytes();
+}
+
+Intent decode_intent_payload(const std::vector<std::uint8_t>& bytes) {
+  Reader in(bytes);
+  Intent intent = read_intent(in);
+  if (!in.done()) {
+    throw Error("trailing bytes in intent payload");
+  }
+  return intent;
+}
+
+std::vector<std::uint8_t> encode_message(const NetMessage& message) {
+  Writer payload;
+  switch (message.type) {
+    case MsgType::Hello:
+    case MsgType::Rejoin:
+      payload.u16(message.hello.protocol_version);
+      payload.str(message.hello.display_name);
+      payload.str(message.hello.rejoin_token);
+      break;
+    case MsgType::Welcome:
+      payload.u16(message.welcome.protocol_version);
+      payload.str(message.welcome.player_id);
+      payload.i32(message.welcome.slot);
+      payload.str(message.welcome.rejoin_token);
+      payload.i32(message.welcome.max_players);
+      break;
+    case MsgType::Claim:
+      payload.str(message.claim.actor_id);
+      break;
+    case MsgType::Ready:
+      payload.boolean(message.ready.ready);
+      break;
+    case MsgType::Lobby:
+      write_lobby(payload, message.lobby);
+      break;
+    case MsgType::Intent:
+      write_intent(payload, message.intent);
+      break;
+    case MsgType::IntentAck:
+      payload.boolean(message.ack.ok);
+      payload.str(message.ack.error);
+      break;
+    case MsgType::Snapshot:
+    case MsgType::Delta:
+      write_view(payload, message.type == MsgType::Snapshot ? message.snapshot : message.delta);
+      break;
+    case MsgType::ReactionPrompt:
+      payload.str(message.reaction.reactor_id);
+      payload.str(message.reaction.kind);
+      payload.str(message.reaction.trigger_id);
+      payload.str(message.reaction.attack_name);
+      payload.i32(message.reaction.timeout_ms);
+      break;
+    case MsgType::Pause:
+      payload.boolean(message.pause.paused);
+      payload.str(message.pause.reason);
+      break;
+    case MsgType::Error:
+      payload.str(message.error.message);
+      break;
+    case MsgType::StartPlay:
+      break;
+  }
+
+  Writer out;
+  out.u8(static_cast<std::uint8_t>(kProtocolMagic[0]));
+  out.u8(static_cast<std::uint8_t>(kProtocolMagic[1]));
+  out.u8(static_cast<std::uint8_t>(kProtocolMagic[2]));
+  out.u8(static_cast<std::uint8_t>(kProtocolMagic[3]));
+  out.u16(kProtocolVersion);
+  out.u16(static_cast<std::uint16_t>(message.type));
+  out.u32(static_cast<std::uint32_t>(payload.bytes().size()));
+  for (std::uint8_t byte : payload.bytes()) {
+    out.u8(byte);
+  }
+  return out.bytes();
+}
+
+NetMessage decode_message(const std::vector<std::uint8_t>& bytes) {
+  Reader in(bytes);
+  if (in.u8() != static_cast<std::uint8_t>(kProtocolMagic[0]) ||
+      in.u8() != static_cast<std::uint8_t>(kProtocolMagic[1]) ||
+      in.u8() != static_cast<std::uint8_t>(kProtocolMagic[2]) ||
+      in.u8() != static_cast<std::uint8_t>(kProtocolMagic[3])) {
+    throw Error("bad protocol magic");
+  }
+  const std::uint16_t version = in.u16();
+  if (version != kProtocolVersion) {
+    throw Error("unsupported protocol version");
+  }
+  NetMessage message;
+  message.type = static_cast<MsgType>(in.u16());
+  const std::uint32_t length = in.u32();
+  std::vector<std::uint8_t> payload;
+  payload.reserve(length);
+  for (std::uint32_t i = 0; i < length; ++i) {
+    payload.push_back(in.u8());
+  }
+  if (!in.done()) {
+    throw Error("trailing bytes in protocol message");
+  }
+  Reader body(payload);
+  switch (message.type) {
+    case MsgType::Hello:
+    case MsgType::Rejoin:
+      message.hello.protocol_version = body.u16();
+      message.hello.display_name = body.str();
+      message.hello.rejoin_token = body.str();
+      break;
+    case MsgType::Welcome:
+      message.welcome.protocol_version = body.u16();
+      message.welcome.player_id = body.str();
+      message.welcome.slot = body.i32();
+      message.welcome.rejoin_token = body.str();
+      message.welcome.max_players = body.i32();
+      break;
+    case MsgType::Claim:
+      message.claim.actor_id = body.str();
+      break;
+    case MsgType::Ready:
+      message.ready.ready = body.boolean();
+      break;
+    case MsgType::Lobby:
+      message.lobby = read_lobby(body);
+      break;
+    case MsgType::Intent:
+      message.intent = read_intent(body);
+      break;
+    case MsgType::IntentAck:
+      message.ack.ok = body.boolean();
+      message.ack.error = body.str();
+      break;
+    case MsgType::Snapshot:
+      message.snapshot = read_view(body);
+      break;
+    case MsgType::Delta:
+      message.delta = read_view(body);
+      break;
+    case MsgType::ReactionPrompt:
+      message.reaction.reactor_id = body.str();
+      message.reaction.kind = body.str();
+      message.reaction.trigger_id = body.str();
+      message.reaction.attack_name = body.str();
+      message.reaction.timeout_ms = body.i32();
+      break;
+    case MsgType::Pause:
+      message.pause.paused = body.boolean();
+      message.pause.reason = body.str();
+      break;
+    case MsgType::Error:
+      message.error.message = body.str();
+      break;
+    case MsgType::StartPlay:
+      break;
+    default:
+      throw Error("unknown protocol message type");
+  }
+  if (!body.done()) {
+    throw Error("trailing bytes in protocol payload");
+  }
+  return message;
+}
+
+}  // namespace hexcore

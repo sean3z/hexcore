@@ -29,5 +29,22 @@ Headless smoke:
 godot --headless --path sample --quit-after 8
 ```
 
+Two-player co-op on localhost:
+
+```bash
+godot --path sample -- --host --port 7777
+godot --path sample -- --join 127.0.0.1:7777
+```
+
+The lobby lets each player claim characters and ready up. Outside initiative
+each claimed character free-roams under that player's control. Fog of war is
+per player unless `shared_party_vision` is enabled in `examples/rules.yaml`.
+
+Headless two-instance smoke:
+
+```bash
+bash tests/coop_smoke.sh
+```
+
 `sample/.godot/extension_list.cfg` is committed so a clean checkout can load
 the GDExtension without opening the editor first.

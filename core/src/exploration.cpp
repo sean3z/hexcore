@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <sstream>
+#include <unordered_set>
 
 namespace hexcore {
 namespace {
@@ -462,6 +463,59 @@ bool Encounter::party_can_see_actor(const Actor& target) const {
   return false;
 }
 
+std::string Encounter::vision_owner_of(const Actor& actor) const {
+  if (actor.side != Side::Party) {
+    return {};
+  }
+  if (actor.control.kind == ControlKind::Player) {
+    return actor.control.player_id;
+  }
+  std::unordered_set<std::string> seen;
+  const Actor* current = &actor;
+  while (current != nullptr && current->follows()) {
+    if (!seen.insert(current->id).second) {
+      return {};
+    }
+    current = find_actor(current->follow_target_id);
+    if (current == nullptr) {
+      return {};
+    }
+    if (current->control.kind == ControlKind::Player) {
+      return current->control.player_id;
+    }
+  }
+  return {};
+}
+
+bool Encounter::actor_contributes_vision_to(const Actor& viewer,
+                                            const std::string& player_id) const {
+  if (viewer.side != Side::Party || !viewer.conscious() || player_id.empty()) {
+    return false;
+  }
+  if (rules_.shared_party_vision) {
+    return true;
+  }
+  return vision_owner_of(viewer) == player_id;
+}
+
+bool Encounter::player_can_see_actor(const std::string& player_id,
+                                     const Actor& target) const {
+  if (rules_.shared_party_vision) {
+    return party_can_see_actor(target);
+  }
+  if (target.side == Side::Party) {
+    if (vision_owner_of(target) == player_id) {
+      return true;
+    }
+  }
+  for (const Actor& actor : actors_) {
+    if (actor_contributes_vision_to(actor, player_id) && can_see(actor, target)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 FogState Encounter::party_fog_at(GridPos cell) const {
   if (!map_.in_bounds(cell)) {
     return FogState::Unseen;
@@ -480,6 +534,49 @@ FogState Encounter::party_fog_at(GridPos cell) const {
   return FogState::Unseen;
 }
 
+FogState Encounter::player_fog_at(const std::string& player_id, GridPos cell) const {
+  if (rules_.shared_party_vision) {
+    return party_fog_at(cell);
+  }
+  if (!map_.in_bounds(cell)) {
+    return FogState::Unseen;
+  }
+  const WorldPos point = cell_center_feet(cell);
+  for (const Actor& actor : actors_) {
+    if (actor_contributes_vision_to(actor, player_id) && can_see_point(actor, point)) {
+      return FogState::Visible;
+    }
+  }
+  const auto found = player_explored_.find(player_id);
+  const int index = map_.index(cell);
+  if (found != player_explored_.end() && index >= 0 &&
+      static_cast<std::size_t>(index) < found->second.size() &&
+      found->second[static_cast<std::size_t>(index)] != 0) {
+    return FogState::Explored;
+  }
+  return FogState::Unseen;
+}
+
+void Encounter::assign_control_ai(const std::string& actor_id) {
+  Actor* actor = find_actor(actor_id);
+  if (actor == nullptr) {
+    return;
+  }
+  actor->control = ai_owner();
+  refresh_follow_targets();
+}
+
+void Encounter::restore_player_control(const std::string& actor_id,
+                                       const std::string& player_id) {
+  Actor* actor = find_actor(actor_id);
+  if (actor == nullptr || player_id.empty()) {
+    return;
+  }
+  actor->control = player_owner(player_id);
+  actor->follow_target_id.clear();
+  refresh_follow_targets();
+}
+
 void Encounter::update_party_fog() {
   const std::size_t cells = static_cast<std::size_t>(map_.width * map_.height);
   if (party_explored_.size() != cells) {
@@ -490,6 +587,27 @@ void Encounter::update_party_fog() {
       const GridPos cell{x, y};
       if (party_fog_at(cell) == FogState::Visible) {
         party_explored_[static_cast<std::size_t>(map_.index(cell))] = 1;
+      }
+    }
+  }
+  std::unordered_set<std::string> owners;
+  for (const Actor& actor : actors_) {
+    const std::string owner = vision_owner_of(actor);
+    if (!owner.empty()) {
+      owners.insert(owner);
+    }
+  }
+  for (const std::string& owner : owners) {
+    std::vector<char>& explored = player_explored_[owner];
+    if (explored.size() != cells) {
+      explored.assign(cells, 0);
+    }
+    for (int y = 0; y < map_.height; ++y) {
+      for (int x = 0; x < map_.width; ++x) {
+        const GridPos cell{x, y};
+        if (player_fog_at(owner, cell) == FogState::Visible) {
+          explored[static_cast<std::size_t>(map_.index(cell))] = 1;
+        }
       }
     }
   }

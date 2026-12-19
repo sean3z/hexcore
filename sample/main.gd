@@ -457,17 +457,21 @@ func _sync_units(previous: Dictionary, animate: bool) -> void:
 			var figure := Node3D.new()
 			figure.set_script(load("res://unit_figure.gd"))
 			add_child(figure)
-			figure.setup(id, str(actor.get("side", "party")))
+			figure.setup(id, str(actor.get("side", "party")), actor)
 			figure.position = _cell_world(int(actor.get("x", 0)), int(actor.get("y", 0)))
 			units[id] = figure
 		var figure: Node3D = units[id]
 		var dest := _actor_world_pos(actor)
 		if coop and not _owns_actor(id) and figure.position.distance_to(dest) > 0.05:
 			figure.position = figure.position.lerp(dest, 0.28)
+			if figure.has_method("set_moving"):
+				figure.set_moving(true)
 		elif animate and not headless and figure.position.distance_to(dest) > 0.05:
 			_tween_unit(figure, dest)
 		elif not animate or headless:
 			figure.position = dest
+			if figure.has_method("set_moving"):
+				figure.set_moving(false)
 		var visible := bool(actor.get("visible", true)) or str(actor.get("side", "")) == "party"
 		figure.visible = visible or int(actor.get("hp", 0)) <= 0 and str(actor.get("side", "")) == "party"
 		if str(actor.get("side", "")) == "enemy":
@@ -488,15 +492,21 @@ func _present_transition(before: Dictionary, after: Dictionary) -> void:
 		var figure: Node3D = units[id]
 		if figure.position.distance_to(dest) > 0.05:
 			await _tween_unit(figure, dest)
+		elif figure.has_method("set_moving"):
+			figure.set_moving(false)
 		figure.apply_state(actor, id == str(after.get("current", "")))
 	_consume_combat_events(before)
 	_play_log_vfx(before, after)
 	_rebuild_hud()
 
 func _tween_unit(figure: Node3D, dest: Vector3) -> void:
+	if figure.has_method("set_moving"):
+		figure.set_moving(true)
 	var tween := create_tween()
 	tween.tween_property(figure, "position", dest, 0.28).set_trans(Tween.TRANS_SINE)
 	await tween.finished
+	if figure.has_method("set_moving"):
+		figure.set_moving(false)
 
 func _consume_combat_events(before: Dictionary) -> void:
 	if headless:
@@ -514,6 +524,7 @@ func _consume_combat_events(before: Dictionary) -> void:
 func _present_combat_line(line: String) -> void:
 	if line.contains(" attacks ") or line.contains(" opportunity-attacks ") or line.contains(" casts "):
 		last_event_target = _target_name_from_line(line)
+		_play_unit_action(line)
 		if line.ends_with("MISS") or line.contains(" MISS"):
 			_spawn_floater_for(last_event_target, "Miss", Color(0.92, 0.92, 0.96), false)
 		return
@@ -521,11 +532,41 @@ func _present_combat_line(line: String) -> void:
 		var target_name := line.get_slice(" takes ", 0)
 		var amount := line.get_slice(" takes ", 1).get_slice(" ", 0)
 		_spawn_floater_for(target_name, "-" + amount, Color(1.0, 0.28, 0.22), true)
+		_play_unit_hit(target_name)
 		return
 	if line.contains(" heals ") and line.contains(" HP"):
 		var healed := line.get_slice(" heals ", 1).get_slice(" for ", 0)
 		var amount := line.get_slice(" for ", 1).get_slice(" ", 0)
 		_spawn_floater_for(healed, "+" + amount, Color(0.35, 0.95, 0.45), true)
+
+func _play_unit_action(line: String) -> void:
+	var actor_name := line.get_slice(" ", 0)
+	if line.contains(" casts "):
+		actor_name = line.get_slice(" casts ", 0)
+	elif line.contains(" opportunity-attacks "):
+		actor_name = line.get_slice(" opportunity-attacks ", 0)
+	elif line.contains(" attacks "):
+		actor_name = line.get_slice(" attacks ", 0)
+	var figure := _figure_named(actor_name)
+	if figure == null:
+		return
+	if line.contains(" casts ") and figure.has_method("play_cast"):
+		figure.play_cast()
+	elif figure.has_method("play_attack"):
+		figure.play_attack()
+
+func _play_unit_hit(actor_name: String) -> void:
+	var figure := _figure_named(actor_name)
+	if figure != null and figure.has_method("play_hit"):
+		figure.play_hit()
+
+func _figure_named(actor_name: String) -> Node3D:
+	for actor in state.get("actors", []):
+		if str(actor.get("name", "")) == actor_name or str(actor.get("id", "")) == actor_name:
+			var id := str(actor.get("id", ""))
+			if units.has(id):
+				return units[id]
+	return null
 
 func _target_name_from_line(line: String) -> String:
 	if line.contains(" casts ") and line.contains(" at "):

@@ -30,6 +30,11 @@ languages:
   - Goblin
 challenge: "1"
 xp: 200
+model: res://assets/kaykit/adventurers/Barbarian.glb
+model_scale: 0.58
+model_width: 1.14
+model_tint: "#8a5a32"
+model_keep: [1H_Axe, Barbarian_Round_Shield]
 traits:
   - name: Brute
     text: A melee weapon deals one extra die of its damage when the bugbear hits with it (included in the attack).

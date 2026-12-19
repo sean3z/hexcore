@@ -7,3 +7,5 @@ required:
   hit_die: int
 optional:
   model: string
+  model_tint: string
+  model_keep: seq

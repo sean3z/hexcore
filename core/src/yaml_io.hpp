@@ -9,6 +9,7 @@
 #include <c4/yml/common.hpp>
 #include <c4/yml/parse.hpp>
 
+#include <cstddef>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -150,6 +151,35 @@ inline bool optional_bool(ryml::ConstNodeRef node, const char* key, bool fallbac
     throw Error(std::string("field must be a boolean: ") + key);
   }
   return parse_bool_text(as_string(child.val()), key);
+}
+
+inline float parse_float_text(std::string_view text, const char* key) {
+  if (text.empty()) {
+    throw Error(std::string("field must be a number: ") + key);
+  }
+  try {
+    std::size_t consumed = 0;
+    const float value = std::stof(std::string(text), &consumed);
+    if (consumed != text.size()) {
+      throw Error(std::string("field must be a number: ") + key);
+    }
+    return value;
+  } catch (const Error&) {
+    throw;
+  } catch (...) {
+    throw Error(std::string("field must be a number: ") + key);
+  }
+}
+
+inline float optional_float(ryml::ConstNodeRef node, const char* key, float fallback) {
+  if (!has_child(node, key)) {
+    return fallback;
+  }
+  const auto child = node[ryml::to_csubstr(key)];
+  if (!child.has_val()) {
+    throw Error(std::string("field must be a number: ") + key);
+  }
+  return parse_float_text(as_string(child.val()), key);
 }
 
 inline int parse_signed_bonus(std::string_view text, const char* key) {

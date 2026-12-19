@@ -11,3 +11,7 @@ required:
   hit_dice: string
   speed: map
   abilities: map
+optional:
+  model: string
+  race: string
+  class: string

@@ -10,4 +10,8 @@ the Acolyte background; the pack also includes original-setting backgrounds
 that use SRD skills and equipment. Hexcore does not import the
 5e-bits/5e-database project in this revision.
 
+Race, class, and creature YAML may set an optional `model` path under
+`assets/`. Race files also carry figure scale, width, and tint. See
+`assets/CREDITS.md` for the CC0 packs.
+
 See the repository NOTICE file for the required SRD 5.1 attribution.

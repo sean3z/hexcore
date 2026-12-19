@@ -10,6 +10,9 @@ ability_bonuses:
 traits: [darkvision, gnome_cunning]
 skill_choice_count: 0
 hp_per_level: 0
+model_scale: 0.33
+model_width: 0.98
+model_tint: "#c9b08a"
 subraces:
   - id: rock_gnome
     name: Rock Gnome

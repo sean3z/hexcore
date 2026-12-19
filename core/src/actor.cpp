@@ -74,6 +74,10 @@ Actor actor_from_character(const Character& character, const std::string& instan
   actor.name = character.name;
   actor.side = Side::Party;
   actor.is_pc = true;
+  actor.race = character.race;
+  actor.class_name = character.class_name;
+  actor.size = character.size;
+  actor.model = character.model;
   actor.level = character.level;
   actor.abilities = character.abilities;
   actor.armor_class = character.armor_class;
@@ -126,6 +130,12 @@ Actor actor_from_creature(const Creature& creature, const std::string& instance_
   actor.name = creature.name;
   actor.side = Side::Enemy;
   actor.is_pc = false;
+  actor.size = creature.size;
+  actor.model = creature.model;
+  actor.model_scale = creature.model_scale;
+  actor.model_width = creature.model_width;
+  actor.model_tint = creature.model_tint;
+  actor.model_keep = creature.model_keep;
   actor.level = 1;
   actor.abilities = creature.abilities;
   actor.armor_class = creature.armor_class;

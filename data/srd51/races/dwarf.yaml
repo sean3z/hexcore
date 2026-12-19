@@ -16,7 +16,9 @@ tool_choice_count: 1
 skill_proficiencies: []
 skill_choice_count: 0
 hp_per_level: 0
-model: res://models/dwarf.glb
+model_scale: 0.42
+model_width: 1.18
+model_tint: "#c48a62"
 subraces:
   - id: hill_dwarf
     name: Hill Dwarf

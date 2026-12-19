@@ -179,6 +179,9 @@ Dictionary HexcoreCreator::get_race(const String& race_id) const {
   out["skill_choice_count"] = it->second.skill_choice_count;
   out["flexible_ability_count"] = it->second.flexible_ability_count;
   out["model"] = String(it->second.model.c_str());
+  out["model_scale"] = it->second.model_scale;
+  out["model_width"] = it->second.model_width;
+  out["model_tint"] = String(it->second.model_tint.c_str());
   Array subraces;
   for (const hexcore::SubraceDef& subrace : it->second.subraces) {
     Dictionary row;
@@ -210,6 +213,12 @@ Dictionary HexcoreCreator::get_class(const String& class_id) const {
   out["subclasses"] = string_array(it->second.subclasses);
   out["spellcasting"] = String(it->second.spellcasting.c_str());
   out["model"] = String(it->second.model.c_str());
+  out["model_tint"] = String(it->second.model_tint.c_str());
+  Array keep;
+  for (const std::string& piece : it->second.model_keep) {
+    keep.push_back(String(piece.c_str()));
+  }
+  out["model_keep"] = keep;
   Array asi;
   for (int level : it->second.asi_levels) {
     asi.push_back(level);

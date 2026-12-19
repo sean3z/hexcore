@@ -76,6 +76,11 @@ struct Creature {
   bool stealth_proficient = false;
   std::string challenge;
   int xp = 0;
+  std::string model;
+  float model_scale = 1.0f;
+  float model_width = 1.0f;
+  std::string model_tint;
+  std::vector<std::string> model_keep;
   std::vector<std::string> languages;
   std::vector<NamedText> traits;
   std::vector<CreatureAction> actions;
@@ -91,6 +96,7 @@ struct Character {
   std::string name;
   std::string race;
   std::string class_name;
+  std::string model;
   std::string subclass;
   int level = 1;
   std::string size;
@@ -189,6 +195,9 @@ struct RaceDef {
   int flexible_ability_bonus = 0;
   int hp_per_level = 0;
   std::string model;
+  float model_scale = 1.0f;
+  float model_width = 1.0f;
+  std::string model_tint;
   std::vector<SubraceDef> subraces;
 };
 
@@ -232,6 +241,8 @@ struct ClassDef {
   std::vector<std::pair<int, std::vector<std::string>>> spell_list;
   std::vector<EquipmentBundle> starting_equipment;
   std::string model;
+  std::string model_tint;
+  std::vector<std::string> model_keep;
 };
 
 struct LightDef {

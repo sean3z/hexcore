@@ -107,6 +107,11 @@ struct ViewActor {
   std::vector<std::string> attacks;
   std::vector<std::string> spells;
   int darkvision = 0;
+  std::string model;
+  float model_scale = 1.0f;
+  float model_width = 1.0f;
+  std::string model_tint;
+  std::vector<std::string> model_keep;
 };
 
 struct ViewFogCell {

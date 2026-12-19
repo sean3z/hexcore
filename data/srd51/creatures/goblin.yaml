@@ -29,6 +29,11 @@ languages:
   - Goblin
 challenge: "1/4"
 xp: 50
+model: res://assets/kaykit/adventurers/Rogue_Hooded.glb
+model_scale: 0.34
+model_width: 0.92
+model_tint: "#6d8a3c"
+model_keep: [Knife]
 traits:
   - name: Nimble Escape
     text: The goblin can take the Disengage or Hide action as a bonus action on each of its turns.

@@ -341,6 +341,11 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
   if (yaml_io::has_child(root, "saving_throws")) {
     creature.save_proficiencies = read_save_proficiencies(root["saving_throws"]);
   }
+  creature.model = yaml_io::optional_string(root, "model");
+  creature.model_scale = yaml_io::optional_float(root, "model_scale", 1.0f);
+  creature.model_width = yaml_io::optional_float(root, "model_width", 1.0f);
+  creature.model_tint = yaml_io::optional_string(root, "model_tint");
+  creature.model_keep = optional_string_seq(root, "model_keep");
   return creature;
 }
 
@@ -476,6 +481,8 @@ ClassDef class_from_tree(ryml::ConstNodeRef root) {
     }
   }
   class_def.model = yaml_io::optional_string(root, "model");
+  class_def.model_tint = yaml_io::optional_string(root, "model_tint");
+  class_def.model_keep = optional_string_seq(root, "model_keep");
   return class_def;
 }
 
@@ -524,6 +531,9 @@ RaceDef race_from_tree(ryml::ConstNodeRef root) {
   race.flexible_ability_bonus = yaml_io::optional_int(root, "flexible_ability_bonus", 0);
   race.hp_per_level = yaml_io::optional_int(root, "hp_per_level", 0);
   race.model = yaml_io::optional_string(root, "model");
+  race.model_scale = yaml_io::optional_float(root, "model_scale", 1.0f);
+  race.model_width = yaml_io::optional_float(root, "model_width", 1.0f);
+  race.model_tint = yaml_io::optional_string(root, "model_tint");
   if (yaml_io::has_child(root, "subraces")) {
     const auto node = root["subraces"];
     if (!node.is_seq()) {
@@ -556,6 +566,7 @@ Character character_from_tree(ryml::ConstNodeRef root) {
   character.name = yaml_io::require_string(root, "name");
   character.race = yaml_io::optional_string(root, "race", "human");
   character.class_name = yaml_io::require_string(root, "class");
+  character.model = yaml_io::optional_string(root, "model");
   character.subclass = yaml_io::optional_string(root, "subclass");
   character.level = yaml_io::require_int(root, "level");
   character.size = yaml_io::optional_string(root, "size", "Medium");

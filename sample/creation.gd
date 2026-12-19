@@ -204,48 +204,75 @@ func _setup_world() -> void:
 	figure = $Figure
 	_rebuild_figure()
 
-func _model_path() -> String:
+func _figure_actor() -> Dictionary:
 	var class_info: Dictionary = creator.get_class(str(draft.get("class", "fighter")))
-	var class_model := str(class_info.get("model", ""))
-	if class_model != "" and ResourceLoader.exists(class_model):
-		return class_model
 	var race: Dictionary = creator.get_race(str(draft.get("race", "human")))
+	var class_model := str(class_info.get("model", ""))
 	var race_model := str(race.get("model", ""))
-	if race_model != "" and ResourceLoader.exists(race_model):
-		return race_model
-	return ""
+	var model := ""
+	if class_model != "" and ResourceLoader.exists(class_model):
+		model = class_model
+	elif race_model != "" and ResourceLoader.exists(race_model):
+		model = race_model
+	var tint := str(race.get("model_tint", ""))
+	if tint == "":
+		tint = str(class_info.get("model_tint", ""))
+	return {
+		"model": model,
+		"model_scale": float(race.get("model_scale", 1.0)),
+		"model_width": float(race.get("model_width", 1.0)),
+		"model_tint": tint,
+		"model_keep": class_info.get("model_keep", []),
+		"side": "party",
+		"name": str(draft.get("name", "")),
+		"hp": 1,
+		"max_hp": 1,
+	}
 
 func _rebuild_figure() -> void:
 	if figure == null or creator == null:
 		return
+	var actor := _figure_actor()
+	var model := str(actor.get("model", ""))
+	if model != "":
+		if figure.get_script() == null:
+			for child in figure.get_children():
+				child.queue_free()
+			figure.set_script(load("res://unit_figure.gd"))
+			figure.setup("preview", "party", actor)
+		else:
+			figure.apply_state(actor, false)
+		if figure.label:
+			figure.label.visible = false
+		if figure.hp_bar:
+			figure.hp_bar.visible = false
+		if figure.hp_fill:
+			figure.hp_fill.visible = false
+		if figure.ring:
+			figure.ring.visible = false
+		return
 	for child in figure.get_children():
 		child.queue_free()
-	var model := _model_path()
-	if model != "":
-		var packed: PackedScene = load(model)
-		if packed != null:
-			figure.add_child(packed.instantiate())
-			return
-	var race := str(draft.get("race", "human"))
 	var class_id := str(draft.get("class", "fighter"))
-	var height := 1.7
-	if race == "halfling" or race == "gnome":
-		height = 1.15
-	elif race == "dwarf":
-		height = 1.4
+	var scale_y := float(actor.get("model_scale", 1.0))
+	if scale_y <= 0.0:
+		scale_y = 1.0
+	var height := 1.7 * scale_y / 0.5 if scale_y < 0.99 else 1.7
+	var width := float(actor.get("model_width", 1.0))
 	var body_mesh := MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.28
+	capsule.radius = 0.28 * width
 	capsule.height = height
 	body_mesh.mesh = capsule
 	body_mesh.position = Vector3(0, height * 0.5, 0)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = _class_color(class_id)
+	var tint := str(actor.get("model_tint", ""))
+	mat.albedo_color = Color(tint) if tint != "" else _class_color(class_id)
 	body_mesh.material_override = mat
 	figure.add_child(body_mesh)
 	var head := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.18
+	sphere.radius = 0.18 * width
 	head.mesh = sphere
 	head.position = Vector3(0, height + 0.08, 0)
 	head.material_override = mat

@@ -15,3 +15,9 @@ required:
   passive_perception: int
   challenge: string
   xp: int
+optional:
+  model: string
+  model_scale: float
+  model_width: float
+  model_tint: string
+  model_keep: seq

@@ -234,7 +234,43 @@ void Encounter::replace_party_character(const std::string& actor_id, const Chara
   rebuilt.control = control;
   rebuilt.follow_target_id = follow;
   rebuilt.in_combat = actor->in_combat;
+  apply_visuals(rebuilt);
   *actor = rebuilt;
+}
+
+void Encounter::apply_visuals(Actor& actor) {
+  if (!actor.is_pc) {
+    return;
+  }
+  const ClassDef* class_def = nullptr;
+  auto class_it = classes_.find(lower_copy(actor.class_name));
+  if (class_it != classes_.end()) {
+    class_def = &class_it->second;
+  }
+  const RaceDef* race = nullptr;
+  auto race_it = races_.find(lower_copy(actor.race));
+  if (race_it != races_.end()) {
+    race = &race_it->second;
+  }
+  if (actor.model.empty() && class_def != nullptr && !class_def->model.empty()) {
+    actor.model = class_def->model;
+  } else if (actor.model.empty() && race != nullptr && !race->model.empty()) {
+    actor.model = race->model;
+  }
+  if (race != nullptr) {
+    actor.model_scale = race->model_scale;
+    actor.model_width = race->model_width;
+    actor.model_tint = race->model_tint;
+    if (actor.size.empty()) {
+      actor.size = race->size;
+    }
+  }
+  if (class_def != nullptr) {
+    actor.model_keep = class_def->model_keep;
+    if (actor.model_tint.empty()) {
+      actor.model_tint = class_def->model_tint;
+    }
+  }
 }
 
 const Actor* Encounter::current_actor() const {
@@ -351,6 +387,26 @@ void Encounter::load_from_data_root(const std::string& data_root,
         classes_[lower_copy(def.name)] = def;
       }
     }
+  }
+  races_.clear();
+  const std::string race_schema = join_path(schema_root, "race.schema.yaml");
+  const std::filesystem::path race_dir = std::filesystem::path(data_root) / "srd51" / "races";
+  if (std::filesystem::exists(race_schema) && std::filesystem::exists(race_dir)) {
+    for (const auto& entry : std::filesystem::directory_iterator(race_dir)) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".yaml") {
+        continue;
+      }
+      RaceDef race = load_race_file(entry.path().string(), race_schema);
+      std::string key = lower_copy(race.id);
+      const auto dot = key.rfind('.');
+      if (dot != std::string::npos) {
+        key = key.substr(dot + 1);
+      }
+      races_[key] = std::move(race);
+    }
+  }
+  for (Actor& actor : actors_) {
+    apply_visuals(actor);
   }
   for (Actor& actor : actors_) {
     if (actor.slots_remaining.empty() && actor.spellcasting.present) {

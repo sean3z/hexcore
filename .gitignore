@@ -21,6 +21,8 @@ CMakeUserPresets.json
 *.lib
 
 # Godot
+*.import
+/assets/**/*.png
 .godot/
 !/sample/.godot/
 /sample/.godot/*

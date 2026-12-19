@@ -264,6 +264,8 @@ class Encounter {
   std::vector<Actor> actors_;
   std::unordered_map<std::string, Spell> spells_;
   std::unordered_map<std::string, ClassDef> classes_;
+  std::unordered_map<std::string, RaceDef> races_;
+  void apply_visuals(Actor& actor);
   RulesConfig rules_;
   bool prompt_reactions_ = false;
   PendingReaction pending_;

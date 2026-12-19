@@ -12,4 +12,7 @@ traits: [darkvision, menacing, relentless_endurance, savage_attacks]
 skill_proficiencies: [intimidation]
 skill_choice_count: 0
 hp_per_level: 0
+model_scale: 0.54
+model_width: 1.12
+model_tint: "#6f8f4e"
 subraces: []

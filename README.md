@@ -141,4 +141,10 @@ Hexcore source is licensed under the Apache License, Version 2.0. See
 SRD 5.1 material is used under CC-BY-4.0. The required attribution is in
 [NOTICE](NOTICE).
 
+Default 3D figures are CC0 KayKit models under [`assets/`](assets/). Pack
+authors, licenses, and source URLs are listed in
+[`assets/CREDITS.md`](assets/CREDITS.md) and [`assets/LICENSES.md`](assets/LICENSES.md).
+Race, class, and creature YAML `model` fields point at those files. If a
+model is missing, the sample falls back to the capsule figure.
+
 This work is 5E compatible.

@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: Apache-2.0
+#pragma once
+
+#include "hexcore/combat.hpp"
+#include "hexcore/dice.hpp"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace hexcore {
+
+inline constexpr std::uint16_t kProtocolVersion = 1;
+inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
+
+enum class MsgType : std::uint16_t {
+  Hello = 1,
+  Welcome = 2,
+  Claim = 3,
+  Ready = 4,
+  Lobby = 5,
+  Intent = 6,
+  IntentAck = 7,
+  Snapshot = 8,
+  Delta = 9,
+  ReactionPrompt = 10,
+  Pause = 11,
+  Rejoin = 12,
+  Error = 13,
+  StartPlay = 14
+};
+
+struct HelloMsg {
+  std::uint16_t protocol_version = kProtocolVersion;
+  std::string display_name;
+  std::string rejoin_token;
+};
+
+struct WelcomeMsg {
+  std::uint16_t protocol_version = kProtocolVersion;
+  std::string player_id;
+  int slot = 0;
+  std::string rejoin_token;
+  int max_players = 6;
+};
+
+struct ClaimMsg {
+  std::string actor_id;
+};
+
+struct ReadyMsg {
+  bool ready = true;
+};
+
+struct LobbySlot {
+  int slot = 0;
+  std::string player_id;
+  std::string display_name;
+  bool connected = false;
+  bool ready = false;
+  std::vector<std::string> claimed;
+};
+
+struct LobbyMsg {
+  bool playing = false;
+  bool paused = false;
+  std::vector<LobbySlot> slots;
+};
+
+struct IntentAckMsg {
+  bool ok = false;
+  std::string error;
+};
+
+struct ViewActor {
+  std::string id;
+  std::string name;
+  std::string side;
+  int hp = 0;
+  int max_hp = 0;
+  int ac = 10;
+  int x = 0;
+  int y = 0;
+  float world_x_feet = 0.0f;
+  float world_y_feet = 0.0f;
+  bool in_combat = false;
+  bool visible = true;
+  bool hidden = false;
+  std::string control;
+  std::string player_id;
+  std::string follow;
+  int speed = 30;
+  int movement = 30;
+  bool action = true;
+  bool bonus = true;
+  bool reaction = true;
+  bool conscious = true;
+  bool alive = true;
+  bool prone = false;
+  std::vector<std::string> conditions;
+  std::vector<std::string> attacks;
+  std::vector<std::string> spells;
+  int darkvision = 0;
+};
+
+struct ViewFogCell {
+  int x = 0;
+  int y = 0;
+  std::string state;
+};
+
+struct ViewCell {
+  int x = 0;
+  int y = 0;
+};
+
+struct ViewLight {
+  std::string id;
+  std::string kind;
+  float x_feet = 0.0f;
+  float y_feet = 0.0f;
+  int bright_feet = 20;
+  int dim_feet = 20;
+};
+
+struct ViewDice {
+  std::uint64_t sequence = 0;
+  std::string notation;
+  int total = 0;
+  std::vector<int> faces;
+};
+
+struct ViewState {
+  std::uint64_t tick = 0;
+  bool playing = false;
+  bool paused = false;
+  std::string pause_reason;
+  std::string mode;
+  int round = 0;
+  std::string current;
+  std::string current_side;
+  bool finished = false;
+  std::string winner;
+  int width = 0;
+  int height = 0;
+  std::string leader;
+  int join_radius_feet = 30;
+  bool combat_active = false;
+  float zone_x_feet = 0.0f;
+  float zone_y_feet = 0.0f;
+  bool pending_reaction = false;
+  std::string reactor;
+  std::string reaction_kind;
+  std::string reaction_trigger;
+  std::string reaction_attack;
+  int reaction_timeout_ms = 0;
+  std::vector<std::string> turn_order;
+  std::vector<ViewActor> actors;
+  std::vector<ViewFogCell> fog;
+  std::vector<ViewCell> blocked;
+  std::vector<ViewCell> difficult;
+  std::vector<ViewLight> lights;
+  std::vector<std::string> log;
+  std::vector<ViewDice> dice;
+  LobbyMsg lobby;
+};
+
+struct ReactionPromptMsg {
+  std::string reactor_id;
+  std::string kind;
+  std::string trigger_id;
+  std::string attack_name;
+  int timeout_ms = 15000;
+};
+
+struct PauseMsg {
+  bool paused = false;
+  std::string reason;
+};
+
+struct ErrorMsg {
+  std::string message;
+};
+
+struct NetMessage {
+  MsgType type = MsgType::Error;
+  HelloMsg hello;
+  WelcomeMsg welcome;
+  ClaimMsg claim;
+  ReadyMsg ready;
+  LobbyMsg lobby;
+  Intent intent;
+  IntentAckMsg ack;
+  ViewState snapshot;
+  ViewState delta;
+  ReactionPromptMsg reaction;
+  PauseMsg pause;
+  ErrorMsg error;
+};
+
+std::vector<std::uint8_t> encode_message(const NetMessage& message);
+NetMessage decode_message(const std::vector<std::uint8_t>& bytes);
+std::vector<std::uint8_t> encode_intent_payload(const Intent& intent);
+Intent decode_intent_payload(const std::vector<std::uint8_t>& bytes);
+
+const char* msg_type_name(MsgType type);
+
+}  // namespace hexcore

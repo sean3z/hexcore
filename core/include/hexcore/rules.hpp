@@ -17,6 +17,10 @@ struct RulesConfig {
   bool massive_damage = false;
   bool inspiration = true;
   int combat_join_radius_feet = 30;
+  int max_players = 6;
+  bool shared_party_vision = false;
+  int reaction_timeout_ms = 15000;
+  std::string disconnect_policy = "ai";  // "ai" or "pause"
 };
 
 RulesConfig load_rules_file(const std::string& path, const std::string& schema_path);

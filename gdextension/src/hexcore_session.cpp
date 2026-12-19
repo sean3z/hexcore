@@ -1,0 +1,530 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "hexcore_session.h"
+
+#include "hexcore/error.hpp"
+
+#include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/array.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+#include <godot_cpp/variant/vector2i.hpp>
+
+using namespace godot;
+
+void HexcoreSession::_bind_methods() {
+  ClassDB::bind_method(D_METHOD("start_host", "data_root", "seed", "max_players"),
+                       &HexcoreSession::start_host);
+  ClassDB::bind_method(D_METHOD("join_player", "display_name", "rejoin_token"),
+                       &HexcoreSession::join_player);
+  ClassDB::bind_method(D_METHOD("claim", "player_id", "actor_id"), &HexcoreSession::claim);
+  ClassDB::bind_method(D_METHOD("set_ready", "player_id", "ready"), &HexcoreSession::set_ready);
+  ClassDB::bind_method(D_METHOD("submit_intent", "player_id", "intent"),
+                       &HexcoreSession::submit_intent);
+  ClassDB::bind_method(D_METHOD("disconnect_player", "player_id"),
+                       &HexcoreSession::disconnect_player);
+  ClassDB::bind_method(D_METHOD("tick", "seconds"), &HexcoreSession::tick);
+  ClassDB::bind_method(D_METHOD("get_view_state", "player_id"), &HexcoreSession::get_view_state);
+  ClassDB::bind_method(D_METHOD("get_lobby"), &HexcoreSession::get_lobby);
+  ClassDB::bind_method(D_METHOD("encode_snapshot", "player_id"),
+                       &HexcoreSession::encode_snapshot);
+  ClassDB::bind_method(D_METHOD("encode_delta", "player_id"), &HexcoreSession::encode_delta);
+  ClassDB::bind_method(D_METHOD("encode_hello", "display_name", "rejoin_token"),
+                       &HexcoreSession::encode_hello);
+  ClassDB::bind_method(D_METHOD("encode_welcome", "player_id", "slot", "rejoin_token", "max_players"),
+                       &HexcoreSession::encode_welcome);
+  ClassDB::bind_method(D_METHOD("encode_claim", "actor_id"), &HexcoreSession::encode_claim);
+  ClassDB::bind_method(D_METHOD("encode_ready", "ready"), &HexcoreSession::encode_ready);
+  ClassDB::bind_method(D_METHOD("encode_intent", "intent"), &HexcoreSession::encode_intent);
+  ClassDB::bind_method(D_METHOD("decode_message", "bytes"), &HexcoreSession::decode_message);
+  ClassDB::bind_method(D_METHOD("handle_client_bytes", "player_id", "bytes"),
+                       &HexcoreSession::handle_client_bytes);
+  ClassDB::bind_method(D_METHOD("is_playing"), &HexcoreSession::is_playing);
+  ClassDB::bind_method(D_METHOD("is_paused"), &HexcoreSession::is_paused);
+  ClassDB::bind_method(D_METHOD("get_host_player_id"), &HexcoreSession::get_host_player_id);
+  ClassDB::bind_method(D_METHOD("get_max_players"), &HexcoreSession::get_max_players);
+  ClassDB::bind_method(D_METHOD("drain_outbox", "player_id"), &HexcoreSession::drain_outbox);
+}
+
+HexcoreSession::HexcoreSession() = default;
+
+Dictionary HexcoreSession::fail(const String& error) const {
+  Dictionary result;
+  result["ok"] = false;
+  result["error"] = error;
+  return result;
+}
+
+Dictionary HexcoreSession::ok_result() const {
+  Dictionary result;
+  result["ok"] = true;
+  return result;
+}
+
+PackedByteArray HexcoreSession::to_packed(const std::vector<std::uint8_t>& bytes) const {
+  PackedByteArray out;
+  out.resize(static_cast<int64_t>(bytes.size()));
+  for (std::size_t i = 0; i < bytes.size(); ++i) {
+    out.set(static_cast<int64_t>(i), bytes[i]);
+  }
+  return out;
+}
+
+std::vector<std::uint8_t> HexcoreSession::from_packed(const PackedByteArray& bytes) const {
+  std::vector<std::uint8_t> out;
+  out.resize(static_cast<std::size_t>(bytes.size()));
+  for (int64_t i = 0; i < bytes.size(); ++i) {
+    out[static_cast<std::size_t>(i)] = bytes[i];
+  }
+  return out;
+}
+
+Dictionary HexcoreSession::start_host(const String& data_root, int64_t seed, int max_players) {
+  try {
+    session_ = std::make_unique<hexcore::HostSession>();
+    session_->start_exploration(std::string(data_root.utf8().get_data()),
+                                static_cast<std::uint64_t>(seed), max_players);
+    Dictionary result = ok_result();
+    result["player_id"] = String(session_->host_player_id().c_str());
+    result["lobby"] = get_lobby();
+    result["state"] = get_view_state(session_->host_player_id().c_str());
+    return result;
+  } catch (const std::exception& ex) {
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcoreSession::join_player(const String& display_name, const String& rejoin_token) {
+  if (!session_) {
+    return fail("session not started");
+  }
+  const hexcore::JoinResult joined =
+      session_->join(std::string(display_name.utf8().get_data()),
+                     std::string(rejoin_token.utf8().get_data()));
+  Dictionary result;
+  result["ok"] = joined.ok;
+  result["error"] = String(joined.error.c_str());
+  result["player_id"] = String(joined.player_id.c_str());
+  result["slot"] = joined.slot;
+  result["rejoin_token"] = String(joined.rejoin_token.c_str());
+  result["rejoined"] = joined.rejoined;
+  return result;
+}
+
+Dictionary HexcoreSession::claim(const String& player_id, const String& actor_id) {
+  if (!session_) {
+    return fail("session not started");
+  }
+  const hexcore::IntentResult result =
+      session_->claim(std::string(player_id.utf8().get_data()),
+                      std::string(actor_id.utf8().get_data()));
+  Dictionary out;
+  out["ok"] = result.ok;
+  out["error"] = String(result.error.c_str());
+  return out;
+}
+
+Dictionary HexcoreSession::set_ready(const String& player_id, bool ready) {
+  if (!session_) {
+    return fail("session not started");
+  }
+  const hexcore::IntentResult result =
+      session_->set_ready(std::string(player_id.utf8().get_data()), ready);
+  Dictionary out;
+  out["ok"] = result.ok;
+  out["error"] = String(result.error.c_str());
+  out["playing"] = session_->phase() == hexcore::SessionPhase::Playing;
+  return out;
+}
+
+hexcore::Intent HexcoreSession::intent_from_dict(const Dictionary& intent) const {
+  hexcore::Intent out;
+  const String type = intent.get("type", "end_turn");
+  out.type = hexcore::parse_intent_type(std::string(type.utf8().get_data()));
+  out.actor_id = std::string(String(intent.get("actor_id", "")).utf8().get_data());
+  out.target_id = std::string(String(intent.get("target_id", "")).utf8().get_data());
+  out.action_id = std::string(String(intent.get("action_id", "")).utf8().get_data());
+  out.player_id = std::string(String(intent.get("player_id", "")).utf8().get_data());
+  out.destination = hexcore::GridPos{int(intent.get("x", 0)), int(intent.get("y", 0))};
+  out.aim = hexcore::GridPos{int(intent.get("aim_x", 0)), int(intent.get("aim_y", 0))};
+  out.dest_x_feet = float(intent.get("dest_x_feet", 0.0));
+  out.dest_y_feet = float(intent.get("dest_y_feet", 0.0));
+  out.world_destination = bool(intent.get("world_destination", false));
+  out.slot_level = int(intent.get("slot_level", 0));
+  return out;
+}
+
+Dictionary HexcoreSession::submit_intent(const String& player_id, const Dictionary& intent) {
+  if (!session_) {
+    return fail("session not started");
+  }
+  try {
+    const hexcore::IntentResult result =
+        session_->submit_intent(std::string(player_id.utf8().get_data()),
+                                intent_from_dict(intent));
+    Dictionary out;
+    out["ok"] = result.ok;
+    out["error"] = String(result.error.c_str());
+    return out;
+  } catch (const std::exception& ex) {
+    return fail(String(ex.what()));
+  }
+}
+
+void HexcoreSession::disconnect_player(const String& player_id) {
+  if (session_) {
+    session_->disconnect(std::string(player_id.utf8().get_data()));
+  }
+}
+
+Dictionary HexcoreSession::tick(double seconds) {
+  if (!session_) {
+    return fail("session not started");
+  }
+  session_->tick(static_cast<float>(seconds));
+  Dictionary result = ok_result();
+  result["playing"] = session_->phase() == hexcore::SessionPhase::Playing;
+  result["paused"] = session_->paused();
+  return result;
+}
+
+Dictionary HexcoreSession::lobby_dict(const hexcore::LobbyMsg& lobby) const {
+  Dictionary out;
+  out["playing"] = lobby.playing;
+  out["paused"] = lobby.paused;
+  Array slots;
+  for (const hexcore::LobbySlot& slot : lobby.slots) {
+    Dictionary entry;
+    entry["slot"] = slot.slot;
+    entry["player_id"] = String(slot.player_id.c_str());
+    entry["display_name"] = String(slot.display_name.c_str());
+    entry["connected"] = slot.connected;
+    entry["ready"] = slot.ready;
+    Array claimed;
+    for (const std::string& id : slot.claimed) {
+      claimed.push_back(String(id.c_str()));
+    }
+    entry["claimed"] = claimed;
+    slots.push_back(entry);
+  }
+  out["slots"] = slots;
+  return out;
+}
+
+Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
+  Dictionary state;
+  state["ok"] = true;
+  state["tick"] = static_cast<int64_t>(view.tick);
+  state["playing"] = view.playing;
+  state["paused"] = view.paused;
+  state["pause_reason"] = String(view.pause_reason.c_str());
+  state["round"] = view.round;
+  state["finished"] = view.finished;
+  state["winner"] = String(view.winner.c_str());
+  state["width"] = view.width;
+  state["height"] = view.height;
+  state["mode"] = String(view.mode.c_str());
+  state["leader"] = String(view.leader.c_str());
+  state["join_radius_feet"] = view.join_radius_feet;
+  state["combat_active"] = view.combat_active;
+  state["zone_x_feet"] = view.zone_x_feet;
+  state["zone_y_feet"] = view.zone_y_feet;
+  state["current"] = String(view.current.c_str());
+  state["current_side"] = String(view.current_side.c_str());
+
+  Array blocked;
+  for (const hexcore::ViewCell& cell : view.blocked) {
+    blocked.push_back(Vector2i(cell.x, cell.y));
+  }
+  state["blocked"] = blocked;
+  Array difficult;
+  for (const hexcore::ViewCell& cell : view.difficult) {
+    difficult.push_back(Vector2i(cell.x, cell.y));
+  }
+  state["difficult"] = difficult;
+  Array lights;
+  for (const hexcore::ViewLight& light : view.lights) {
+    Dictionary entry;
+    entry["id"] = String(light.id.c_str());
+    entry["kind"] = String(light.kind.c_str());
+    entry["x_feet"] = light.x_feet;
+    entry["y_feet"] = light.y_feet;
+    entry["bright_feet"] = light.bright_feet;
+    entry["dim_feet"] = light.dim_feet;
+    lights.push_back(entry);
+  }
+  state["lights"] = lights;
+  Array fog;
+  for (const hexcore::ViewFogCell& cell : view.fog) {
+    Dictionary entry;
+    entry["x"] = cell.x;
+    entry["y"] = cell.y;
+    entry["state"] = String(cell.state.c_str());
+    fog.push_back(entry);
+  }
+  state["fog"] = fog;
+  Array actors;
+  for (const hexcore::ViewActor& actor : view.actors) {
+    Dictionary entry;
+    entry["id"] = String(actor.id.c_str());
+    entry["name"] = String(actor.name.c_str());
+    entry["side"] = String(actor.side.c_str());
+    entry["hp"] = actor.hp;
+    entry["max_hp"] = actor.max_hp;
+    entry["ac"] = actor.ac;
+    entry["x"] = actor.x;
+    entry["y"] = actor.y;
+    entry["world_x_feet"] = actor.world_x_feet;
+    entry["world_y_feet"] = actor.world_y_feet;
+    entry["in_combat"] = actor.in_combat;
+    entry["visible"] = actor.visible;
+    entry["hidden"] = actor.hidden;
+    entry["control"] = String(actor.control.c_str());
+    entry["player_id"] = String(actor.player_id.c_str());
+    entry["follow"] = String(actor.follow.c_str());
+    entry["speed"] = actor.speed;
+    entry["movement"] = actor.movement;
+    entry["action"] = actor.action;
+    entry["bonus"] = actor.bonus;
+    entry["reaction"] = actor.reaction;
+    entry["conscious"] = actor.conscious;
+    entry["alive"] = actor.alive;
+    entry["prone"] = actor.prone;
+    entry["darkvision"] = actor.darkvision;
+    Array conditions;
+    for (const std::string& condition : actor.conditions) {
+      conditions.push_back(String(condition.c_str()));
+    }
+    entry["conditions"] = conditions;
+    Array attacks;
+    Array attack_info;
+    for (const std::string& attack : actor.attacks) {
+      attacks.push_back(String(attack.c_str()));
+      Dictionary info;
+      info["name"] = String(attack.c_str());
+      info["kind"] = "melee";
+      info["reach"] = 5;
+      info["range_normal"] = 0;
+      info["range_long"] = 0;
+      info["bonus"] = 0;
+      attack_info.push_back(info);
+    }
+    entry["attacks"] = attacks;
+    entry["attack_info"] = attack_info;
+    Array spells;
+    for (const std::string& spell : actor.spells) {
+      spells.push_back(String(spell.c_str()));
+    }
+    entry["spells"] = spells;
+    actors.push_back(entry);
+  }
+  state["actors"] = actors;
+  Dictionary pending;
+  pending["active"] = view.pending_reaction;
+  pending["reactor"] = String(view.reactor.c_str());
+  pending["kind"] = String(view.reaction_kind.c_str());
+  pending["trigger"] = String(view.reaction_trigger.c_str());
+  pending["attack"] = String(view.reaction_attack.c_str());
+  pending["timeout_ms"] = view.reaction_timeout_ms;
+  state["pending_reaction"] = pending;
+  Array order;
+  for (const std::string& id : view.turn_order) {
+    order.push_back(String(id.c_str()));
+  }
+  state["turn_order"] = order;
+  Array log;
+  for (const std::string& line : view.log) {
+    log.push_back(String(line.c_str()));
+  }
+  state["log"] = log;
+  Array dice;
+  for (const hexcore::ViewDice& roll : view.dice) {
+    Dictionary row;
+    row["sequence"] = static_cast<int64_t>(roll.sequence);
+    row["notation"] = String(roll.notation.c_str());
+    row["total"] = roll.total;
+    Array faces;
+    for (int face : roll.faces) {
+      faces.push_back(face);
+    }
+    row["dice"] = faces;
+    dice.push_back(row);
+  }
+  state["dice"] = dice;
+  state["lobby"] = lobby_dict(view.lobby);
+  return state;
+}
+
+Dictionary HexcoreSession::get_view_state(const String& player_id) const {
+  if (!session_) {
+    Dictionary state;
+    state["ok"] = false;
+    return state;
+  }
+  return view_dict(session_->snapshot_for(std::string(player_id.utf8().get_data())));
+}
+
+Dictionary HexcoreSession::get_lobby() const {
+  if (!session_) {
+    return fail("session not started");
+  }
+  return lobby_dict(session_->lobby());
+}
+
+PackedByteArray HexcoreSession::encode_snapshot(const String& player_id) const {
+  if (!session_) {
+    return PackedByteArray();
+  }
+  return to_packed(session_->encode_snapshot_message(std::string(player_id.utf8().get_data())));
+}
+
+PackedByteArray HexcoreSession::encode_delta(const String& player_id) {
+  if (!session_) {
+    return PackedByteArray();
+  }
+  hexcore::NetMessage message;
+  message.type = hexcore::MsgType::Delta;
+  message.delta = session_->delta_for(std::string(player_id.utf8().get_data()));
+  return to_packed(hexcore::encode_message(message));
+}
+
+PackedByteArray HexcoreSession::encode_hello(const String& display_name,
+                                             const String& rejoin_token) const {
+  hexcore::NetMessage message;
+  message.type = rejoin_token.is_empty() ? hexcore::MsgType::Hello : hexcore::MsgType::Rejoin;
+  message.hello.display_name = std::string(display_name.utf8().get_data());
+  message.hello.rejoin_token = std::string(rejoin_token.utf8().get_data());
+  return to_packed(hexcore::encode_message(message));
+}
+
+PackedByteArray HexcoreSession::encode_welcome(const String& player_id, int slot,
+                                               const String& rejoin_token,
+                                               int max_players) const {
+  hexcore::NetMessage message;
+  message.type = hexcore::MsgType::Welcome;
+  message.welcome.player_id = std::string(player_id.utf8().get_data());
+  message.welcome.slot = slot;
+  message.welcome.rejoin_token = std::string(rejoin_token.utf8().get_data());
+  message.welcome.max_players = max_players;
+  return to_packed(hexcore::encode_message(message));
+}
+
+PackedByteArray HexcoreSession::encode_claim(const String& actor_id) const {
+  hexcore::NetMessage message;
+  message.type = hexcore::MsgType::Claim;
+  message.claim.actor_id = std::string(actor_id.utf8().get_data());
+  return to_packed(hexcore::encode_message(message));
+}
+
+PackedByteArray HexcoreSession::encode_ready(bool ready) const {
+  hexcore::NetMessage message;
+  message.type = hexcore::MsgType::Ready;
+  message.ready.ready = ready;
+  return to_packed(hexcore::encode_message(message));
+}
+
+PackedByteArray HexcoreSession::encode_intent(const Dictionary& intent) const {
+  try {
+    hexcore::NetMessage message;
+    message.type = hexcore::MsgType::Intent;
+    message.intent = intent_from_dict(intent);
+    return to_packed(hexcore::encode_message(message));
+  } catch (const std::exception&) {
+    return PackedByteArray();
+  }
+}
+
+Dictionary HexcoreSession::message_dict(const hexcore::NetMessage& message) const {
+  Dictionary out;
+  out["ok"] = true;
+  out["type"] = String(hexcore::msg_type_name(message.type));
+  if (message.type == hexcore::MsgType::Hello || message.type == hexcore::MsgType::Rejoin) {
+    out["display_name"] = String(message.hello.display_name.c_str());
+    out["rejoin_token"] = String(message.hello.rejoin_token.c_str());
+    out["protocol_version"] = message.hello.protocol_version;
+  } else if (message.type == hexcore::MsgType::Welcome) {
+    out["player_id"] = String(message.welcome.player_id.c_str());
+    out["slot"] = message.welcome.slot;
+    out["rejoin_token"] = String(message.welcome.rejoin_token.c_str());
+    out["max_players"] = message.welcome.max_players;
+  } else if (message.type == hexcore::MsgType::Claim) {
+    out["actor_id"] = String(message.claim.actor_id.c_str());
+  } else if (message.type == hexcore::MsgType::Ready) {
+    out["ready"] = message.ready.ready;
+  } else if (message.type == hexcore::MsgType::Intent) {
+    Dictionary intent;
+    intent["type"] = String(hexcore::intent_type_name(message.intent.type));
+    intent["actor_id"] = String(message.intent.actor_id.c_str());
+    intent["target_id"] = String(message.intent.target_id.c_str());
+    intent["action_id"] = String(message.intent.action_id.c_str());
+    intent["player_id"] = String(message.intent.player_id.c_str());
+    intent["x"] = message.intent.destination.x;
+    intent["y"] = message.intent.destination.y;
+    intent["aim_x"] = message.intent.aim.x;
+    intent["aim_y"] = message.intent.aim.y;
+    intent["dest_x_feet"] = message.intent.dest_x_feet;
+    intent["dest_y_feet"] = message.intent.dest_y_feet;
+    intent["world_destination"] = message.intent.world_destination;
+    out["intent"] = intent;
+  } else if (message.type == hexcore::MsgType::IntentAck) {
+    out["accepted"] = message.ack.ok;
+    out["error"] = String(message.ack.error.c_str());
+  } else if (message.type == hexcore::MsgType::Snapshot) {
+    out["state"] = view_dict(message.snapshot);
+  } else if (message.type == hexcore::MsgType::Delta) {
+    out["state"] = view_dict(message.delta);
+  } else if (message.type == hexcore::MsgType::Error) {
+    out["ok"] = false;
+    out["error"] = String(message.error.message.c_str());
+  }
+  return out;
+}
+
+Dictionary HexcoreSession::decode_message(const PackedByteArray& bytes) const {
+  try {
+    return message_dict(hexcore::decode_message(from_packed(bytes)));
+  } catch (const std::exception& ex) {
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcoreSession::handle_client_bytes(const String& player_id,
+                                               const PackedByteArray& bytes) {
+  if (!session_) {
+    return fail("session not started");
+  }
+  try {
+    const hexcore::NetMessage incoming = hexcore::decode_message(from_packed(bytes));
+    const hexcore::NetMessage reply =
+        session_->handle_client_message(std::string(player_id.utf8().get_data()), incoming);
+    return message_dict(reply);
+  } catch (const std::exception& ex) {
+    return fail(String(ex.what()));
+  }
+}
+
+bool HexcoreSession::is_playing() const {
+  return session_ && session_->phase() == hexcore::SessionPhase::Playing;
+}
+
+bool HexcoreSession::is_paused() const { return session_ && session_->paused(); }
+
+String HexcoreSession::get_host_player_id() const {
+  return session_ ? String(session_->host_player_id().c_str()) : String();
+}
+
+int HexcoreSession::get_max_players() const { return session_ ? session_->max_players() : 0; }
+
+Array HexcoreSession::drain_outbox(const String& player_id) {
+  Array out;
+  if (!session_) {
+    return out;
+  }
+  for (const hexcore::NetMessage& message :
+       session_->drain_outbox(std::string(player_id.utf8().get_data()))) {
+    if (message.type == hexcore::MsgType::Snapshot) {
+      out.push_back(to_packed(hexcore::encode_message(message)));
+    } else if (message.type == hexcore::MsgType::Delta) {
+      out.push_back(to_packed(hexcore::encode_message(message)));
+    }
+  }
+  return out;
+}

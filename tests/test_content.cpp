@@ -41,6 +41,10 @@ void test_content() {
   CHECK_EQ(rules.feats, false);
   CHECK_EQ(rules.inspiration, true);
   CHECK_EQ(rules.combat_join_radius_feet, 30);
+  CHECK_EQ(rules.max_players, 6);
+  CHECK_EQ(rules.shared_party_vision, false);
+  CHECK_EQ(rules.reaction_timeout_ms, 15000);
+  CHECK_EQ(rules.disconnect_policy, "ai");
 
   CHECK_THROWS(load_creature_yaml("schema_version: 1\nid: broken\n",
                                   "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  name: string\n"));

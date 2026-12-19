@@ -35,6 +35,21 @@ var fog_root: Node3D
 var zone_root: Node3D
 var nav_region: NavigationRegion3D
 var player_id := "player-1"
+var coop := false
+var coop_role := ""
+var coop_smoke := false
+var coop_port := 7777
+var coop_address := "127.0.0.1"
+var session
+var codec
+var transport
+var client_state: Dictionary = {}
+var peer_players: Dictionary = {}
+var rejoin_token := ""
+var lobby_panel: PanelContainer
+var lobby_label: Label
+var coop_ready_sent := false
+var smoke_started_ms := 0
 
 var status_label: Label
 var mode_label: Label
@@ -58,8 +73,12 @@ var reaction_label: Label
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
+	_parse_coop_args()
 	_build_world()
 	_build_hud()
+	if coop:
+		_start_coop()
+		return
 	encounter = HexcoreEncounter.new()
 	var started: Dictionary = encounter.start_sample(_data_root(), seed_value)
 	if not started.get("ok", false):
@@ -373,17 +392,23 @@ func _resolve_pending_reactions() -> void:
 
 func _refresh(animate: bool) -> void:
 	var previous := state.duplicate(true)
-	state = encounter.get_state()
+	state = _live_state()
 	var width := int(state.get("width", 0))
 	var height := int(state.get("height", 0))
+	if width <= 0 or height <= 0:
+		_rebuild_lobby()
+		return
 	_build_board(width, height, _cell_set(state.get("blocked", [])), _cell_set(state.get("difficult", [])))
+	_rebuild_lobby()
 	var current := str(state.get("current", ""))
 	if current != last_turn:
 		mode = "move"
 		selected_attack = ""
 		selected_spell = ""
 		last_turn = current
-	reachable = encounter.get_reachable(current) if current != "" else []
+	reachable = []
+	if not coop and encounter != null and current != "":
+		reachable = encounter.get_reachable(current)
 	_sync_units(previous, animate)
 	_update_fog()
 	_update_zone_ring()
@@ -394,7 +419,7 @@ func _refresh(animate: bool) -> void:
 	_follow_active()
 	if bool(state.get("pending_reaction", {}).get("active", false)):
 		return
-	if str(state.get("current_side", "")) == "enemy" and not state.get("finished", false) and not headless:
+	if not coop and str(state.get("current_side", "")) == "enemy" and not state.get("finished", false) and not headless:
 		call_deferred("_run_enemy")
 
 func _run_enemy() -> void:
@@ -427,7 +452,9 @@ func _sync_units(previous: Dictionary, animate: bool) -> void:
 			units[id] = figure
 		var figure: Node3D = units[id]
 		var dest := _actor_world_pos(actor)
-		if animate and not headless and figure.position.distance_to(dest) > 0.05:
+		if coop and not _owns_actor(id) and figure.position.distance_to(dest) > 0.05:
+			figure.position = figure.position.lerp(dest, 0.28)
+		elif animate and not headless and figure.position.distance_to(dest) > 0.05:
 			_tween_unit(figure, dest)
 		elif not animate or headless:
 			figure.position = dest
@@ -463,13 +490,13 @@ func _tween_unit(figure: Node3D, dest: Vector3) -> void:
 
 func _consume_combat_events(before: Dictionary) -> void:
 	if headless:
-		combat_events_seen = encounter.get_combat_log().size()
+		combat_events_seen = _combat_log().size()
 		return
 	floater_hp_before = {}
 	floater_ids_used = {}
 	for actor in before.get("actors", []):
 		floater_hp_before[str(actor.get("id", ""))] = int(actor.get("hp", 0))
-	var lines: Array = encounter.get_combat_log()
+	var lines: Array = _combat_log()
 	while combat_events_seen < lines.size():
 		_present_combat_line(str(lines[combat_events_seen]))
 		combat_events_seen += 1
@@ -604,7 +631,7 @@ func _play_log_vfx(before: Dictionary, after: Dictionary) -> void:
 	if headless:
 		return
 	var old_log: Array = before.get("log_size", [])
-	var lines: Array = encounter.get_combat_log()
+	var lines: Array = _combat_log()
 	if lines.is_empty():
 		return
 	var last := str(lines.back())
@@ -741,26 +768,26 @@ func _rebuild_hotbar() -> void:
 	if str(state.get("mode", "")) == "exploration":
 		resource_label.text = "Click ground to walk. Click a party member to lead. Darkvision shows in gray beyond torchlight."
 		_add_hotbar_button("Short Rest", func():
-			encounter.submit_simple(str(state.get("leader", "fighter")), "short_rest")
+			_submit_simple(_explore_actor_id(), "short_rest")
 			_refresh(false)
 		)
 		_add_hotbar_button("Long Rest", func():
-			encounter.submit_simple(str(state.get("leader", "fighter")), "long_rest")
+			_submit_simple(_explore_actor_id(), "long_rest")
 			_refresh(false)
 		)
 		_add_hotbar_button("Spend Hit Die", func():
-			encounter.submit_simple(str(state.get("leader", "fighter")), "spend_hit_die")
+			_submit_simple(_explore_actor_id(), "spend_hit_die")
 			_refresh(false)
 		)
 		_add_hotbar_button("Hide", func():
-			encounter.submit_simple(str(state.get("leader", "fighter")), "hide")
+			_submit_simple(_explore_actor_id(), "hide")
 			_refresh(false)
 		)
 		for actor in state.get("actors", []):
 			if str(actor.get("side", "")) == "party":
 				var captured := str(actor.get("id", ""))
 				_add_hotbar_button("Lead " + str(actor.get("name", captured)), func():
-					encounter.submit_select_leader(captured, player_id)
+					_submit_select_leader(captured)
 					_refresh(false)
 				)
 		return
@@ -775,6 +802,9 @@ func _rebuild_hotbar() -> void:
 		"ready" if current.get("reaction", false) else "spent",
 	]
 	if str(current.get("side", "")) != "party" or state.get("finished", false):
+		return
+	if coop and not _owns_actor(str(current.get("id", ""))):
+		resource_label.text = "Waiting for %s" % str(current.get("name", current.get("id", "")))
 		return
 	_add_hotbar_button("Move", func(): _set_mode("move"))
 	for info in current.get("attack_info", []):
@@ -840,9 +870,9 @@ func _answer_reaction(accept: bool) -> void:
 	var pending: Dictionary = state.get("pending_reaction", {})
 	if not bool(pending.get("active", false)):
 		return
-	encounter.submit_reaction(str(pending.get("reactor", "")), accept)
+	_submit_reaction(str(pending.get("reactor", "")), accept)
 	_refresh(false)
-	if str(state.get("current_side", "")) == "enemy" and not bool(state.get("pending_reaction", {}).get("active", false)):
+	if not coop and str(state.get("current_side", "")) == "enemy" and not bool(state.get("pending_reaction", {}).get("active", false)):
 		call_deferred("_run_enemy")
 
 func _simple(action: String) -> void:
@@ -850,7 +880,7 @@ func _simple(action: String) -> void:
 		return
 	var current := str(state.get("current", ""))
 	var before := state.duplicate(true)
-	var result: Dictionary = encounter.submit_simple(current, action)
+	var result: Dictionary = _submit_simple(current, action)
 	if not result.get("ok", false):
 		status_label.text = str(result.get("error", "failed"))
 		return
@@ -858,18 +888,18 @@ func _simple(action: String) -> void:
 		_refresh(false)
 		return
 	busy = true
-	await _present_transition(before, encounter.get_state())
+	await _present_transition(before, _live_state())
 	busy = false
 	_refresh(false)
 
 func _rebuild_log() -> void:
 	var text := ""
-	for line in encounter.get_combat_log():
+	for line in _combat_log():
 		text += str(line) + "\n"
 	log_box.text = text
 	log_box.custom_minimum_size.y = log_box.get_content_height()
 	var dice_text := ""
-	for entry in encounter.get_dice_log():
+	for entry in _dice_log():
 		dice_text += "#%s  %s  %s = %s\n" % [
 			entry.get("sequence", 0),
 			entry.get("notation", ""),
@@ -898,6 +928,14 @@ func _scroll_logs_to_end_now() -> void:
 		dice_scroll.scroll_vertical = int(dice_scroll.get_v_scroll_bar().max_value)
 
 func _process(delta: float) -> void:
+	if coop:
+		_coop_process(delta)
+		if headless:
+			return
+		_update_floaters(delta)
+		if not state.is_empty() and not busy:
+			_update_hover()
+		return
 	if headless:
 		return
 	_update_floaters(delta)
@@ -916,6 +954,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_handle_explore_click()
 			return
 		if str(state.get("current_side", "")) != "party":
+			return
+		if coop and not _owns_actor(str(state.get("current", ""))):
 			return
 		_handle_click()
 
@@ -941,23 +981,23 @@ func _handle_explore_click() -> void:
 	if actor_id != "":
 		var actor := _actor_in(state, actor_id)
 		if str(actor.get("side", "")) == "party":
-			encounter.submit_select_leader(actor_id, player_id)
+			_submit_select_leader(actor_id)
 			_refresh(false)
 			return
 		if str(actor.get("side", "")) == "enemy" and bool(actor.get("visible", false)):
-			var leader := str(state.get("leader", "fighter"))
+			var leader := _explore_actor_id()
 			var attack_name := ""
 			var leader_actor := _actor_in(state, leader)
 			var attacks: Array = leader_actor.get("attacks", [])
 			if not attacks.is_empty():
 				attack_name = str(attacks[0])
-			encounter.submit_attack(leader, actor_id, attack_name)
+			_submit_attack(leader, actor_id, attack_name)
 			_refresh(false)
 			return
 	var point: Vector3 = hit.get("point", Vector3.ZERO)
 	var dest := _nav_destination(point)
-	var leader_id := str(state.get("leader", "fighter"))
-	var result: Dictionary = encounter.submit_explore_move(leader_id, player_id, dest.x, dest.y)
+	var leader_id := _explore_actor_id()
+	var result: Dictionary = _submit_explore_move(leader_id, dest.x, dest.y)
 	if not result.get("ok", false):
 		status_label.text = str(result.get("error", "failed"))
 		return
@@ -975,7 +1015,7 @@ func _handle_click() -> void:
 		var actor := _current_actor()
 		if int(actor.get("x", -1)) == cell.x and int(actor.get("y", -1)) == cell.y:
 			return
-		result = encounter.submit_move(current, cell.x, cell.y)
+		result = _submit_move(current, cell.x, cell.y)
 	elif mode == "attack":
 		var target_id := str(hit.get("actor_id", ""))
 		if target_id == "":
@@ -984,18 +1024,18 @@ func _handle_click() -> void:
 		if target_id == "":
 			return
 		last_click_target_id = target_id
-		result = encounter.submit_attack(current, target_id, selected_attack)
+		result = _submit_attack(current, target_id, selected_attack)
 	elif mode == "cast":
 		var target_id := str(hit.get("actor_id", ""))
 		if target_id == "":
 			target_id = str(_actor_at(cell).get("id", ""))
 		last_click_target_id = target_id
-		result = encounter.submit_cast(current, selected_spell, target_id, cell.x, cell.y)
+		result = _submit_cast(current, selected_spell, target_id, cell.x, cell.y)
 	if not result.get("ok", false):
 		status_label.text = str(result.get("error", "failed"))
 		return
 	busy = true
-	await _present_transition(before, encounter.get_state())
+	await _present_transition(before, _live_state())
 	busy = false
 	_refresh(false)
 	_update_reaction_prompt()
@@ -1390,8 +1430,437 @@ func _hovered_or_nearest_enemy() -> Dictionary:
 			return actor
 	return {}
 
+func _save_coop_shot(role: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var image := get_viewport().get_texture().get_image()
+	if image == null:
+		return
+	var path := "/tmp/hexcore-coop-%s.png" % role
+	image.save_png(path)
+	print("COOP_SHOT %s" % path)
+
 func _mat(color: Color, roughness: float) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = roughness
 	return mat
+
+func _parse_coop_args() -> void:
+	var args := OS.get_cmdline_user_args()
+	var i := 0
+	while i < args.size():
+		var arg := str(args[i])
+		if arg == "--host" or arg == "--coop-host":
+			coop = true
+			coop_role = "host"
+		elif arg == "--join" or arg == "--coop-join":
+			coop = true
+			coop_role = "client"
+			if i + 1 < args.size() and not str(args[i + 1]).begins_with("--"):
+				i += 1
+				var spec := str(args[i])
+				if spec.contains(":"):
+					coop_address = spec.get_slice(":", 0)
+					coop_port = int(spec.get_slice(":", 1))
+				else:
+					coop_address = spec
+		elif arg == "--port" and i + 1 < args.size():
+			i += 1
+			coop_port = int(args[i])
+		elif arg == "--coop-smoke" and i + 1 < args.size():
+			i += 1
+			coop = true
+			coop_smoke = true
+			coop_role = str(args[i])
+		elif arg == "--coop-shot" and i + 1 < args.size():
+			i += 1
+			coop = true
+			coop_role = str(args[i])
+			coop_smoke = true
+		elif arg.begins_with("--rejoin="):
+			rejoin_token = arg.get_slice("=", 1)
+		i += 1
+
+func _start_coop() -> void:
+	codec = HexcoreSession.new()
+	transport = Node.new()
+	transport.set_script(load("res://net/coop_transport.gd"))
+	transport.name = "CoopTransport"
+	add_child(transport)
+	_build_lobby()
+	DisplayServer.window_set_title("Hexcore Co-op %s" % coop_role.capitalize())
+	if coop_role == "host":
+		session = HexcoreSession.new()
+		var started: Dictionary = session.start_host(_data_root(), seed_value, 6)
+		if not started.get("ok", false):
+			status_label.text = "Host failed: %s" % started.get("error", "unknown")
+			return
+		player_id = str(session.get_host_player_id())
+		var err: int = transport.host_listen(coop_port, 5)
+		if err != OK:
+			status_label.text = "Listen failed on port %s" % coop_port
+			return
+		transport.client_message.connect(_on_client_bytes)
+		transport.peer_left.connect(_on_peer_left)
+		print("COOP_HOST_LISTENING")
+		_refresh(false)
+		if coop_smoke:
+			smoke_started_ms = Time.get_ticks_msec()
+			call_deferred("_coop_smoke_host")
+		return
+	player_id = ""
+	transport.host_message.connect(_on_host_bytes)
+	transport.connected_to_host.connect(_on_connected_to_host)
+	transport.connection_failed.connect(_on_join_failed)
+	var join_err: int = transport.join_host(coop_address, coop_port)
+	if join_err != OK:
+		status_label.text = "Join failed"
+		return
+	status_label.text = "Connecting to %s:%s" % [coop_address, coop_port]
+	if coop_smoke:
+		smoke_started_ms = Time.get_ticks_msec()
+		call_deferred("_coop_smoke_client")
+
+func _build_lobby() -> void:
+	lobby_panel = PanelContainer.new()
+	lobby_panel.set_anchors_preset(Control.PRESET_CENTER)
+	lobby_panel.offset_left = -260
+	lobby_panel.offset_right = 260
+	lobby_panel.offset_top = -180
+	lobby_panel.offset_bottom = 180
+	hud.add_child(lobby_panel)
+	var box := VBoxContainer.new()
+	lobby_panel.add_child(box)
+	lobby_label = Label.new()
+	lobby_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(lobby_label)
+	for actor_id in ["fighter", "wizard", "cleric"]:
+		var captured: String = str(actor_id)
+		var button := Button.new()
+		button.text = "Claim %s" % actor_id.capitalize()
+		button.pressed.connect(func(): _lobby_claim(captured))
+		box.add_child(button)
+	var ready := Button.new()
+	ready.text = "Ready"
+	ready.pressed.connect(_lobby_ready)
+	box.add_child(ready)
+
+func _rebuild_lobby() -> void:
+	if lobby_panel == null:
+		return
+	var playing := false
+	if coop_role == "host" and session != null:
+		playing = session.is_playing()
+	elif client_state.get("playing", false):
+		playing = true
+	lobby_panel.visible = coop and not playing
+	if playing:
+		return
+	var lobby: Dictionary = {}
+	if coop_role == "host" and session != null:
+		lobby = session.get_lobby()
+	else:
+		lobby = client_state.get("lobby", {})
+	var text := "Co-op lobby  (%s)\nClaim a character, then ready up.\n" % player_id
+	for slot in lobby.get("slots", []):
+		if str(slot.get("player_id", "")) == "":
+			continue
+		text += "Slot %s  %s  %s  claimed %s%s\n" % [
+			slot.get("slot", 0),
+			slot.get("display_name", ""),
+			"ready" if slot.get("ready", false) else "waiting",
+			str(slot.get("claimed", [])),
+			"" if slot.get("connected", false) else "  (disconnected)",
+		]
+	lobby_label.text = text
+
+func _lobby_claim(actor_id: String) -> void:
+	if coop_role == "host":
+		session.claim(player_id, actor_id)
+		_broadcast_lobby()
+		_refresh(false)
+		return
+	transport.send_to_host(codec.encode_claim(actor_id))
+
+func _lobby_ready() -> void:
+	if coop_role == "host":
+		session.set_ready(player_id, true)
+		_broadcast_lobby()
+		_refresh(false)
+		return
+	transport.send_to_host(codec.encode_ready(true))
+
+func _on_connected_to_host() -> void:
+	transport.send_to_host(codec.encode_hello("Client", rejoin_token))
+
+func _on_join_failed() -> void:
+	status_label.text = "Could not connect to host"
+
+func _on_peer_left(peer_id: int) -> void:
+	if not peer_players.has(peer_id):
+		return
+	var dropped := str(peer_players[peer_id])
+	session.disconnect_player(dropped)
+	peer_players.erase(peer_id)
+	_broadcast_lobby()
+
+func _on_client_bytes(peer_id: int, bytes: PackedByteArray) -> void:
+	var message: Dictionary = codec.decode_message(bytes)
+	if not message.get("ok", false):
+		return
+	var kind := str(message.get("type", ""))
+	if kind == "hello" or kind == "rejoin":
+		var joined: Dictionary = session.join_player(str(message.get("display_name", "Client")), str(message.get("rejoin_token", "")))
+		if not joined.get("ok", false):
+			return
+		peer_players[peer_id] = str(joined.get("player_id", ""))
+		transport.send_to_peer(peer_id, session.encode_welcome(str(joined.get("player_id", "")), int(joined.get("slot", 0)), str(joined.get("rejoin_token", "")), session.get_max_players()))
+		transport.send_to_peer(peer_id, session.encode_snapshot(str(joined.get("player_id", ""))))
+		_broadcast_lobby()
+		return
+	var player := str(peer_players.get(peer_id, ""))
+	if player == "":
+		return
+	session.handle_client_bytes(player, bytes)
+	_broadcast_views()
+	_refresh(false)
+
+func _on_host_bytes(bytes: PackedByteArray) -> void:
+	var message: Dictionary = codec.decode_message(bytes)
+	if not message.get("ok", false):
+		return
+	var kind := str(message.get("type", ""))
+	if kind == "welcome":
+		player_id = str(message.get("player_id", player_id))
+		rejoin_token = str(message.get("rejoin_token", ""))
+		return
+	if kind == "snapshot" or kind == "delta":
+		_apply_client_state(message.get("state", {}), kind == "delta")
+		_refresh(false)
+
+func _apply_client_state(incoming: Dictionary, delta: bool) -> void:
+	if not delta or client_state.is_empty():
+		client_state = incoming.duplicate(true)
+		return
+	var merged := incoming.duplicate(true)
+	var log: Array = client_state.get("log", []).duplicate()
+	log.append_array(incoming.get("log", []))
+	merged["log"] = log
+	var dice: Array = client_state.get("dice", []).duplicate()
+	dice.append_array(incoming.get("dice", []))
+	merged["dice"] = dice
+	client_state = merged
+
+func _broadcast_lobby() -> void:
+	_broadcast_views()
+
+func _broadcast_views() -> void:
+	if coop_role != "host" or session == null:
+		return
+	for peer_id in peer_players.keys():
+		var pid := str(peer_players[peer_id])
+		transport.send_to_peer(int(peer_id), session.encode_snapshot(pid))
+
+func _coop_process(delta: float) -> void:
+	if coop_role == "host" and session != null:
+		if session.is_playing():
+			session.tick(delta)
+			_broadcast_views()
+		_refresh(false)
+	elif coop_role == "client" and not client_state.is_empty():
+		_refresh(false)
+
+func _live_state() -> Dictionary:
+	if not coop:
+		return encounter.get_state() if encounter != null else {}
+	if coop_role == "host" and session != null:
+		return session.get_view_state(player_id)
+	return client_state
+
+func _combat_log() -> Array:
+	if not coop:
+		return encounter.get_combat_log() if encounter != null else []
+	return state.get("log", [])
+
+func _dice_log() -> Array:
+	if not coop:
+		return encounter.get_dice_log() if encounter != null else []
+	return state.get("dice", [])
+
+func _owns_actor(actor_id: String) -> bool:
+	var actor := _actor_in(state, actor_id)
+	return str(actor.get("player_id", "")) == player_id
+
+func _explore_actor_id() -> String:
+	if not coop:
+		return str(state.get("leader", "fighter"))
+	for actor in state.get("actors", []):
+		if str(actor.get("player_id", "")) == player_id:
+			return str(actor.get("id", ""))
+	return str(state.get("leader", "fighter"))
+
+func _submit_explore_move(actor_id: String, x_feet: float, y_feet: float) -> Dictionary:
+	if not coop:
+		return encounter.submit_explore_move(actor_id, player_id, x_feet, y_feet)
+	var intent := {
+		"type": "explore_move",
+		"actor_id": actor_id,
+		"dest_x_feet": x_feet,
+		"dest_y_feet": y_feet,
+		"world_destination": true,
+	}
+	return _send_or_submit(intent)
+
+func _submit_select_leader(actor_id: String) -> Dictionary:
+	if not coop:
+		return encounter.submit_select_leader(actor_id, player_id)
+	return _send_or_submit({"type": "select_leader", "actor_id": actor_id})
+
+func _submit_move(actor_id: String, x: int, y: int) -> Dictionary:
+	if not coop:
+		return encounter.submit_move(actor_id, x, y)
+	return _send_or_submit({"type": "move", "actor_id": actor_id, "x": x, "y": y})
+
+func _submit_attack(actor_id: String, target_id: String, attack_name: String) -> Dictionary:
+	if not coop:
+		return encounter.submit_attack(actor_id, target_id, attack_name)
+	return _send_or_submit({"type": "attack", "actor_id": actor_id, "target_id": target_id, "action_id": attack_name})
+
+func _submit_cast(actor_id: String, spell_id: String, target_id: String, x: int, y: int) -> Dictionary:
+	if not coop:
+		return encounter.submit_cast(actor_id, spell_id, target_id, x, y)
+	return _send_or_submit({"type": "cast", "actor_id": actor_id, "action_id": spell_id, "target_id": target_id, "aim_x": x, "aim_y": y})
+
+func _submit_simple(actor_id: String, action: String) -> Dictionary:
+	if not coop:
+		return encounter.submit_simple(actor_id, action)
+	return _send_or_submit({"type": action, "actor_id": actor_id})
+
+func _submit_reaction(actor_id: String, accept: bool) -> Dictionary:
+	if not coop:
+		return encounter.submit_reaction(actor_id, accept)
+	return _send_or_submit({"type": "react" if accept else "decline_reaction", "actor_id": actor_id})
+
+func _send_or_submit(intent: Dictionary) -> Dictionary:
+	if coop_role == "host":
+		var result: Dictionary = session.submit_intent(player_id, intent)
+		_broadcast_views()
+		return result
+	transport.send_to_host(codec.encode_intent(intent))
+	return {"ok": true}
+
+func _coop_smoke_host() -> void:
+	session.claim(player_id, "fighter")
+	var waited := 0
+	while waited < 80:
+		var lobby: Dictionary = session.get_lobby()
+		var client_claimed := false
+		for slot in lobby.get("slots", []):
+			if str(slot.get("player_id", "")) == "player-2" and slot.get("claimed", []).size() > 0:
+				client_claimed = true
+		if client_claimed:
+			break
+		await get_tree().create_timer(0.1).timeout
+		waited += 1
+	session.set_ready(player_id, true)
+	waited = 0
+	while not session.is_playing() and waited < 80:
+		await get_tree().create_timer(0.1).timeout
+		waited += 1
+	if not session.is_playing():
+		push_error("coop smoke host never left the lobby")
+		get_tree().quit()
+		return
+	session.submit_intent(player_id, {
+		"type": "explore_move",
+		"actor_id": "fighter",
+		"dest_x_feet": 32.5,
+		"dest_y_feet": 12.5,
+		"world_destination": true,
+	})
+	for _i in 12:
+		session.tick(0.25)
+		_broadcast_views()
+		await get_tree().process_frame
+	session.submit_intent(player_id, {
+		"type": "explore_move",
+		"actor_id": "fighter",
+		"dest_x_feet": 102.5,
+		"dest_y_feet": 32.5,
+		"world_destination": true,
+	})
+	waited = 0
+	while waited < 80:
+		session.tick(0.35)
+		_broadcast_views()
+		var view: Dictionary = session.get_view_state(player_id)
+		if str(view.get("mode", "")) == "combat" or bool(view.get("combat_active", false)):
+			break
+		await get_tree().process_frame
+		waited += 1
+	waited = 0
+	var start_round := int(session.get_view_state(player_id).get("round", 0))
+	while waited < 40:
+		var view: Dictionary = session.get_view_state(player_id)
+		if bool(view.get("pending_reaction", {}).get("active", false)):
+			session.submit_intent(player_id, {"type": "decline_reaction", "actor_id": str(view.get("pending_reaction", {}).get("reactor", ""))})
+		elif str(view.get("current_side", "")) == "party" and _owns_actor_in(view, str(view.get("current", ""))):
+			session.submit_intent(player_id, {"type": "dodge", "actor_id": str(view.get("current", ""))})
+			session.submit_intent(player_id, {"type": "end_turn", "actor_id": str(view.get("current", ""))})
+		session.tick(0.2)
+		_broadcast_views()
+		if int(session.get_view_state(player_id).get("round", 0)) > start_round and start_round > 0:
+			break
+		await get_tree().process_frame
+		waited += 1
+	if session.is_playing():
+		print("COOP_SMOKE_OK")
+	if not headless:
+		await _save_coop_shot("host")
+	get_tree().quit()
+
+func _owns_actor_in(view: Dictionary, actor_id: String) -> bool:
+	for actor in view.get("actors", []):
+		if str(actor.get("id", "")) == actor_id:
+			return str(actor.get("player_id", "")) == player_id
+	return false
+
+func _coop_smoke_client() -> void:
+	var waited := 0
+	while player_id == "" and waited < 80:
+		await get_tree().create_timer(0.1).timeout
+		waited += 1
+	if player_id == "":
+		push_error("coop smoke client never received welcome")
+		get_tree().quit()
+		return
+	transport.send_to_host(codec.encode_claim("wizard"))
+	await get_tree().create_timer(0.2).timeout
+	transport.send_to_host(codec.encode_ready(true))
+	waited = 0
+	while not bool(client_state.get("playing", false)) and waited < 80:
+		await get_tree().create_timer(0.1).timeout
+		waited += 1
+	transport.send_to_host(codec.encode_intent({
+		"type": "explore_move",
+		"actor_id": "wizard",
+		"dest_x_feet": 12.5,
+		"dest_y_feet": 22.5,
+		"world_destination": true,
+	}))
+	waited = 0
+	while waited < 100:
+		if str(client_state.get("mode", "")) == "combat" or int(client_state.get("round", 0)) >= 1:
+			if str(client_state.get("current", "")) == "wizard":
+				transport.send_to_host(codec.encode_intent({"type": "dodge", "actor_id": "wizard"}))
+				transport.send_to_host(codec.encode_intent({"type": "end_turn", "actor_id": "wizard"}))
+			if int(client_state.get("round", 0)) >= 2 or waited > 60:
+				break
+		await get_tree().create_timer(0.1).timeout
+		waited += 1
+	if bool(client_state.get("playing", false)):
+		print("COOP_SMOKE_OK")
+	if not headless:
+		await _save_coop_shot("client")
+	get_tree().quit()

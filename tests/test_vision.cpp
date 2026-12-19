@@ -383,4 +383,30 @@ void test_vision() {
   CHECK(ending.mode() == PlayMode::Exploration);
   CHECK(!ending.finished());
   CHECK(!ending.find_actor("wizard")->in_combat);
+
+  DiceEngine dice_split(11);
+  Encounter split(dice_split);
+  split.load_from_data_root(data_root(), "srd51/encounters/sample_exploration.yaml");
+  split.start_exploration();
+  CHECK(!split.shared_party_vision());
+  Intent claim_split_f = intent(IntentType::ClaimControl, "fighter");
+  claim_split_f.player_id = "player-1";
+  Intent claim_split_w = intent(IntentType::ClaimControl, "wizard");
+  claim_split_w.player_id = "player-2";
+  CHECK(split.submit(claim_split_f).ok);
+  CHECK(split.submit(claim_split_w).ok);
+  split.find_actor("cleric")->control = ai_owner();
+  split.find_actor("cleric")->follow_target_id = "wizard";
+  split.set_world_for_test("fighter", cell_center_feet(GridPos{20, 6}));
+  split.set_world_for_test("wizard", cell_center_feet(GridPos{1, 3}));
+  split.set_world_for_test("cleric", cell_center_feet(GridPos{1, 1}));
+  split.set_world_for_test("goblin-1", cell_center_feet(GridPos{21, 6}));
+  split.advance_exploration(0.01f);
+  CHECK(split.player_can_see_actor("player-1", *split.find_actor("goblin-1")));
+  CHECK(!split.player_can_see_actor("player-2", *split.find_actor("goblin-1")));
+  CHECK(split.vision_owner_of(*split.find_actor("cleric")) == "player-2");
+  split.find_actor("cleric")->follow_target_id.clear();
+  CHECK(split.vision_owner_of(*split.find_actor("cleric")).empty());
+  split.set_shared_party_vision(true);
+  CHECK(split.player_can_see_actor("player-2", *split.find_actor("goblin-1")));
 }

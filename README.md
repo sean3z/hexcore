@@ -25,8 +25,14 @@ can listen for an attack roll and add `1d4`.
 
 Dice come from a seeded generator owned by the host. Every roll is logged.
 
-The design anticipates host-authoritative networking for co-op parties of up
-to six players, where clients send intents. Networking is not implemented yet.
+Host-authoritative co-op supports a configurable slot count of up to six
+players. This slice is tested with two. Clients send versioned intents; the
+host validates `player_id` and control ownership, rolls every die, and
+replicates filtered snapshots and deltas. Fog of war is per player by
+default: each client receives only what its claimed characters can see.
+AI companions contribute vision to the player they follow, or to nobody if
+unassigned. Set `shared_party_vision: true` in `rules.yaml` for BG3-style
+shared party vision.
 
 Optional rules are limited to those in the 2014 books and are toggled in a
 per-campaign `rules.yaml`. Homebrew is out of scope for v1. The sample
@@ -97,6 +103,16 @@ Run the sample after building:
 ```bash
 godot --path sample
 ```
+
+Two-player listen-server co-op:
+
+```bash
+godot --path sample -- --host --port 7777
+godot --path sample -- --join 127.0.0.1:7777
+```
+
+Each player claims a character in the lobby and readies up. The host stays
+authoritative. NAT traversal and Steam networking are not in this slice.
 
 ## License
 

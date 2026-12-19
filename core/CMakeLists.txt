@@ -16,6 +16,8 @@ add_library(hexcore STATIC
   src/exploration.cpp
   src/cover.cpp
   src/rules_depth.cpp
+  src/protocol.cpp
+  src/session.cpp
 )
 
 add_library(hexcore::core ALIAS hexcore)

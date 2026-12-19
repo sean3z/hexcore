@@ -6,7 +6,10 @@ walk the leader; companions follow in formation. Click a party member to
 make them leader. Fog of war shows current sight, dimming previously seen
 cells. Enemies stay hidden until the party can see them. The dwarf cleric
 has darkvision 60 ft. Walking into the east ambush starts initiative. A
-subtle ring marks the combat join radius.
+subtle ring marks the combat join radius. Combat shows cover on hover,
+concentration on unit labels, and a reaction prompt for opportunity
+attacks and Shield. Exploration has short rest, long rest, hit dice, and
+Hide.
 
 Camera: Q/E or middle-mouse orbit, WASD or screen-edge pan, scroll zoom,
 Space to resume following the active unit.

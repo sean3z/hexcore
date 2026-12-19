@@ -34,7 +34,11 @@ class HexcoreEncounter : public RefCounted {
                            const String& attack_name);
   Dictionary submit_cast(const String& actor_id, const String& spell_id,
                          const String& target_id, int aim_x, int aim_y);
+  Dictionary submit_cast_slot(const String& actor_id, const String& spell_id,
+                              const String& target_id, int aim_x, int aim_y, int slot_level);
   Dictionary submit_simple(const String& actor_id, const String& action);
+  Dictionary submit_reaction(const String& actor_id, bool accept);
+  Dictionary get_cover(const String& attacker_id, const String& target_id) const;
   Dictionary submit_select_leader(const String& actor_id, const String& player_id);
   Dictionary submit_claim(const String& actor_id, const String& player_id);
   Dictionary advance_exploration(double seconds);

@@ -46,4 +46,5 @@ attacks:
     damage_type: piercing
 features:
   - second_wind
+  - action_surge
   - improved_critical

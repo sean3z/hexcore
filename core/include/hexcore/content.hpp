@@ -39,6 +39,9 @@ struct WeaponAttack {
   int range_long = 0;
   std::string damage;
   DamageType damage_type = DamageType::Bludgeoning;
+  std::string on_hit_save;       // e.g. "str" for Wolf Bite
+  int on_hit_dc = 0;
+  std::string on_hit_condition;  // e.g. "prone"
 };
 
 struct Spellcasting {
@@ -134,6 +137,27 @@ struct Spell {
   std::string area;  // cone, none
   int area_size_feet = 0;
   int missiles = 0;
+  bool ritual = false;
+  bool concentration = false;
+  bool ignore_cover = false;
+  int max_targets = 1;
+  int upcast_missiles = 0;
+  std::string upcast_damage;
+  std::string upcast_healing;
+  std::string cantrip_scale_5;
+  std::string cantrip_scale_11;
+  std::string cantrip_scale_17;
+  std::string reaction_trigger;
+};
+
+struct ClassDef {
+  int schema_version = 0;
+  std::string id;
+  std::string name;
+  int hit_die = 8;
+  std::string spellcasting;  // none, full
+  std::vector<std::vector<int>> slots_by_level;  // index 0 = character level 1
+  std::vector<std::pair<int, std::vector<std::string>>> features_by_level;
 };
 
 struct LightDef {
@@ -185,6 +209,7 @@ Character load_character_file(const std::string& path,
 EncounterDef load_encounter_file(const std::string& path,
                                  const std::string& schema_path);
 LightDef load_light_file(const std::string& path, const std::string& schema_path);
+ClassDef load_class_file(const std::string& path, const std::string& schema_path);
 
 Creature load_creature_yaml(const std::string& yaml,
                             const std::string& schema_yaml);
@@ -194,5 +219,13 @@ Character load_character_yaml(const std::string& yaml,
 EncounterDef load_encounter_yaml(const std::string& yaml,
                                  const std::string& schema_yaml);
 LightDef load_light_yaml(const std::string& yaml, const std::string& schema_yaml);
+ClassDef load_class_yaml(const std::string& yaml, const std::string& schema_yaml);
+
+std::vector<int> spell_slots_for_class(const ClassDef& class_def, int level);
+std::string scaled_spell_damage(const Spell& spell, int caster_level, int slot_level);
+std::string scaled_spell_healing(const Spell& spell, int slot_level);
+int scaled_missile_count(const Spell& spell, int slot_level);
+int parse_hit_die_sides(const std::string& hit_dice);
+int parse_hit_die_count(const std::string& hit_dice);
 
 }  // namespace hexcore

@@ -210,11 +210,55 @@ IntentResult Encounter::resolve_set_follow(Actor& actor, const Intent& intent) {
 }
 
 IntentResult Encounter::resolve_hide(Actor& actor, bool hide) {
-  actor.hidden = hide;
-  log_line(actor.name + (hide ? " hides" : " stops hiding"));
   if (!hide) {
+    actor.hidden = false;
+    log_line(actor.name + " stops hiding");
     evaluate_notice();
+    IntentResult result;
+    result.ok = true;
+    return result;
   }
+  const bool nimble = actor.has_trait("Nimble Escape");
+  if (mode_ == PlayMode::Combat && actor.in_combat) {
+    if (nimble && actor.bonus_available) {
+      actor.bonus_available = false;
+    } else if (actor.action_available) {
+      actor.action_available = false;
+    } else {
+      return reject("no action remaining to Hide");
+    }
+  }
+  DiceExpr expr;
+  expr.count = 1;
+  expr.sides = 20;
+  expr.modifier = actor.stealth_bonus;
+  const RollResult rolled = dice_.roll(expr);
+  bool hidden_from_all = true;
+  bool any_observer = false;
+  for (Actor& observer : actors_) {
+    if (!hostile(actor, observer) || !observer.conscious()) {
+      continue;
+    }
+    if (!can_see_point(observer, actor.world) &&
+        !line_of_sight(map_, actor_world(observer), actor_world(actor))) {
+      continue;
+    }
+    any_observer = true;
+    const Obscurement obscurement = obscurement_of(observer, actor);
+    const int perception =
+        passive_perception_for_sight(observer.passive_perception, obscurement);
+    if (perception < 0) {
+      continue;
+    }
+    if (rolled.total < perception) {
+      hidden_from_all = false;
+    }
+    log_line(observer.name + " passive Perception " + std::to_string(perception) + " vs " +
+             actor.name + " Stealth " + std::to_string(rolled.total));
+  }
+  actor.hidden = hidden_from_all || !any_observer;
+  log_line(actor.name + (actor.hidden ? " hides" : " fails to hide") + " (Stealth " +
+           std::to_string(rolled.total) + ")");
   IntentResult result;
   result.ok = true;
   return result;
@@ -381,8 +425,7 @@ bool Encounter::can_see(const Actor& viewer, const Actor& target) const {
     return false;
   }
   if (target.hidden && viewer.side != target.side) {
-    // Hidden creatures still occupy space; sight uses the same light/LOS test.
-    // A successful Hide is resolved by the notice check, not by invisibility.
+    return false;
   }
   return can_see_point(viewer, actor_world(target));
 }
@@ -468,7 +511,7 @@ NoticeResult Encounter::notice_check(const Actor& observer, Actor& subject) {
   if (!observer.conscious() || !subject.conscious() || !hostile(observer, subject)) {
     return result;
   }
-  if (!can_see(observer, subject)) {
+  if (!can_see_point(observer, actor_world(subject))) {
     return result;
   }
   const Obscurement obscurement = obscurement_of(observer, subject);
@@ -770,6 +813,7 @@ void Encounter::enter_combat(const std::string& reason) {
   turn_index_ = 0;
   finished_ = false;
   winner_.clear();
+  determine_surprise();
   begin_turn();
 }
 

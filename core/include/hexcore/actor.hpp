@@ -87,9 +87,22 @@ struct Actor {
   bool dodging = false;
   bool disengaged = false;
   bool second_wind_available = false;
+  bool action_surge_available = false;
+  bool arcane_recovery_available = false;
+  int channel_divinity_remaining = 0;
+  int hit_dice_remaining = 1;
+  int hit_die_sides = 8;
+  std::vector<int> slots_max;
+  std::string concentrating_spell;
+  std::vector<std::string> bless_targets;
+  std::string blessed_by;
+  int shield_bonus = 0;
+  bool surprised = false;
+  bool turned = false;
   int death_successes = 0;
   int death_failures = 0;
   std::string fear_source_id;
+  std::string creature_type;
 
   bool has_feature(const std::string& feature) const;
   bool has_trait(const std::string& trait) const;

@@ -42,3 +42,7 @@ attacks:
     reach: 5
     damage: 2d4+2
     damage_type: piercing
+    on_hit:
+      save: str
+      dc: 11
+      condition: prone

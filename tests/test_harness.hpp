@@ -51,3 +51,4 @@ void test_modifiers();
 void test_content();
 void test_combat();
 void test_vision();
+void test_rules_depth();

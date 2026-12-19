@@ -1,0 +1,10 @@
+schema_version: 1
+id: srd51.class.fighter
+name: Fighter
+hit_die: 10
+spellcasting: none
+slots_by_level: []
+features_by_level:
+  1: [second_wind]
+  2: [action_surge]
+  3: [improved_critical]

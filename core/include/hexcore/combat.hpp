@@ -3,9 +3,11 @@
 
 #include "hexcore/actor.hpp"
 #include "hexcore/check.hpp"
+#include "hexcore/cover.hpp"
 #include "hexcore/dice.hpp"
 #include "hexcore/grid.hpp"
 #include "hexcore/modifier.hpp"
+#include "hexcore/rules.hpp"
 #include "hexcore/vision.hpp"
 
 #include <cstdint>
@@ -33,7 +35,15 @@ enum class IntentType {
   ClaimControl,
   SetFollow,
   Hide,
-  Unhide
+  Unhide,
+  ActionSurge,
+  ChannelDivinity,
+  ArcaneRecovery,
+  ShortRest,
+  LongRest,
+  SpendHitDie,
+  React,
+  DeclineReaction
 };
 
 // Client-submitted intent. The host validates and resolves it.
@@ -49,11 +59,26 @@ struct Intent {
   float dest_y_feet = 0.0f;
   bool world_destination = false;
   std::vector<std::string> missile_targets;
+  std::vector<std::string> bless_targets;
+  int slot_level = 0;
+  bool ritual = false;
+  int hit_dice = 1;
 };
 
 struct IntentResult {
   bool ok = false;
   std::string error;
+  bool needs_reaction = false;
+};
+
+struct PendingReaction {
+  bool active = false;
+  std::string reactor_id;
+  std::string kind;  // opportunity_attack, shield
+  std::string trigger_id;
+  std::string attack_name;
+  GridPos from;
+  GridPos to;
 };
 
 struct CombatLogLine {
@@ -120,6 +145,13 @@ class Encounter {
                                 const std::string& source_id = {});
   void set_hp_for_test(const std::string& actor_id, int hp);
   void set_world_for_test(const std::string& actor_id, WorldPos world);
+  void set_prompt_reactions(bool enabled) { prompt_reactions_ = enabled; }
+  bool prompt_reactions() const { return prompt_reactions_; }
+  const PendingReaction& pending_reaction() const { return pending_; }
+  const RulesConfig& rules() const { return rules_; }
+  Cover cover_against(const std::string& attacker_id, const std::string& target_id) const;
+  int effective_armor_class(const Actor& attacker, const Actor& target,
+                            bool ignore_cover) const;
 
   bool can_see(const Actor& viewer, const Actor& target) const;
   bool can_see_point(const Actor& viewer, WorldPos point) const;
@@ -152,6 +184,30 @@ class Encounter {
   IntentResult resolve_claim_control(const Intent& intent);
   IntentResult resolve_set_follow(Actor& actor, const Intent& intent);
   IntentResult resolve_hide(Actor& actor, bool hide);
+  IntentResult resolve_action_surge(Actor& actor);
+  IntentResult resolve_channel_divinity(Actor& actor);
+  IntentResult resolve_arcane_recovery(Actor& actor, const Intent& intent);
+  IntentResult resolve_short_rest(Actor& actor);
+  IntentResult resolve_long_rest(Actor& actor);
+  IntentResult resolve_spend_hit_die(Actor& actor, const Intent& intent);
+  IntentResult resolve_reaction(const Intent& intent, bool accept);
+  void determine_surprise();
+  void end_concentration(Actor& actor, const std::string& reason);
+  void check_concentration_after_damage(Actor& target, int applied);
+  void apply_on_hit_rider(Actor& attacker, Actor& target, const WeaponAttack& attack);
+  bool offer_or_take_opportunity(Actor& reactor, Actor& mover, GridPos from, GridPos to);
+  bool offer_or_take_shield(Actor& target, Actor& attacker, int attack_total, int natural,
+                            bool opportunity, const WeaponAttack& attack);
+  void finish_pending_hit(bool shielded);
+  void continue_paused_move();
+  bool should_prompt(const Actor& reactor) const;
+  int choose_slot_level(const Actor& actor, const Spell& spell, int requested) const;
+  bool knows_spell(const Actor& actor, const std::string& spell_id) const;
+  void apply_class_resources(Actor& actor);
+  void recharge_short_rest(Actor& actor);
+  void recharge_long_rest(Actor& actor);
+  bool flanking_advantage(const Actor& attacker, const Actor& target) const;
+  std::string current_spell_damage(const Actor& caster, const Spell& spell, int slot_level) const;
   IntentResult authorize_intent(const Actor& actor, const Intent& intent) const;
   void resolve_opportunity_attacks(Actor& mover, GridPos from, GridPos to);
   void resolve_weapon_hit(Actor& attacker, Actor& target, const WeaponAttack& attack,
@@ -197,6 +253,31 @@ class Encounter {
   GridMap map_;
   std::vector<Actor> actors_;
   std::unordered_map<std::string, Spell> spells_;
+  std::unordered_map<std::string, ClassDef> classes_;
+  RulesConfig rules_;
+  bool prompt_reactions_ = false;
+  PendingReaction pending_;
+  struct PausedMove {
+    bool active = false;
+    std::string mover_id;
+    std::vector<GridPos> steps;
+    std::size_t next_index = 0;
+    int cost_feet = 0;
+    GridPos destination;
+    bool step_reactions_resolved = false;
+  } paused_move_;
+  struct PausedHit {
+    bool active = false;
+    std::string attacker_id;
+    std::string target_id;
+    WeaponAttack attack;
+    bool opportunity = false;
+    bool spell_attack = false;
+    std::string spell_id;
+    int attack_total = 0;
+    int natural = 0;
+    bool crit = false;
+  } paused_hit_;
   std::vector<std::string> turn_order_;
   std::vector<CombatLogLine> combat_log_;
   std::vector<LightSource> lights_;

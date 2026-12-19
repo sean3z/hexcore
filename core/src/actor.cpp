@@ -86,7 +86,11 @@ Actor actor_from_character(const Character& character, const std::string& instan
   actor.save_proficiencies = character.save_proficiencies;
   actor.spellcasting = character.spellcasting;
   actor.slots_remaining = character.spellcasting.slots;
+  actor.slots_max = character.spellcasting.slots;
   actor.features = character.features;
+  actor.hit_die_sides = parse_hit_die_sides(character.hit_dice);
+  actor.hit_dice_remaining = parse_hit_die_count(character.hit_dice);
+  actor.creature_type = "humanoid";
   actor.darkvision_feet = character.darkvision_feet;
   actor.view_distance_feet = character.view_distance_feet;
   actor.perception_bonus = character.perception_bonus;
@@ -97,6 +101,9 @@ Actor actor_from_character(const Character& character, const std::string& instan
   actor.control = ControlOwner{};
   actor.movement_remaining = actor.speed;
   actor.second_wind_available = actor.has_feature("second_wind");
+  actor.action_surge_available = actor.has_feature("action_surge");
+  actor.arcane_recovery_available = actor.has_feature("arcane_recovery");
+  actor.channel_divinity_remaining = actor.has_feature("channel_divinity") ? 1 : 0;
   sync_world_from_grid(actor);
   if (actor.spellcasting.present) {
     if (actor.spellcasting.save_dc == 0) {
@@ -139,6 +146,9 @@ Actor actor_from_creature(const Creature& creature, const std::string& instance_
                                  : 10 + creature.perception_bonus;
   actor.control = ai_owner();
   actor.movement_remaining = actor.speed;
+  actor.hit_die_sides = parse_hit_die_sides(creature.hit_dice);
+  actor.hit_dice_remaining = parse_hit_die_count(creature.hit_dice);
+  actor.creature_type = creature.type;
   sync_world_from_grid(actor);
   for (const NamedText& trait : creature.traits) {
     actor.traits.push_back(trait.name);

@@ -46,5 +46,7 @@ spellcasting:
     - srd51.fire_bolt
     - srd51.magic_missile
     - srd51.burning_hands
+    - srd51.shield
+    - srd51.detect_magic
 features:
   - arcane_recovery

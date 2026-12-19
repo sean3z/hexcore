@@ -10,6 +10,7 @@ int main() {
   test_content();
   test_combat();
   test_vision();
+  test_rules_depth();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";
   return g_failures == 0 ? 0 : 1;

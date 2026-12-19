@@ -90,6 +90,9 @@ var last_dice_count := 0
 var last_reaction_key := ""
 var combat_xp_awarded := false
 var creator
+var status_hold := ""
+var status_hold_until_ms := 0
+var hud_layout_smoke := false
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -108,6 +111,9 @@ func _ready() -> void:
 		return
 	if party_smoke:
 		_run_party_smoke()
+		return
+	if hud_layout_smoke:
+		_run_hud_layout_smoke()
 		return
 	if not headless and party_paths.is_empty() and not _wants_demo_party():
 		_show_party_select()
@@ -309,6 +315,15 @@ func _build_hud() -> void:
 func _set_status(text: String) -> void:
 	if status_bar != null and status_bar.has_method("set_status"):
 		status_bar.set_status(text)
+
+func _set_error_status(text: String) -> void:
+	status_hold = text
+	status_hold_until_ms = Time.get_ticks_msec() + 3000
+	_set_status(text)
+
+func _clear_status_hold() -> void:
+	status_hold = ""
+	status_hold_until_ms = 0
 
 func _set_mode_caption(text: String) -> void:
 	if status_bar != null and status_bar.has_method("set_mode"):
@@ -712,9 +727,13 @@ func _cone_burst() -> void:
 func _rebuild_hud() -> void:
 	var current := str(state.get("current", ""))
 	var play_mode := str(state.get("mode", "combat"))
-	if play_mode == "exploration":
+	if status_hold != "" and Time.get_ticks_msec() < status_hold_until_ms:
+		_set_status(status_hold)
+	elif play_mode == "exploration":
+		_clear_status_hold()
 		_set_status("Exploration   Leader %s" % str(state.get("leader", "")))
 	else:
+		_clear_status_hold()
 		_set_status("Round %s   %s" % [
 			state.get("round", 0),
 			"Victory" if state.get("winner", "") == "party" else (
@@ -807,16 +826,35 @@ func _rebuild_hotbar() -> void:
 		actions.append({"id": "cast:" + captured_spell, "label": str(SPELL_NAMES.get(captured_spell, captured_spell))})
 	for action_id in ["dash", "disengage", "dodge", "hide", "stand"]:
 		actions.append({"id": action_id, "label": action_id.capitalize()})
-	var class_id := str(current.get("class", "")).to_lower()
-	if class_id == "fighter" or str(current.get("id", "")) == "fighter":
-		actions.append({"id": "second_wind", "label": "Second Wind"})
-		actions.append({"id": "action_surge", "label": "Action Surge"})
-	if class_id == "cleric" or str(current.get("id", "")) == "cleric":
-		actions.append({"id": "channel_divinity", "label": "Turn Undead"})
+	for feature_action in _feature_actions(current):
+		actions.append(feature_action)
 	actions.append({"id": "end_turn", "label": "End Turn"})
 	hotbar_panel.set_actions(actions)
 
+func _actor_has_feature(actor: Dictionary, feature: String) -> bool:
+	for item in actor.get("features", []):
+		if str(item) == feature:
+			return true
+	return false
+
+func _feature_actions(actor: Dictionary) -> Array:
+	var actions: Array = []
+	if _actor_has_feature(actor, "second_wind"):
+		actions.append({"id": "second_wind", "label": "Second Wind"})
+	if _actor_has_feature(actor, "action_surge"):
+		actions.append({"id": "action_surge", "label": "Action Surge"})
+	if _actor_has_feature(actor, "channel_divinity") or _actor_has_feature(actor, "turn_undead"):
+		actions.append({"id": "channel_divinity", "label": "Turn Undead"})
+	return actions
+
+func _feature_action_ids(actor: Dictionary) -> Array:
+	var ids: Array = []
+	for action in _feature_actions(actor):
+		ids.append(str(action.get("id", "")))
+	return ids
+
 func _on_hotbar_action(action_id: String) -> void:
+	_clear_status_hold()
 	action_selected.emit(action_id)
 	if action_id.begins_with("lead:"):
 		_submit_select_leader(action_id.get_slice(":", 1))
@@ -890,8 +928,9 @@ func _simple(action: String) -> void:
 	var before := state.duplicate(true)
 	var result: Dictionary = _submit_simple(current, action)
 	if not result.get("ok", false):
-		_set_status(str(result.get("error", "failed")))
+		_set_error_status(str(result.get("error", "failed")))
 		return
+	_clear_status_hold()
 	if headless:
 		_refresh(false)
 		return
@@ -934,6 +973,9 @@ func _process(delta: float) -> void:
 	if state.is_empty() or busy:
 		_fade_occluders()
 		return
+	if status_hold != "" and Time.get_ticks_msec() >= status_hold_until_ms:
+		_clear_status_hold()
+		_rebuild_hud()
 	if str(state.get("mode", "")) == "exploration" or _has_roamer():
 		encounter.advance_exploration(delta)
 		_refresh(false)
@@ -993,8 +1035,9 @@ func _handle_explore_click() -> void:
 	var leader_id := _explore_actor_id()
 	var result: Dictionary = _submit_explore_move(leader_id, dest.x, dest.y)
 	if not result.get("ok", false):
-		_set_status(str(result.get("error", "failed")))
+		_set_error_status(str(result.get("error", "failed")))
 		return
+	_clear_status_hold()
 	_refresh(false)
 
 func _handle_click() -> void:
@@ -1026,8 +1069,9 @@ func _handle_click() -> void:
 		last_click_target_id = target_id
 		result = _submit_cast(current, selected_spell, target_id, cell.x, cell.y)
 	if not result.get("ok", false):
-		_set_status(str(result.get("error", "failed")))
+		_set_error_status(str(result.get("error", "failed")))
 		return
+	_clear_status_hold()
 	busy = true
 	await _present_transition(before, _live_state())
 	busy = false
@@ -1937,6 +1981,8 @@ func _parse_party_args() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--party-smoke":
 			party_smoke = true
+		elif arg == "--hud-layout-smoke":
+			hud_layout_smoke = true
 		elif arg.begins_with("--party="):
 			party_paths = PackedStringArray()
 			for path in arg.get_slice("=", 1).split(","):
@@ -2008,7 +2054,7 @@ func _start_solo_encounter() -> void:
 	_refresh(false)
 	combat_events_seen = encounter.get_combat_log().size()
 	print("HEXCORE_SAMPLE_READY")
-	if headless:
+	if headless and not hud_layout_smoke:
 		_headless_smoke()
 		get_tree().quit()
 
@@ -2119,7 +2165,116 @@ func _run_party_smoke() -> void:
 		get_tree().quit()
 		return
 	print("HEXCORE_PARTY_LOADED")
+	var cleric_draft := {
+		"name": "Bram",
+		"race": "dwarf",
+		"subrace": "hill_dwarf",
+		"class": "cleric",
+		"background": "acolyte",
+		"subclass": "life",
+		"ability_method": "point_buy",
+		"abilities": {"str": 15, "dex": 8, "con": 14, "int": 10, "wis": 15, "cha": 8},
+		"skills": ["medicine", "persuasion"],
+		"equipment_choices": [0, 0, 1, 0, 0],
+		"cantrips": ["srd51.sacred_flame", "srd51.guidance", "srd51.spare_the_dying"],
+		"spells": ["srd51.guiding_bolt", "srd51.healing_word", "srd51.bless", "srd51.cure_wounds"],
+		"tool_choice": "smiths_tools",
+	}
+	var cleric_built: Dictionary = creator.build_character(cleric_draft)
+	if not cleric_built.get("ok", false):
+		push_error("party smoke cleric build failed: %s" % str(cleric_built.get("errors", cleric_built.get("error", ""))))
+		print("HEXCORE_PARTY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var cleric_sheet: Dictionary = cleric_built.get("sheet", cleric_built)
+	var cleric_path := "user://Bram.json"
+	creator.save_sheet(cleric_sheet, cleric_path)
+	var cleric_applied: Dictionary = encounter.apply_party_sheets([cleric_path])
+	if not cleric_applied.get("ok", false):
+		push_error("party smoke cleric load failed: %s" % cleric_applied.get("error", ""))
+		print("HEXCORE_PARTY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_refresh(false)
+	var loaded_cleric := _actor_in(state, "fighter")
+	var feature_ids := _feature_action_ids(loaded_cleric)
+	if str(loaded_cleric.get("name", "")) != "Bram" or str(loaded_cleric.get("class", "")).to_lower() != "cleric":
+		push_error("loaded cleric did not replace the fighter slot")
+		print("HEXCORE_PARTY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if feature_ids.has("second_wind") or feature_ids.has("action_surge"):
+		push_error("loaded cleric inherited fighter slot actions: %s" % str(feature_ids))
+		print("HEXCORE_PARTY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("HEXCORE_PARTY_FEATURES_OK")
 	_headless_smoke()
 	print("HEXCORE_PARTY_SMOKE_OK")
+	get_tree().quit()
+
+func _hud_size_from_args() -> Vector2i:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--hud-size="):
+			var spec := arg.get_slice("=", 1)
+			return Vector2i(int(spec.get_slice("x", 0)), int(spec.get_slice("x", 1)))
+	return Vector2i(1280, 720)
+
+func _panel_inside_viewport(panel: Control, view: Rect2) -> bool:
+	var rect := panel.get_global_rect()
+	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return false
+	return view.encloses(rect) or (
+		rect.position.x >= view.position.x - 0.5 and
+		rect.position.y >= view.position.y - 0.5 and
+		rect.end.x <= view.end.x + 0.5 and
+		rect.end.y <= view.end.y + 0.5
+	)
+
+func _run_hud_layout_smoke() -> void:
+	var want := _hud_size_from_args()
+	DisplayServer.window_set_size(want)
+	if get_window() != null:
+		get_window().size = want
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if hud_root != null and hud_root.has_method("_fit_to_viewport"):
+		hud_root._fit_to_viewport()
+	party_paths = PackedStringArray()
+	_start_solo_encounter()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if lobby_panel != null:
+		lobby_panel.visible = true
+	var party_select: Node = hud_root.slot("party_select") if hud_root != null else null
+	if party_select != null:
+		party_select.visible = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var view := get_viewport().get_visible_rect()
+	print("HEXCORE_HUD_VIEW %sx%s" % [view.size.x, view.size.y])
+	var failed := false
+	if hud_root is Control:
+		var hud_rect: Rect2 = (hud_root as Control).get_global_rect()
+		print("HEXCORE_HUD_ROOT ", hud_rect)
+		if not _panel_inside_viewport(hud_root as Control, view):
+			failed = true
+	for id in ["status", "initiative", "hotbar", "log", "lobby", "party_select", "reaction"]:
+		var panel: Node = hud_root.slot(id) if hud_root != null else null
+		if panel == null or not (panel is Control):
+			push_error("missing HUD panel %s" % id)
+			failed = true
+			continue
+		var control := panel as Control
+		var rect := control.get_global_rect()
+		print("HEXCORE_HUD_PANEL %s %s" % [id, rect])
+		if not _panel_inside_viewport(control, view):
+			push_error("HUD panel %s is outside the viewport: %s" % [id, rect])
+			failed = true
+	if failed:
+		print("HEXCORE_HUD_LAYOUT_FAILED")
+		get_tree().quit()
+		return
+	print("HEXCORE_HUD_LAYOUT_OK")
 	get_tree().quit()
 

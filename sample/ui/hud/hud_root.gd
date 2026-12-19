@@ -8,9 +8,20 @@ var floater_scene: PackedScene
 var nameplate_scene: PackedScene
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fit_to_viewport()
 	_load_layout()
+	var viewport := get_viewport()
+	if viewport != null and not viewport.size_changed.is_connected(_fit_to_viewport):
+		viewport.size_changed.connect(_fit_to_viewport)
+
+func _fit_to_viewport() -> void:
+	var viewport := get_viewport()
+	if viewport == null:
+		return
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	position = Vector2.ZERO
 
 func slot(id: String) -> Node:
 	return slots.get(id)

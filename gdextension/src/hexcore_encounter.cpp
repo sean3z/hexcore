@@ -297,6 +297,11 @@ Dictionary HexcoreEncounter::get_state() const {
     entry["turned"] = actor.turned;
     entry["race"] = String(actor.race.c_str());
     entry["class"] = String(actor.class_name.c_str());
+    Array features;
+    for (const std::string& feature : actor.features) {
+      features.push_back(String(feature.c_str()));
+    }
+    entry["features"] = features;
     entry["size"] = String(actor.size.c_str());
     entry["model"] = String(actor.model.c_str());
     entry["model_scale"] = actor.model_scale;

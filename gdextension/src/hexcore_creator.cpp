@@ -502,6 +502,7 @@ Dictionary HexcoreCreator::save_sheet(const Dictionary& sheet, const String& pat
     Dictionary result;
     result["ok"] = true;
     result["path"] = path;
+    result["resolved"] = resolved;
     return result;
   } catch (const std::exception& ex) {
     return fail(String(ex.what()));

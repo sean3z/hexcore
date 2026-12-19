@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GODOT_BIN="${GODOT_BIN:-godot}"
+
+run_size() {
+  local size="$1"
+  local log
+  log="$(mktemp)"
+  "$GODOT_BIN" --headless --path "$ROOT/sample" -- --hud-layout-smoke --hud-size="$size" --demo-party >"$log" 2>&1
+  cat "$log"
+  if ! grep -q "HEXCORE_HUD_LAYOUT_OK" "$log"; then
+    echo "hud layout smoke failed at $size" >&2
+    rm -f "$log"
+    exit 1
+  fi
+  rm -f "$log"
+}
+
+run_size "1280x720"
+run_size "1920x1080"
+echo "HUD_LAYOUT_SMOKE_OK"

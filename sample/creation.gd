@@ -423,11 +423,26 @@ func _create_character() -> void:
 		submitted.emit(creator.draft_to_json(draft))
 
 func save_sheet() -> void:
+	var character_name := str(draft.get("name", "")).strip_edges()
+	if not sheet.is_empty():
+		character_name = str(sheet.get("name", character_name)).strip_edges()
+	if character_name == "":
+		shell.error_label.text = "Name is required to save a character"
+		print("HEXCORE_SAVE_BLOCKED_EMPTY_NAME")
+		return
 	if sheet.is_empty():
 		_create_character()
-	var path := "user://%s.json" % str(sheet.get("name", "character"))
+	if sheet.is_empty():
+		shell.error_label.text = "Create the character before saving"
+		return
+	var path := "user://%s.json" % character_name
 	var saved: Dictionary = creator.save_sheet(sheet, path)
-	shell.error_label.text = "Saved %s" % saved.get("path", path)
+	if not saved.get("ok", false):
+		shell.error_label.text = "Save failed: %s" % saved.get("error", "unknown")
+		return
+	var resolved := str(saved.get("resolved", saved.get("path", path)))
+	shell.error_label.text = "Saved %s" % resolved
+	print("HEXCORE_SAVE_OK ", resolved)
 
 func load_sheet() -> void:
 	var path := "user://%s.json" % str(draft.get("name", "character"))
@@ -558,5 +573,26 @@ func _run_smoke() -> void:
 			print("HEXCORE_CREATION_SMOKE_FAILED")
 			get_tree().quit()
 			return
+	var named_path := ProjectSettings.globalize_path("user://smoke_fighter.json")
+	if not FileAccess.file_exists(named_path):
+		push_error("named save did not write %s" % named_path)
+		print("HEXCORE_CREATION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("HEXCORE_SAVE_OK ", named_path)
+	sheet = {}
+	draft["name"] = ""
+	save_sheet()
+	if shell.error_label.text.find("Name is required") < 0:
+		push_error("empty name save was not blocked: %s" % shell.error_label.text)
+		print("HEXCORE_CREATION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if FileAccess.file_exists(ProjectSettings.globalize_path("user://character.json")):
+		push_error("empty name save wrote user://character.json")
+		print("HEXCORE_CREATION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("HEXCORE_SAVE_EMPTY_NAME_OK")
 	print("HEXCORE_CREATION_SMOKE_OK")
 	get_tree().quit()

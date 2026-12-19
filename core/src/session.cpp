@@ -715,6 +715,8 @@ ViewActor HostSession::view_actor(const Actor& actor, const std::string& player_
     view.attacks.push_back(attack.name);
   }
   view.spells = actor.spellcasting.spells;
+  view.features = actor.features;
+  view.class_name = actor.class_name;
   view.darkvision = actor.darkvision_feet;
   view.model = actor.model;
   view.model_scale = actor.model_scale;

@@ -12,7 +12,7 @@ if grep -q "Invalid color" "$LOG"; then
   echo "creation smoke failed: invalid color in log" >&2
   exit 1
 fi
-if grep -q "HEXCORE_CREATION_SMOKE_OK" "$LOG" && grep -q "HEXCORE_PREVIEW_IDLE_OK Idle" "$LOG" && grep -q "HEXCORE_STAGE_COLORS_OK" "$LOG"; then
+if grep -q "HEXCORE_CREATION_SMOKE_OK" "$LOG" && grep -q "HEXCORE_PREVIEW_IDLE_OK Idle" "$LOG" && grep -q "HEXCORE_STAGE_COLORS_OK" "$LOG" && grep -q "HEXCORE_SAVE_EMPTY_NAME_OK" "$LOG" && grep -q "HEXCORE_SAVE_OK" "$LOG"; then
   echo "CREATION_SMOKE_OK"
   exit 0
 fi

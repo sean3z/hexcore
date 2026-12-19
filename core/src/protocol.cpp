@@ -223,6 +223,11 @@ void write_actor(Writer& out, const ViewActor& actor) {
   for (const std::string& spell : actor.spells) {
     out.str(spell);
   }
+  out.u16(static_cast<std::uint16_t>(actor.features.size()));
+  for (const std::string& feature : actor.features) {
+    out.str(feature);
+  }
+  out.str(actor.class_name);
   out.i32(actor.darkvision);
   out.str(actor.model);
   out.f32(actor.model_scale);
@@ -272,6 +277,11 @@ ViewActor read_actor(Reader& in) {
   for (std::uint16_t i = 0; i < spells; ++i) {
     actor.spells.push_back(in.str());
   }
+  const std::uint16_t features = in.u16();
+  for (std::uint16_t i = 0; i < features; ++i) {
+    actor.features.push_back(in.str());
+  }
+  actor.class_name = in.str();
   actor.darkvision = in.i32();
   actor.model = in.str();
   actor.model_scale = in.f32();

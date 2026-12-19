@@ -20,6 +20,8 @@ abilities:
 skills:
   perception: 3
   stealth: 4
+senses:
+  view_distance: 120
 passive_perception: 13
 challenge: "1/4"
 xp: 50

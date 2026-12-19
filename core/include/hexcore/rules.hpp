@@ -16,6 +16,7 @@ struct RulesConfig {
   bool lingering_injuries = false;
   bool massive_damage = false;
   bool inspiration = true;
+  int combat_join_radius_feet = 30;
 };
 
 RulesConfig load_rules_file(const std::string& path, const std::string& schema_path);

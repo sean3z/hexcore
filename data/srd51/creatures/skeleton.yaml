@@ -25,6 +25,7 @@ condition_immunities:
   - poisoned
 senses:
   darkvision: 60
+  view_distance: 120
 passive_perception: 9
 languages:
   - understands languages it knew in life but can't speak

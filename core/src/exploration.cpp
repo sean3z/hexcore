@@ -1,0 +1,817 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "hexcore/combat.hpp"
+
+#include "hexcore/error.hpp"
+#include "hexcore/initiative.hpp"
+#include "hexcore/world.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <sstream>
+
+namespace hexcore {
+namespace {
+
+WorldPos actor_world(const Actor& actor) {
+  if (actor.in_combat) {
+    return cell_center_feet(actor.position);
+  }
+  return actor.world;
+}
+
+}  // namespace
+
+const char* play_mode_name(PlayMode mode) {
+  return mode == PlayMode::Combat ? "combat" : "exploration";
+}
+
+const char* control_kind_name(ControlKind kind) {
+  switch (kind) {
+    case ControlKind::Player:
+      return "player";
+    case ControlKind::Ai:
+      return "ai";
+    case ControlKind::Unclaimed:
+      return "unclaimed";
+  }
+  return "unclaimed";
+}
+
+void Encounter::sync_all_world_from_grid() {
+  for (Actor& actor : actors_) {
+    sync_world_from_grid(actor);
+  }
+}
+
+void Encounter::snap_all_to_grid() {
+  std::vector<GridPos> occupied;
+  for (Actor& actor : actors_) {
+    if (!actor.alive()) {
+      continue;
+    }
+    GridPos preferred = feet_to_cell(actor.world);
+    if (!map_.in_bounds(preferred) || map_.is_blocked(preferred)) {
+      preferred = actor.position;
+    }
+    actor.position = nearest_open_cell(map_, preferred, occupied);
+    occupied.push_back(actor.position);
+    sync_world_from_grid(actor);
+    actor.explore_path.clear();
+  }
+}
+
+void Encounter::start_exploration() {
+  if (actors_.empty()) {
+    throw Error("encounter has no actors");
+  }
+  mode_ = PlayMode::Exploration;
+  combat_from_exploration_ = true;
+  started_ = true;
+  finished_ = false;
+  winner_.clear();
+  round_ = 0;
+  turn_index_ = 0;
+  turn_order_.clear();
+  deferred_join_ids_.clear();
+  initiative_totals_.clear();
+  initiative_dex_.clear();
+  for (Actor& actor : actors_) {
+    actor.in_combat = false;
+    actor.explore_path.clear();
+    actor.hidden = false;
+    sync_world_from_grid(actor);
+  }
+  if (leader_id_.empty()) {
+    for (const Actor& actor : actors_) {
+      if (actor.side == Side::Party) {
+        leader_id_ = actor.id;
+        break;
+      }
+    }
+  }
+  refresh_follow_targets();
+  update_party_fog();
+  log_line("Exploration begins");
+}
+
+void Encounter::setup_single_player(const std::string& player_id,
+                                    const std::string& leader_id) {
+  leader_id_ = leader_id;
+  for (Actor& actor : actors_) {
+    if (actor.side != Side::Party) {
+      actor.control = ai_owner();
+      actor.follow_target_id.clear();
+      continue;
+    }
+    if (actor.id == leader_id) {
+      actor.control = player_owner(player_id);
+      actor.follow_target_id.clear();
+    } else {
+      actor.control = ai_owner();
+      actor.follow_target_id = leader_id;
+    }
+  }
+}
+
+bool Encounter::player_controls(const Actor& actor, const std::string& player_id) const {
+  if (actor.control.kind != ControlKind::Player) {
+    return false;
+  }
+  return player_id.empty() || actor.control.player_id == player_id;
+}
+
+IntentResult Encounter::authorize_intent(const Actor& actor, const Intent& intent) const {
+  if (intent.type == IntentType::ClaimControl || intent.type == IntentType::SelectLeader) {
+    IntentResult ok;
+    ok.ok = true;
+    return ok;
+  }
+  if (actor.control.kind == ControlKind::Player && !intent.player_id.empty() &&
+      actor.control.player_id != intent.player_id) {
+    return reject("player does not control that character");
+  }
+  if (actor.follows() && (intent.type == IntentType::ExploreMove ||
+                          intent.type == IntentType::Move) &&
+      mode_ == PlayMode::Exploration) {
+    return reject("followers move with their follow target");
+  }
+  if (actor.follows() && actor.in_combat == false && mode_ == PlayMode::Combat &&
+      intent.type == IntentType::ExploreMove) {
+    return reject("followers move with their follow target");
+  }
+  IntentResult ok;
+  ok.ok = true;
+  return ok;
+}
+
+IntentResult Encounter::resolve_claim_control(const Intent& intent) {
+  Actor* actor = find_actor(intent.actor_id);
+  if (actor == nullptr) {
+    return reject("unknown actor");
+  }
+  if (intent.player_id.empty()) {
+    return reject("claim requires a player id");
+  }
+  actor->control = player_owner(intent.player_id);
+  actor->follow_target_id.clear();
+  log_line(actor->name + " is controlled by " + intent.player_id);
+  refresh_follow_targets();
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_select_leader(const Intent& intent) {
+  Actor* actor = find_actor(intent.actor_id);
+  if (actor == nullptr || actor->side != Side::Party || !actor->conscious()) {
+    return reject("invalid leader");
+  }
+  leader_id_ = actor->id;
+  if (actor->control.kind != ControlKind::Player && !intent.player_id.empty()) {
+    actor->control = player_owner(intent.player_id);
+  }
+  actor->follow_target_id.clear();
+  for (Actor& other : actors_) {
+    if (other.side != Side::Party || other.id == actor->id) {
+      continue;
+    }
+    if (other.control.kind == ControlKind::Player) {
+      continue;
+    }
+    other.follow_target_id = leader_id_;
+    other.control = ai_owner();
+  }
+  log_line(actor->name + " is the party leader");
+  refresh_explore_paths();
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_set_follow(Actor& actor, const Intent& intent) {
+  if (actor.control.kind == ControlKind::Player) {
+    return reject("player-controlled characters move independently");
+  }
+  if (intent.target_id.empty()) {
+    actor.follow_target_id.clear();
+    log_line(actor.name + " stops following");
+  } else {
+    const Actor* target = find_actor(intent.target_id);
+    if (target == nullptr || target->side != actor.side) {
+      return reject("invalid follow target");
+    }
+    actor.follow_target_id = target->id;
+    log_line(actor.name + " follows " + target->name);
+  }
+  refresh_explore_paths();
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_hide(Actor& actor, bool hide) {
+  actor.hidden = hide;
+  log_line(actor.name + (hide ? " hides" : " stops hiding"));
+  if (!hide) {
+    evaluate_notice();
+  }
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+WorldPos Encounter::follow_slot(const Actor& follower, const Actor& target) const {
+  int index = 0;
+  for (const Actor& other : actors_) {
+    if (other.id == follower.id) {
+      break;
+    }
+    if (other.follow_target_id == target.id) {
+      ++index;
+    }
+  }
+  const float side = (index % 2 == 0) ? -1.0f : 1.0f;
+  const float back = 4.0f + static_cast<float>(index / 2) * 3.0f;
+  WorldPos slot = actor_world(target);
+  slot.x += -target.facing_x * back + -target.facing_y * side * 3.5f;
+  slot.y += -target.facing_y * back + target.facing_x * side * 3.5f;
+  return clamp_to_map(map_, slot);
+}
+
+void Encounter::refresh_follow_targets() {
+  std::vector<Actor*> claimed = claimed_party_actors();
+  for (Actor& actor : actors_) {
+    if (actor.side != Side::Party || actor.control.kind == ControlKind::Player) {
+      continue;
+    }
+    if (!actor.follow_target_id.empty()) {
+      const Actor* target = find_actor(actor.follow_target_id);
+      if (target != nullptr && target->conscious()) {
+        continue;
+      }
+    }
+    const Actor* nearest = nullptr;
+    float best = 0.0f;
+    for (Actor* candidate : claimed) {
+      const float dist = distance_feet(actor_world(actor), actor_world(*candidate));
+      if (nearest == nullptr || dist < best ||
+          (dist == best && candidate->id < nearest->id)) {
+        nearest = candidate;
+        best = dist;
+      }
+    }
+    if (nearest != nullptr) {
+      actor.follow_target_id = nearest->id;
+    } else if (!leader_id_.empty() && actor.id != leader_id_) {
+      actor.follow_target_id = leader_id_;
+    }
+  }
+}
+
+std::vector<Actor*> Encounter::claimed_party_actors() {
+  std::vector<Actor*> claimed;
+  for (Actor& actor : actors_) {
+    if (actor.side == Side::Party && actor.control.kind == ControlKind::Player &&
+        actor.conscious()) {
+      claimed.push_back(&actor);
+    }
+  }
+  return claimed;
+}
+
+void Encounter::refresh_explore_paths() {
+  refresh_follow_targets();
+  for (Actor& actor : actors_) {
+    if (!actor.follows() || actor.in_combat || !actor.conscious()) {
+      continue;
+    }
+    const Actor* target = find_actor(actor.follow_target_id);
+    if (target == nullptr) {
+      continue;
+    }
+    const WorldPos slot = follow_slot(actor, *target);
+    if (distance_feet(actor.world, slot) < 1.0f) {
+      actor.explore_path.clear();
+      continue;
+    }
+    const ContinuousPath path = find_continuous_path(map_, actor.world, slot);
+    actor.explore_path = path.ok ? path.waypoints : std::vector<WorldPos>{};
+  }
+}
+
+IntentResult Encounter::resolve_explore_move(Actor& actor, const Intent& intent) {
+  if (actor.in_combat) {
+    return reject("actor is in combat");
+  }
+  if (actor.follows()) {
+    return reject("followers move with their follow target");
+  }
+  WorldPos dest = actor.world;
+  if (intent.world_destination) {
+    dest = WorldPos{intent.dest_x_feet, intent.dest_y_feet};
+  } else {
+    dest = cell_center_feet(intent.destination);
+  }
+  dest = clamp_to_map(map_, dest);
+  const ContinuousPath path = find_continuous_path(map_, actor.world, dest);
+  if (!path.ok) {
+    return reject("no walkable path to destination");
+  }
+  actor.explore_path = path.waypoints;
+  log_line(actor.name + " walks toward (" + std::to_string(dest.x) + ", " +
+           std::to_string(dest.y) + ")");
+  refresh_explore_paths();
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+void Encounter::move_along_path(Actor& actor, float feet) {
+  float remaining = feet;
+  while (remaining > 0.001f && !actor.explore_path.empty()) {
+    WorldPos& next = actor.explore_path.front();
+    const float dist = distance_feet(actor.world, next);
+    if (dist <= remaining) {
+      if (dist > 0.001f) {
+        actor.facing_x = (next.x - actor.world.x) / dist;
+        actor.facing_y = (next.y - actor.world.y) / dist;
+      }
+      actor.world = next;
+      remaining -= dist;
+      actor.explore_path.erase(actor.explore_path.begin());
+    } else {
+      actor.facing_x = (next.x - actor.world.x) / dist;
+      actor.facing_y = (next.y - actor.world.y) / dist;
+      actor.world.x += actor.facing_x * remaining;
+      actor.world.y += actor.facing_y * remaining;
+      remaining = 0.0f;
+    }
+  }
+  sync_grid_from_world(actor);
+}
+
+void Encounter::advance_exploration(float seconds) {
+  if (!started_ || finished_ || seconds <= 0.0f) {
+    return;
+  }
+  refresh_explore_paths();
+  for (Actor& actor : actors_) {
+    if (actor.in_combat || !actor.conscious()) {
+      continue;
+    }
+    const float speed_fps =
+        static_cast<float>(std::max(actor.speed, 20)) / kExploreWalkSecondsPerRound;
+    move_along_path(actor, speed_fps * seconds);
+  }
+  update_party_fog();
+  evaluate_notice();
+  try_join_from_roam();
+}
+
+bool Encounter::can_see_point(const Actor& viewer, WorldPos point) const {
+  if (!viewer.conscious()) {
+    return false;
+  }
+  return hexcore::can_see_point(map_, ambient_, lights_, actor_world(viewer), viewer.senses(),
+                                point);
+}
+
+bool Encounter::can_see(const Actor& viewer, const Actor& target) const {
+  if (!viewer.conscious() || !target.alive()) {
+    return false;
+  }
+  if (target.hidden && viewer.side != target.side) {
+    // Hidden creatures still occupy space; sight uses the same light/LOS test.
+    // A successful Hide is resolved by the notice check, not by invisibility.
+  }
+  return can_see_point(viewer, actor_world(target));
+}
+
+LightLevel Encounter::light_at_actor(const Actor& actor) const {
+  return light_at(map_, ambient_, lights_, actor_world(actor));
+}
+
+LightLevel Encounter::perceived_light_of(const Actor& viewer, const Actor& target) const {
+  const float dist = distance_feet(actor_world(viewer), actor_world(target));
+  return perceived_light(light_at_actor(target), viewer.darkvision_feet, dist);
+}
+
+Obscurement Encounter::obscurement_of(const Actor& viewer, const Actor& target) const {
+  if (!line_of_sight(map_, actor_world(viewer), actor_world(target))) {
+    return Obscurement::Heavy;
+  }
+  const float dist = distance_feet(actor_world(viewer), actor_world(target));
+  if (dist > static_cast<float>(viewer.view_distance_feet) + 0.01f) {
+    return Obscurement::Heavy;
+  }
+  return obscurement_for(perceived_light_of(viewer, target));
+}
+
+bool Encounter::party_can_see_actor(const Actor& target) const {
+  if (target.side == Side::Party) {
+    return true;
+  }
+  for (const Actor& actor : actors_) {
+    if (actor.side == Side::Party && actor.conscious() && can_see(actor, target)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+FogState Encounter::party_fog_at(GridPos cell) const {
+  if (!map_.in_bounds(cell)) {
+    return FogState::Unseen;
+  }
+  const WorldPos point = cell_center_feet(cell);
+  for (const Actor& actor : actors_) {
+    if (actor.side == Side::Party && actor.conscious() && can_see_point(actor, point)) {
+      return FogState::Visible;
+    }
+  }
+  const int index = map_.index(cell);
+  if (index >= 0 && static_cast<std::size_t>(index) < party_explored_.size() &&
+      party_explored_[static_cast<std::size_t>(index)] != 0) {
+    return FogState::Explored;
+  }
+  return FogState::Unseen;
+}
+
+void Encounter::update_party_fog() {
+  const std::size_t cells = static_cast<std::size_t>(map_.width * map_.height);
+  if (party_explored_.size() != cells) {
+    party_explored_.assign(cells, 0);
+  }
+  for (int y = 0; y < map_.height; ++y) {
+    for (int x = 0; x < map_.width; ++x) {
+      const GridPos cell{x, y};
+      if (party_fog_at(cell) == FogState::Visible) {
+        party_explored_[static_cast<std::size_t>(map_.index(cell))] = 1;
+      }
+    }
+  }
+  for (Actor& actor : actors_) {
+    const LightLevel perceived =
+        actor.darkvision_feet > 0
+            ? perceived_light(light_at_actor(actor), actor.darkvision_feet, 0.0f)
+            : light_at_actor(actor);
+    actor.grayscale_sight =
+        actor.darkvision_feet > 0 && light_at_actor(actor) == LightLevel::Darkness &&
+        perceived != LightLevel::Darkness;
+  }
+}
+
+NoticeResult Encounter::notice_check(const Actor& observer, Actor& subject) {
+  NoticeResult result;
+  result.observer_id = observer.id;
+  result.subject_id = subject.id;
+  if (!observer.conscious() || !subject.conscious() || !hostile(observer, subject)) {
+    return result;
+  }
+  if (!can_see(observer, subject)) {
+    return result;
+  }
+  const Obscurement obscurement = obscurement_of(observer, subject);
+  if (sight_perception_auto_fails(obscurement)) {
+    return result;
+  }
+  result.perception = passive_perception_for_sight(observer.passive_perception, obscurement);
+  if (!subject.hidden) {
+    result.noticed = true;
+    result.stealth_total = 0;
+    return result;
+  }
+  result.rolled = true;
+  DiceExpr expr;
+  expr.count = 1;
+  expr.sides = 20;
+  expr.modifier = subject.stealth_bonus;
+  if (obscurement == Obscurement::Light) {
+    // Dim light penalizes the observer, not the hider.
+  }
+  const RollResult rolled = dice_.roll(expr);
+  result.stealth_total = rolled.total;
+  result.noticed = result.stealth_total < result.perception;
+  log_line(observer.name + " Perception " + std::to_string(result.perception) + " vs " +
+           subject.name + " Stealth " + std::to_string(result.stealth_total) +
+           (result.noticed ? " — noticed" : " — unseen"));
+  return result;
+}
+
+bool Encounter::evaluate_notice() {
+  if (!started_ || finished_) {
+    return false;
+  }
+  bool any = false;
+  for (Actor& enemy : actors_) {
+    if (enemy.side != Side::Enemy || !enemy.conscious()) {
+      continue;
+    }
+    for (Actor& member : actors_) {
+      if (member.side != Side::Party || !member.conscious()) {
+        continue;
+      }
+      const NoticeResult enemy_sees = notice_check(enemy, member);
+      const NoticeResult party_sees = notice_check(member, enemy);
+      if (enemy_sees.noticed || party_sees.noticed) {
+        any = true;
+        if (mode_ != PlayMode::Combat) {
+          log_line(enemy.name + " and the party notice each other");
+          enter_combat("notice");
+          return true;
+        }
+        if (!enemy.in_combat) {
+          join_combatant(enemy, "noticed");
+        }
+        if (!member.in_combat) {
+          join_combatant(member, "noticed");
+        }
+      }
+    }
+  }
+  return any;
+}
+
+void Encounter::refresh_zone_center() {
+  float sx = 0.0f;
+  float sy = 0.0f;
+  int count = 0;
+  for (const Actor& actor : actors_) {
+    if (!actor.in_combat || !actor.alive()) {
+      continue;
+    }
+    const WorldPos pos = actor_world(actor);
+    sx += pos.x;
+    sy += pos.y;
+    ++count;
+  }
+  if (count > 0) {
+    zone_center_ = WorldPos{sx / static_cast<float>(count), sy / static_cast<float>(count)};
+  }
+}
+
+std::vector<WorldPos> Encounter::combat_zone_anchors() const {
+  std::vector<WorldPos> anchors;
+  for (const Actor& actor : actors_) {
+    if (actor.in_combat && actor.alive()) {
+      anchors.push_back(actor_world(actor));
+    }
+  }
+  return anchors;
+}
+
+bool Encounter::inside_join_radius(const Actor& actor) const {
+  const WorldPos pos = actor_world(actor);
+  for (const Actor& other : actors_) {
+    if (!other.in_combat || !other.alive() || other.id == actor.id) {
+      continue;
+    }
+    if (distance_feet(pos, actor_world(other)) <=
+        static_cast<float>(join_radius_feet_) + 0.01f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool Encounter::aware_of_combat(const Actor& actor) const {
+  for (const Actor& other : actors_) {
+    if (!other.in_combat || !other.conscious() || other.id == actor.id) {
+      continue;
+    }
+    if (can_see(actor, other) || can_see(other, actor)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool Encounter::should_join_combat(const Actor& actor) const {
+  if (!actor.alive() || actor.in_combat || mode_ != PlayMode::Combat) {
+    return false;
+  }
+  // Join radius plus line of sight. Notice is handled separately and can pull
+  // a creature in even when it is outside the radius.
+  if (inside_join_radius(actor)) {
+    for (const Actor& other : actors_) {
+      if (other.in_combat && other.alive() && other.id != actor.id &&
+          line_of_sight(map_, actor_world(actor), actor_world(other))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool Encounter::in_encounter_awareness(const Actor& actor) const {
+  return should_join_combat(actor) || actor.in_combat;
+}
+
+bool Encounter::actor_in_combat(const std::string& actor_id) const {
+  const Actor* actor = find_actor(actor_id);
+  return actor != nullptr && actor->in_combat;
+}
+
+void Encounter::insert_initiative(Actor& actor) {
+  DiceEngine& dice = dice_;
+  std::vector<Combatant> one{Combatant{actor.id, actor.abilities.dexterity}};
+  const auto rolled = roll_initiative(dice, one, bus_);
+  const InitiativeEntry& entry = rolled.front();
+  initiative_totals_[actor.id] = entry.total;
+  initiative_dex_[actor.id] = actor.abilities.dexterity;
+  log_line(actor.id + " initiative " + std::to_string(entry.natural) + "+" +
+           std::to_string(entry.dexterity_modifier) + "=" + std::to_string(entry.total));
+
+  std::size_t insert_at = turn_order_.size();
+  for (std::size_t i = 0; i < turn_order_.size(); ++i) {
+    const std::string& other_id = turn_order_[i];
+    const int other_total = initiative_totals_[other_id];
+    const int other_dex = initiative_dex_[other_id];
+    if (entry.total > other_total ||
+        (entry.total == other_total && actor.abilities.dexterity > other_dex) ||
+        (entry.total == other_total && actor.abilities.dexterity == other_dex &&
+         actor.id < other_id)) {
+      insert_at = i;
+      break;
+    }
+  }
+  turn_order_.insert(turn_order_.begin() + static_cast<std::ptrdiff_t>(insert_at), actor.id);
+  // Late join: act this round if the slot has not passed; otherwise next round.
+  if (static_cast<int>(insert_at) <= turn_index_) {
+    turn_index_ += 1;
+    log_line(actor.name + " joins initiative and acts next round");
+  } else {
+    log_line(actor.name + " joins initiative and acts this round");
+  }
+}
+
+void Encounter::join_combatant(Actor& actor, const std::string& reason) {
+  if (actor.in_combat || !actor.alive()) {
+    return;
+  }
+  std::vector<GridPos> occupied;
+  for (const Actor& other : actors_) {
+    if (other.in_combat && other.alive() && other.id != actor.id) {
+      occupied.push_back(other.position);
+    }
+  }
+  GridPos preferred = feet_to_cell(actor.world);
+  actor.position = nearest_open_cell(map_, preferred, occupied);
+  sync_world_from_grid(actor);
+  actor.explore_path.clear();
+  actor.in_combat = true;
+  deferred_join_ids_.erase(
+      std::remove(deferred_join_ids_.begin(), deferred_join_ids_.end(), actor.id),
+      deferred_join_ids_.end());
+  log_line(actor.name + " joins combat (" + reason + ")");
+  if (mode_ == PlayMode::Combat && started_ && !turn_order_.empty()) {
+    insert_initiative(actor);
+  }
+  refresh_zone_center();
+}
+
+void Encounter::try_join_from_roam() {
+  if (mode_ != PlayMode::Combat) {
+    return;
+  }
+  bool joined = true;
+  int guard = 0;
+  while (joined && guard < 16) {
+    joined = false;
+    ++guard;
+    for (Actor& actor : actors_) {
+      if (should_join_combat(actor) && actor.conscious()) {
+        join_combatant(actor, inside_join_radius(actor) ? "entered join radius"
+                                                        : "aware of combat");
+        joined = true;
+      }
+    }
+  }
+}
+
+void Encounter::enter_combat(const std::string& reason) {
+  if (mode_ == PlayMode::Combat && !turn_order_.empty()) {
+    try_join_from_roam();
+    return;
+  }
+  mode_ = PlayMode::Combat;
+  combat_from_exploration_ = true;
+  log_line("Combat starts (" + reason + ")");
+
+  std::vector<Actor*> seeds;
+  for (Actor& actor : actors_) {
+    actor.in_combat = false;
+    if (!actor.conscious()) {
+      continue;
+    }
+    for (Actor& other : actors_) {
+      if (!hostile(actor, other) || !other.conscious()) {
+        continue;
+      }
+      const bool noticed = can_see(actor, other) || can_see(other, actor);
+      const bool in_radius =
+          distance_feet(actor.world, other.world) <=
+              static_cast<float>(join_radius_feet_) + 0.01f &&
+          line_of_sight(map_, actor.world, other.world);
+      if (noticed || in_radius) {
+        seeds.push_back(&actor);
+        break;
+      }
+    }
+  }
+  if (seeds.empty()) {
+    for (Actor& actor : actors_) {
+      if (actor.conscious()) {
+        seeds.push_back(&actor);
+      }
+    }
+  }
+
+  std::vector<GridPos> occupied;
+  for (Actor* actor : seeds) {
+    GridPos preferred = feet_to_cell(actor->world);
+    actor->position = nearest_open_cell(map_, preferred, occupied);
+    occupied.push_back(actor->position);
+    sync_world_from_grid(*actor);
+    actor->explore_path.clear();
+    actor->in_combat = true;
+  }
+
+  // Pull anyone already inside the radius of a seed combatant.
+  try_join_from_roam();
+
+  std::vector<Combatant> combatants;
+  for (const Actor& actor : actors_) {
+    if (actor.in_combat && actor.alive()) {
+      combatants.push_back(Combatant{actor.id, actor.abilities.dexterity});
+    }
+  }
+  const auto order = roll_initiative(dice_, combatants, bus_);
+  turn_order_.clear();
+  initiative_totals_.clear();
+  initiative_dex_.clear();
+  log_line("Initiative");
+  for (const InitiativeEntry& entry : order) {
+    turn_order_.push_back(entry.id);
+    initiative_totals_[entry.id] = entry.total;
+    initiative_dex_[entry.id] = entry.dexterity;
+    log_line(entry.id + " initiative " + std::to_string(entry.natural) + "+" +
+             std::to_string(entry.dexterity_modifier) + "=" + std::to_string(entry.total));
+  }
+  deferred_join_ids_.clear();
+  for (const Actor& actor : actors_) {
+    if (!actor.in_combat && actor.alive()) {
+      deferred_join_ids_.push_back(actor.id);
+      log_line(actor.name + " stays in free roam outside the combat zone");
+    }
+  }
+  refresh_zone_center();
+  round_ = 1;
+  turn_index_ = 0;
+  finished_ = false;
+  winner_.clear();
+  begin_turn();
+}
+
+void Encounter::enter_exploration_after_combat() {
+  mode_ = PlayMode::Exploration;
+  turn_order_.clear();
+  round_ = 0;
+  turn_index_ = 0;
+  finished_ = false;
+  winner_.clear();
+  deferred_join_ids_.clear();
+  for (Actor& actor : actors_) {
+    actor.in_combat = false;
+    actor.explore_path.clear();
+    sync_world_from_grid(actor);
+  }
+  refresh_follow_targets();
+  update_party_fog();
+  log_line("Combat ends; free movement resumes");
+}
+
+void Encounter::set_world_for_test(const std::string& actor_id, WorldPos world) {
+  Actor* actor = find_actor(actor_id);
+  if (actor == nullptr) {
+    throw Error("unknown actor");
+  }
+  actor->world = clamp_to_map(map_, world);
+  sync_grid_from_world(*actor);
+}
+
+RollMode Encounter::attack_mode_for_test(const std::string& attacker_id,
+                                         const std::string& target_id,
+                                         const std::string& attack_name) const {
+  const Actor* attacker = find_actor(attacker_id);
+  const Actor* target = find_actor(target_id);
+  if (attacker == nullptr || target == nullptr) {
+    throw Error("unknown actor");
+  }
+  const WeaponAttack* attack = find_attack(*attacker, attack_name);
+  WeaponAttack dummy;
+  dummy.kind = "melee";
+  return attack_roll_mode(*attacker, *target, attack ? *attack : dummy, false);
+}
+
+}  // namespace hexcore

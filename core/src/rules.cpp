@@ -35,6 +35,11 @@ RulesConfig load_rules_yaml(const std::string& yaml, const std::string& schema_y
     rules.massive_damage = yaml_io::optional_bool(optional, "massive_damage", false);
     rules.inspiration = yaml_io::optional_bool(optional, "inspiration", true);
   }
+  rules.combat_join_radius_feet =
+      yaml_io::optional_int(root, "combat_join_radius_feet", 30);
+  if (rules.combat_join_radius_feet < 0) {
+    throw Error("combat_join_radius_feet must be non-negative");
+  }
   return rules;
 }
 

@@ -11,6 +11,9 @@ add_library(hexcore STATIC
   src/initiative.cpp
   src/modifier.cpp
   src/rules.cpp
+  src/vision.cpp
+  src/world.cpp
+  src/exploration.cpp
 )
 
 add_library(hexcore::core ALIAS hexcore)

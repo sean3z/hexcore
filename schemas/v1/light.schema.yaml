@@ -1,0 +1,8 @@
+schema_version: 1
+kind: light
+required:
+  schema_version: int
+  id: string
+  name: string
+  bright_feet: int
+  dim_feet: int

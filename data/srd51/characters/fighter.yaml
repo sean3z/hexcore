@@ -19,9 +19,15 @@ abilities:
   int: 10
   wis: 12
   cha: 8
+race: human
 saving_throws:
   str: 5
   dex: 2
+skills:
+  perception: 1
+senses:
+  view_distance: 120
+passive_perception: 11
 attacks:
   - name: Longsword
     kind: melee

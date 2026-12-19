@@ -7,6 +7,7 @@ add_executable(hexcore_tests
   test_dice.cpp
   test_initiative.cpp
   test_modifiers.cpp
+  test_vision.cpp
 )
 
 target_link_libraries(hexcore_tests PRIVATE hexcore::core)

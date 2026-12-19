@@ -4,6 +4,8 @@
 #include "hexcore/content.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/initiative.hpp"
+#include "hexcore/rules.hpp"
+#include "hexcore/world.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -85,6 +87,18 @@ const char* intent_type_name(IntentType type) {
       return "stand";
     case IntentType::EndTurn:
       return "end_turn";
+    case IntentType::ExploreMove:
+      return "explore_move";
+    case IntentType::SelectLeader:
+      return "select_leader";
+    case IntentType::ClaimControl:
+      return "claim_control";
+    case IntentType::SetFollow:
+      return "set_follow";
+    case IntentType::Hide:
+      return "hide";
+    case IntentType::Unhide:
+      return "unhide";
   }
   throw Error("unknown intent type");
 }
@@ -118,6 +132,24 @@ IntentType parse_intent_type(std::string_view text) {
   if (key == "end_turn") {
     return IntentType::EndTurn;
   }
+  if (key == "explore_move") {
+    return IntentType::ExploreMove;
+  }
+  if (key == "select_leader") {
+    return IntentType::SelectLeader;
+  }
+  if (key == "claim_control") {
+    return IntentType::ClaimControl;
+  }
+  if (key == "set_follow") {
+    return IntentType::SetFollow;
+  }
+  if (key == "hide") {
+    return IntentType::Hide;
+  }
+  if (key == "unhide") {
+    return IntentType::Unhide;
+  }
   throw Error("unknown intent type");
 }
 
@@ -149,7 +181,10 @@ const Actor* Encounter::find_actor(const std::string& id) const {
 }
 
 const Actor* Encounter::current_actor() const {
-  if (!started_ || turn_order_.empty() || finished_) {
+  if (!started_ || turn_order_.empty() || finished_ || mode_ != PlayMode::Combat) {
+    return nullptr;
+  }
+  if (turn_index_ < 0 || turn_index_ >= static_cast<int>(turn_order_.size())) {
     return nullptr;
   }
   return find_actor(turn_order_[static_cast<std::size_t>(turn_index_)]);
@@ -185,10 +220,15 @@ const Spell* Encounter::find_spell(const std::string& id) const {
 }
 
 void Encounter::load_from_data_root(const std::string& data_root) {
+  load_from_data_root(data_root, "srd51/encounters/sample_skirmish.yaml");
+}
+
+void Encounter::load_from_data_root(const std::string& data_root,
+                                   const std::string& encounter_relative) {
   const std::string schema_root =
       (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
   const EncounterDef def = load_encounter_file(
-      join_path(data_root, "srd51/encounters/sample_skirmish.yaml"),
+      join_path(data_root, encounter_relative),
       join_path(schema_root, "encounter.schema.yaml"));
 
   map_ = GridMap{};
@@ -229,11 +269,67 @@ void Encounter::load_from_data_root(const std::string& data_root) {
     Spell spell = load_spell_file(join_path(data_root, file), spell_schema);
     spells_[spell.id] = std::move(spell);
   }
+
+  ambient_ = def.ambient;
+  join_radius_feet_ = 30;
+  const std::string rules_path =
+      (std::filesystem::path(data_root).parent_path() / "examples" / "rules.yaml").string();
+  const std::string rules_schema = join_path(schema_root, "rules.schema.yaml");
+  if (std::filesystem::exists(rules_path)) {
+    join_radius_feet_ = load_rules_file(rules_path, rules_schema).combat_join_radius_feet;
+  }
+  if (def.join_radius_feet >= 0) {
+    join_radius_feet_ = def.join_radius_feet;
+  }
+
+  lights_.clear();
+  const std::string light_schema = join_path(schema_root, "light.schema.yaml");
+  int light_index = 0;
+  for (const EncounterLight& placed : def.lights) {
+    LightSource source;
+    source.id = placed.id.empty() ? ("light-" + std::to_string(++light_index)) : placed.id;
+    source.kind = placed.kind.empty() ? "torch" : placed.kind;
+    source.position = cell_center_feet(GridPos{placed.x, placed.y});
+    source.bright_feet = placed.bright_feet;
+    source.dim_feet = placed.dim_feet;
+    std::string light_file = placed.file;
+    if (light_file.empty()) {
+      light_file = "srd51/lights/" + source.kind + ".yaml";
+    }
+    const std::string light_path = join_path(data_root, light_file);
+    if (std::filesystem::exists(light_path) && std::filesystem::exists(light_schema)) {
+      const LightDef catalog = load_light_file(light_path, light_schema);
+      if (source.bright_feet <= 0) {
+        source.bright_feet = catalog.bright_feet;
+      }
+      if (source.dim_feet <= 0) {
+        source.dim_feet = catalog.dim_feet;
+      }
+      if (source.kind.empty()) {
+        source.kind = catalog.kind;
+      }
+    }
+    if (source.bright_feet <= 0) {
+      source.bright_feet = source.kind == "brazier" ? 30 : 20;
+    }
+    if (source.dim_feet <= 0) {
+      source.dim_feet = source.kind == "brazier" ? 30 : 20;
+    }
+    lights_.push_back(std::move(source));
+  }
+  party_explored_.assign(static_cast<std::size_t>(map_.width * map_.height), 0);
+  sync_all_world_from_grid();
 }
 
 void Encounter::start() {
   if (actors_.empty()) {
     throw Error("encounter has no actors");
+  }
+  mode_ = PlayMode::Combat;
+  combat_from_exploration_ = false;
+  for (Actor& actor : actors_) {
+    actor.in_combat = true;
+    sync_world_from_grid(actor);
   }
   std::vector<Combatant> combatants;
   for (const Actor& actor : actors_) {
@@ -241,9 +337,13 @@ void Encounter::start() {
   }
   const auto order = roll_initiative(dice_, combatants, bus_);
   turn_order_.clear();
+  initiative_totals_.clear();
+  initiative_dex_.clear();
   log_line("Initiative");
   for (const InitiativeEntry& entry : order) {
     turn_order_.push_back(entry.id);
+    initiative_totals_[entry.id] = entry.total;
+    initiative_dex_[entry.id] = entry.dexterity;
     log_line(entry.id + " initiative " + std::to_string(entry.natural) + "+" +
              std::to_string(entry.dexterity_modifier) + "=" + std::to_string(entry.total));
   }
@@ -252,6 +352,8 @@ void Encounter::start() {
   started_ = true;
   finished_ = false;
   winner_.clear();
+  refresh_zone_center();
+  update_party_fog();
   begin_turn();
 }
 
@@ -374,6 +476,34 @@ void Encounter::check_finished() {
       enemy_alive = true;
     }
   }
+  if (combat_from_exploration_ && mode_ == PlayMode::Combat) {
+    enemy_alive = false;
+    bool party_in_zone = false;
+    for (const Actor& actor : actors_) {
+      if (actor.side == Side::Enemy && actor.in_combat && actor.hp > 0 && actor.alive()) {
+        enemy_alive = true;
+      }
+      if (actor.side == Side::Party && actor.in_combat && actor.alive() &&
+          (actor.hp > 0 || (actor.is_pc && actor.death_failures < 3 &&
+                            !has_condition(actor.conditions, Condition::Dead)))) {
+        party_in_zone = true;
+      }
+    }
+    if (!party_alive) {
+      finished_ = true;
+      winner_ = "enemy";
+      log_line("The party is defeated");
+      return;
+    }
+    if (!enemy_alive) {
+      log_line("No hostiles remain in the combat zone");
+      enter_exploration_after_combat();
+      return;
+    }
+    (void)party_in_zone;
+    return;
+  }
+
   if (!party_alive) {
     finished_ = true;
     winner_ = "enemy";
@@ -412,7 +542,7 @@ PathQuery Encounter::path_query_for(const Actor& actor, GridPos goal) const {
   if (has_condition(actor.conditions, Condition::Frightened) &&
       !actor.fear_source_id.empty()) {
     const Actor* source = find_actor(actor.fear_source_id);
-    if (source != nullptr && can_see_placeholder(*source)) {
+    if (source != nullptr && can_see(actor, *source)) {
       query.fear_source = source->position;
     }
   }
@@ -435,9 +565,74 @@ IntentResult Encounter::submit(const Intent& intent) {
   if (finished_) {
     return reject("encounter is finished");
   }
+  if (intent.type == IntentType::ClaimControl) {
+    return resolve_claim_control(intent);
+  }
+  if (intent.type == IntentType::SelectLeader) {
+    return resolve_select_leader(intent);
+  }
   Actor* actor = find_actor(intent.actor_id);
   if (actor == nullptr) {
     return reject("unknown actor");
+  }
+  const IntentResult allowed = authorize_intent(*actor, intent);
+  if (!allowed.ok) {
+    return allowed;
+  }
+
+  const bool roaming = !actor->in_combat;
+  if (roaming) {
+    if (!actor->conscious() && intent.type != IntentType::EndTurn) {
+      return reject("actor cannot act");
+    }
+    switch (intent.type) {
+      case IntentType::ExploreMove:
+      case IntentType::Move: {
+        Intent walk = intent;
+        walk.type = IntentType::ExploreMove;
+        if (intent.type == IntentType::Move && !intent.world_destination) {
+          walk.world_destination = false;
+        }
+        return resolve_explore_move(*actor, walk);
+      }
+      case IntentType::SetFollow:
+        return resolve_set_follow(*actor, intent);
+      case IntentType::Hide:
+        return resolve_hide(*actor, true);
+      case IntentType::Unhide:
+        return resolve_hide(*actor, false);
+      case IntentType::Attack:
+      case IntentType::CastSpell: {
+        if (mode_ != PlayMode::Combat) {
+          enter_combat(intent.type == IntentType::Attack ? "attack" : "spell");
+        }
+        if (!actor->in_combat) {
+          join_combatant(*actor, intent.type == IntentType::Attack ? "attack" : "spell");
+        }
+        if (!intent.target_id.empty()) {
+          Actor* target = find_actor(intent.target_id);
+          if (target != nullptr && !target->in_combat) {
+            join_combatant(*target, "targeted");
+          }
+        }
+        if (actor->in_combat && current_actor() != nullptr &&
+            current_actor()->id == actor->id) {
+          if (intent.type == IntentType::Attack) {
+            return resolve_attack(*actor, intent, false);
+          }
+          return resolve_cast(*actor, intent);
+        }
+        IntentResult joined;
+        joined.ok = true;
+        return joined;
+      }
+      default:
+        return reject("actor is not in combat");
+    }
+  }
+
+  if (mode_ != PlayMode::Combat) {
+    return reject("combat is not active");
   }
   const Actor* current = current_actor();
   if (current == nullptr || current->id != actor->id) {
@@ -471,6 +666,13 @@ IntentResult Encounter::submit(const Intent& intent) {
       result.ok = true;
       return result;
     }
+    case IntentType::ExploreMove:
+    case IntentType::SelectLeader:
+    case IntentType::ClaimControl:
+    case IntentType::SetFollow:
+    case IntentType::Hide:
+    case IntentType::Unhide:
+      return reject("that intent is only available while roaming");
   }
   return reject("unknown intent");
 }
@@ -516,6 +718,7 @@ IntentResult Encounter::resolve_move(Actor& actor, const Intent& intent) {
   log_line(actor.name + " moves to (" + std::to_string(actor.position.x) + "," +
            std::to_string(actor.position.y) + ") for " + std::to_string(path.cost_feet) +
            " ft");
+  sync_world_from_grid(actor);
   check_finished();
   IntentResult result;
   result.ok = true;
@@ -543,7 +746,7 @@ void Encounter::resolve_opportunity_attacks(Actor& mover, GridPos from, GridPos 
     const int reach = melee->reach_feet > 0 ? melee->reach_feet : 5;
     const bool was_in = grid_distance_feet(reactor.position, from) <= reach;
     const bool stays_in = grid_distance_feet(reactor.position, to) <= reach;
-    if (was_in && !stays_in) {
+    if (was_in && !stays_in && can_see(reactor, mover)) {
       reactor.reaction_available = false;
       log_line(reactor.name + " makes an opportunity attack against " + mover.name);
       resolve_weapon_hit(reactor, mover, *melee, true);
@@ -579,7 +782,7 @@ RollMode Encounter::attack_roll_mode(const Actor& attacker, const Actor& target,
   if (has_condition(attacker.conditions, Condition::Frightened) &&
       !attacker.fear_source_id.empty()) {
     const Actor* source = find_actor(attacker.fear_source_id);
-    if (source != nullptr && can_see_placeholder(*source)) {
+    if (source != nullptr && can_see(attacker, *source)) {
       disadvantage = true;
     }
   }
@@ -593,8 +796,17 @@ RollMode Encounter::attack_roll_mode(const Actor& attacker, const Actor& target,
   if (has_condition(target.conditions, Condition::Unconscious)) {
     advantage = true;
   }
-  if (target.dodging && can_see_placeholder(target)) {
+  if (target.dodging && can_see(target, attacker)) {
     disadvantage = true;
+  }
+
+  const bool attacker_sees = can_see(attacker, target);
+  const bool target_sees = can_see(target, attacker);
+  if (!attacker_sees) {
+    disadvantage = true;
+  }
+  if (!target_sees) {
+    advantage = true;
   }
 
   const bool ranged = spell_attack || attack.kind == "ranged" ||
@@ -787,6 +999,9 @@ IntentResult Encounter::resolve_attack(Actor& actor, const Intent& intent,
   }
   actor.action_available = false;
   resolve_weapon_hit(actor, *target, *attack, false);
+  if (combat_from_exploration_ && !target->in_combat) {
+    join_combatant(*target, "targeted");
+  }
   check_finished();
   IntentResult result;
   result.ok = true;

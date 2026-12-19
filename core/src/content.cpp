@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/content.hpp"
 
+#include "hexcore/ability.hpp"
 #include "hexcore/error.hpp"
 #include "yaml_io.hpp"
 
@@ -48,6 +49,37 @@ std::vector<Condition> read_condition_seq(ryml::ConstNodeRef node) {
     values.push_back(parse_condition(text));
   }
   return values;
+}
+
+void read_senses(ryml::ConstNodeRef root, int& darkvision_feet, int& view_distance_feet) {
+  darkvision_feet = 0;
+  view_distance_feet = kDefaultViewDistanceFeet;
+  if (!yaml_io::has_child(root, "senses")) {
+    return;
+  }
+  const auto senses = root["senses"];
+  if (!senses.is_map()) {
+    throw Error("senses must be a map");
+  }
+  darkvision_feet = yaml_io::optional_int(senses, "darkvision", 0);
+  view_distance_feet =
+      yaml_io::optional_int(senses, "view_distance", kDefaultViewDistanceFeet);
+}
+
+void read_skill_bonus(ryml::ConstNodeRef root, const char* skill, int& bonus, bool& proficient) {
+  proficient = false;
+  if (!yaml_io::has_child(root, "skills")) {
+    return;
+  }
+  const auto skills = root["skills"];
+  if (!skills.is_map()) {
+    throw Error("skills must be a map");
+  }
+  if (!yaml_io::has_child(skills, skill)) {
+    return;
+  }
+  bonus = yaml_io::optional_int(skills, skill, 0);
+  proficient = true;
 }
 
 std::vector<Ability> read_save_proficiencies(ryml::ConstNodeRef node) {
@@ -166,6 +198,16 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
   creature.speed_walk = yaml_io::require_int(speed, "walk");
   creature.abilities = read_abilities(yaml_io::require_child(root, "abilities"));
   creature.passive_perception = yaml_io::require_int(root, "passive_perception");
+  read_senses(root, creature.darkvision_feet, creature.view_distance_feet);
+  read_skill_bonus(root, "perception", creature.perception_bonus,
+                   creature.perception_proficient);
+  read_skill_bonus(root, "stealth", creature.stealth_bonus, creature.stealth_proficient);
+  if (!creature.perception_proficient) {
+    creature.perception_bonus = creature.passive_perception - 10;
+  }
+  if (!creature.stealth_proficient) {
+    creature.stealth_bonus = creature.abilities.modifier(Ability::Dexterity);
+  }
   creature.challenge = yaml_io::require_string(root, "challenge");
   creature.xp = yaml_io::require_int(root, "xp");
   if (yaml_io::has_child(root, "languages")) {
@@ -239,6 +281,7 @@ Character character_from_tree(ryml::ConstNodeRef root) {
   character.schema_version = yaml_io::require_int(root, "schema_version");
   character.id = yaml_io::require_string(root, "id");
   character.name = yaml_io::require_string(root, "name");
+  character.race = yaml_io::optional_string(root, "race", "human");
   character.class_name = yaml_io::require_string(root, "class");
   character.subclass = yaml_io::optional_string(root, "subclass");
   character.level = yaml_io::require_int(root, "level");
@@ -260,7 +303,32 @@ Character character_from_tree(ryml::ConstNodeRef root) {
   if (yaml_io::has_child(root, "features")) {
     character.features = read_string_seq(root["features"]);
   }
+  read_senses(root, character.darkvision_feet, character.view_distance_feet);
+  read_skill_bonus(root, "perception", character.perception_bonus,
+                   character.perception_proficient);
+  read_skill_bonus(root, "stealth", character.stealth_bonus, character.stealth_proficient);
+  if (!character.perception_proficient) {
+    character.perception_bonus = character.abilities.modifier(Ability::Wisdom);
+  }
+  if (!character.stealth_proficient) {
+    character.stealth_bonus = character.abilities.modifier(Ability::Dexterity);
+  }
+  character.passive_perception = yaml_io::optional_int(root, "passive_perception", 0);
+  if (character.passive_perception <= 0) {
+    character.passive_perception = 10 + character.perception_bonus;
+  }
   return character;
+}
+
+LightDef light_from_tree(ryml::ConstNodeRef root) {
+  LightDef light;
+  light.schema_version = yaml_io::require_int(root, "schema_version");
+  light.id = yaml_io::require_string(root, "id");
+  light.name = yaml_io::require_string(root, "name");
+  light.kind = yaml_io::optional_string(root, "kind", light.id);
+  light.bright_feet = yaml_io::require_int(root, "bright_feet");
+  light.dim_feet = yaml_io::require_int(root, "dim_feet");
+  return light;
 }
 
 std::vector<std::pair<int, int>> read_cell_seq(ryml::ConstNodeRef node) {
@@ -311,6 +379,15 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
   const auto map = yaml_io::require_child(root, "map");
   encounter.width = yaml_io::require_int(map, "width");
   encounter.height = yaml_io::require_int(map, "height");
+  if (yaml_io::has_child(map, "ambient")) {
+    encounter.ambient = parse_ambient_light(yaml_io::require_string(map, "ambient"));
+  } else if (yaml_io::has_child(root, "ambient")) {
+    encounter.ambient = parse_ambient_light(yaml_io::require_string(root, "ambient"));
+  }
+  encounter.join_radius_feet = yaml_io::optional_int(root, "join_radius_feet", -1);
+  if (yaml_io::has_child(map, "join_radius_feet")) {
+    encounter.join_radius_feet = yaml_io::optional_int(map, "join_radius_feet", -1);
+  }
   if (yaml_io::has_child(map, "difficult")) {
     encounter.difficult = read_cell_seq(map["difficult"]);
   }
@@ -319,6 +396,23 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
   }
   encounter.party = read_spawns(yaml_io::require_child(root, "party"));
   encounter.enemies = read_spawns(yaml_io::require_child(root, "enemies"));
+  if (yaml_io::has_child(root, "lights")) {
+    const auto lights = root["lights"];
+    if (!lights.is_seq()) {
+      throw Error("lights must be a sequence");
+    }
+    for (ryml::ConstNodeRef child : lights.children()) {
+      EncounterLight light;
+      light.id = yaml_io::optional_string(child, "id");
+      light.kind = yaml_io::optional_string(child, "kind", "torch");
+      light.file = yaml_io::optional_string(child, "file");
+      light.x = yaml_io::require_int(child, "x");
+      light.y = yaml_io::require_int(child, "y");
+      light.bright_feet = yaml_io::optional_int(child, "bright_feet", 0);
+      light.dim_feet = yaml_io::optional_int(child, "dim_feet", 0);
+      encounter.lights.push_back(std::move(light));
+    }
+  }
   return encounter;
 }
 
@@ -352,6 +446,13 @@ EncounterDef load_encounter_yaml(const std::string& yaml, const std::string& sch
   return encounter_from_tree(document.tree.rootref());
 }
 
+LightDef load_light_yaml(const std::string& yaml, const std::string& schema_yaml) {
+  auto document = yaml_io::parse_yaml(yaml);
+  auto schema = yaml_io::parse_yaml(schema_yaml);
+  yaml_io::validate_against_schema(document.tree.rootref(), schema.tree.rootref());
+  return light_from_tree(document.tree.rootref());
+}
+
 Creature load_creature_file(const std::string& path, const std::string& schema_path) {
   return load_creature_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
@@ -366,6 +467,10 @@ Character load_character_file(const std::string& path, const std::string& schema
 
 EncounterDef load_encounter_file(const std::string& path, const std::string& schema_path) {
   return load_encounter_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
+}
+
+LightDef load_light_file(const std::string& path, const std::string& schema_path) {
+  return load_light_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 }  // namespace hexcore

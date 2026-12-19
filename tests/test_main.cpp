@@ -9,6 +9,7 @@ int main() {
   test_modifiers();
   test_content();
   test_combat();
+  test_vision();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";
   return g_failures == 0 ? 0 : 1;

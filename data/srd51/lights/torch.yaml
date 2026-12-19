@@ -1,0 +1,6 @@
+schema_version: 1
+id: srd51.light.torch
+name: Torch
+kind: torch
+bright_feet: 20
+dim_feet: 20

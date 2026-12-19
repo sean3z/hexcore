@@ -17,7 +17,7 @@ Hexcore is a slim framework. It is not a game and not a campaign editor.
   project is a possible later conversion source and is not imported here.
 - **`schemas/`** — versioned YAML schemas used to validate content.
 - **`tests/`** — core unit tests.
-- **`sample/`** — thin Godot 4.5 combat prototype.
+- **`sample/`** — thin Godot 4.5 exploration and combat prototype.
 - **`examples/`** — campaign `rules.yaml` and notes.
 
 Rules extensibility uses modifiers hooked to events. For example, a modifier
@@ -74,13 +74,18 @@ var result = dice.roll("1d20+5 adv")
 print(result.total)
 ```
 
-`HexcoreEncounter` is the host-side combat session. Clients submit intents;
-the host resolves movement, attacks, spells, and turn order:
+`HexcoreEncounter` is the host-side session. Out of initiative the party
+explores in continuous space; clients still submit intents. Combat starts
+when an enemy notices the party or a player attacks. Only creatures inside
+the combat join radius (default 30 ft, with line of sight) or who are
+noticed roll initiative. A late joiner is inserted into the existing order
+and acts this round if that slot has not passed, otherwise next round.
 
 ```gdscript
 var encounter = HexcoreEncounter.new()
 encounter.start_sample(data_root, 42)
-encounter.submit_move("fighter", 3, 4)
+encounter.submit_explore_move("fighter", "player-1", 22.0, 12.5)
+encounter.advance_exploration(0.25)
 encounter.submit_attack("fighter", "goblin-1", "Longsword")
 ```
 

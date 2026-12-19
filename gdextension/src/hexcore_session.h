@@ -26,6 +26,7 @@ class HexcoreSession : public RefCounted {
   Dictionary start_host(const String& data_root, int64_t seed, int max_players);
   Dictionary join_player(const String& display_name, const String& rejoin_token);
   Dictionary claim(const String& player_id, const String& actor_id);
+  Dictionary submit_character(const String& player_id, const String& actor_id, const String& draft_json);
   Dictionary set_ready(const String& player_id, bool ready);
   Dictionary submit_intent(const String& player_id, const Dictionary& intent);
   void disconnect_player(const String& player_id);
@@ -38,6 +39,7 @@ class HexcoreSession : public RefCounted {
   PackedByteArray encode_welcome(const String& player_id, int slot, const String& rejoin_token,
                                  int max_players) const;
   PackedByteArray encode_claim(const String& actor_id) const;
+  PackedByteArray encode_submit_character(const String& actor_id, const String& draft_json) const;
   PackedByteArray encode_ready(bool ready) const;
   PackedByteArray encode_intent(const Dictionary& intent) const;
   Dictionary decode_message(const PackedByteArray& bytes) const;

@@ -1,0 +1,13 @@
+schema_version: 1
+id: srd51.sanctuary
+name: Sanctuary
+level: 1
+school: abjuration
+casting_time: 1 bonus action
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: 1 minute
+description: You ward a creature within range against attack.
+concentration: false
+ritual: false

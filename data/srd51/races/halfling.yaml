@@ -1,0 +1,19 @@
+schema_version: 1
+id: srd51.race.halfling
+name: Halfling
+size: Small
+speed: 25
+darkvision: 0
+languages: [common, halfling]
+ability_bonuses:
+  dex: 2
+traits: [lucky, brave, halfling_nimbleness]
+skill_proficiencies: []
+skill_choice_count: 0
+hp_per_level: 0
+subraces:
+  - id: lightfoot
+    name: Lightfoot
+    ability_bonuses:
+      cha: 1
+    traits: [naturally_stealthy]

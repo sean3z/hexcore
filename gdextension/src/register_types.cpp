@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "register_types.h"
 
+#include "hexcore_creator.h"
 #include "hexcore_dice.h"
 #include "hexcore_encounter.h"
 #include "hexcore_session.h"
@@ -18,6 +19,7 @@ void initialize_hexcore_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(HexcoreDice);
   GDREGISTER_CLASS(HexcoreEncounter);
   GDREGISTER_CLASS(HexcoreSession);
+  GDREGISTER_CLASS(HexcoreCreator);
 }
 
 void uninitialize_hexcore_module(ModuleInitializationLevel level) {

@@ -54,3 +54,4 @@ void test_vision();
 void test_rules_depth();
 void test_protocol();
 void test_session();
+void test_creation();

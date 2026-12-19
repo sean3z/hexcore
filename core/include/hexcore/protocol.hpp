@@ -27,7 +27,8 @@ enum class MsgType : std::uint16_t {
   Pause = 11,
   Rejoin = 12,
   Error = 13,
-  StartPlay = 14
+  StartPlay = 14,
+  SubmitCharacter = 15
 };
 
 struct HelloMsg {
@@ -46,6 +47,11 @@ struct WelcomeMsg {
 
 struct ClaimMsg {
   std::string actor_id;
+};
+
+struct SubmitCharacterMsg {
+  std::string actor_id;
+  std::string draft_json;
 };
 
 struct ReadyMsg {
@@ -187,6 +193,7 @@ struct NetMessage {
   HelloMsg hello;
   WelcomeMsg welcome;
   ClaimMsg claim;
+  SubmitCharacterMsg submit_character;
   ReadyMsg ready;
   LobbyMsg lobby;
   Intent intent;

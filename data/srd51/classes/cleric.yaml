@@ -3,7 +3,23 @@ id: srd51.class.cleric
 name: Cleric
 hit_die: 8
 spellcasting: full
-# SRD 5.1 Cleric table: slots for spell levels 1–9 at character levels 1–20.
+spellcasting_ability: wis
+spell_prepare: prepared
+primary_abilities: [wis]
+saving_throws: [wis, cha]
+armor_proficiencies: [light, medium, shields]
+weapon_proficiencies: [simple]
+skill_choices: [history, insight, medicine, persuasion, religion]
+skill_choice_count: 2
+subclass_level: 1
+subclasses: [life]
+asi_levels: [4, 8, 12, 16, 19]
+cantrips_known: [3, 3, 3, 4, 4]
+spells_prepared_formula: wis_plus_level
+domain_spells:
+  1: [srd51.bless, srd51.cure_wounds]
+  3: [srd51.lesser_restoration, srd51.spiritual_weapon]
+  5: [srd51.beacon_of_hope, srd51.revivify]
 slots_by_level:
   - [2, 0, 0, 0, 0, 0, 0, 0, 0]
   - [3, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -26,5 +42,54 @@ slots_by_level:
   - [4, 3, 3, 3, 3, 2, 1, 1, 1]
   - [4, 3, 3, 3, 3, 2, 2, 1, 1]
 features_by_level:
-  1: [disciple_of_life]
-  2: [channel_divinity]
+  1: [spellcasting, divine_domain, disciple_of_life, bonus_proficiency]
+  2: [channel_divinity, turn_undead, preserve_life]
+  3: []
+  4: [ability_score_improvement]
+  5: [destroy_undead]
+starting_equipment:
+  - choose: 1
+    options:
+      - [mace]
+      - [warhammer]
+  - choose: 1
+    options:
+      - [scale_mail]
+      - [leather_armor]
+      - [chain_mail]
+  - choose: 1
+    options:
+      - [light_crossbow, bolts_20]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [priests_pack]
+      - [explorers_pack]
+  - choose: 1
+    options:
+      - [shield, holy_symbol]
+spell_list:
+  0:
+    - srd51.sacred_flame
+    - srd51.guidance
+    - srd51.spare_the_dying
+    - srd51.light
+    - srd51.thaumaturgy
+  1:
+    - srd51.bless
+    - srd51.cure_wounds
+    - srd51.guiding_bolt
+    - srd51.healing_word
+    - srd51.shield_of_faith
+    - srd51.sanctuary
+    - srd51.detect_magic
+  2:
+    - srd51.spiritual_weapon
+    - srd51.lesser_restoration
+    - srd51.hold_person
+    - srd51.aid
+  3:
+    - srd51.spirit_guardians
+    - srd51.revivify
+    - srd51.beacon_of_hope
+    - srd51.dispel_magic

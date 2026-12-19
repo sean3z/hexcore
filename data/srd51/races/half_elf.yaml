@@ -1,0 +1,16 @@
+schema_version: 1
+id: srd51.race.half_elf
+name: Half-Elf
+size: Medium
+speed: 30
+darkvision: 60
+languages: [common, elvish]
+ability_bonuses:
+  cha: 2
+traits: [darkvision, fey_ancestry, skill_versatility]
+skill_choice_count: 2
+flexible_ability_count: 2
+flexible_ability_bonus: 1
+extra_languages: 1
+hp_per_level: 0
+subraces: []

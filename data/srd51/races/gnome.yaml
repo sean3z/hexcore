@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.race.gnome
+name: Gnome
+size: Small
+speed: 25
+darkvision: 60
+languages: [common, gnomish]
+ability_bonuses:
+  int: 2
+traits: [darkvision, gnome_cunning]
+skill_choice_count: 0
+hp_per_level: 0
+subraces:
+  - id: rock_gnome
+    name: Rock Gnome
+    ability_bonuses:
+      con: 1
+    traits: [artificers_lore, tinker]

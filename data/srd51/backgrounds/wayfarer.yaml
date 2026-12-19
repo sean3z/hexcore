@@ -1,0 +1,12 @@
+schema_version: 1
+id: hexcore.background.wayfarer
+name: Wayfarer
+skills: [athletics, survival]
+languages: 1
+tools: []
+equipment:
+  - staff
+  - traveler_clothes
+  - bedroll
+  - pouch_10gp
+feature: hearth_tales

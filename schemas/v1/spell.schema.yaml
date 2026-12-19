@@ -1,0 +1,13 @@
+schema_version: 1
+kind: spell
+required:
+  schema_version: int
+  id: string
+  name: string
+  level: int
+  school: string
+  casting_time: string
+  range: string
+  components: string
+  duration: string
+  description: string

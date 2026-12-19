@@ -1,0 +1,84 @@
+# Hexcore
+
+Hexcore is an open-source, 5E-compatible rules framework for Godot 4.5. It
+implements the 2014 rules published in SRD 5.1 so developers can build
+turn-based party campaigns, including paid campaigns.
+
+Hexcore is a slim framework. It is not a game and not a campaign editor.
+
+## Architecture
+
+- **`core/`** — C++20 rules engine with no Godot dependency. Deterministic and
+  covered by `ctest`.
+- **`gdextension/`** — thin GDExtension layer built with godot-cpp, pinned to
+  Godot 4.5 (`godot-4.5-stable`).
+- **`data/srd51/`** — SRD 5.1 content as YAML. This revision ships a tiny
+  sample pack only. The 5e-bits/5e-database project is a possible later
+  conversion source and is not imported here.
+- **`schemas/`** — versioned YAML schemas used to validate content.
+- **`tests/`** — core unit tests.
+- **`examples/`** — placeholder for sample Godot projects.
+
+Rules extensibility uses modifiers hooked to events. For example, a modifier
+can listen for an attack roll and add `1d4`.
+
+Dice come from a seeded generator owned by the host. Every roll is logged.
+
+The design anticipates host-authoritative networking for co-op parties of up
+to six players, where clients send intents. Networking is not implemented yet.
+
+Optional rules are limited to those in the 2014 books and are toggled in a
+per-campaign `rules.yaml`. Homebrew is out of scope for v1.
+
+## Requirements
+
+- CMake 3.25 or newer
+- A C++20 compiler
+- Python 3 (needed by godot-cpp)
+- Git
+- Network access on first configure, to fetch rapidyaml and godot-cpp
+
+## Build
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Ninja is optional (`-G Ninja`). The first configure fetches rapidyaml
+v0.16.0 and godot-cpp `godot-4.5-stable`.
+
+That configures the core, the unit tests, and the GDExtension. The extension
+library is written to `gdextension/bin/`.
+
+Core and tests only:
+
+```bash
+cmake -S . -B build-core -G Ninja -DHEXCORE_BUILD_GDEXTENSION=OFF
+cmake --build build-core
+ctest --test-dir build-core --output-on-failure
+```
+
+## Using the extension
+
+Copy or point a Godot 4.5 project at `gdextension/hexcore.gdextension` and the
+matching library in `gdextension/bin/`. The registered `HexcoreDice` class
+exposes seeded rolling:
+
+```gdscript
+var dice = HexcoreDice.new()
+dice.set_seed(42)
+var result = dice.roll("1d20+5 adv")
+print(result.total)
+```
+
+## License
+
+Hexcore source is licensed under the Apache License, Version 2.0. See
+[LICENSE](LICENSE).
+
+SRD 5.1 material is used under CC-BY-4.0. The required attribution is in
+[NOTICE](NOTICE).
+
+This work is 5E compatible.

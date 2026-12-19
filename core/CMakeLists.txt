@@ -1,0 +1,29 @@
+add_library(hexcore STATIC
+  src/ability.cpp
+  src/check.cpp
+  src/content.cpp
+  src/dice.cpp
+  src/initiative.cpp
+  src/modifier.cpp
+  src/rules.cpp
+)
+
+add_library(hexcore::core ALIAS hexcore)
+
+target_include_directories(hexcore
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>
+  PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(hexcore PUBLIC ryml::ryml)
+
+target_compile_features(hexcore PUBLIC cxx_std_20)
+
+if(MSVC)
+  target_compile_options(hexcore PRIVATE /W4 /EHsc)
+else()
+  target_compile_options(hexcore PRIVATE -Wall -Wextra -Wpedantic -fexceptions)
+endif()

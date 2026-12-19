@@ -1,0 +1,6 @@
+schema_version: 1
+kind: rules
+required:
+  schema_version: int
+  max_party_size: int
+  optional: map

@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: Apache-2.0
+#pragma once
+
+#include <iostream>
+#include <string>
+
+inline int g_checks = 0;
+inline int g_failures = 0;
+
+#define CHECK(cond)                                                              \
+  do {                                                                           \
+    ++g_checks;                                                                  \
+    if (!(cond)) {                                                               \
+      ++g_failures;                                                              \
+      std::cerr << __FILE__ << ":" << __LINE__ << " CHECK failed: " #cond "\n"; \
+    }                                                                            \
+  } while (0)
+
+#define CHECK_EQ(a, b)                                                                  \
+  do {                                                                                  \
+    ++g_checks;                                                                         \
+    const auto _hex_a = (a);                                                            \
+    const auto _hex_b = (b);                                                            \
+    if (!(_hex_a == _hex_b)) {                                                          \
+      ++g_failures;                                                                     \
+      std::cerr << __FILE__ << ":" << __LINE__ << " CHECK_EQ failed: " #a " == " #b     \
+                << " (" << _hex_a << " vs " << _hex_b << ")\n";                         \
+    }                                                                                   \
+  } while (0)
+
+#define CHECK_THROWS(expr)                                                              \
+  do {                                                                                  \
+    ++g_checks;                                                                         \
+    bool _hex_threw = false;                                                            \
+    try {                                                                               \
+      (void)(expr);                                                                     \
+    } catch (...) {                                                                     \
+      _hex_threw = true;                                                                \
+    }                                                                                   \
+    if (!_hex_threw) {                                                                  \
+      ++g_failures;                                                                     \
+      std::cerr << __FILE__ << ":" << __LINE__ << " CHECK_THROWS failed: " #expr "\n"; \
+    }                                                                                   \
+  } while (0)
+
+void test_dice();
+void test_ability();
+void test_checks();
+void test_initiative();
+void test_modifiers();
+void test_content();

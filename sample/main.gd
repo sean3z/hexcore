@@ -1,7 +1,13 @@
-extends Control
+extends Node3D
 
-const CELL := 44
-const ORIGIN := Vector2(24, 88)
+const CELL := 2.0
+const SPELL_NAMES := {
+	"srd51.fire_bolt": "Fire Bolt",
+	"srd51.magic_missile": "Magic Missile",
+	"srd51.cure_wounds": "Cure Wounds",
+	"srd51.burning_hands": "Burning Hands",
+	"srd51.sacred_flame": "Sacred Flame",
+}
 
 var encounter
 var state: Dictionary = {}
@@ -9,54 +15,236 @@ var mode := "move"
 var selected_attack := ""
 var selected_spell := ""
 var reachable: Array = []
-var status_label: Label
-var turn_bar: HBoxContainer
-var log_box: RichTextLabel
-var action_box: HBoxContainer
+var hover_cell := Vector2i(-1, -1)
+var last_overlay_key := ""
+var busy := false
+var last_turn := ""
 var seed_value := 42
+var headless := false
+
+var camera_rig: Node3D
+var units: Dictionary = {}
+var overlays: Node3D
+var vfx_root: Node3D
+var hover_label: Label3D
+
+var status_label: Label
+var mode_label: Label
+var turn_bar: HBoxContainer
+var hotbar: HBoxContainer
+var resource_label: Label
+var log_box: RichTextLabel
+var hud: CanvasLayer
 
 func _ready() -> void:
-	_build_ui()
+	headless = DisplayServer.get_name() == "headless"
+	_build_world()
+	_build_hud()
 	encounter = HexcoreEncounter.new()
-	var data_root := _data_root()
-	var started: Dictionary = encounter.start_sample(data_root, seed_value)
+	var started: Dictionary = encounter.start_sample(_data_root(), seed_value)
 	if not started.get("ok", false):
 		status_label.text = "Failed to start: %s" % started.get("error", "unknown")
 		push_error(status_label.text)
 		return
-	_refresh()
+	_refresh(false)
 	print("HEXCORE_SAMPLE_READY")
-	if DisplayServer.get_name() == "headless":
+	if headless:
 		_headless_smoke()
 		get_tree().quit()
 
 func _data_root() -> String:
-	var sample_dir := ProjectSettings.globalize_path("res://")
-	return sample_dir.path_join("..").path_join("data").simplify_path()
+	return ProjectSettings.globalize_path("res://").path_join("..").path_join("data").simplify_path()
 
-func _build_ui() -> void:
+func _build_world() -> void:
+	var env := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.035, 0.04, 0.055)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.28, 0.3, 0.38)
+	environment.ambient_light_energy = 0.55
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.12, 0.13, 0.16)
+	environment.fog_density = 0.018
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.35
+	env.environment = environment
+	add_child(env)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48.0, 36.0, 0.0)
+	sun.light_energy = 1.15
+	sun.light_color = Color(1.0, 0.9, 0.75)
+	sun.shadow_enabled = true
+	add_child(sun)
+
+	camera_rig = Node3D.new()
+	camera_rig.name = "CameraRig"
+	camera_rig.set_script(load("res://camera_rig.gd"))
+	add_child(camera_rig)
+
+	overlays = Node3D.new()
+	add_child(overlays)
+	vfx_root = Node3D.new()
+	add_child(vfx_root)
+	hover_label = Label3D.new()
+	hover_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	hover_label.font_size = 36
+	hover_label.visible = false
+	add_child(hover_label)
+
+func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dictionary) -> void:
+	if has_node("Board"):
+		return
+	var board := Node3D.new()
+	board.name = "Board"
+	add_child(board)
+
+	var ground := StaticBody3D.new()
+	ground.collision_layer = 1
+	ground.collision_mask = 0
+	var ground_mesh := MeshInstance3D.new()
+	var plane := BoxMesh.new()
+	plane.size = Vector3(width * CELL + 6.0, 0.3, height * CELL + 6.0)
+	ground_mesh.mesh = plane
+	ground_mesh.position = Vector3(width * CELL * 0.5, -0.16, height * CELL * 0.5)
+	ground_mesh.material_override = _mat(Color(0.16, 0.15, 0.14), 0.9)
+	ground.add_child(ground_mesh)
+	var ground_shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = plane.size
+	ground_shape.shape = box
+	ground_shape.position = ground_mesh.position
+	ground.add_child(ground_shape)
+	board.add_child(ground)
+
+	for y in height:
+		for x in width:
+			var tile := MeshInstance3D.new()
+			var tile_mesh := BoxMesh.new()
+			tile_mesh.size = Vector3(CELL - 0.08, 0.06, CELL - 0.08)
+			tile.mesh = tile_mesh
+			tile.position = _cell_world(x, y) + Vector3(0.0, 0.02, 0.0)
+			var color := Color(0.27, 0.26, 0.24)
+			if blocked.has(Vector2i(x, y)):
+				color = Color(0.12, 0.12, 0.13)
+			elif difficult.has(Vector2i(x, y)):
+				color = Color(0.28, 0.2, 0.12)
+			tile.material_override = _mat(color, 0.88)
+			board.add_child(tile)
+			if blocked.has(Vector2i(x, y)):
+				board.add_child(_obstacle(_cell_world(x, y), x + y))
+			elif difficult.has(Vector2i(x, y)):
+				board.add_child(_rubble(_cell_world(x, y), x * 3 + y))
+
+	# Ruin walls around the encounter so the board reads as a dungeon room.
+	_add_wall(board, Vector3(width * CELL * 0.5, 1.3, -1.4), Vector3(width * CELL + 4.0, 2.6, 0.6))
+	_add_wall(board, Vector3(width * CELL * 0.5, 1.3, height * CELL + 1.4), Vector3(width * CELL + 4.0, 2.6, 0.6))
+	_add_wall(board, Vector3(-1.4, 1.3, height * CELL * 0.5), Vector3(0.6, 2.6, height * CELL + 4.0))
+	_add_wall(board, Vector3(width * CELL + 1.4, 1.3, height * CELL * 0.5), Vector3(0.6, 2.6, height * CELL + 4.0))
+
+func _obstacle(pos: Vector3, seed: int) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	var pillar := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.38 + float(seed % 3) * 0.05
+	mesh.bottom_radius = 0.5
+	mesh.height = 2.2 + float(seed % 2) * 0.4
+	pillar.mesh = mesh
+	pillar.position = Vector3(0.0, mesh.height * 0.5, 0.0)
+	pillar.material_override = _mat(Color(0.33, 0.32, 0.3), 0.8)
+	root.add_child(pillar)
+	return root
+
+func _rubble(pos: Vector3, seed: int) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	for i in 3:
+		var rock := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.18 + float((seed + i) % 3) * 0.05
+		mesh.height = mesh.radius * 1.3
+		rock.mesh = mesh
+		rock.position = Vector3(-0.4 + i * 0.35, 0.12, -0.25 + float((seed + i) % 2) * 0.4)
+		rock.material_override = _mat(Color(0.3, 0.22, 0.14), 0.95)
+		root.add_child(rock)
+	return root
+
+func _add_wall(board: Node3D, pos: Vector3, size: Vector3) -> void:
+	var wall := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	wall.mesh = mesh
+	wall.position = pos
+	wall.material_override = _mat(Color(0.2, 0.19, 0.18), 0.92)
+	board.add_child(wall)
+
+func _build_hud() -> void:
+	hud = CanvasLayer.new()
+	add_child(hud)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(root)
+
 	status_label = Label.new()
-	status_label.position = Vector2(24, 12)
+	status_label.position = Vector2(20, 10)
 	status_label.add_theme_font_size_override("font_size", 18)
-	add_child(status_label)
+	root.add_child(status_label)
+
+	mode_label = Label.new()
+	mode_label.position = Vector2(20, 34)
+	mode_label.add_theme_font_size_override("font_size", 16)
+	mode_label.add_theme_color_override("font_color", Color(0.95, 0.82, 0.4))
+	root.add_child(mode_label)
 
 	turn_bar = HBoxContainer.new()
-	turn_bar.position = Vector2(24, 44)
-	add_child(turn_bar)
+	turn_bar.position = Vector2(20, 60)
+	turn_bar.add_theme_constant_override("separation", 8)
+	root.add_child(turn_bar)
 
-	action_box = HBoxContainer.new()
-	action_box.position = Vector2(24, 680)
-	add_child(action_box)
-
+	var log_panel := PanelContainer.new()
+	log_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	log_panel.anchor_left = 1.0
+	log_panel.anchor_right = 1.0
+	log_panel.offset_left = -390
+	log_panel.offset_right = -16
+	log_panel.offset_top = 60
+	log_panel.offset_bottom = -150
+	log_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(log_panel)
+	var log_margin := MarginContainer.new()
+	log_margin.add_theme_constant_override("margin_left", 10)
+	log_margin.add_theme_constant_override("margin_right", 10)
+	log_margin.add_theme_constant_override("margin_top", 10)
+	log_margin.add_theme_constant_override("margin_bottom", 10)
+	log_panel.add_child(log_margin)
 	log_box = RichTextLabel.new()
-	log_box.position = Vector2(760, 88)
-	log_box.size = Vector2(490, 680)
-	log_box.scroll_following = true
 	log_box.bbcode_enabled = true
-	add_child(log_box)
+	log_box.scroll_following = true
+	log_box.fit_content = false
+	log_margin.add_child(log_box)
+
+	var bottom := PanelContainer.new()
+	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom.anchor_top = 1.0
+	bottom.offset_top = -132
+	bottom.offset_bottom = -12
+	bottom.offset_left = 16
+	bottom.offset_right = -406
+	bottom.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(bottom)
+	var bottom_box := VBoxContainer.new()
+	bottom.add_child(bottom_box)
+	resource_label = Label.new()
+	bottom_box.add_child(resource_label)
+	hotbar = HBoxContainer.new()
+	hotbar.add_theme_constant_override("separation", 6)
+	bottom_box.add_child(hotbar)
 
 func _headless_smoke() -> void:
-	# Drive a couple of host-resolved intents so the sample exercises combat.
 	var current := str(state.get("current", ""))
 	if str(state.get("current_side", "")) == "party" and current != "":
 		encounter.submit_simple(current, "dodge")
@@ -65,96 +253,310 @@ func _headless_smoke() -> void:
 	while str(encounter.get_state().get("current_side", "")) == "enemy" and guard < 8:
 		encounter.run_ai()
 		guard += 1
-	_refresh()
+	_refresh(false)
 	print("HEXCORE_SAMPLE_SMOKE_OK")
 
-func _refresh() -> void:
+func _refresh(animate: bool) -> void:
+	var previous := state.duplicate(true)
 	state = encounter.get_state()
+	var width := int(state.get("width", 0))
+	var height := int(state.get("height", 0))
+	_build_board(width, height, _cell_set(state.get("blocked", [])), _cell_set(state.get("difficult", [])))
 	var current := str(state.get("current", ""))
+	if current != last_turn:
+		mode = "move"
+		selected_attack = ""
+		selected_spell = ""
+		last_turn = current
 	reachable = encounter.get_reachable(current) if current != "" else []
-	status_label.text = "Round %s  |  %s  |  mode: %s" % [
-		state.get("round", 0),
-		"Victory" if state.get("winner", "") == "party" else (
-			"Defeat" if state.get("winner", "") == "enemy" else current
-		),
-		mode
-	]
-	_rebuild_turn_bar()
-	_rebuild_actions()
-	_rebuild_log()
-	queue_redraw()
-	if str(state.get("current_side", "")) == "enemy" and not state.get("finished", false):
+	_sync_units(previous, animate)
+	_rebuild_hud()
+	last_overlay_key = ""
+	_update_overlays()
+	_follow_active()
+	if str(state.get("current_side", "")) == "enemy" and not state.get("finished", false) and not headless:
 		call_deferred("_run_enemy")
 
 func _run_enemy() -> void:
-	if str(encounter.get_state().get("current_side", "")) != "enemy":
+	if busy or str(encounter.get_state().get("current_side", "")) != "enemy":
 		return
+	busy = true
+	var before: Dictionary = encounter.get_state()
 	encounter.run_ai()
-	_refresh()
+	var after: Dictionary = encounter.get_state()
+	await _present_transition(before, after)
+	busy = false
+	_refresh(false)
+
+func _sync_units(previous: Dictionary, animate: bool) -> void:
+	var seen := {}
+	for actor in state.get("actors", []):
+		var id := str(actor.get("id", ""))
+		seen[id] = true
+		if not units.has(id):
+			var figure := Node3D.new()
+			figure.set_script(load("res://unit_figure.gd"))
+			add_child(figure)
+			figure.setup(id, str(actor.get("side", "party")))
+			figure.position = _cell_world(int(actor.get("x", 0)), int(actor.get("y", 0)))
+			units[id] = figure
+		var figure: Node3D = units[id]
+		var dest := _cell_world(int(actor.get("x", 0)), int(actor.get("y", 0)))
+		if animate and not headless and figure.position.distance_to(dest) > 0.05:
+			_tween_unit(figure, dest)
+		elif not animate or headless:
+			figure.position = dest
+		figure.apply_state(actor, id == str(state.get("current", "")))
+		_spawn_hp_delta(previous, actor, dest)
+	for id in units.keys():
+		if not seen.has(id):
+			units[id].queue_free()
+			units.erase(id)
+
+func _present_transition(before: Dictionary, after: Dictionary) -> void:
+	state = after
+	for actor in after.get("actors", []):
+		var id := str(actor.get("id", ""))
+		if not units.has(id):
+			continue
+		var dest := _cell_world(int(actor.get("x", 0)), int(actor.get("y", 0)))
+		var figure: Node3D = units[id]
+		if figure.position.distance_to(dest) > 0.05:
+			await _tween_unit(figure, dest)
+		figure.apply_state(actor, id == str(after.get("current", "")))
+		_spawn_hp_delta(before, actor, dest)
+	_play_log_vfx(before, after)
+	_rebuild_hud()
+
+func _tween_unit(figure: Node3D, dest: Vector3) -> void:
+	var tween := create_tween()
+	tween.tween_property(figure, "position", dest, 0.28).set_trans(Tween.TRANS_SINE)
+	await tween.finished
+
+func _spawn_hp_delta(previous: Dictionary, actor: Dictionary, dest: Vector3) -> void:
+	if previous.is_empty() or headless:
+		return
+	var old := _actor_in(previous, str(actor.get("id", "")))
+	if old.is_empty():
+		return
+	var delta := int(actor.get("hp", 0)) - int(old.get("hp", 0))
+	if delta == 0:
+		return
+	var label := Label3D.new()
+	label.text = str(delta)
+	label.modulate = Color(0.95, 0.3, 0.25) if delta < 0 else Color(0.4, 0.9, 0.45)
+	label.font_size = 48
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = dest + Vector3(0.0, 2.2, 0.0)
+	vfx_root.add_child(label)
+	var tween := create_tween()
+	tween.tween_property(label, "position:y", label.position.y + 0.8, 0.7)
+	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.7)
+	tween.tween_callback(label.queue_free)
+
+func _play_log_vfx(before: Dictionary, after: Dictionary) -> void:
+	if headless:
+		return
+	var old_log: Array = before.get("log_size", [])
+	var lines: Array = encounter.get_combat_log()
+	if lines.is_empty():
+		return
+	var last := str(lines.back())
+	if last.contains("Fire Bolt") or last.contains("Magic Missile"):
+		_spawn_projectile(last.contains("Magic Missile"))
+	elif last.contains("Sacred Flame"):
+		_flash_current_target(Color(1.0, 0.9, 0.4))
+	elif last.contains("Burning Hands"):
+		_cone_burst()
+	elif last.contains("HIT") or last.contains("attacks"):
+		_flash_current_target(Color(1.0, 1.0, 1.0))
+
+func _spawn_projectile(missile: bool) -> void:
+	var current := _current_actor()
+	if current.is_empty():
+		return
+	var start := _cell_world(int(current.get("x", 0)), int(current.get("y", 0))) + Vector3(0, 1.2, 0)
+	var target := _hovered_or_nearest_enemy()
+	if target.is_empty():
+		return
+	var finish := _cell_world(int(target.get("x", 0)), int(target.get("y", 0))) + Vector3(0, 1.0, 0)
+	var count := 3 if missile else 1
+	for i in count:
+		var shot := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.12 if missile else 0.18
+		mesh.height = mesh.radius * 2.0
+		shot.mesh = mesh
+		shot.material_override = _mat(Color(0.55, 0.75, 1.0) if missile else Color(1.0, 0.45, 0.12), 0.3)
+		shot.position = start
+		vfx_root.add_child(shot)
+		var tween := create_tween()
+		tween.tween_property(shot, "position", finish + Vector3(0.1 * i, 0.05 * i, 0.0), 0.28)
+		tween.tween_callback(shot.queue_free)
+
+func _flash_current_target(color: Color) -> void:
+	var target := _hovered_or_nearest_enemy()
+	if target.is_empty():
+		return
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = 4.0
+	light.omni_range = 4.0
+	light.position = _cell_world(int(target.get("x", 0)), int(target.get("y", 0))) + Vector3(0, 1.2, 0)
+	vfx_root.add_child(light)
+	var tween := create_tween()
+	tween.tween_property(light, "light_energy", 0.0, 0.35)
+	tween.tween_callback(light.queue_free)
+
+func _cone_burst() -> void:
+	var current := _current_actor()
+	if current.is_empty():
+		return
+	var particles := GPUParticles3D.new()
+	particles.amount = 40
+	particles.lifetime = 0.5
+	particles.one_shot = true
+	particles.emitting = true
+	particles.position = _cell_world(int(current.get("x", 0)), int(current.get("y", 0))) + Vector3(0, 0.8, 0)
+	var mat := ParticleProcessMaterial.new()
+	mat.direction = Vector3(1, 0.2, 0)
+	mat.spread = 28.0
+	mat.initial_velocity_min = 3.0
+	mat.initial_velocity_max = 6.0
+	mat.color = Color(1.0, 0.4, 0.1)
+	particles.process_material = mat
+	var draw := SphereMesh.new()
+	draw.radius = 0.08
+	draw.height = 0.16
+	particles.draw_pass_1 = draw
+	vfx_root.add_child(particles)
+	get_tree().create_timer(0.8).timeout.connect(particles.queue_free)
+
+func _rebuild_hud() -> void:
+	var current := str(state.get("current", ""))
+	status_label.text = "Round %s   %s" % [
+		state.get("round", 0),
+		"Victory" if state.get("winner", "") == "party" else (
+			"Defeat" if state.get("winner", "") == "enemy" else current
+		)
+	]
+	mode_label.text = "Mode: %s" % _mode_caption()
+	_rebuild_turn_bar()
+	_rebuild_hotbar()
+	_rebuild_log()
+
+func _mode_caption() -> String:
+	if mode == "attack":
+		return selected_attack
+	if mode == "cast":
+		return str(SPELL_NAMES.get(selected_spell, selected_spell))
+	return "Move"
 
 func _rebuild_turn_bar() -> void:
 	for child in turn_bar.get_children():
 		child.queue_free()
 	var current := str(state.get("current", ""))
 	for id in state.get("turn_order", []):
-		var chip := Label.new()
-		chip.text = " %s " % id
-		chip.add_theme_color_override(
-			"font_color",
-			Color(1, 0.85, 0.3) if str(id) == current else Color(0.8, 0.8, 0.85)
-		)
+		var actor := _actor_in(state, str(id))
+		if actor.is_empty() or not bool(actor.get("alive", true)) or int(actor.get("hp", 0)) <= 0 and str(actor.get("side", "")) != "party":
+			continue
+		if int(actor.get("hp", 0)) <= 0 and not bool(actor.get("alive", true)):
+			continue
+		var chip := PanelContainer.new()
+		var box := VBoxContainer.new()
+		chip.add_child(box)
+		var portrait := ColorRect.new()
+		portrait.custom_minimum_size = Vector2(54, 54)
+		portrait.color = Color(0.28, 0.5, 0.88) if str(actor.get("side", "")) == "party" else Color(0.75, 0.28, 0.24)
+		if str(id) == current:
+			portrait.color = portrait.color.lightened(0.2)
+		box.add_child(portrait)
+		var name := Label.new()
+		name.text = str(actor.get("name", id))
+		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(name)
+		var hp := Label.new()
+		hp.text = "%s/%s" % [actor.get("hp", 0), actor.get("max_hp", 0)]
+		hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(hp)
 		turn_bar.add_child(chip)
 
-func _rebuild_actions() -> void:
-	for child in action_box.get_children():
+func _rebuild_hotbar() -> void:
+	for child in hotbar.get_children():
 		child.queue_free()
 	var current := _current_actor()
-	if current.is_empty() or str(current.get("side", "")) != "party":
+	if current.is_empty():
+		resource_label.text = ""
 		return
-	_add_action_button("Move", func(): mode = "move"; selected_spell = ""; _refresh())
-	for attack_name in current.get("attacks", []):
-		var captured := str(attack_name)
-		_add_action_button(captured, func():
+	resource_label.text = "Action %s    Bonus %s    Move %s ft    Reaction %s" % [
+		"ready" if current.get("action", false) else "spent",
+		"ready" if current.get("bonus", false) else "spent",
+		current.get("movement", 0),
+		"ready" if current.get("reaction", false) else "spent",
+	]
+	if str(current.get("side", "")) != "party" or state.get("finished", false):
+		return
+	_add_hotbar_button("Move", func(): _set_mode("move"))
+	for info in current.get("attack_info", []):
+		var captured := str(info.get("name", ""))
+		_add_hotbar_button(captured, func():
 			mode = "attack"
 			selected_attack = captured
-			_refresh()
+			_rebuild_hud()
+			_update_overlays()
 		)
 	for spell_id in current.get("spells", []):
 		var captured_spell := str(spell_id)
-		_add_action_button(captured_spell.replace("srd51.", ""), func():
+		_add_hotbar_button(str(SPELL_NAMES.get(captured_spell, captured_spell)), func():
 			mode = "cast"
 			selected_spell = captured_spell
-			_refresh()
+			_rebuild_hud()
+			_update_overlays()
 		)
-	_add_action_button("Dash", func(): _simple("dash"))
-	_add_action_button("Disengage", func(): _simple("disengage"))
-	_add_action_button("Dodge", func(): _simple("dodge"))
-	_add_action_button("Stand", func(): _simple("stand"))
-	if current.get("id", "") == "fighter":
-		_add_action_button("Second Wind", func(): _simple("second_wind"))
-	_add_action_button("End Turn", func(): _simple("end_turn"))
+	_add_hotbar_button("Dash", func(): _simple("dash"))
+	_add_hotbar_button("Disengage", func(): _simple("disengage"))
+	_add_hotbar_button("Dodge", func(): _simple("dodge"))
+	_add_hotbar_button("Stand", func(): _simple("stand"))
+	if str(current.get("id", "")) == "fighter":
+		_add_hotbar_button("Second Wind", func(): _simple("second_wind"))
+	_add_hotbar_button("End Turn", func(): _simple("end_turn"))
 
-func _add_action_button(text: String, callback: Callable) -> void:
+func _add_hotbar_button(text: String, callback: Callable) -> void:
 	var button := Button.new()
 	button.text = text
+	button.custom_minimum_size = Vector2(0, 36)
 	button.pressed.connect(callback)
-	action_box.add_child(button)
+	hotbar.add_child(button)
+
+func _set_mode(next: String) -> void:
+	mode = next
+	selected_spell = ""
+	_rebuild_hud()
+	_update_overlays()
 
 func _simple(action: String) -> void:
+	if busy:
+		return
 	var current := str(state.get("current", ""))
+	var before := state.duplicate(true)
 	var result: Dictionary = encounter.submit_simple(current, action)
 	if not result.get("ok", false):
 		status_label.text = str(result.get("error", "failed"))
-	_refresh()
+		return
+	if headless:
+		_refresh(false)
+		return
+	busy = true
+	await _present_transition(before, encounter.get_state())
+	busy = false
+	_refresh(false)
 
 func _rebuild_log() -> void:
-	var lines: Array = encounter.get_combat_log()
-	var dice: Array = encounter.get_dice_log()
 	var text := "[b]Combat log[/b]\n"
-	for line in lines:
+	for line in encounter.get_combat_log():
 		text += str(line) + "\n"
 	text += "\n[b]Dice[/b]\n"
-	for entry in dice:
+	for entry in encounter.get_dice_log():
 		text += "#%s %s %s = %s\n" % [
 			entry.get("sequence", 0),
 			entry.get("notation", ""),
@@ -163,10 +565,307 @@ func _rebuild_log() -> void:
 		]
 	log_box.text = text
 
-func _current_actor() -> Dictionary:
+func _process(_delta: float) -> void:
+	if headless or state.is_empty() or busy:
+		return
+	_update_hover()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if headless or busy or state.is_empty() or state.get("finished", false):
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if str(state.get("current_side", "")) != "party":
+			return
+		_handle_click()
+
+func _update_hover() -> void:
+	var hit := _raycast()
+	if hit.is_empty():
+		hover_cell = Vector2i(-1, -1)
+		hover_label.visible = false
+		_update_overlays()
+		return
+	hover_cell = hit.get("cell", Vector2i(-1, -1))
+	var key := "%s:%s:%s:%s" % [mode, selected_attack, selected_spell, hover_cell]
+	if key != last_overlay_key:
+		last_overlay_key = key
+		_update_overlays()
+	_update_hover_label(hit)
+
+func _handle_click() -> void:
+	var hit := _raycast()
+	if hit.is_empty():
+		return
+	var cell: Vector2i = hit.get("cell", Vector2i(-1, -1))
 	var current := str(state.get("current", ""))
+	var before := state.duplicate(true)
+	var result := {"ok": true}
+	if mode == "move":
+		var actor := _current_actor()
+		if int(actor.get("x", -1)) == cell.x and int(actor.get("y", -1)) == cell.y:
+			return
+		result = encounter.submit_move(current, cell.x, cell.y)
+	elif mode == "attack":
+		var target_id := str(hit.get("actor_id", ""))
+		if target_id == "":
+			var actor := _actor_at(cell)
+			target_id = str(actor.get("id", ""))
+		if target_id == "":
+			return
+		result = encounter.submit_attack(current, target_id, selected_attack)
+	elif mode == "cast":
+		var target_id := str(hit.get("actor_id", ""))
+		if target_id == "":
+			target_id = str(_actor_at(cell).get("id", ""))
+		result = encounter.submit_cast(current, selected_spell, target_id, cell.x, cell.y)
+	if not result.get("ok", false):
+		status_label.text = str(result.get("error", "failed"))
+		return
+	busy = true
+	await _present_transition(before, encounter.get_state())
+	busy = false
+	_refresh(false)
+
+func _raycast() -> Dictionary:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return {}
+	var mouse := get_viewport().get_mouse_position()
+	var from := camera.project_ray_origin(mouse)
+	var to := from + camera.project_ray_normal(mouse) * 200.0
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.collision_mask = 3
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return {}
+	var collider = hit.get("collider")
+	var actor_id := ""
+	if collider and collider.has_meta("actor_id"):
+		actor_id = str(collider.get_meta("actor_id"))
+	var point: Vector3 = hit.get("position", Vector3.ZERO)
+	var cell := Vector2i(int(floor(point.x / CELL)), int(floor(point.z / CELL)))
+	if actor_id != "":
+		var actor := _actor_in(state, actor_id)
+		cell = Vector2i(int(actor.get("x", 0)), int(actor.get("y", 0)))
+	return {"cell": cell, "actor_id": actor_id, "point": point}
+
+func _update_overlays() -> void:
+	for child in overlays.get_children():
+		child.queue_free()
+	if state.is_empty():
+		return
+	if mode == "move":
+		for cell in reachable:
+			_add_overlay(int(cell.get("x", 0)), int(cell.get("y", 0)), Color(0.25, 0.7, 0.42, 0.28))
+		if _is_reachable(hover_cell):
+			for step in _preview_path(hover_cell):
+				_add_overlay(step.x, step.y, Color(1.0, 0.86, 0.2, 0.72))
+	elif mode == "attack" or mode == "cast":
+		for cell in _range_cells():
+			_add_overlay(cell.x, cell.y, Color(0.7, 0.25, 0.2, 0.22))
+		if selected_spell == "srd51.burning_hands" and hover_cell.x >= 0:
+			for cell in _cone_cells(hover_cell):
+				_add_overlay(cell.x, cell.y, Color(1.0, 0.45, 0.1, 0.45))
+		elif hover_cell.x >= 0:
+			_add_overlay(hover_cell.x, hover_cell.y, Color(0.95, 0.8, 0.2, 0.5))
+
+func _add_overlay(x: int, y: int, color: Color) -> void:
+	var tile := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(CELL - 0.18, 0.04, CELL - 0.18)
+	tile.mesh = mesh
+	tile.position = _cell_world(x, y) + Vector3(0.0, 0.08, 0.0)
+	var mat := _mat(color, 0.4)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tile.material_override = mat
+	overlays.add_child(tile)
+
+func _update_hover_label(hit: Dictionary) -> void:
+	hover_label.visible = false
+	if mode != "attack" and mode != "cast":
+		return
+	var actor_id := str(hit.get("actor_id", ""))
+	if actor_id == "":
+		actor_id = str(_actor_at(hover_cell).get("id", ""))
+	var target := _actor_in(state, actor_id)
+	var current := _current_actor()
+	if target.is_empty() or current.is_empty() or str(target.get("side", "")) == str(current.get("side", "")):
+		return
+	var chance := _hit_chance(current, target)
+	hover_label.text = "%s  %d%%" % [str(target.get("name", actor_id)), chance]
+	hover_label.position = _cell_world(int(target.get("x", 0)), int(target.get("y", 0))) + Vector3(0, 2.4, 0)
+	hover_label.visible = true
+
+func _hit_chance(attacker: Dictionary, target: Dictionary) -> int:
+	var bonus := 0
+	if mode == "cast":
+		bonus = int(attacker.get("spell_attack", 0))
+		if selected_spell in ["srd51.sacred_flame", "srd51.burning_hands", "srd51.cure_wounds", "srd51.magic_missile"]:
+			return 100 if selected_spell != "srd51.sacred_flame" and selected_spell != "srd51.burning_hands" else 50
+	else:
+		for info in attacker.get("attack_info", []):
+			if str(info.get("name", "")) == selected_attack:
+				bonus = int(info.get("bonus", 0))
+	var ac := int(target.get("ac", 10))
+	var hits := 0
+	for face in range(1, 21):
+		if face == 1:
+			continue
+		if face == 20 or face + bonus >= ac:
+			hits += 1
+	return int(round(100.0 * float(hits) / 20.0))
+
+func _range_cells() -> Array:
+	var current := _current_actor()
+	if current.is_empty():
+		return []
+	var origin := Vector2i(int(current.get("x", 0)), int(current.get("y", 0)))
+	var reach_ft := 5
+	if mode == "attack":
+		for info in current.get("attack_info", []):
+			if str(info.get("name", "")) == selected_attack:
+				reach_ft = int(info.get("range_long", 0))
+				if reach_ft <= 0:
+					reach_ft = int(info.get("range_normal", 0))
+				if reach_ft <= 0:
+					reach_ft = int(info.get("reach", 5))
+	elif selected_spell == "srd51.fire_bolt" or selected_spell == "srd51.magic_missile":
+		reach_ft = 120
+	elif selected_spell == "srd51.sacred_flame":
+		reach_ft = 60
+	elif selected_spell == "srd51.cure_wounds":
+		reach_ft = 5
+	elif selected_spell == "srd51.burning_hands":
+		reach_ft = 15
+	var cells: Array = []
+	var width := int(state.get("width", 0))
+	var height := int(state.get("height", 0))
+	for y in height:
+		for x in width:
+			var dist: int = max(abs(x - origin.x), abs(y - origin.y)) * 5
+			if dist > 0 and dist <= reach_ft:
+				cells.append(Vector2i(x, y))
+	return cells
+
+func _cone_cells(aim: Vector2i) -> Array:
+	var current := _current_actor()
+	var origin := Vector2i(int(current.get("x", 0)), int(current.get("y", 0)))
+	var cells: Array = []
+	var width := int(state.get("width", 0))
+	var height := int(state.get("height", 0))
+	var ax := float(aim.x - origin.x)
+	var ay := float(aim.y - origin.y)
+	var alen := sqrt(ax * ax + ay * ay)
+	if alen <= 0.0:
+		return cells
+	for y in height:
+		for x in width:
+			var dist: int = max(abs(x - origin.x), abs(y - origin.y)) * 5
+			if dist <= 0 or dist > 15:
+				continue
+			var vx := float(x - origin.x)
+			var vy := float(y - origin.y)
+			var vlen := sqrt(vx * vx + vy * vy)
+			if vlen <= 0.0:
+				continue
+			var dot := (ax * vx + ay * vy) / (alen * vlen)
+			if dot >= 0.8944271909999159:
+				cells.append(Vector2i(x, y))
+	return cells
+
+func _preview_path(goal: Vector2i) -> Array:
+	var current := _current_actor()
+	if current.is_empty():
+		return []
+	var start := Vector2i(int(current.get("x", 0)), int(current.get("y", 0)))
+	var blocked := _cell_set(state.get("blocked", []))
+	var difficult := _cell_set(state.get("difficult", []))
+	var occupied := {}
 	for actor in state.get("actors", []):
-		if str(actor.get("id", "")) == current:
+		if str(actor.get("id", "")) == str(current.get("id", "")):
+			continue
+		if int(actor.get("hp", 0)) <= 0:
+			continue
+		occupied[Vector2i(int(actor.get("x", 0)), int(actor.get("y", 0)))] = str(actor.get("side", ""))
+	var frontier: Array = [start]
+	var came := {start: start}
+	var cost := {start: 0}
+	var movement := int(current.get("movement", 0))
+	var prone := bool(current.get("prone", false))
+	while not frontier.is_empty():
+		var best_i := 0
+		for i in frontier.size():
+			if int(cost[frontier[i]]) < int(cost[frontier[best_i]]):
+				best_i = i
+		var cur: Vector2i = frontier[best_i]
+		frontier.remove_at(best_i)
+		if cur == goal:
+			break
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				if dx == 0 and dy == 0:
+					continue
+				var nxt := Vector2i(cur.x + dx, cur.y + dy)
+				if nxt.x < 0 or nxt.y < 0 or nxt.x >= int(state.get("width", 0)) or nxt.y >= int(state.get("height", 0)):
+					continue
+				if blocked.has(nxt):
+					continue
+				if occupied.has(nxt) and occupied[nxt] != str(current.get("side", "")):
+					continue
+				if occupied.has(nxt) and nxt == goal:
+					continue
+				var step := 5
+				if difficult.has(nxt):
+					step += 5
+				if prone:
+					step += 5
+				var next_cost := int(cost[cur]) + step
+				if next_cost > movement:
+					continue
+				if cost.has(nxt) and int(cost[nxt]) <= next_cost:
+					continue
+				cost[nxt] = next_cost
+				came[nxt] = cur
+				frontier.append(nxt)
+	if not came.has(goal):
+		return []
+	var path: Array = []
+	var cursor := goal
+	while cursor != start:
+		path.append(cursor)
+		cursor = came[cursor]
+	path.reverse()
+	return path
+
+func _is_reachable(cell: Vector2i) -> bool:
+	for entry in reachable:
+		if int(entry.get("x", -1)) == cell.x and int(entry.get("y", -1)) == cell.y:
+			return true
+	return false
+
+func _follow_active() -> void:
+	var current := _current_actor()
+	if current.is_empty() or camera_rig == null:
+		return
+	camera_rig.set_follow(_cell_world(int(current.get("x", 0)), int(current.get("y", 0))))
+	if camera_rig.global_position == Vector3.ZERO:
+		camera_rig.snap_to_follow()
+
+func _cell_world(x: int, y: int) -> Vector3:
+	return Vector3((float(x) + 0.5) * CELL, 0.0, (float(y) + 0.5) * CELL)
+
+func _cell_set(cells: Array) -> Dictionary:
+	var out := {}
+	for cell in cells:
+		out[Vector2i(cell)] = true
+	return out
+
+func _current_actor() -> Dictionary:
+	return _actor_in(state, str(state.get("current", "")))
+
+func _actor_in(source: Dictionary, id: String) -> Dictionary:
+	for actor in source.get("actors", []):
+		if str(actor.get("id", "")) == id:
 			return actor
 	return {}
 
@@ -177,74 +876,18 @@ func _actor_at(cell: Vector2i) -> Dictionary:
 				return actor
 	return {}
 
-func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.09, 0.1, 0.12))
-	if state.is_empty() or not state.get("ok", false):
-		return
-	var width := int(state.get("width", 0))
-	var height := int(state.get("height", 0))
-	var blocked := {}
-	for cell in state.get("blocked", []):
-		blocked[Vector2i(cell)] = true
-	var difficult := {}
-	for cell in state.get("difficult", []):
-		difficult[Vector2i(cell)] = true
-	var reach := {}
-	for cell in reachable:
-		reach[Vector2i(int(cell.get("x", 0)), int(cell.get("y", 0)))] = true
-
-	for y in height:
-		for x in width:
-			var rect := Rect2(ORIGIN + Vector2(x * CELL, y * CELL), Vector2(CELL - 2, CELL - 2))
-			var color := Color(0.28, 0.31, 0.36)
-			if blocked.has(Vector2i(x, y)):
-				color = Color(0.08, 0.08, 0.09)
-			elif difficult.has(Vector2i(x, y)):
-				color = Color(0.28, 0.22, 0.14)
-			if reach.has(Vector2i(x, y)) and mode == "move":
-				color = Color(0.2, 0.32, 0.28)
-			draw_rect(rect, color)
-			draw_rect(rect, Color(0.55, 0.58, 0.64), false, 1.0)
-
+func _hovered_or_nearest_enemy() -> Dictionary:
+	if hover_cell.x >= 0:
+		var hovered := _actor_at(hover_cell)
+		if not hovered.is_empty():
+			return hovered
 	for actor in state.get("actors", []):
-		if int(actor.get("hp", 0)) <= 0 and str(actor.get("side", "")) != "party":
-			continue
-		var pos := ORIGIN + Vector2(int(actor.get("x", 0)) * CELL, int(actor.get("y", 0)) * CELL)
-		var fill := Color(0.3, 0.55, 0.9) if str(actor.get("side", "")) == "party" else Color(0.8, 0.3, 0.28)
-		if int(actor.get("hp", 0)) <= 0:
-			fill = Color(0.35, 0.35, 0.4)
-		draw_circle(pos + Vector2(CELL, CELL) * 0.5 - Vector2(1, 1), 14, fill)
-		draw_string(ThemeDB.fallback_font, pos + Vector2(4, 14), str(actor.get("id", "")).substr(0, 3), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-		draw_string(ThemeDB.fallback_font, pos + Vector2(4, CELL - 6), "%s/%s" % [actor.get("hp", 0), actor.get("max_hp", 0)], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.9, 0.9, 0.9))
+		if str(actor.get("side", "")) == "enemy" and int(actor.get("hp", 0)) > 0:
+			return actor
+	return {}
 
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_handle_click(event.position)
-
-func _handle_click(mouse: Vector2) -> void:
-	if state.is_empty() or state.get("finished", false):
-		return
-	if str(state.get("current_side", "")) != "party":
-		return
-	var local := mouse - ORIGIN
-	if local.x < 0 or local.y < 0:
-		return
-	var cell := Vector2i(int(local.x / CELL), int(local.y / CELL))
-	if cell.x < 0 or cell.y < 0 or cell.x >= int(state.get("width", 0)) or cell.y >= int(state.get("height", 0)):
-		return
-	var current := str(state.get("current", ""))
-	var result := {"ok": true}
-	if mode == "move":
-		result = encounter.submit_move(current, cell.x, cell.y)
-	elif mode == "attack":
-		var target := _actor_at(cell)
-		if target.is_empty():
-			return
-		result = encounter.submit_attack(current, str(target.get("id", "")), selected_attack)
-	elif mode == "cast":
-		var target := _actor_at(cell)
-		var target_id := str(target.get("id", ""))
-		result = encounter.submit_cast(current, selected_spell, target_id, cell.x, cell.y)
-	if not result.get("ok", false):
-		status_label.text = str(result.get("error", "failed"))
-	_refresh()
+func _mat(color: Color, roughness: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = roughness
+	return mat

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore_encounter.h"
 
+#include "hexcore/actor.hpp"
 #include "hexcore/condition.hpp"
 #include "hexcore/error.hpp"
 
@@ -107,21 +108,40 @@ Dictionary HexcoreEncounter::get_state() const {
     entry["bonus"] = actor.bonus_available;
     entry["reaction"] = actor.reaction_available;
     entry["conscious"] = actor.conscious();
+    entry["alive"] = actor.alive();
+    entry["prone"] = hexcore::has_condition(actor.conditions, hexcore::Condition::Prone);
     Array conditions;
     for (hexcore::Condition condition : actor.conditions) {
       conditions.push_back(String(hexcore::condition_name(condition)));
     }
     entry["conditions"] = conditions;
     Array attacks;
+    Array attack_names;
     for (const hexcore::WeaponAttack& attack : actor.attacks) {
-      attacks.push_back(String(attack.name.c_str()));
+      attack_names.push_back(String(attack.name.c_str()));
+      Dictionary info;
+      info["name"] = String(attack.name.c_str());
+      info["kind"] = String(attack.kind.c_str());
+      info["reach"] = attack.reach_feet;
+      info["range_normal"] = attack.range_normal;
+      info["range_long"] = attack.range_long;
+      info["bonus"] = hexcore::weapon_attack_bonus(actor, attack);
+      attacks.push_back(info);
     }
-    entry["attacks"] = attacks;
+    entry["attacks"] = attack_names;
+    entry["attack_info"] = attacks;
     Array spells;
     for (const std::string& spell : actor.spellcasting.spells) {
       spells.push_back(String(spell.c_str()));
     }
     entry["spells"] = spells;
+    entry["spell_attack"] = actor.spellcasting.attack_bonus;
+    entry["spell_dc"] = actor.spellcasting.save_dc;
+    Array slots;
+    for (int slot : actor.slots_remaining) {
+      slots.push_back(slot);
+    }
+    entry["slots"] = slots;
     actors.push_back(entry);
   }
   state["actors"] = actors;

@@ -12,12 +12,13 @@ Hexcore is a slim framework. It is not a game and not a campaign editor.
   covered by `ctest`.
 - **`gdextension/`** — thin GDExtension layer built with godot-cpp, pinned to
   Godot 4.5 (`godot-4.5-stable`).
-- **`data/srd51/`** — SRD 5.1 content as YAML. This revision ships a tiny
-  sample pack only. The 5e-bits/5e-database project is a possible later
-  conversion source and is not imported here.
+- **`data/srd51/`** — SRD 5.1 content as YAML: sample creatures, spells,
+  three level-3 PCs, and a skirmish encounter. The 5e-bits/5e-database
+  project is a possible later conversion source and is not imported here.
 - **`schemas/`** — versioned YAML schemas used to validate content.
 - **`tests/`** — core unit tests.
-- **`examples/`** — placeholder for sample Godot projects.
+- **`sample/`** — thin Godot 4.5 combat prototype.
+- **`examples/`** — campaign `rules.yaml` and notes.
 
 Rules extensibility uses modifiers hooked to events. For example, a modifier
 can listen for an attack roll and add `1d4`.
@@ -71,6 +72,22 @@ var dice = HexcoreDice.new()
 dice.set_seed(42)
 var result = dice.roll("1d20+5 adv")
 print(result.total)
+```
+
+`HexcoreEncounter` is the host-side combat session. Clients submit intents;
+the host resolves movement, attacks, spells, and turn order:
+
+```gdscript
+var encounter = HexcoreEncounter.new()
+encounter.start_sample(data_root, 42)
+encounter.submit_move("fighter", 3, 4)
+encounter.submit_attack("fighter", "goblin-1", "Longsword")
+```
+
+Run the sample after building:
+
+```bash
+godot --path sample
 ```
 
 ## License

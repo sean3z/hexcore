@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+#pragma once
+
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/array.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/string.hpp>
+#include <godot_cpp/variant/vector2i.hpp>
+
+#include "hexcore/combat.hpp"
+#include "hexcore/dice.hpp"
+
+#include <memory>
+
+namespace godot {
+
+class HexcoreEncounter : public RefCounted {
+  GDCLASS(HexcoreEncounter, RefCounted)
+
+ protected:
+  static void _bind_methods();
+
+ public:
+  HexcoreEncounter();
+
+  Dictionary start_sample(const String& data_root, int64_t seed);
+  Dictionary get_state() const;
+  Array get_reachable(const String& actor_id) const;
+  Dictionary submit_move(const String& actor_id, int x, int y);
+  Dictionary submit_attack(const String& actor_id, const String& target_id,
+                           const String& attack_name);
+  Dictionary submit_cast(const String& actor_id, const String& spell_id,
+                         const String& target_id, int aim_x, int aim_y);
+  Dictionary submit_simple(const String& actor_id, const String& action);
+  Dictionary run_ai();
+  Array get_combat_log() const;
+  Array get_dice_log() const;
+
+ private:
+  Dictionary result_dict(const hexcore::IntentResult& result) const;
+  Dictionary fail(const String& error) const;
+
+  std::unique_ptr<hexcore::DiceEngine> dice_;
+  std::unique_ptr<hexcore::Encounter> encounter_;
+};
+
+}  // namespace godot

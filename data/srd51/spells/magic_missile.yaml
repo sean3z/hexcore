@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.magic_missile
+name: Magic Missile
+level: 1
+school: evocation
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S
+duration: Instantaneous
+description: You create three glowing darts of magical force. Each dart hits a creature of your choice that you can see within range. A dart deals 1d4 + 1 force damage to its target. The darts all strike simultaneously, and you can direct them to hit one creature or several.
+damage: 1d4+1
+damage_type: force
+resolution: auto
+missiles: 3

@@ -12,6 +12,7 @@ FetchContent_MakeAvailable(godot-cpp)
 
 add_library(hexcore_gdextension SHARED
   src/hexcore_dice.cpp
+  src/hexcore_encounter.cpp
   src/register_types.cpp
 )
 
@@ -23,6 +24,12 @@ target_link_libraries(hexcore_gdextension PRIVATE
   hexcore::core
   godot-cpp
 )
+
+# Official Godot binaries statically link libstdc++. Keep iostreams inside the
+# extension so windowed runs do not crash in locale/codecvt facets.
+if(NOT MSVC)
+  target_link_options(hexcore_gdextension PRIVATE -static-libstdc++ -static-libgcc)
+endif()
 
 set_property(TARGET hexcore_gdextension PROPERTY CXX_STANDARD 20)
 
@@ -39,7 +46,16 @@ set_target_properties(hexcore_gdextension PROPERTIES
 )
 
 if(MSVC)
-  target_compile_options(hexcore_gdextension PRIVATE /W4)
+  target_compile_options(hexcore_gdextension PRIVATE /W4 /EHsc)
 else()
   target_compile_options(hexcore_gdextension PRIVATE -Wall -Wextra -Wpedantic)
+  # godot-cpp adds -fno-exceptions; the core throws hexcore::Error.
+  set_source_files_properties(src/hexcore_encounter.cpp PROPERTIES COMPILE_FLAGS "-fexceptions")
 endif()
+
+add_custom_command(TARGET hexcore_gdextension POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_SOURCE_DIR}/sample/bin"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          "$<TARGET_FILE:hexcore_gdextension>"
+          "${CMAKE_SOURCE_DIR}/sample/bin/$<TARGET_FILE_NAME:hexcore_gdextension>"
+)

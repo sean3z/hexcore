@@ -1,0 +1,44 @@
+schema_version: 1
+id: srd51.pc.wizard
+name: Human Wizard
+class: wizard
+subclass: evocation
+level: 3
+size: Medium
+alignment: unaligned
+armor_class: 12
+armor_note: none
+hit_points: 20
+hit_dice: 3d6
+speed:
+  walk: 30
+abilities:
+  str: 8
+  dex: 14
+  con: 14
+  int: 16
+  wis: 12
+  cha: 10
+saving_throws:
+  int: 5
+  wis: 3
+attacks:
+  - name: Dagger
+    kind: melee
+    ability: dex
+    proficient: true
+    finesse: true
+    reach: 5
+    damage: 1d4+2
+    damage_type: piercing
+spellcasting:
+  ability: int
+  save_dc: 13
+  attack_bonus: 5
+  slots: [4, 2]
+  spells:
+    - srd51.fire_bolt
+    - srd51.magic_missile
+    - srd51.burning_hands
+features:
+  - arcane_recovery

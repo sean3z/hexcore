@@ -1,8 +1,13 @@
 add_library(hexcore STATIC
   src/ability.cpp
+  src/actor.cpp
   src/check.cpp
+  src/combat.cpp
+  src/condition.cpp
   src/content.cpp
+  src/damage.cpp
   src/dice.cpp
+  src/grid.cpp
   src/initiative.cpp
   src/modifier.cpp
   src/rules.cpp

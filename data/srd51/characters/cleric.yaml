@@ -1,0 +1,42 @@
+schema_version: 1
+id: srd51.pc.cleric
+name: Human Cleric
+class: cleric
+subclass: life
+level: 3
+size: Medium
+alignment: unaligned
+armor_class: 18
+armor_note: chain mail, shield
+hit_points: 24
+hit_dice: 3d8
+speed:
+  walk: 30
+abilities:
+  str: 14
+  dex: 10
+  con: 14
+  int: 10
+  wis: 16
+  cha: 12
+saving_throws:
+  wis: 5
+  cha: 3
+attacks:
+  - name: Mace
+    kind: melee
+    ability: str
+    proficient: true
+    reach: 5
+    damage: 1d6+2
+    damage_type: bludgeoning
+spellcasting:
+  ability: wis
+  save_dc: 13
+  attack_bonus: 5
+  slots: [4, 2]
+  spells:
+    - srd51.sacred_flame
+    - srd51.cure_wounds
+features:
+  - disciple_of_life

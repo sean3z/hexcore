@@ -1,6 +1,7 @@
 schema_version: 1
 id: srd51.pc.cleric
-name: Human Cleric
+name: Dwarf Cleric
+race: dwarf
 class: cleric
 subclass: life
 level: 3
@@ -22,6 +23,12 @@ abilities:
 saving_throws:
   wis: 5
   cha: 3
+skills:
+  perception: 5
+senses:
+  darkvision: 60
+  view_distance: 120
+passive_perception: 15
 attacks:
   - name: Mace
     kind: melee

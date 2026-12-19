@@ -8,3 +8,4 @@ optional:
   lingering_injuries: false
   massive_damage: false
   inspiration: true
+combat_join_radius_feet: 30

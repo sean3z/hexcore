@@ -4,6 +4,7 @@
 #include "hexcore/ability.hpp"
 #include "hexcore/condition.hpp"
 #include "hexcore/damage.hpp"
+#include "hexcore/vision.hpp"
 
 #include <string>
 #include <vector>
@@ -64,6 +65,12 @@ struct Creature {
   int speed_walk = 0;
   AbilityScores abilities;
   int passive_perception = 0;
+  int darkvision_feet = 0;
+  int view_distance_feet = kDefaultViewDistanceFeet;
+  int perception_bonus = 0;
+  int stealth_bonus = 0;
+  bool perception_proficient = false;
+  bool stealth_proficient = false;
   std::string challenge;
   int xp = 0;
   std::vector<std::string> languages;
@@ -79,6 +86,7 @@ struct Character {
   int schema_version = 0;
   std::string id;
   std::string name;
+  std::string race;
   std::string class_name;
   std::string subclass;
   int level = 1;
@@ -95,6 +103,13 @@ struct Character {
   std::vector<Ability> save_proficiencies;
   Spellcasting spellcasting;
   std::vector<std::string> features;
+  int darkvision_feet = 0;
+  int view_distance_feet = kDefaultViewDistanceFeet;
+  int passive_perception = 0;
+  int perception_bonus = 0;
+  int stealth_bonus = 0;
+  bool perception_proficient = false;
+  bool stealth_proficient = false;
 };
 
 struct Spell {
@@ -121,11 +136,30 @@ struct Spell {
   int missiles = 0;
 };
 
+struct LightDef {
+  int schema_version = 0;
+  std::string id;
+  std::string name;
+  std::string kind;
+  int bright_feet = 20;
+  int dim_feet = 20;
+};
+
 struct EncounterSpawn {
   std::string file;
   std::string instance_id;
   int x = 0;
   int y = 0;
+};
+
+struct EncounterLight {
+  std::string id;
+  std::string kind;
+  std::string file;
+  int x = 0;
+  int y = 0;
+  int bright_feet = 0;
+  int dim_feet = 0;
 };
 
 struct EncounterDef {
@@ -134,10 +168,13 @@ struct EncounterDef {
   std::string name;
   int width = 0;
   int height = 0;
+  AmbientLight ambient = AmbientLight::Bright;
+  int join_radius_feet = -1;  // <0 means use campaign rules / default 30
   std::vector<std::pair<int, int>> difficult;
   std::vector<std::pair<int, int>> blocked;
   std::vector<EncounterSpawn> party;
   std::vector<EncounterSpawn> enemies;
+  std::vector<EncounterLight> lights;
 };
 
 Creature load_creature_file(const std::string& path,
@@ -147,6 +184,7 @@ Character load_character_file(const std::string& path,
                               const std::string& schema_path);
 EncounterDef load_encounter_file(const std::string& path,
                                  const std::string& schema_path);
+LightDef load_light_file(const std::string& path, const std::string& schema_path);
 
 Creature load_creature_yaml(const std::string& yaml,
                             const std::string& schema_yaml);
@@ -155,5 +193,6 @@ Character load_character_yaml(const std::string& yaml,
                               const std::string& schema_yaml);
 EncounterDef load_encounter_yaml(const std::string& yaml,
                                  const std::string& schema_yaml);
+LightDef load_light_yaml(const std::string& yaml, const std::string& schema_yaml);
 
 }  // namespace hexcore

@@ -6,6 +6,7 @@
 #include "hexcore/content.hpp"
 #include "hexcore/damage.hpp"
 #include "hexcore/grid.hpp"
+#include "hexcore/vision.hpp"
 
 #include <string>
 #include <vector>
@@ -13,6 +14,32 @@
 namespace hexcore {
 
 enum class Side { Party, Enemy };
+
+// Who issues intents for this character. Networking is deferred; the host
+// still validates that a submitted player_id matches this owner.
+enum class ControlKind { Unclaimed, Player, Ai };
+
+struct ControlOwner {
+  ControlKind kind = ControlKind::Unclaimed;
+  std::string player_id;
+
+  bool is_player() const { return kind == ControlKind::Player; }
+  bool is_ai() const { return kind == ControlKind::Ai; }
+  bool is_unclaimed() const { return kind == ControlKind::Unclaimed; }
+};
+
+inline ControlOwner player_owner(std::string player_id) {
+  ControlOwner owner;
+  owner.kind = ControlKind::Player;
+  owner.player_id = std::move(player_id);
+  return owner;
+}
+
+inline ControlOwner ai_owner() {
+  ControlOwner owner;
+  owner.kind = ControlKind::Ai;
+  return owner;
+}
 
 struct Actor {
   std::string id;
@@ -27,6 +54,7 @@ struct Actor {
   int hp = 1;
   int speed = 30;
   GridPos position;
+  WorldPos world;
   std::vector<WeaponAttack> attacks;
   Defenses defenses;
   std::vector<Condition> conditions;
@@ -36,6 +64,21 @@ struct Actor {
   std::vector<int> slots_remaining;
   std::vector<std::string> features;
   std::vector<std::string> traits;
+
+  int darkvision_feet = 0;
+  int view_distance_feet = kDefaultViewDistanceFeet;
+  int passive_perception = 10;
+  int perception_bonus = 0;
+  int stealth_bonus = 0;
+  bool hidden = false;
+  bool grayscale_sight = false;  // darkvision in darkness: no color
+  bool in_combat = false;
+
+  ControlOwner control;
+  std::string follow_target_id;  // empty = moves independently
+  std::vector<WorldPos> explore_path;
+  float facing_x = 1.0f;
+  float facing_y = 0.0f;
 
   bool action_available = true;
   bool bonus_available = true;
@@ -54,6 +97,8 @@ struct Actor {
   bool alive() const;
   int proficiency() const;
   bool proficient_in_save(Ability ability) const;
+  Senses senses() const;
+  bool follows() const { return !follow_target_id.empty(); }
 };
 
 Actor actor_from_character(const Character& character, const std::string& instance_id,
@@ -63,5 +108,8 @@ Actor actor_from_creature(const Creature& creature, const std::string& instance_
 
 int weapon_attack_bonus(const Actor& actor, const WeaponAttack& attack);
 Ability weapon_attack_ability(const Actor& actor, const WeaponAttack& attack);
+
+void sync_world_from_grid(Actor& actor);
+void sync_grid_from_world(Actor& actor);
 
 }  // namespace hexcore

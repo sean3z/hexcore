@@ -19,9 +19,15 @@ abilities:
   int: 16
   wis: 12
   cha: 10
+race: human
 saving_throws:
   int: 5
   wis: 3
+skills:
+  perception: 1
+senses:
+  view_distance: 120
+passive_perception: 11
 attacks:
   - name: Dagger
     kind: melee

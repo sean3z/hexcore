@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 
 namespace hexcore {
 namespace {
@@ -50,6 +51,21 @@ bool Actor::proficient_in_save(Ability ability) const {
          save_proficiencies.end();
 }
 
+Senses Actor::senses() const {
+  Senses senses;
+  senses.darkvision_feet = darkvision_feet;
+  senses.view_distance_feet = view_distance_feet;
+  return senses;
+}
+
+void sync_world_from_grid(Actor& actor) {
+  actor.world = cell_center_feet(actor.position);
+}
+
+void sync_grid_from_world(Actor& actor) {
+  actor.position = feet_to_cell(actor.world);
+}
+
 Actor actor_from_character(const Character& character, const std::string& instance_id,
                            GridPos position) {
   Actor actor;
@@ -71,8 +87,17 @@ Actor actor_from_character(const Character& character, const std::string& instan
   actor.spellcasting = character.spellcasting;
   actor.slots_remaining = character.spellcasting.slots;
   actor.features = character.features;
+  actor.darkvision_feet = character.darkvision_feet;
+  actor.view_distance_feet = character.view_distance_feet;
+  actor.perception_bonus = character.perception_bonus;
+  actor.stealth_bonus = character.stealth_bonus;
+  actor.passive_perception = character.passive_perception > 0
+                                 ? character.passive_perception
+                                 : 10 + character.perception_bonus;
+  actor.control = ControlOwner{};
   actor.movement_remaining = actor.speed;
   actor.second_wind_available = actor.has_feature("second_wind");
+  sync_world_from_grid(actor);
   if (actor.spellcasting.present) {
     if (actor.spellcasting.save_dc == 0) {
       actor.spellcasting.save_dc =
@@ -105,7 +130,16 @@ Actor actor_from_creature(const Creature& creature, const std::string& instance_
   actor.defenses = creature.defenses;
   actor.condition_immunities = creature.condition_immunities;
   actor.save_proficiencies = creature.save_proficiencies;
+  actor.darkvision_feet = creature.darkvision_feet;
+  actor.view_distance_feet = creature.view_distance_feet;
+  actor.perception_bonus = creature.perception_bonus;
+  actor.stealth_bonus = creature.stealth_bonus;
+  actor.passive_perception = creature.passive_perception > 0
+                                 ? creature.passive_perception
+                                 : 10 + creature.perception_bonus;
+  actor.control = ai_owner();
   actor.movement_remaining = actor.speed;
+  sync_world_from_grid(actor);
   for (const NamedText& trait : creature.traits) {
     actor.traits.push_back(trait.name);
   }

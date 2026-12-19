@@ -50,3 +50,4 @@ void test_initiative();
 void test_modifiers();
 void test_content();
 void test_combat();
+void test_vision();

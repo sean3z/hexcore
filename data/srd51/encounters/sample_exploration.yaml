@@ -1,0 +1,87 @@
+schema_version: 1
+id: srd51.encounter.sample_exploration
+name: Torchlit Ambush
+ambient: darkness
+join_radius_feet: 30
+map:
+  width: 24
+  height: 14
+  ambient: darkness
+  difficult:
+    - [10, 6]
+    - [10, 7]
+    - [11, 6]
+  blocked:
+    - [6, 4]
+    - [6, 9]
+    - [12, 0]
+    - [12, 1]
+    - [12, 2]
+    - [12, 3]
+    - [12, 4]
+    - [12, 5]
+    - [12, 8]
+    - [12, 9]
+    - [12, 10]
+    - [12, 11]
+    - [12, 12]
+    - [12, 13]
+    - [18, 0]
+    - [18, 1]
+    - [18, 2]
+    - [18, 3]
+    - [18, 4]
+    - [18, 5]
+    - [18, 8]
+    - [18, 9]
+    - [18, 10]
+    - [18, 11]
+    - [18, 12]
+    - [18, 13]
+party:
+  - file: characters/fighter.yaml
+    id: fighter
+    x: 2
+    y: 2
+  - file: characters/wizard.yaml
+    id: wizard
+    x: 1
+    y: 3
+  - file: characters/cleric.yaml
+    id: cleric
+    x: 1
+    y: 1
+enemies:
+  - file: creatures/goblin.yaml
+    id: goblin-1
+    x: 21
+    y: 11
+  - file: creatures/goblin.yaml
+    id: goblin-2
+    x: 22
+    y: 12
+  - file: creatures/wolf.yaml
+    id: wolf
+    x: 20
+    y: 10
+  - file: creatures/skeleton.yaml
+    id: skeleton
+    x: 22
+    y: 10
+lights:
+  - id: torch-west-1
+    kind: torch
+    x: 3
+    y: 2
+  - id: torch-west-2
+    kind: torch
+    x: 3
+    y: 4
+  - id: brazier-hall
+    kind: brazier
+    x: 9
+    y: 6
+  - id: torch-east
+    kind: torch
+    x: 16
+    y: 6

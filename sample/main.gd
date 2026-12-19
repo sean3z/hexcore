@@ -27,6 +27,11 @@ var units: Dictionary = {}
 var overlays: Node3D
 var vfx_root: Node3D
 var hover_label: Label3D
+var lights_root: Node3D
+var fog_root: Node3D
+var zone_root: Node3D
+var nav_region: NavigationRegion3D
+var player_id := "player-1"
 
 var status_label: Label
 var mode_label: Label
@@ -70,13 +75,13 @@ func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.035, 0.04, 0.055)
+	environment.background_color = Color(0.012, 0.014, 0.02)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.28, 0.3, 0.38)
-	environment.ambient_light_energy = 0.55
+	environment.ambient_light_color = Color(0.08, 0.09, 0.12)
+	environment.ambient_light_energy = 0.18
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.12, 0.13, 0.16)
-	environment.fog_density = 0.018
+	environment.fog_light_color = Color(0.04, 0.045, 0.06)
+	environment.fog_density = 0.028
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.35
@@ -85,7 +90,7 @@ func _build_world() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, 36.0, 0.0)
-	sun.light_energy = 1.15
+	sun.light_energy = 0.12
 	sun.light_color = Color(1.0, 0.9, 0.75)
 	sun.shadow_enabled = true
 	add_child(sun)
@@ -99,6 +104,12 @@ func _build_world() -> void:
 	add_child(overlays)
 	vfx_root = Node3D.new()
 	add_child(vfx_root)
+	lights_root = Node3D.new()
+	add_child(lights_root)
+	fog_root = Node3D.new()
+	add_child(fog_root)
+	zone_root = Node3D.new()
+	add_child(zone_root)
 	hover_label = Label3D.new()
 	hover_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	hover_label.font_size = 36
@@ -143,17 +154,32 @@ func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dicti
 			elif difficult.has(Vector2i(x, y)):
 				color = Color(0.28, 0.2, 0.12)
 			tile.material_override = _mat(color, 0.88)
+			tile.set_meta("cell", Vector2i(x, y))
 			board.add_child(tile)
 			if blocked.has(Vector2i(x, y)):
-				board.add_child(_obstacle(_cell_world(x, y), x + y))
+				board.add_child(_wall_block(_cell_world(x, y)))
 			elif difficult.has(Vector2i(x, y)):
 				board.add_child(_rubble(_cell_world(x, y), x * 3 + y))
+	_build_navmesh(width, height, blocked)
+	_spawn_lights()
 
 	# Ruin walls around the encounter so the board reads as a dungeon room.
 	_add_wall(board, Vector3(width * CELL * 0.5, 1.3, -1.4), Vector3(width * CELL + 4.0, 2.6, 0.6))
 	_add_wall(board, Vector3(width * CELL * 0.5, 1.3, height * CELL + 1.4), Vector3(width * CELL + 4.0, 2.6, 0.6))
 	_add_wall(board, Vector3(-1.4, 1.3, height * CELL * 0.5), Vector3(0.6, 2.6, height * CELL + 4.0))
 	_add_wall(board, Vector3(width * CELL + 1.4, 1.3, height * CELL * 0.5), Vector3(0.6, 2.6, height * CELL + 4.0))
+
+func _wall_block(pos: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	var wall := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(CELL - 0.05, 2.4, CELL - 0.05)
+	wall.mesh = mesh
+	wall.position = Vector3(0.0, 1.2, 0.0)
+	wall.material_override = _mat(Color(0.14, 0.13, 0.12), 0.9)
+	root.add_child(wall)
+	return root
 
 func _obstacle(pos: Vector3, seed: int) -> Node3D:
 	var root := Node3D.new()
@@ -289,6 +315,10 @@ func _build_hud() -> void:
 	bottom_box.add_child(hotbar)
 
 func _headless_smoke() -> void:
+	if str(state.get("mode", "")) == "exploration":
+		encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 22.0, 12.5)
+		encounter.advance_exploration(0.4)
+		_refresh(false)
 	var current := str(state.get("current", ""))
 	if str(state.get("current_side", "")) == "party" and current != "":
 		encounter.submit_simple(current, "dodge")
@@ -315,6 +345,8 @@ func _refresh(animate: bool) -> void:
 		last_turn = current
 	reachable = encounter.get_reachable(current) if current != "" else []
 	_sync_units(previous, animate)
+	_update_fog()
+	_update_zone_ring()
 	_rebuild_hud()
 	last_overlay_key = ""
 	_update_overlays()
@@ -346,12 +378,16 @@ func _sync_units(previous: Dictionary, animate: bool) -> void:
 			figure.position = _cell_world(int(actor.get("x", 0)), int(actor.get("y", 0)))
 			units[id] = figure
 		var figure: Node3D = units[id]
-		var dest := _cell_world(int(actor.get("x", 0)), int(actor.get("y", 0)))
+		var dest := _actor_world_pos(actor)
 		if animate and not headless and figure.position.distance_to(dest) > 0.05:
 			_tween_unit(figure, dest)
 		elif not animate or headless:
 			figure.position = dest
-		figure.apply_state(actor, id == str(state.get("current", "")))
+		var visible := bool(actor.get("visible", true)) or str(actor.get("side", "")) == "party"
+		figure.visible = visible or int(actor.get("hp", 0)) <= 0 and str(actor.get("side", "")) == "party"
+		if str(actor.get("side", "")) == "enemy":
+			figure.visible = visible
+		figure.apply_state(actor, id == str(state.get("current", "")) or id == str(state.get("leader", "")))
 	for id in units.keys():
 		if not seen.has(id):
 			units[id].queue_free()
@@ -596,18 +632,24 @@ func _cone_burst() -> void:
 
 func _rebuild_hud() -> void:
 	var current := str(state.get("current", ""))
-	status_label.text = "Round %s   %s" % [
-		state.get("round", 0),
-		"Victory" if state.get("winner", "") == "party" else (
-			"Defeat" if state.get("winner", "") == "enemy" else current
-		)
-	]
+	var play_mode := str(state.get("mode", "combat"))
+	if play_mode == "exploration":
+		status_label.text = "Exploration   Leader %s" % str(state.get("leader", ""))
+	else:
+		status_label.text = "Round %s   %s" % [
+			state.get("round", 0),
+			"Victory" if state.get("winner", "") == "party" else (
+				"Defeat" if state.get("winner", "") == "enemy" else current
+			)
+		]
 	mode_label.text = "Mode: %s" % _mode_caption()
 	_rebuild_turn_bar()
 	_rebuild_hotbar()
 	_rebuild_log()
 
 func _mode_caption() -> String:
+	if str(state.get("mode", "")) == "exploration":
+		return "Explore / click to walk"
 	if mode == "attack":
 		return selected_attack
 	if mode == "cast":
@@ -648,6 +690,16 @@ func _rebuild_hotbar() -> void:
 	for child in hotbar.get_children():
 		hotbar.remove_child(child)
 		child.queue_free()
+	if str(state.get("mode", "")) == "exploration":
+		resource_label.text = "Click ground to walk. Click a party member to lead. Darkvision shows in gray beyond torchlight."
+		for actor in state.get("actors", []):
+			if str(actor.get("side", "")) == "party":
+				var captured := str(actor.get("id", ""))
+				_add_hotbar_button("Lead " + str(actor.get("name", captured)), func():
+					encounter.submit_select_leader(captured, player_id)
+					_refresh(false)
+				)
+		return
 	var current := _current_actor()
 	if current.is_empty():
 		resource_label.text = ""
@@ -756,12 +808,18 @@ func _process(delta: float) -> void:
 	_update_floaters(delta)
 	if state.is_empty() or busy:
 		return
+	if str(state.get("mode", "")) == "exploration" or _has_roamer():
+		encounter.advance_exploration(delta)
+		_refresh(false)
 	_update_hover()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if headless or busy or state.is_empty() or state.get("finished", false):
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if str(state.get("mode", "")) == "exploration":
+			_handle_explore_click()
+			return
 		if str(state.get("current_side", "")) != "party":
 			return
 		_handle_click()
@@ -779,6 +837,36 @@ func _update_hover() -> void:
 		last_overlay_key = key
 		_update_overlays()
 	_update_hover_label(hit)
+
+func _handle_explore_click() -> void:
+	var hit := _raycast()
+	if hit.is_empty():
+		return
+	var actor_id := str(hit.get("actor_id", ""))
+	if actor_id != "":
+		var actor := _actor_in(state, actor_id)
+		if str(actor.get("side", "")) == "party":
+			encounter.submit_select_leader(actor_id, player_id)
+			_refresh(false)
+			return
+		if str(actor.get("side", "")) == "enemy" and bool(actor.get("visible", false)):
+			var leader := str(state.get("leader", "fighter"))
+			var attack_name := ""
+			var leader_actor := _actor_in(state, leader)
+			var attacks: Array = leader_actor.get("attacks", [])
+			if not attacks.is_empty():
+				attack_name = str(attacks[0])
+			encounter.submit_attack(leader, actor_id, attack_name)
+			_refresh(false)
+			return
+	var point: Vector3 = hit.get("point", Vector3.ZERO)
+	var dest := _nav_destination(point)
+	var leader_id := str(state.get("leader", "fighter"))
+	var result: Dictionary = encounter.submit_explore_move(leader_id, player_id, dest.x, dest.y)
+	if not result.get("ok", false):
+		status_label.text = str(result.get("error", "failed"))
+		return
+	_refresh(false)
 
 func _handle_click() -> void:
 	var hit := _raycast()
@@ -1038,14 +1126,130 @@ func _is_reachable(cell: Vector2i) -> bool:
 
 func _follow_active() -> void:
 	var current := _current_actor()
+	if current.is_empty():
+		current = _actor_in(state, str(state.get("leader", "")))
 	if current.is_empty() or camera_rig == null:
 		return
-	camera_rig.set_follow(_cell_world(int(current.get("x", 0)), int(current.get("y", 0))))
+	camera_rig.set_follow(_actor_world_pos(current))
 	if camera_rig.global_position == Vector3.ZERO:
 		camera_rig.snap_to_follow()
 
 func _cell_world(x: int, y: int) -> Vector3:
 	return Vector3((float(x) + 0.5) * CELL, 0.0, (float(y) + 0.5) * CELL)
+
+func _feet_world(x_feet: float, y_feet: float) -> Vector3:
+	return Vector3(x_feet / 5.0 * CELL, 0.0, y_feet / 5.0 * CELL)
+
+func _actor_world_pos(actor: Dictionary) -> Vector3:
+	if actor.has("world_x_feet"):
+		return _feet_world(float(actor.get("world_x_feet", 0.0)), float(actor.get("world_y_feet", 0.0)))
+	return _cell_world(int(actor.get("x", 0)), int(actor.get("y", 0)))
+
+func _has_roamer() -> bool:
+	if str(state.get("mode", "")) != "combat":
+		return false
+	for actor in state.get("actors", []):
+		if not bool(actor.get("in_combat", true)) and int(actor.get("hp", 0)) > 0:
+			return true
+	return false
+
+func _spawn_lights() -> void:
+	if lights_root.get_child_count() > 0:
+		return
+	for light in state.get("lights", []):
+		var node := OmniLight3D.new()
+		node.light_color = Color(1.0, 0.72, 0.38)
+		node.light_energy = 3.4 if str(light.get("kind", "")) == "brazier" else 2.4
+		node.omni_range = (float(light.get("bright_feet", 20)) + float(light.get("dim_feet", 20))) / 5.0 * CELL
+		node.shadow_enabled = true
+		node.position = _feet_world(float(light.get("x_feet", 0.0)), float(light.get("y_feet", 0.0))) + Vector3(0, 1.6, 0)
+		lights_root.add_child(node)
+		var flame := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.12
+		mesh.height = 0.24
+		flame.mesh = mesh
+		flame.position = node.position
+		flame.material_override = _mat(Color(1.0, 0.55, 0.15), 0.3)
+		lights_root.add_child(flame)
+
+func _build_navmesh(width: int, height: int, blocked: Dictionary) -> void:
+	if nav_region != null:
+		return
+	nav_region = NavigationRegion3D.new()
+	var navmesh := NavigationMesh.new()
+	var vertices := PackedVector3Array()
+	var polygons: Array = []
+	for y in height:
+		for x in width:
+			if blocked.has(Vector2i(x, y)):
+				continue
+			var i := vertices.size()
+			var origin := Vector3(float(x) * CELL, 0.0, float(y) * CELL)
+			vertices.append(origin)
+			vertices.append(origin + Vector3(CELL, 0, 0))
+			vertices.append(origin + Vector3(CELL, 0, CELL))
+			vertices.append(origin + Vector3(0, 0, CELL))
+			polygons.append(PackedInt32Array([i, i + 1, i + 2, i + 3]))
+	navmesh.vertices = vertices
+	for polygon in polygons:
+		navmesh.add_polygon(polygon)
+	nav_region.navigation_mesh = navmesh
+	add_child(nav_region)
+
+func _nav_destination(point: Vector3) -> Vector2:
+	var feet := Vector2(point.x / CELL * 5.0, point.z / CELL * 5.0)
+	if nav_region == null:
+		return feet
+	var map := nav_region.get_navigation_map()
+	var start := _actor_world_pos(_actor_in(state, str(state.get("leader", "fighter"))))
+	var path := NavigationServer3D.map_get_path(map, start, Vector3(point.x, 0.0, point.z), true)
+	if path.size() > 0:
+		var last: Vector3 = path[path.size() - 1]
+		return Vector2(last.x / CELL * 5.0, last.z / CELL * 5.0)
+	return feet
+
+func _update_fog() -> void:
+	for child in fog_root.get_children():
+		child.queue_free()
+	var party_has_darkvision := false
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) == "party" and int(actor.get("darkvision", 0)) > 0:
+			party_has_darkvision = true
+	for cell in state.get("fog", []):
+		var fog_state := str(cell.get("state", "unseen"))
+		if fog_state == "visible":
+			continue
+		var tile := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(CELL - 0.02, 0.05, CELL - 0.02)
+		tile.mesh = mesh
+		tile.position = _cell_world(int(cell.get("x", 0)), int(cell.get("y", 0))) + Vector3(0, 0.12, 0)
+		var color := Color(0.01, 0.01, 0.015, 0.92) if fog_state == "unseen" else Color(0.04, 0.04, 0.06, 0.55)
+		if party_has_darkvision and fog_state == "visible":
+			color = Color(0.2, 0.2, 0.22, 0.1)
+		var mat := _mat(color, 0.8)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tile.material_override = mat
+		fog_root.add_child(tile)
+
+func _update_zone_ring() -> void:
+	for child in zone_root.get_children():
+		child.queue_free()
+	if not bool(state.get("combat_active", false)):
+		return
+	var radius := float(state.get("join_radius_feet", 30)) / 5.0 * CELL
+	for anchor in state.get("zone_anchors", []):
+		var ring := MeshInstance3D.new()
+		var mesh := TorusMesh.new()
+		mesh.inner_radius = radius - 0.08
+		mesh.outer_radius = radius
+		ring.mesh = mesh
+		ring.position = _feet_world(float(anchor.get("x_feet", 0.0)), float(anchor.get("y_feet", 0.0))) + Vector3(0, 0.06, 0)
+		var mat := _mat(Color(0.85, 0.25, 0.2, 0.35), 0.4)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ring.material_override = mat
+		zone_root.add_child(ring)
 
 func _cell_set(cells: Array) -> Dictionary:
 	var out := {}

@@ -24,14 +24,20 @@ class HexcoreEncounter : public RefCounted {
   HexcoreEncounter();
 
   Dictionary start_sample(const String& data_root, int64_t seed);
+  Dictionary start_combat_sample(const String& data_root, int64_t seed);
   Dictionary get_state() const;
   Array get_reachable(const String& actor_id) const;
   Dictionary submit_move(const String& actor_id, int x, int y);
+  Dictionary submit_explore_move(const String& actor_id, const String& player_id,
+                                 double x_feet, double y_feet);
   Dictionary submit_attack(const String& actor_id, const String& target_id,
                            const String& attack_name);
   Dictionary submit_cast(const String& actor_id, const String& spell_id,
                          const String& target_id, int aim_x, int aim_y);
   Dictionary submit_simple(const String& actor_id, const String& action);
+  Dictionary submit_select_leader(const String& actor_id, const String& player_id);
+  Dictionary submit_claim(const String& actor_id, const String& player_id);
+  Dictionary advance_exploration(double seconds);
   Dictionary run_ai();
   Array get_combat_log() const;
   Array get_dice_log() const;

@@ -4,6 +4,7 @@
 #include "hexcore/actor.hpp"
 #include "hexcore/condition.hpp"
 #include "hexcore/error.hpp"
+#include "hexcore/vision.hpp"
 
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -13,11 +14,22 @@ using namespace godot;
 void HexcoreEncounter::_bind_methods() {
   ClassDB::bind_method(D_METHOD("start_sample", "data_root", "seed"),
                        &HexcoreEncounter::start_sample);
+  ClassDB::bind_method(D_METHOD("start_combat_sample", "data_root", "seed"),
+                       &HexcoreEncounter::start_combat_sample);
   ClassDB::bind_method(D_METHOD("get_state"), &HexcoreEncounter::get_state);
   ClassDB::bind_method(D_METHOD("get_reachable", "actor_id"),
                        &HexcoreEncounter::get_reachable);
   ClassDB::bind_method(D_METHOD("submit_move", "actor_id", "x", "y"),
                        &HexcoreEncounter::submit_move);
+  ClassDB::bind_method(
+      D_METHOD("submit_explore_move", "actor_id", "player_id", "x_feet", "y_feet"),
+      &HexcoreEncounter::submit_explore_move);
+  ClassDB::bind_method(D_METHOD("submit_select_leader", "actor_id", "player_id"),
+                       &HexcoreEncounter::submit_select_leader);
+  ClassDB::bind_method(D_METHOD("submit_claim", "actor_id", "player_id"),
+                       &HexcoreEncounter::submit_claim);
+  ClassDB::bind_method(D_METHOD("advance_exploration", "seconds"),
+                       &HexcoreEncounter::advance_exploration);
   ClassDB::bind_method(D_METHOD("submit_attack", "actor_id", "target_id", "attack_name"),
                        &HexcoreEncounter::submit_attack);
   ClassDB::bind_method(
@@ -50,6 +62,24 @@ Dictionary HexcoreEncounter::start_sample(const String& data_root, int64_t seed)
   try {
     dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
     encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
+    encounter_->load_from_data_root(std::string(data_root.utf8().get_data()),
+                                    "srd51/encounters/sample_exploration.yaml");
+    encounter_->start_exploration();
+    encounter_->setup_single_player("player-1", "fighter");
+    Dictionary result;
+    result["ok"] = true;
+    result["state"] = get_state();
+    return result;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcoreEncounter::start_combat_sample(const String& data_root, int64_t seed) {
+  try {
+    dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
+    encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
     encounter_->load_from_data_root(std::string(data_root.utf8().get_data()));
     encounter_->start();
     Dictionary result;
@@ -74,6 +104,14 @@ Dictionary HexcoreEncounter::get_state() const {
   state["winner"] = String(encounter_->winner().c_str());
   state["width"] = encounter_->map().width;
   state["height"] = encounter_->map().height;
+  state["mode"] = String(hexcore::play_mode_name(encounter_->mode()));
+  state["leader"] = String(encounter_->leader_id().c_str());
+  state["ambient"] = String(hexcore::ambient_light_name(encounter_->ambient()));
+  state["join_radius_feet"] = encounter_->join_radius_feet();
+  state["combat_active"] = encounter_->combat_active();
+  const hexcore::WorldPos zone = encounter_->combat_zone_center();
+  state["zone_x_feet"] = zone.x;
+  state["zone_y_feet"] = zone.y;
 
   Array blocked;
   Array difficult;
@@ -91,6 +129,43 @@ Dictionary HexcoreEncounter::get_state() const {
   state["blocked"] = blocked;
   state["difficult"] = difficult;
 
+  Array lights;
+  for (const hexcore::LightSource& light : encounter_->lights()) {
+    Dictionary entry;
+    entry["id"] = String(light.id.c_str());
+    entry["kind"] = String(light.kind.c_str());
+    entry["x_feet"] = light.position.x;
+    entry["y_feet"] = light.position.y;
+    entry["bright_feet"] = light.bright_feet;
+    entry["dim_feet"] = light.dim_feet;
+    lights.push_back(entry);
+  }
+  state["lights"] = lights;
+
+  Array fog;
+  for (int y = 0; y < encounter_->map().height; ++y) {
+    for (int x = 0; x < encounter_->map().width; ++x) {
+      Dictionary cell;
+      cell["x"] = x;
+      cell["y"] = y;
+      const hexcore::FogState fog_state = encounter_->party_fog_at(hexcore::GridPos{x, y});
+      cell["state"] = fog_state == hexcore::FogState::Visible
+                          ? "visible"
+                          : (fog_state == hexcore::FogState::Explored ? "explored" : "unseen");
+      fog.push_back(cell);
+    }
+  }
+  state["fog"] = fog;
+
+  Array anchors;
+  for (const hexcore::WorldPos& anchor : encounter_->combat_zone_anchors()) {
+    Dictionary point;
+    point["x_feet"] = anchor.x;
+    point["y_feet"] = anchor.y;
+    anchors.push_back(point);
+  }
+  state["zone_anchors"] = anchors;
+
   Array actors;
   for (const hexcore::Actor& actor : encounter_->actors()) {
     Dictionary entry;
@@ -102,6 +177,18 @@ Dictionary HexcoreEncounter::get_state() const {
     entry["ac"] = actor.armor_class;
     entry["x"] = actor.position.x;
     entry["y"] = actor.position.y;
+    entry["world_x_feet"] = actor.world.x;
+    entry["world_y_feet"] = actor.world.y;
+    entry["in_combat"] = actor.in_combat;
+    entry["darkvision"] = actor.darkvision_feet;
+    entry["view_distance"] = actor.view_distance_feet;
+    entry["hidden"] = actor.hidden;
+    entry["grayscale"] = actor.grayscale_sight;
+    entry["visible"] = encounter_->party_can_see_actor(actor);
+    entry["light"] = String(hexcore::light_level_name(encounter_->light_at_actor(actor)));
+    entry["control"] = String(hexcore::control_kind_name(actor.control.kind));
+    entry["player_id"] = String(actor.control.player_id.c_str());
+    entry["follow"] = String(actor.follow_target_id.c_str());
     entry["speed"] = actor.speed;
     entry["movement"] = actor.movement_remaining;
     entry["action"] = actor.action_available;
@@ -182,6 +269,56 @@ Dictionary HexcoreEncounter::submit_move(const String& actor_id, int x, int y) {
   intent.actor_id = std::string(actor_id.utf8().get_data());
   intent.destination = hexcore::GridPos{x, y};
   return result_dict(encounter_->submit(intent));
+}
+
+Dictionary HexcoreEncounter::submit_explore_move(const String& actor_id,
+                                                 const String& player_id, double x_feet,
+                                                 double y_feet) {
+  if (!encounter_) {
+    return fail("encounter not started");
+  }
+  hexcore::Intent intent;
+  intent.type = hexcore::IntentType::ExploreMove;
+  intent.actor_id = std::string(actor_id.utf8().get_data());
+  intent.player_id = std::string(player_id.utf8().get_data());
+  intent.world_destination = true;
+  intent.dest_x_feet = static_cast<float>(x_feet);
+  intent.dest_y_feet = static_cast<float>(y_feet);
+  return result_dict(encounter_->submit(intent));
+}
+
+Dictionary HexcoreEncounter::submit_select_leader(const String& actor_id,
+                                                  const String& player_id) {
+  if (!encounter_) {
+    return fail("encounter not started");
+  }
+  hexcore::Intent intent;
+  intent.type = hexcore::IntentType::SelectLeader;
+  intent.actor_id = std::string(actor_id.utf8().get_data());
+  intent.player_id = std::string(player_id.utf8().get_data());
+  return result_dict(encounter_->submit(intent));
+}
+
+Dictionary HexcoreEncounter::submit_claim(const String& actor_id, const String& player_id) {
+  if (!encounter_) {
+    return fail("encounter not started");
+  }
+  hexcore::Intent intent;
+  intent.type = hexcore::IntentType::ClaimControl;
+  intent.actor_id = std::string(actor_id.utf8().get_data());
+  intent.player_id = std::string(player_id.utf8().get_data());
+  return result_dict(encounter_->submit(intent));
+}
+
+Dictionary HexcoreEncounter::advance_exploration(double seconds) {
+  if (!encounter_) {
+    return fail("encounter not started");
+  }
+  encounter_->advance_exploration(static_cast<float>(seconds));
+  Dictionary result;
+  result["ok"] = true;
+  result["state"] = get_state();
+  return result;
 }
 
 Dictionary HexcoreEncounter::submit_attack(const String& actor_id, const String& target_id,

@@ -23,6 +23,7 @@ skills:
   survival: 2
 senses:
   darkvision: 60
+  view_distance: 120
 passive_perception: 10
 languages:
   - Common

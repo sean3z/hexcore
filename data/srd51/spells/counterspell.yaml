@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.counterspell
+name: Counterspell
+level: 3
+school: abjuration
+casting_time: 1 reaction
+range: 60 feet
+range_feet: 60
+components: S
+duration: Instantaneous
+description: You attempt to interrupt a creature in the process of casting a spell.
+reaction_trigger: cast
+concentration: false
+ritual: false

@@ -11,6 +11,7 @@ add_executable(hexcore_tests
   test_rules_depth.cpp
   test_protocol.cpp
   test_session.cpp
+  test_creation.cpp
 )
 
 target_link_libraries(hexcore_tests PRIVATE hexcore::core)

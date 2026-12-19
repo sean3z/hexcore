@@ -1,0 +1,13 @@
+schema_version: 1
+id: srd51.prestidigitation
+name: Prestidigitation
+level: 0
+school: transmutation
+casting_time: 1 action
+range: 10 feet
+range_feet: 10
+components: V, S
+duration: Up to 1 hour
+description: This spell is a minor magical trick that novice spellcasters use for practice.
+concentration: false
+ritual: false

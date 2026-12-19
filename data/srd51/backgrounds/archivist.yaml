@@ -1,0 +1,11 @@
+schema_version: 1
+id: hexcore.background.archivist
+name: Archivist
+skills: [history, investigation]
+languages: 2
+tools: []
+equipment:
+  - ink
+  - common_clothes
+  - pouch_10gp
+feature: catalog_memory

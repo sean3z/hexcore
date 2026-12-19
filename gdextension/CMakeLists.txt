@@ -14,6 +14,7 @@ add_library(hexcore_gdextension SHARED
   src/hexcore_dice.cpp
   src/hexcore_encounter.cpp
   src/hexcore_session.cpp
+  src/hexcore_creator.cpp
   src/register_types.cpp
 )
 
@@ -51,7 +52,7 @@ if(MSVC)
 else()
   target_compile_options(hexcore_gdextension PRIVATE -Wall -Wextra -Wpedantic)
   # godot-cpp adds -fno-exceptions; the core throws hexcore::Error.
-  set_source_files_properties(src/hexcore_encounter.cpp src/hexcore_session.cpp PROPERTIES COMPILE_FLAGS "-fexceptions")
+  set_source_files_properties(src/hexcore_encounter.cpp src/hexcore_session.cpp src/hexcore_creator.cpp PROPERTIES COMPILE_FLAGS "-fexceptions")
 endif()
 
 add_custom_command(TARGET hexcore_gdextension POST_BUILD

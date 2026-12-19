@@ -16,6 +16,8 @@ void HexcoreSession::_bind_methods() {
   ClassDB::bind_method(D_METHOD("join_player", "display_name", "rejoin_token"),
                        &HexcoreSession::join_player);
   ClassDB::bind_method(D_METHOD("claim", "player_id", "actor_id"), &HexcoreSession::claim);
+  ClassDB::bind_method(D_METHOD("submit_character", "player_id", "actor_id", "draft_json"),
+                       &HexcoreSession::submit_character);
   ClassDB::bind_method(D_METHOD("set_ready", "player_id", "ready"), &HexcoreSession::set_ready);
   ClassDB::bind_method(D_METHOD("submit_intent", "player_id", "intent"),
                        &HexcoreSession::submit_intent);
@@ -32,6 +34,8 @@ void HexcoreSession::_bind_methods() {
   ClassDB::bind_method(D_METHOD("encode_welcome", "player_id", "slot", "rejoin_token", "max_players"),
                        &HexcoreSession::encode_welcome);
   ClassDB::bind_method(D_METHOD("encode_claim", "actor_id"), &HexcoreSession::encode_claim);
+  ClassDB::bind_method(D_METHOD("encode_submit_character", "actor_id", "draft_json"),
+                       &HexcoreSession::encode_submit_character);
   ClassDB::bind_method(D_METHOD("encode_ready", "ready"), &HexcoreSession::encode_ready);
   ClassDB::bind_method(D_METHOD("encode_intent", "intent"), &HexcoreSession::encode_intent);
   ClassDB::bind_method(D_METHOD("decode_message", "bytes"), &HexcoreSession::decode_message);
@@ -120,6 +124,24 @@ Dictionary HexcoreSession::claim(const String& player_id, const String& actor_id
   out["ok"] = result.ok;
   out["error"] = String(result.error.c_str());
   return out;
+}
+
+Dictionary HexcoreSession::submit_character(const String& player_id, const String& actor_id,
+                                            const String& draft_json) {
+  if (!session_) {
+    return fail("session not started");
+  }
+  try {
+    const hexcore::IntentResult submitted = session_->submit_character(
+        std::string(player_id.utf8().get_data()), std::string(actor_id.utf8().get_data()),
+        std::string(draft_json.utf8().get_data()));
+    Dictionary result;
+    result["ok"] = submitted.ok;
+    result["error"] = String(submitted.error.c_str());
+    return result;
+  } catch (const std::exception& ex) {
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreSession::set_ready(const String& player_id, bool ready) {
@@ -414,6 +436,15 @@ PackedByteArray HexcoreSession::encode_claim(const String& actor_id) const {
   return to_packed(hexcore::encode_message(message));
 }
 
+PackedByteArray HexcoreSession::encode_submit_character(const String& actor_id,
+                                                        const String& draft_json) const {
+  hexcore::NetMessage message;
+  message.type = hexcore::MsgType::SubmitCharacter;
+  message.submit_character.actor_id = std::string(actor_id.utf8().get_data());
+  message.submit_character.draft_json = std::string(draft_json.utf8().get_data());
+  return to_packed(hexcore::encode_message(message));
+}
+
 PackedByteArray HexcoreSession::encode_ready(bool ready) const {
   hexcore::NetMessage message;
   message.type = hexcore::MsgType::Ready;
@@ -447,6 +478,9 @@ Dictionary HexcoreSession::message_dict(const hexcore::NetMessage& message) cons
     out["max_players"] = message.welcome.max_players;
   } else if (message.type == hexcore::MsgType::Claim) {
     out["actor_id"] = String(message.claim.actor_id.c_str());
+  } else if (message.type == hexcore::MsgType::SubmitCharacter) {
+    out["actor_id"] = String(message.submit_character.actor_id.c_str());
+    out["draft_json"] = String(message.submit_character.draft_json.c_str());
   } else if (message.type == hexcore::MsgType::Ready) {
     out["ready"] = message.ready.ready;
   } else if (message.type == hexcore::MsgType::Intent) {

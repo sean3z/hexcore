@@ -140,6 +140,7 @@ class Encounter {
   const Actor* current_actor() const;
   Actor* find_actor(const std::string& id);
   const Actor* find_actor(const std::string& id) const;
+  void replace_party_character(const std::string& actor_id, const Character& character);
 
   std::vector<std::pair<GridPos, int>> reachable(const std::string& actor_id) const;
   void apply_condition_for_test(const std::string& actor_id, Condition condition,

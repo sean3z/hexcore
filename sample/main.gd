@@ -73,7 +73,11 @@ var reaction_label: Label
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
+	DisplayServer.window_set_title("Hexcore Sample")
 	_parse_coop_args()
+	if _wants_creation():
+		get_tree().change_scene_to_file.call_deferred("res://creation.tscn")
+		return
 	_build_world()
 	_build_hud()
 	if coop:
@@ -91,6 +95,12 @@ func _ready() -> void:
 	if headless:
 		_headless_smoke()
 		get_tree().quit()
+
+func _wants_creation() -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--create" or arg == "--creation-smoke":
+			return true
+	return false
 
 func _data_root() -> String:
 	return ProjectSettings.globalize_path("res://").path_join("..").path_join("data").simplify_path()
@@ -1541,6 +1551,10 @@ func _build_lobby() -> void:
 		button.text = "Claim %s" % actor_id.capitalize()
 		button.pressed.connect(func(): _lobby_claim(captured))
 		box.add_child(button)
+	var build := Button.new()
+	build.text = "Build claimed character"
+	build.pressed.connect(_lobby_build)
+	box.add_child(build)
 	var ready := Button.new()
 	ready.text = "Ready"
 	ready.pressed.connect(_lobby_ready)
@@ -1583,6 +1597,44 @@ func _lobby_claim(actor_id: String) -> void:
 		return
 	transport.send_to_host(codec.encode_claim(actor_id))
 
+func _claimed_actor() -> String:
+	var lobby: Dictionary = {}
+	if coop_role == "host" and session != null:
+		lobby = session.get_lobby()
+	else:
+		lobby = client_state.get("lobby", {})
+	for slot in lobby.get("slots", []):
+		if str(slot.get("player_id", "")) == player_id:
+			var claimed: Array = slot.get("claimed", [])
+			if claimed.size() > 0:
+				return str(claimed[0])
+	return ""
+
+func _lobby_build() -> void:
+	var actor_id := _claimed_actor()
+	if actor_id == "":
+		status_label.text = "Claim a character before building"
+		return
+	var packed: PackedScene = load("res://creation.tscn")
+	var creator_view: Node = packed.instantiate()
+	creator_view.coop_mode = true
+	creator_view.coop_actor = actor_id
+	creator_view.submitted.connect(func(draft_json: String):
+		_submit_built_character(actor_id, draft_json)
+		creator_view.queue_free()
+	)
+	add_child(creator_view)
+
+func _submit_built_character(actor_id: String, draft_json: String) -> void:
+	if coop_role == "host":
+		var result: Dictionary = session.submit_character(player_id, actor_id, draft_json)
+		if not result.get("ok", false):
+			status_label.text = "Host rejected character: %s" % result.get("error", "")
+		_broadcast_lobby()
+		_refresh(false)
+		return
+	transport.send_to_host(codec.encode_submit_character(actor_id, draft_json))
+
 func _lobby_ready() -> void:
 	if coop_role == "host":
 		session.set_ready(player_id, true)
@@ -1622,7 +1674,9 @@ func _on_client_bytes(peer_id: int, bytes: PackedByteArray) -> void:
 	var player := str(peer_players.get(peer_id, ""))
 	if player == "":
 		return
-	session.handle_client_bytes(player, bytes)
+	var handled: Dictionary = session.handle_client_bytes(player, bytes)
+	if kind == "submit_character" and not handled.get("accepted", handled.get("ok", true)):
+		status_label.text = "Host rejected character: %s" % handled.get("error", "")
 	_broadcast_views()
 	_refresh(false)
 

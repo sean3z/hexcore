@@ -1,0 +1,24 @@
+schema_version: 1
+id: srd51.race.elf
+name: Elf
+size: Medium
+speed: 30
+darkvision: 60
+languages: [common, elvish]
+ability_bonuses:
+  dex: 2
+traits: [darkvision, keen_senses, fey_ancestry, trance]
+weapon_proficiencies: []
+armor_proficiencies: []
+skill_proficiencies: [perception]
+skill_choice_count: 0
+hp_per_level: 0
+subraces:
+  - id: high_elf
+    name: High Elf
+    ability_bonuses:
+      int: 1
+    traits: [elf_weapon_training, cantrip, extra_language]
+    weapon_proficiencies: [longsword, shortsword, shortbow, longbow]
+    cantrip_ability: int
+    extra_languages: 1

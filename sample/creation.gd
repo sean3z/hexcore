@@ -1,0 +1,462 @@
+extends Node3D
+
+signal submitted(draft_json: String)
+signal step_changed(step_id: String, index: int)
+signal choice_made(step_id: String, key: String, value: Variant)
+signal character_created(sheet: Dictionary)
+signal level_up_started(sheet: Dictionary)
+signal level_up_completed(sheet: Dictionary)
+
+@export var steps_config := "res://ui/creation_steps.yaml"
+@export var step_scenes: Array[String] = []
+@export var skip_steps: Array[String] = []
+
+var creator
+var headless := false
+var creation_smoke := false
+var coop_mode := false
+var coop_actor := ""
+var step := 0
+var steps: Array = []
+var races: Array = []
+var classes: Array = []
+var backgrounds: Array = []
+var draft: Dictionary = {}
+var sheet: Dictionary = {}
+var figure: Node3D
+var shell: Control
+var current_step: Node
+var level_view: Node
+
+func _ready() -> void:
+	headless = DisplayServer.get_name() == "headless"
+	DisplayServer.window_set_title("Hexcore Sample")
+	_parse_args()
+	_setup_world()
+	shell = $UI
+	shell.back_button.pressed.connect(_back)
+	shell.next_button.pressed.connect(_next)
+	creator = HexcoreCreator.new()
+	var loaded: Dictionary = creator.load_catalog(_data_root(), 42)
+	if not loaded.get("ok", false):
+		shell.error_label.text = "Failed to load catalog: %s" % loaded.get("error", "")
+		return
+	races = loaded.get("races", [])
+	classes = loaded.get("classes", [])
+	backgrounds = loaded.get("backgrounds", [])
+	_load_steps()
+	_reset_draft()
+	_show_step()
+	print("HEXCORE_CREATION_READY")
+	if creation_smoke or (headless and not coop_mode):
+		_run_smoke()
+
+func _parse_args() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--creation-smoke":
+			creation_smoke = true
+		elif arg.begins_with("--coop-actor="):
+			coop_mode = true
+			coop_actor = arg.get_slice("=", 1)
+
+func _data_root() -> String:
+	return ProjectSettings.globalize_path("res://").path_join("..").path_join("data").simplify_path()
+
+func _load_steps() -> void:
+	steps.clear()
+	if not step_scenes.is_empty():
+		for i in step_scenes.size():
+			steps.append({"id": "step_%d" % i, "title": "Step", "scene": step_scenes[i]})
+	else:
+		var path := ProjectSettings.globalize_path(steps_config)
+		var text := FileAccess.get_file_as_string(path)
+		var current := {}
+		for line in text.split("\n"):
+			var trimmed := line.strip_edges()
+			if trimmed.begins_with("- id:"):
+				if not current.is_empty():
+					steps.append(current)
+				current = {"id": trimmed.get_slice(":", 1).strip_edges()}
+			elif trimmed.begins_with("title:"):
+				current["title"] = trimmed.substr(trimmed.find(":") + 1).strip_edges()
+			elif trimmed.begins_with("scene:"):
+				current["scene"] = trimmed.substr(trimmed.find(":") + 1).strip_edges()
+		if not current.is_empty():
+			steps.append(current)
+	var kept: Array = []
+	for entry in steps:
+		if skip_steps.has(str(entry.get("id", ""))):
+			continue
+		kept.append(entry)
+	steps = kept
+
+func add_step(id: String, title: String, scene: String, index: int = -1) -> void:
+	var entry := {"id": id, "title": title, "scene": scene}
+	if index < 0 or index >= steps.size():
+		steps.append(entry)
+	else:
+		steps.insert(index, entry)
+
+func skip_step(id: String) -> void:
+	if not skip_steps.has(id):
+		skip_steps.append(id)
+	_load_steps()
+	step = clamp(step, 0, max(steps.size() - 1, 0))
+	_show_step()
+
+func _reset_draft() -> void:
+	draft = {
+		"name": "Ryn",
+		"race": "human",
+		"subrace": "",
+		"class": "fighter",
+		"background": "acolyte",
+		"ability_method": "standard_array",
+		"abilities": {"str": 15, "dex": 14, "con": 13, "int": 8, "wis": 12, "cha": 10},
+		"rolled_scores": [],
+		"skills": ["athletics", "perception"],
+		"racial_skills": [],
+		"expertise": [],
+		"equipment_choices": [0, 0, 1, 0],
+		"equipment_picks": [],
+		"fighting_style": "defense",
+		"subclass": "",
+		"cantrips": [],
+		"spells": [],
+		"racial_cantrip": "",
+		"languages": [],
+		"tool_choice": "",
+		"flexible_abilities": [],
+	}
+
+func set_choice(key: String, value: Variant) -> void:
+	draft[key] = value
+	var step_id := str(steps[step].get("id", "")) if step < steps.size() else ""
+	choice_made.emit(step_id, key, value)
+	_rebuild_figure()
+	_refresh_detail()
+
+func readable_skill(skill: String) -> String:
+	var parts := skill.split("_")
+	for i in parts.size():
+		parts[i] = parts[i].capitalize()
+	return " ".join(parts)
+
+func readable_skills(skills: Array) -> String:
+	var names: PackedStringArray = []
+	for skill in skills:
+		names.append(readable_skill(str(skill)))
+	return ", ".join(names)
+
+func apply_class_defaults(class_id: String) -> void:
+	set_choice("class", class_id)
+	var info: Dictionary = creator.get_class(class_id)
+	var picks: Array = info.get("skill_choices", [])
+	var need := int(info.get("skill_choice_count", 0))
+	draft["skills"] = picks.slice(0, need)
+	draft["expertise"] = []
+	if int(info.get("expertise_count", 0)) > 0 and draft["skills"].size() >= 2:
+		draft["expertise"] = [draft["skills"][0], draft["skills"][1]]
+	draft["fighting_style"] = "defense" if class_id == "fighter" else ""
+	draft["subclass"] = "life" if class_id == "cleric" else ""
+	var bundles: Array = info.get("starting_equipment", [])
+	var choices: Array = []
+	for _i in bundles.size():
+		choices.append(0)
+	draft["equipment_choices"] = choices
+	draft["cantrips"] = []
+	draft["spells"] = []
+	if class_id == "wizard":
+		draft["cantrips"] = ["srd51.fire_bolt", "srd51.ray_of_frost", "srd51.mage_hand"]
+		draft["spells"] = ["srd51.magic_missile", "srd51.shield", "srd51.detect_magic", "srd51.mage_armor", "srd51.sleep", "srd51.burning_hands"]
+		draft["abilities"] = {"str": 8, "dex": 14, "con": 13, "int": 15, "wis": 12, "cha": 10}
+	elif class_id == "cleric":
+		draft["cantrips"] = ["srd51.sacred_flame", "srd51.guidance", "srd51.spare_the_dying"]
+		draft["spells"] = ["srd51.guiding_bolt", "srd51.healing_word", "srd51.shield_of_faith", "srd51.sanctuary"]
+		draft["abilities"] = {"str": 15, "dex": 10, "con": 13, "int": 8, "wis": 14, "cha": 12}
+		draft["ability_method"] = "standard_array"
+	elif class_id == "rogue":
+		draft["abilities"] = {"str": 8, "dex": 15, "con": 14, "int": 12, "wis": 10, "cha": 13}
+	else:
+		draft["abilities"] = {"str": 15, "dex": 14, "con": 13, "int": 8, "wis": 12, "cha": 10}
+	_rebuild_figure()
+	_refresh_detail()
+
+func _setup_world() -> void:
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.02, 0.018, 0.03)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.18, 0.14, 0.12)
+	environment.ambient_light_energy = 0.45
+	$WorldEnvironment.environment = environment
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(18, 18)
+	$Floor.mesh = plane
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.albedo_color = Color(0.08, 0.07, 0.09)
+	$Floor.material_override = floor_mat
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 1.15
+	cyl.bottom_radius = 1.35
+	cyl.height = 0.28
+	$Pedestal.mesh = cyl
+	figure = $Figure
+	_rebuild_figure()
+
+func _model_path() -> String:
+	var class_info: Dictionary = creator.get_class(str(draft.get("class", "fighter")))
+	var class_model := str(class_info.get("model", ""))
+	if class_model != "" and ResourceLoader.exists(class_model):
+		return class_model
+	var race: Dictionary = creator.get_race(str(draft.get("race", "human")))
+	var race_model := str(race.get("model", ""))
+	if race_model != "" and ResourceLoader.exists(race_model):
+		return race_model
+	return ""
+
+func _rebuild_figure() -> void:
+	if figure == null or creator == null:
+		return
+	for child in figure.get_children():
+		child.queue_free()
+	var model := _model_path()
+	if model != "":
+		var packed: PackedScene = load(model)
+		if packed != null:
+			figure.add_child(packed.instantiate())
+			return
+	var race := str(draft.get("race", "human"))
+	var class_id := str(draft.get("class", "fighter"))
+	var height := 1.7
+	if race == "halfling" or race == "gnome":
+		height = 1.15
+	elif race == "dwarf":
+		height = 1.4
+	var body_mesh := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.28
+	capsule.height = height
+	body_mesh.mesh = capsule
+	body_mesh.position = Vector3(0, height * 0.5, 0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = _class_color(class_id)
+	body_mesh.material_override = mat
+	figure.add_child(body_mesh)
+	var head := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.18
+	head.mesh = sphere
+	head.position = Vector3(0, height + 0.08, 0)
+	head.material_override = mat
+	figure.add_child(head)
+
+func _class_color(class_id: String) -> Color:
+	match class_id:
+		"wizard":
+			return Color(0.32, 0.38, 0.78)
+		"cleric":
+			return Color(0.78, 0.72, 0.42)
+		"rogue":
+			return Color(0.28, 0.32, 0.3)
+		_:
+			return Color(0.62, 0.28, 0.22)
+
+func _show_step() -> void:
+	if steps.is_empty():
+		return
+	for child in shell.step_host.get_children():
+		shell.step_host.remove_child(child)
+		child.free()
+	var entry: Dictionary = steps[step]
+	var packed: PackedScene = load(str(entry.get("scene", "")))
+	current_step = packed.instantiate()
+	shell.step_host.add_child(current_step)
+	if current_step.has_method("bind"):
+		current_step.bind(self)
+	shell.step_label.text = "Step %d / %d  ·  %s" % [step + 1, steps.size(), entry.get("title", "")]
+	shell.back_button.disabled = step == 0
+	shell.next_button.text = "Create" if step == steps.size() - 1 else "Next"
+	_rebuild_figure()
+	_refresh_detail()
+	_fit_panels()
+	step_changed.emit(str(entry.get("id", "")), step)
+
+func _fit_panels() -> void:
+	call_deferred("_fit_panels_now")
+
+func _fit_panels_now() -> void:
+	var left: Control = shell.get_node("LeftPanel")
+	var left_min := left.get_combined_minimum_size()
+	left.size = Vector2(max(left_min.x, 336.0), left_min.y)
+	var detail_panel: Control = shell.get_node("DetailPanel")
+	var detail_min := detail_panel.get_combined_minimum_size()
+	detail_panel.size = Vector2(max(detail_min.x, 336.0), detail_min.y)
+	detail_panel.position.x = shell.size.x - detail_panel.size.x - 24.0
+
+func _refresh_detail() -> void:
+	var race: Dictionary = creator.get_race(str(draft.get("race", "human")))
+	var class_info: Dictionary = creator.get_class(str(draft.get("class", "fighter")))
+	var background: Dictionary = creator.get_background(str(draft.get("background", "acolyte")))
+	var text := "[b]%s[/b]\n%s %s\n%s\n\nAbilities\n" % [
+		draft.get("name", ""),
+		race.get("name", ""),
+		class_info.get("name", ""),
+		background.get("name", ""),
+	]
+	var abilities: Dictionary = draft.get("abilities", {})
+	for key in ["str", "dex", "con", "int", "wis", "cha"]:
+		text += "%s %s\n" % [key.to_upper(), abilities.get(key, 10)]
+	text += "\nSkills: %s\n" % readable_skills(draft.get("skills", []))
+	if sheet.has("max_hp"):
+		text += "\nHP %s  AC %s  PB +%s\nLevel %s" % [
+			sheet.get("max_hp", ""), sheet.get("armor_class", ""),
+			sheet.get("proficiency_bonus", ""), sheet.get("level", 1)
+		]
+	shell.detail.text = text
+
+func _back() -> void:
+	step = max(step - 1, 0)
+	_show_step()
+
+func _next() -> void:
+	if step < steps.size() - 1:
+		step += 1
+		_show_step()
+		return
+	_create_character()
+
+func _create_character() -> void:
+	var built: Dictionary = creator.build_character(draft)
+	if not built.get("ok", false):
+		shell.error_label.text = str(built.get("error", "invalid character"))
+		return
+	sheet = built.get("sheet", built)
+	shell.error_label.text = "Created %s" % sheet.get("name", "")
+	_refresh_detail()
+	character_created.emit(sheet)
+	print("HEXCORE_CHARACTER_CREATED")
+	if coop_mode:
+		submitted.emit(creator.draft_to_json(draft))
+
+func save_sheet() -> void:
+	if sheet.is_empty():
+		_create_character()
+	var path := "user://%s.json" % str(sheet.get("name", "character"))
+	var saved: Dictionary = creator.save_sheet(sheet, path)
+	shell.error_label.text = "Saved %s" % saved.get("path", path)
+
+func load_sheet() -> void:
+	var path := "user://%s.json" % str(draft.get("name", "character"))
+	var loaded: Dictionary = creator.load_sheet(path)
+	if loaded.get("ok", false):
+		sheet = loaded
+		shell.error_label.text = "Loaded %s" % loaded.get("name", "")
+		_refresh_detail()
+
+func open_level_up() -> void:
+	if sheet.is_empty():
+		_create_character()
+	if sheet.is_empty():
+		return
+	level_up_started.emit(sheet)
+	for child in shell.level_host.get_children():
+		child.queue_free()
+	var packed: PackedScene = load("res://ui/level_up.tscn")
+	level_view = packed.instantiate()
+	shell.level_host.add_child(level_view)
+	level_view.bind(self)
+	level_view.closed.connect(_close_level_up)
+	level_view.confirmed.connect(_confirm_level_up)
+
+func _close_level_up() -> void:
+	if level_view != null:
+		level_view.queue_free()
+		level_view = null
+
+func _confirm_level_up(choice: Dictionary) -> void:
+	var next := int(sheet.get("level", 1)) + 1
+	var awarded: Dictionary = creator.award_xp(sheet, creator.xp_for_level(next) - int(sheet.get("xp", 0)))
+	if not awarded.get("ok", false):
+		shell.error_label.text = str(awarded.get("error", "xp failed"))
+		return
+	sheet = awarded.get("sheet", awarded)
+	var leveled: Dictionary = creator.apply_level_up(sheet, choice)
+	if not leveled.get("ok", false):
+		if level_view != null:
+			level_view.error_label.text = str(leveled.get("error", "level up failed"))
+		sheet = awarded.get("sheet", sheet)
+		return
+	sheet = leveled.get("sheet", leveled)
+	shell.error_label.text = "Now level %s" % sheet.get("level", 1)
+	_refresh_detail()
+	level_up_completed.emit(sheet)
+	if level_view != null:
+		level_view.bind(self)
+
+func _smoke_choice() -> Dictionary:
+	var class_id := str(sheet.get("class", "fighter"))
+	var next := int(sheet.get("level", 1)) + 1
+	var choice := {
+		"roll_hp": false,
+		"subclass": "",
+		"take_feat": false,
+		"asi_one": "con",
+		"asi_one_amount": 0,
+		"asi_two": "dex",
+		"asi_two_amount": 0,
+		"new_cantrips": [],
+		"new_spells": [],
+	}
+	if class_id == "wizard" and next == 2:
+		choice["subclass"] = "evocation"
+	if class_id == "fighter" and next == 3:
+		choice["subclass"] = "champion"
+	if class_id == "rogue" and next == 3:
+		choice["subclass"] = "thief"
+	if next == 4:
+		choice["asi_one_amount"] = 2
+	if class_id == "wizard":
+		if next == 2:
+			choice["new_spells"] = ["srd51.charm_person", "srd51.thunderwave"]
+		elif next == 3:
+			choice["new_spells"] = ["srd51.scorching_ray", "srd51.misty_step"]
+		elif next == 4:
+			choice["new_cantrips"] = ["srd51.prestidigitation"]
+			choice["new_spells"] = ["srd51.invisibility", "srd51.mirror_image"]
+		elif next == 5:
+			choice["new_spells"] = ["srd51.fireball", "srd51.counterspell"]
+	if class_id == "cleric" and next == 4:
+		choice["new_cantrips"] = ["srd51.light"]
+	return choice
+
+func _run_smoke() -> void:
+	apply_class_defaults("fighter")
+	draft["race"] = "human"
+	draft["class"] = "fighter"
+	draft["background"] = "acolyte"
+	draft["name"] = "Smoke Fighter"
+	var built: Dictionary = creator.build_character(draft)
+	if not built.get("ok", false):
+		push_error("creation smoke build failed: %s" % str(built.get("errors", built.get("error", ""))))
+		print("HEXCORE_CREATION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	sheet = built.get("sheet", built)
+	var path := "user://smoke_fighter.json"
+	creator.save_sheet(sheet, path)
+	var loaded: Dictionary = creator.load_sheet(path)
+	if not loaded.get("ok", false) or int(loaded.get("level", 0)) != 1:
+		print("HEXCORE_CREATION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	sheet = loaded
+	for _i in 4:
+		_confirm_level_up(_smoke_choice())
+		if int(sheet.get("level", 0)) != _i + 2:
+			push_error("level up failed at %s: %s" % [_i + 2, shell.error_label.text])
+			print("HEXCORE_CREATION_SMOKE_FAILED")
+			get_tree().quit()
+			return
+	print("HEXCORE_CREATION_SMOKE_OK")
+	get_tree().quit()

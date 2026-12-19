@@ -460,6 +460,8 @@ const char* msg_type_name(MsgType type) {
       return "error";
     case MsgType::StartPlay:
       return "start_play";
+    case MsgType::SubmitCharacter:
+      return "submit_character";
   }
   return "unknown";
 }
@@ -497,6 +499,10 @@ std::vector<std::uint8_t> encode_message(const NetMessage& message) {
       break;
     case MsgType::Claim:
       payload.str(message.claim.actor_id);
+      break;
+    case MsgType::SubmitCharacter:
+      payload.str(message.submit_character.actor_id);
+      payload.str(message.submit_character.draft_json);
       break;
     case MsgType::Ready:
       payload.boolean(message.ready.ready);
@@ -587,6 +593,10 @@ NetMessage decode_message(const std::vector<std::uint8_t>& bytes) {
       break;
     case MsgType::Claim:
       message.claim.actor_id = body.str();
+      break;
+    case MsgType::SubmitCharacter:
+      message.submit_character.actor_id = body.str();
+      message.submit_character.draft_json = body.str();
       break;
     case MsgType::Ready:
       message.ready.ready = body.boolean();

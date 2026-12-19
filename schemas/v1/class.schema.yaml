@@ -5,3 +5,5 @@ required:
   id: string
   name: string
   hit_die: int
+optional:
+  model: string

@@ -1,0 +1,26 @@
+schema_version: 1
+id: srd51.race.dwarf
+name: Dwarf
+size: Medium
+speed: 25
+darkvision: 60
+languages: [common, dwarvish]
+ability_bonuses:
+  con: 2
+traits: [darkvision, dwarven_resilience, dwarven_combat_training, stonecunning]
+weapon_proficiencies: [battleaxe, handaxe, light_hammer, warhammer]
+armor_proficiencies: []
+tool_proficiencies: []
+tool_choices: [smiths_tools, brewers_supplies, masons_tools]
+tool_choice_count: 1
+skill_proficiencies: []
+skill_choice_count: 0
+hp_per_level: 0
+model: res://models/dwarf.glb
+subraces:
+  - id: hill_dwarf
+    name: Hill Dwarf
+    ability_bonuses:
+      wis: 1
+    traits: [dwarven_toughness]
+    hp_per_level: 1

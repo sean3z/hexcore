@@ -2,6 +2,7 @@
 #pragma once
 
 #include "hexcore/combat.hpp"
+#include "hexcore/creation.hpp"
 #include "hexcore/dice.hpp"
 #include "hexcore/protocol.hpp"
 
@@ -35,6 +36,8 @@ class HostSession {
                          int max_players = 0);
   JoinResult join(const std::string& display_name, const std::string& rejoin_token = {});
   IntentResult claim(const std::string& player_id, const std::string& actor_id);
+  IntentResult submit_character(const std::string& player_id, const std::string& actor_id,
+                                const std::string& draft_json);
   IntentResult set_ready(const std::string& player_id, bool ready);
   bool try_start_play();
   IntentResult submit_intent(const std::string& player_id, Intent intent);
@@ -90,6 +93,8 @@ class HostSession {
 
   std::unique_ptr<DiceEngine> dice_;
   std::unique_ptr<Encounter> encounter_;
+  CreationCatalog catalog_;
+  std::string data_root_;
   std::vector<Slot> slots_;
   std::unordered_map<std::string, int> player_slots_;
   SessionPhase phase_ = SessionPhase::Lobby;

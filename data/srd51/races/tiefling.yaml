@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.race.tiefling
+name: Tiefling
+size: Medium
+speed: 30
+darkvision: 60
+languages: [common, infernal]
+ability_bonuses:
+  cha: 2
+  int: 1
+traits: [darkvision, hellish_resistance, infernal_legacy]
+skill_choice_count: 0
+hp_per_level: 0
+subraces: []

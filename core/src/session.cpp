@@ -2,9 +2,11 @@
 #include "hexcore/session.hpp"
 
 #include "hexcore/condition.hpp"
+#include "hexcore/creation.hpp"
 #include "hexcore/error.hpp"
 
 #include <algorithm>
+#include <filesystem>
 
 namespace hexcore {
 namespace {
@@ -28,9 +30,15 @@ HostSession::HostSession() = default;
 void HostSession::start_exploration(const std::string& data_root, std::uint64_t seed,
                                     int max_players) {
   seed_ = seed;
+  data_root_ = data_root;
   dice_ = std::make_unique<DiceEngine>(seed);
   encounter_ = std::make_unique<Encounter>(*dice_);
   encounter_->load_from_data_root(data_root, "srd51/encounters/sample_exploration.yaml");
+  const std::string schema_root =
+      (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
+  const std::string rules_path =
+      (std::filesystem::path(data_root).parent_path() / "examples" / "rules.yaml").string();
+  catalog_ = load_creation_catalog(data_root, schema_root, rules_path);
   encounter_->start_exploration();
   encounter_->set_prompt_reactions(true);
   max_players_ = max_players > 0 ? max_players : encounter_->rules().max_players;
@@ -137,6 +145,42 @@ IntentResult HostSession::claim(const std::string& player_id, const std::string&
     slot->ready = false;
   }
   return result;
+}
+
+IntentResult HostSession::submit_character(const std::string& player_id, const std::string& actor_id,
+                                           const std::string& draft_json) {
+  Slot* slot = find_slot(player_id);
+  if (slot == nullptr || !slot->connected) {
+    return reject("unknown player");
+  }
+  if (phase_ != SessionPhase::Lobby) {
+    return reject("characters can only be built in the lobby");
+  }
+  Actor* actor = encounter_->find_actor(actor_id);
+  if (actor == nullptr || actor->side != Side::Party) {
+    return reject("can only build a party character");
+  }
+  if (actor->control.kind != ControlKind::Player || actor->control.player_id != player_id) {
+    return reject("player does not control that character");
+  }
+  try {
+    const CreationDraft draft = draft_from_json(draft_json);
+    CreationResult built = build_character(draft, catalog_, dice_.get());
+    if (!built.ok) {
+      std::string error = "invalid character";
+      if (!built.errors.empty()) {
+        error = built.errors.front();
+      }
+      return reject(error);
+    }
+    encounter_->replace_party_character(actor_id, character_from_sheet(built.sheet, catalog_));
+    slot->ready = false;
+    IntentResult result;
+    result.ok = true;
+    return result;
+  } catch (const std::exception& ex) {
+    return reject(ex.what());
+  }
 }
 
 IntentResult HostSession::set_ready(const std::string& player_id, bool ready) {
@@ -395,6 +439,14 @@ NetMessage HostSession::handle_client_message(const std::string& player_id,
   NetMessage reply;
   if (incoming.type == MsgType::Claim) {
     const IntentResult result = claim(player_id, incoming.claim.actor_id);
+    reply.type = MsgType::IntentAck;
+    reply.ack.ok = result.ok;
+    reply.ack.error = result.error;
+    return reply;
+  }
+  if (incoming.type == MsgType::SubmitCharacter) {
+    const IntentResult result = submit_character(player_id, incoming.submit_character.actor_id,
+                                                 incoming.submit_character.draft_json);
     reply.type = MsgType::IntentAck;
     reply.ack.ok = result.ok;
     reply.ack.error = result.error;

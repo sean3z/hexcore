@@ -164,16 +164,30 @@ IntentResult HostSession::submit_character(const std::string& player_id, const s
     return reject("player does not control that character");
   }
   try {
-    const CreationDraft draft = draft_from_json(draft_json);
-    CreationResult built = build_character(draft, catalog_, dice_.get());
-    if (!built.ok) {
-      std::string error = "invalid character";
-      if (!built.errors.empty()) {
-        error = built.errors.front();
+    CharacterSheet sheet;
+    if (json_looks_like_sheet(draft_json)) {
+      CreationResult checked = validate_sheet(sheet_from_json(draft_json), catalog_);
+      if (!checked.ok) {
+        std::string error = "invalid character";
+        if (!checked.errors.empty()) {
+          error = checked.errors.front();
+        }
+        return reject(error);
       }
-      return reject(error);
+      sheet = checked.sheet;
+    } else {
+      const CreationDraft draft = draft_from_json(draft_json);
+      CreationResult built = build_character(draft, catalog_, dice_.get());
+      if (!built.ok) {
+        std::string error = "invalid character";
+        if (!built.errors.empty()) {
+          error = built.errors.front();
+        }
+        return reject(error);
+      }
+      sheet = built.sheet;
     }
-    encounter_->replace_party_character(actor_id, character_from_sheet(built.sheet, catalog_));
+    encounter_->replace_party_character(actor_id, character_from_sheet(sheet, catalog_));
     slot->ready = false;
     IntentResult result;
     result.ok = true;

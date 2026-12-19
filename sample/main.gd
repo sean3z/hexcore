@@ -1,5 +1,17 @@
 extends Node3D
 
+signal turn_started(actor_id: String)
+signal turn_ended(actor_id: String)
+signal action_selected(action_id: String)
+signal roll_logged(entry: Dictionary)
+signal damage_dealt(target_id: String, amount: int)
+signal reaction_offered(pending: Dictionary)
+signal unit_joined_initiative(actor_id: String)
+signal combat_started
+signal combat_ended(winner: String)
+signal party_loaded(paths: PackedStringArray)
+signal character_spawned(actor_id: String)
+
 const CELL := 2.0
 const SPELL_NAMES := {
 	"srd51.fire_bolt": "Fire Bolt",
@@ -48,20 +60,15 @@ var transport
 var client_state: Dictionary = {}
 var peer_players: Dictionary = {}
 var rejoin_token := ""
-var lobby_panel: PanelContainer
-var lobby_label: Label
+var lobby_panel: Node
 var coop_ready_sent := false
 var smoke_started_ms := 0
 
-var status_label: Label
-var mode_label: Label
-var turn_bar: HBoxContainer
-var hotbar: HBoxContainer
-var resource_label: Label
-var log_box: RichTextLabel
-var dice_box: RichTextLabel
-var log_scroll: ScrollContainer
-var dice_scroll: ScrollContainer
+var status_bar: Node
+var turn_bar: Node
+var hotbar_panel: Node
+var log_panel: Node
+var hud_root: Node
 var hud: CanvasLayer
 var float_layer: CanvasLayer
 var floaters: Array = []
@@ -70,13 +77,27 @@ var last_event_target := ""
 var last_click_target_id := ""
 var floater_hp_before: Dictionary = {}
 var floater_ids_used: Dictionary = {}
-var reaction_panel: PanelContainer
-var reaction_label: Label
+var reaction_panel: Node
+var palette: Dictionary = {}
+var yaml_color
+var party_paths: PackedStringArray = PackedStringArray()
+var party_sheets: Dictionary = {}
+var party_smoke := false
+var pending_party_choice := false
+var last_mode := ""
+var last_order: Array = []
+var last_dice_count := 0
+var last_reaction_key := ""
+var combat_xp_awarded := false
+var creator
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
-	DisplayServer.window_set_title("Hexcore Sample")
+	DisplayServer.window_set_title(str(ProjectSettings.get_setting("application/config/name", "Hexcore Sample")))
+	yaml_color = load("res://yaml_color.gd")
+	palette = load("res://ui/yaml_config.gd").load_map("res://ui/hud_palette.yaml")
 	_parse_coop_args()
+	_parse_party_args()
 	if _wants_creation():
 		get_tree().change_scene_to_file.call_deferred("res://creation.tscn")
 		return
@@ -85,18 +106,13 @@ func _ready() -> void:
 	if coop:
 		_start_coop()
 		return
-	encounter = HexcoreEncounter.new()
-	var started: Dictionary = encounter.start_sample(_data_root(), seed_value)
-	if not started.get("ok", false):
-		status_label.text = "Failed to start: %s" % started.get("error", "unknown")
-		push_error(status_label.text)
+	if party_smoke:
+		_run_party_smoke()
 		return
-	_refresh(false)
-	combat_events_seen = encounter.get_combat_log().size()
-	print("HEXCORE_SAMPLE_READY")
-	if headless:
-		_headless_smoke()
-		get_tree().quit()
+	if not headless and party_paths.is_empty() and not _wants_demo_party():
+		_show_party_select()
+		return
+	_start_solo_encounter()
 
 func _wants_creation() -> bool:
 	for arg in OS.get_cmdline_user_args():
@@ -111,12 +127,12 @@ func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.012, 0.014, 0.02)
+	environment.background_color = _pal("background")
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.08, 0.09, 0.12)
+	environment.ambient_light_color = _pal("ambient")
 	environment.ambient_light_energy = 0.18
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.04, 0.045, 0.06)
+	environment.fog_light_color = _pal("fog_light")
 	environment.fog_density = 0.028
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.glow_enabled = true
@@ -127,7 +143,7 @@ func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, 36.0, 0.0)
 	sun.light_energy = 0.12
-	sun.light_color = Color(1.0, 0.9, 0.75)
+	sun.light_color = _pal("sun")
 	sun.shadow_enabled = true
 	add_child(sun)
 
@@ -150,6 +166,7 @@ func _build_world() -> void:
 	hover_label = Label3D.new()
 	hover_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	hover_label.font_size = 36
+	hover_label.modulate = _pal("hover_label")
 	hover_label.visible = false
 	add_child(hover_label)
 
@@ -168,7 +185,7 @@ func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dicti
 	plane.size = Vector3(width * CELL + 6.0, 0.3, height * CELL + 6.0)
 	ground_mesh.mesh = plane
 	ground_mesh.position = Vector3(width * CELL * 0.5, -0.16, height * CELL * 0.5)
-	ground_mesh.material_override = _mat(Color(0.16, 0.15, 0.14), 0.9)
+	ground_mesh.material_override = _mat(_pal("ground"), 0.9)
 	ground.add_child(ground_mesh)
 	var ground_shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -185,11 +202,11 @@ func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dicti
 			tile_mesh.size = Vector3(CELL - 0.08, 0.06, CELL - 0.08)
 			tile.mesh = tile_mesh
 			tile.position = _cell_world(x, y) + Vector3(0.0, 0.02, 0.0)
-			var color := Color(0.27, 0.26, 0.24)
+			var color := _pal("tile")
 			if blocked.has(Vector2i(x, y)):
-				color = Color(0.12, 0.12, 0.13)
+				color = _pal("tile_blocked")
 			elif difficult.has(Vector2i(x, y)):
-				color = Color(0.28, 0.2, 0.12)
+				color = _pal("tile_difficult")
 			tile.material_override = _mat(color, 0.88)
 			tile.set_meta("cell", Vector2i(x, y))
 			board.add_child(tile)
@@ -214,7 +231,7 @@ func _wall_block(pos: Vector3) -> Node3D:
 	mesh.size = Vector3(CELL - 0.05, 2.4, CELL - 0.05)
 	wall.mesh = mesh
 	wall.position = Vector3(0.0, 1.2, 0.0)
-	wall.material_override = _mat(Color(0.14, 0.13, 0.12), 0.9)
+	wall.material_override = _mat(_pal("wall"), 0.9)
 	wall.set_meta("occluder", true)
 	occluders.append(wall)
 	root.add_child(wall)
@@ -230,7 +247,7 @@ func _obstacle(pos: Vector3, seed: int) -> Node3D:
 	mesh.height = 2.2 + float(seed % 2) * 0.4
 	pillar.mesh = mesh
 	pillar.position = Vector3(0.0, mesh.height * 0.5, 0.0)
-	pillar.material_override = _mat(Color(0.33, 0.32, 0.3), 0.8)
+	pillar.material_override = _mat(_pal("pillar"), 0.8)
 	root.add_child(pillar)
 	return root
 
@@ -244,7 +261,7 @@ func _rubble(pos: Vector3, seed: int) -> Node3D:
 		mesh.height = mesh.radius * 1.3
 		rock.mesh = mesh
 		rock.position = Vector3(-0.4 + i * 0.35, 0.12, -0.25 + float((seed + i) % 2) * 0.4)
-		rock.material_override = _mat(Color(0.3, 0.22, 0.14), 0.95)
+		rock.material_override = _mat(_pal("rubble"), 0.95)
 		root.add_child(rock)
 	return root
 
@@ -254,132 +271,51 @@ func _add_wall(board: Node3D, pos: Vector3, size: Vector3) -> void:
 	mesh.size = size
 	wall.mesh = mesh
 	wall.position = pos
-	wall.material_override = _mat(Color(0.2, 0.19, 0.18), 0.92)
+	wall.material_override = _mat(_pal("wall_outer"), 0.92)
 	wall.set_meta("occluder", true)
 	occluders.append(wall)
 	board.add_child(wall)
 
 func _build_hud() -> void:
-	hud = CanvasLayer.new()
-	add_child(hud)
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(root)
-
-	status_label = Label.new()
-	status_label.position = Vector2(20, 10)
-	status_label.add_theme_font_size_override("font_size", 18)
-	root.add_child(status_label)
-
-	mode_label = Label.new()
-	mode_label.position = Vector2(20, 34)
-	mode_label.add_theme_font_size_override("font_size", 16)
-	mode_label.add_theme_color_override("font_color", Color(0.95, 0.82, 0.4))
-	root.add_child(mode_label)
-
-	turn_bar = HBoxContainer.new()
-	turn_bar.position = Vector2(20, 60)
-	turn_bar.add_theme_constant_override("separation", 8)
-	root.add_child(turn_bar)
-
-	float_layer = CanvasLayer.new()
-	float_layer.layer = 30
-	add_child(float_layer)
-
-	var side := PanelContainer.new()
-	side.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	side.anchor_left = 1.0
-	side.anchor_right = 1.0
-	side.anchor_top = 0.0
-	side.anchor_bottom = 1.0
-	side.offset_left = -430
-	side.offset_right = -16
-	side.offset_top = 148
-	side.offset_bottom = -148
-	side.clip_contents = true
-	side.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.add_child(side)
-	var side_box := VBoxContainer.new()
-	side_box.add_theme_constant_override("separation", 8)
-	side.add_child(side_box)
-	var log_title := Label.new()
-	log_title.text = "Combat log"
-	log_title.add_theme_font_size_override("font_size", 18)
-	side_box.add_child(log_title)
-	log_scroll = ScrollContainer.new()
-	log_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	log_scroll.size_flags_stretch_ratio = 1.4
-	log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	side_box.add_child(log_scroll)
-	log_box = RichTextLabel.new()
-	log_box.bbcode_enabled = true
-	log_box.fit_content = true
-	log_box.scroll_active = false
-	log_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	log_box.add_theme_font_size_override("normal_font_size", 18)
-	log_box.add_theme_font_size_override("bold_font_size", 18)
-	log_scroll.add_child(log_box)
-	var dice_title := Label.new()
-	dice_title.text = "Dice"
-	dice_title.add_theme_font_size_override("font_size", 18)
-	side_box.add_child(dice_title)
-	dice_scroll = ScrollContainer.new()
-	dice_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	dice_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	side_box.add_child(dice_scroll)
-	dice_box = RichTextLabel.new()
-	dice_box.bbcode_enabled = false
-	dice_box.fit_content = true
-	dice_box.scroll_active = false
-	dice_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dice_box.add_theme_font_size_override("normal_font_size", 17)
-	dice_scroll.add_child(dice_box)
+	hud = $HudLayer
+	hud_root = $HudLayer/HudRoot
+	float_layer = $FloatLayer
+	if hud_root.has_method("_load_layout") and hud_root.slots.is_empty():
+		hud_root._load_layout()
+	status_bar = hud_root.slot("status")
+	turn_bar = hud_root.slot("initiative")
+	hotbar_panel = hud_root.slot("hotbar")
+	log_panel = hud_root.slot("log")
+	reaction_panel = hud_root.slot("reaction")
+	lobby_panel = hud_root.slot("lobby")
+	if hotbar_panel != null and hotbar_panel.has_signal("action_pressed"):
+		hotbar_panel.action_pressed.connect(_on_hotbar_action)
+	if reaction_panel != null:
+		reaction_panel.accepted.connect(func(): _answer_reaction(true))
+		reaction_panel.declined.connect(func(): _answer_reaction(false))
+	if lobby_panel != null:
+		lobby_panel.claim_pressed.connect(_lobby_claim)
+		lobby_panel.build_pressed.connect(_lobby_build)
+		lobby_panel.load_pressed.connect(_lobby_load_saved)
+		lobby_panel.ready_pressed.connect(_lobby_ready)
+		lobby_panel.set_claim_ids(["fighter", "wizard", "cleric"])
+	var party_select: Node = hud_root.slot("party_select")
+	if party_select != null:
+		party_select.demo_chosen.connect(_on_demo_party)
+		party_select.party_chosen.connect(_on_party_chosen)
+		party_select.create_pressed.connect(func(): get_tree().change_scene_to_file("res://creation.tscn"))
 	get_viewport().size_changed.connect(_scroll_logs_to_end)
 
-	var bottom := PanelContainer.new()
-	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.anchor_top = 1.0
-	bottom.anchor_bottom = 1.0
-	bottom.offset_top = -132
-	bottom.offset_bottom = -12
-	bottom.offset_left = 16
-	bottom.offset_right = -446
-	bottom.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.add_child(bottom)
-	var bottom_box := VBoxContainer.new()
-	bottom.add_child(bottom_box)
-	resource_label = Label.new()
-	bottom_box.add_child(resource_label)
-	hotbar = HBoxContainer.new()
-	hotbar.add_theme_constant_override("separation", 6)
-	bottom_box.add_child(hotbar)
+func _set_status(text: String) -> void:
+	if status_bar != null and status_bar.has_method("set_status"):
+		status_bar.set_status(text)
 
-	reaction_panel = PanelContainer.new()
-	reaction_panel.visible = false
-	reaction_panel.set_anchors_preset(Control.PRESET_CENTER)
-	reaction_panel.offset_left = -220
-	reaction_panel.offset_right = 220
-	reaction_panel.offset_top = -70
-	reaction_panel.offset_bottom = 70
-	reaction_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.add_child(reaction_panel)
-	var reaction_box := VBoxContainer.new()
-	reaction_panel.add_child(reaction_box)
-	reaction_label = Label.new()
-	reaction_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	reaction_box.add_child(reaction_label)
-	var reaction_buttons := HBoxContainer.new()
-	reaction_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	reaction_box.add_child(reaction_buttons)
-	var accept := Button.new()
-	accept.text = "Use reaction"
-	accept.pressed.connect(func(): _answer_reaction(true))
-	reaction_buttons.add_child(accept)
-	var decline := Button.new()
-	decline.text = "Decline"
-	decline.pressed.connect(func(): _answer_reaction(false))
-	reaction_buttons.add_child(decline)
+func _set_mode_caption(text: String) -> void:
+	if status_bar != null and status_bar.has_method("set_mode"):
+		status_bar.set_mode(text)
+
+func _pal(key: String) -> Color:
+	return yaml_color.parse(palette.get(key, "#ffffff"), yaml_color.parse("#ffffff", Color.WHITE))
 
 func _headless_smoke() -> void:
 	if str(state.get("mode", "")) == "exploration":
@@ -419,10 +355,21 @@ func _refresh(animate: bool) -> void:
 	_rebuild_lobby()
 	var current := str(state.get("current", ""))
 	if current != last_turn:
+		if last_turn != "":
+			turn_ended.emit(last_turn)
 		mode = "move"
 		selected_attack = ""
 		selected_spell = ""
 		last_turn = current
+		if current != "":
+			turn_started.emit(current)
+	var play_mode := str(state.get("mode", ""))
+	if play_mode == "combat" and last_mode != "combat":
+		combat_started.emit()
+	last_mode = play_mode
+	if bool(state.get("finished", false)) and str(state.get("winner", "")) != "" and not combat_xp_awarded:
+		combat_ended.emit(str(state.get("winner", "")))
+		_persist_combat_xp()
 	reachable = []
 	if not coop and encounter != null and current != "":
 		reachable = encounter.get_reachable(current)
@@ -533,18 +480,19 @@ func _present_combat_line(line: String) -> void:
 		last_event_target = _target_name_from_line(line)
 		_play_unit_action(line)
 		if line.ends_with("MISS") or line.contains(" MISS"):
-			_spawn_floater_for(last_event_target, "Miss", Color(0.92, 0.92, 0.96), false)
+			_spawn_floater_for(last_event_target, "Miss", _pal("floater_miss"), false)
 		return
 	if line.contains(" takes ") and line.contains(" damage"):
 		var target_name := line.get_slice(" takes ", 0)
 		var amount := line.get_slice(" takes ", 1).get_slice(" ", 0)
-		_spawn_floater_for(target_name, "-" + amount, Color(1.0, 0.28, 0.22), true)
+		_spawn_floater_for(target_name, "-" + amount, _pal("floater_damage"), true)
+		damage_dealt.emit(_actor_id_named(target_name), int(amount) if str(amount).is_valid_int() else 0)
 		_play_unit_hit(target_name)
 		return
 	if line.contains(" heals ") and line.contains(" HP"):
 		var healed := line.get_slice(" heals ", 1).get_slice(" for ", 0)
 		var amount := line.get_slice(" for ", 1).get_slice(" ", 0)
-		_spawn_floater_for(healed, "+" + amount, Color(0.35, 0.95, 0.45), true)
+		_spawn_floater_for(healed, "+" + amount, _pal("floater_heal"), true)
 
 func _play_unit_action(line: String) -> void:
 	var actor_name := line.get_slice(" ", 0)
@@ -591,14 +539,13 @@ func _spawn_floater_for(actor_name: String, text: String, color: Color, prefer_h
 	var actor_id := str(actor.get("id", ""))
 	floater_ids_used[actor_id] = true
 	var world := _floater_world(actor)
-	var screen_label := Label.new()
-	screen_label.text = text
-	screen_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen_label.add_theme_font_size_override("font_size", 36)
-	screen_label.add_theme_color_override("font_color", color)
-	screen_label.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.03))
-	screen_label.add_theme_constant_override("outline_size", 10)
-	screen_label.z_index = 20
+	var packed: PackedScene = hud_root.floater_scene if hud_root != null and hud_root.floater_scene != null else load("res://ui/hud/damage_floater.tscn")
+	var screen_label: Label = packed.instantiate()
+	if screen_label.has_method("setup"):
+		screen_label.setup(text, color)
+	else:
+		screen_label.text = text
+		screen_label.modulate = color
 	float_layer.add_child(screen_label)
 	floaters.append({
 		"screen_label": screen_label,
@@ -655,8 +602,7 @@ func _update_floaters(delta: float) -> void:
 		_place_floater(floater)
 		var color: Color = floater["color"]
 		color.a = 1.0 - age
-		screen_label.add_theme_color_override("font_color", color)
-		screen_label.modulate = Color(1, 1, 1, color.a)
+		screen_label.modulate = color
 		kept.append(floater)
 	floaters = kept
 
@@ -696,11 +642,11 @@ func _play_log_vfx(before: Dictionary, after: Dictionary) -> void:
 	if last.contains("Fire Bolt") or last.contains("Magic Missile"):
 		_spawn_projectile(last.contains("Magic Missile"))
 	elif last.contains("Sacred Flame"):
-		_flash_current_target(Color(1.0, 0.9, 0.4))
+		_flash_current_target(_pal("vfx_holy"))
 	elif last.contains("Burning Hands"):
 		_cone_burst()
 	elif last.contains("HIT") or last.contains("attacks"):
-		_flash_current_target(Color(1.0, 1.0, 1.0))
+		_flash_current_target(_pal("vfx_hit"))
 
 func _spawn_projectile(missile: bool) -> void:
 	var current := _current_actor()
@@ -718,7 +664,7 @@ func _spawn_projectile(missile: bool) -> void:
 		mesh.radius = 0.12 if missile else 0.18
 		mesh.height = mesh.radius * 2.0
 		shot.mesh = mesh
-		shot.material_override = _mat(Color(0.55, 0.75, 1.0) if missile else Color(1.0, 0.45, 0.12), 0.3)
+		shot.material_override = _mat(_pal("vfx_missile") if missile else _pal("vfx_bolt"), 0.3)
 		shot.position = start
 		vfx_root.add_child(shot)
 		var tween := create_tween()
@@ -754,7 +700,7 @@ func _cone_burst() -> void:
 	mat.spread = 28.0
 	mat.initial_velocity_min = 3.0
 	mat.initial_velocity_max = 6.0
-	mat.color = Color(1.0, 0.4, 0.1)
+	mat.color = _pal("vfx_cone")
 	particles.process_material = mat
 	var draw := SphereMesh.new()
 	draw.radius = 0.08
@@ -767,15 +713,15 @@ func _rebuild_hud() -> void:
 	var current := str(state.get("current", ""))
 	var play_mode := str(state.get("mode", "combat"))
 	if play_mode == "exploration":
-		status_label.text = "Exploration   Leader %s" % str(state.get("leader", ""))
+		_set_status("Exploration   Leader %s" % str(state.get("leader", "")))
 	else:
-		status_label.text = "Round %s   %s" % [
+		_set_status("Round %s   %s" % [
 			state.get("round", 0),
 			"Victory" if state.get("winner", "") == "party" else (
 				"Defeat" if state.get("winner", "") == "enemy" else current
 			)
-		]
-	mode_label.text = "Mode: %s" % _mode_caption()
+		])
+	_set_mode_caption("Mode: %s" % _mode_caption())
 	_rebuild_turn_bar()
 	_rebuild_hotbar()
 	_rebuild_log()
@@ -790,141 +736,112 @@ func _mode_caption() -> String:
 	return "Move"
 
 func _rebuild_turn_bar() -> void:
-	for child in turn_bar.get_children():
-		turn_bar.remove_child(child)
-		child.queue_free()
+	if turn_bar == null or not turn_bar.has_method("set_order"):
+		return
 	var current := str(state.get("current", ""))
-	for id in state.get("turn_order", []):
+	var entries: Array = []
+	var order: Array = state.get("turn_order", [])
+	for id in order:
 		var actor := _actor_in(state, str(id))
 		if actor.is_empty() or not bool(actor.get("alive", true)) or int(actor.get("hp", 0)) <= 0 and str(actor.get("side", "")) != "party":
 			continue
 		if int(actor.get("hp", 0)) <= 0 and not bool(actor.get("alive", true)):
 			continue
-		var chip := PanelContainer.new()
-		var box := VBoxContainer.new()
-		chip.add_child(box)
-		box.add_child(_initiative_portrait(actor, str(id) == current))
-		var name := Label.new()
-		name.text = str(actor.get("name", id))
-		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		box.add_child(name)
-		var hp := Label.new()
-		hp.text = "%s/%s" % [actor.get("hp", 0), actor.get("max_hp", 0)]
-		hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		box.add_child(hp)
-		turn_bar.add_child(chip)
+		if not last_order.has(str(id)):
+			unit_joined_initiative.emit(str(id))
+		entries.append({
+			"actor": actor,
+			"active": str(id) == current,
+			"color": _initiative_color(actor),
+		})
+	last_order = order.duplicate()
+	turn_bar.set_order(entries)
 
-func _initiative_portrait(actor: Dictionary, active: bool) -> Control:
+func _initiative_color(actor: Dictionary) -> Color:
+	var fallback := _pal("initiative_party") if str(actor.get("side", "")) == "party" else _pal("initiative_enemy")
 	var tint := str(actor.get("model_tint", ""))
-	var fallback := Color(0.28, 0.5, 0.88) if str(actor.get("side", "")) == "party" else Color(0.75, 0.28, 0.24)
-	var color: Color = fallback
 	if tint != "":
-		color = load("res://yaml_color.gd").parse(tint, fallback)
-	if active:
-		color = color.lightened(0.18)
-	var frame := PanelContainer.new()
-	frame.custom_minimum_size = Vector2(54, 54)
-	var stack := Control.new()
-	stack.custom_minimum_size = Vector2(54, 54)
-	frame.add_child(stack)
-	var swatch := ColorRect.new()
-	swatch.color = color.darkened(0.35)
-	swatch.set_anchors_preset(Control.PRESET_FULL_RECT)
-	stack.add_child(swatch)
-	var badge := ColorRect.new()
-	badge.color = color
-	badge.position = Vector2(8, 8)
-	badge.size = Vector2(38, 38)
-	stack.add_child(badge)
-	var mark := Label.new()
-	var caption := str(actor.get("name", actor.get("id", "?")))
-	mark.text = caption.substr(0, 1).to_upper()
-	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	mark.set_anchors_preset(Control.PRESET_FULL_RECT)
-	stack.add_child(mark)
-	return frame
+		return yaml_color.parse(tint, fallback)
+	return fallback
 
 func _rebuild_hotbar() -> void:
-	for child in hotbar.get_children():
-		hotbar.remove_child(child)
-		child.queue_free()
+	if hotbar_panel == null:
+		return
+	var actions: Array = []
 	if str(state.get("mode", "")) == "exploration":
-		resource_label.text = "Click ground to walk. Click a party member to lead. Darkvision shows in gray beyond torchlight."
-		_add_hotbar_button("Short Rest", func():
-			_submit_simple(_explore_actor_id(), "short_rest")
-			_refresh(false)
-		)
-		_add_hotbar_button("Long Rest", func():
-			_submit_simple(_explore_actor_id(), "long_rest")
-			_refresh(false)
-		)
-		_add_hotbar_button("Spend Hit Die", func():
-			_submit_simple(_explore_actor_id(), "spend_hit_die")
-			_refresh(false)
-		)
-		_add_hotbar_button("Hide", func():
-			_submit_simple(_explore_actor_id(), "hide")
-			_refresh(false)
-		)
+		hotbar_panel.set_resources("Click ground to walk. Click a party member to lead. Darkvision shows in gray beyond torchlight.")
+		actions.append({"id": "short_rest", "label": "Short Rest"})
+		actions.append({"id": "long_rest", "label": "Long Rest"})
+		actions.append({"id": "spend_hit_die", "label": "Spend Hit Die"})
+		actions.append({"id": "hide", "label": "Hide"})
 		for actor in state.get("actors", []):
 			if str(actor.get("side", "")) == "party":
 				var captured := str(actor.get("id", ""))
-				_add_hotbar_button("Lead " + str(actor.get("name", captured)), func():
-					_submit_select_leader(captured)
-					_refresh(false)
-				)
+				actions.append({"id": "lead:" + captured, "label": "Lead " + str(actor.get("name", captured))})
+		hotbar_panel.set_actions(actions)
 		return
 	var current := _current_actor()
 	if current.is_empty():
-		resource_label.text = ""
+		hotbar_panel.set_resources("")
+		hotbar_panel.set_actions([])
 		return
-	resource_label.text = "Action %s    Bonus %s    Move %s ft    Reaction %s" % [
+	hotbar_panel.set_resources("Action %s    Bonus %s    Move %s ft    Reaction %s" % [
 		"ready" if current.get("action", false) else "spent",
 		"ready" if current.get("bonus", false) else "spent",
 		current.get("movement", 0),
 		"ready" if current.get("reaction", false) else "spent",
-	]
+	])
 	if str(current.get("side", "")) != "party" or state.get("finished", false):
+		hotbar_panel.set_actions([])
 		return
 	if coop and not _owns_actor(str(current.get("id", ""))):
-		resource_label.text = "Waiting for %s" % str(current.get("name", current.get("id", "")))
+		hotbar_panel.set_resources("Waiting for %s" % str(current.get("name", current.get("id", ""))))
+		hotbar_panel.set_actions([])
 		return
-	_add_hotbar_button("Move", func(): _set_mode("move"))
+	actions.append({"id": "mode:move", "label": "Move"})
 	for info in current.get("attack_info", []):
 		var captured := str(info.get("name", ""))
-		_add_hotbar_button(captured, func():
-			mode = "attack"
-			selected_attack = captured
-			_rebuild_hud()
-			_update_overlays()
-		)
+		actions.append({"id": "attack:" + captured, "label": captured})
 	for spell_id in current.get("spells", []):
 		var captured_spell := str(spell_id)
-		_add_hotbar_button(str(SPELL_NAMES.get(captured_spell, captured_spell)), func():
-			mode = "cast"
-			selected_spell = captured_spell
-			_rebuild_hud()
-			_update_overlays()
-		)
-	_add_hotbar_button("Dash", func(): _simple("dash"))
-	_add_hotbar_button("Disengage", func(): _simple("disengage"))
-	_add_hotbar_button("Dodge", func(): _simple("dodge"))
-	_add_hotbar_button("Hide", func(): _simple("hide"))
-	_add_hotbar_button("Stand", func(): _simple("stand"))
-	if str(current.get("id", "")) == "fighter":
-		_add_hotbar_button("Second Wind", func(): _simple("second_wind"))
-		_add_hotbar_button("Action Surge", func(): _simple("action_surge"))
-	if str(current.get("id", "")) == "cleric":
-		_add_hotbar_button("Turn Undead", func(): _simple("channel_divinity"))
-	_add_hotbar_button("End Turn", func(): _simple("end_turn"))
+		actions.append({"id": "cast:" + captured_spell, "label": str(SPELL_NAMES.get(captured_spell, captured_spell))})
+	for action_id in ["dash", "disengage", "dodge", "hide", "stand"]:
+		actions.append({"id": action_id, "label": action_id.capitalize()})
+	var class_id := str(current.get("class", "")).to_lower()
+	if class_id == "fighter" or str(current.get("id", "")) == "fighter":
+		actions.append({"id": "second_wind", "label": "Second Wind"})
+		actions.append({"id": "action_surge", "label": "Action Surge"})
+	if class_id == "cleric" or str(current.get("id", "")) == "cleric":
+		actions.append({"id": "channel_divinity", "label": "Turn Undead"})
+	actions.append({"id": "end_turn", "label": "End Turn"})
+	hotbar_panel.set_actions(actions)
 
-func _add_hotbar_button(text: String, callback: Callable) -> void:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(0, 36)
-	button.pressed.connect(callback)
-	hotbar.add_child(button)
+func _on_hotbar_action(action_id: String) -> void:
+	action_selected.emit(action_id)
+	if action_id.begins_with("lead:"):
+		_submit_select_leader(action_id.get_slice(":", 1))
+		_refresh(false)
+		return
+	if action_id.begins_with("attack:"):
+		mode = "attack"
+		selected_attack = action_id.get_slice(":", 1)
+		_rebuild_hud()
+		_update_overlays()
+		return
+	if action_id.begins_with("cast:"):
+		mode = "cast"
+		selected_spell = action_id.get_slice(":", 1)
+		_rebuild_hud()
+		_update_overlays()
+		return
+	if action_id == "mode:move":
+		_set_mode("move")
+		return
+	if str(state.get("mode", "")) == "exploration":
+		_submit_simple(_explore_actor_id(), action_id)
+		_refresh(false)
+		return
+	_simple(action_id)
 
 func _set_mode(next: String) -> void:
 	mode = next
@@ -937,18 +854,25 @@ func _update_reaction_prompt() -> void:
 		return
 	var pending: Dictionary = state.get("pending_reaction", {})
 	var active := bool(pending.get("active", false))
-	reaction_panel.visible = active and not headless
-	if not active:
+	if not active or headless:
+		if reaction_panel.has_method("hide_prompt"):
+			reaction_panel.hide_prompt()
+		last_reaction_key = ""
 		return
 	var kind := str(pending.get("kind", "reaction"))
 	var reactor := str(pending.get("reactor", ""))
 	var trigger := str(pending.get("trigger", ""))
+	var text := "%s can react" % reactor
 	if kind == "opportunity_attack":
-		reaction_label.text = "%s can make an opportunity attack against %s" % [reactor, trigger]
+		text = "%s can make an opportunity attack against %s" % [reactor, trigger]
 	elif kind == "shield":
-		reaction_label.text = "%s can cast Shield" % reactor
-	else:
-		reaction_label.text = "%s can react" % reactor
+		text = "%s can cast Shield" % reactor
+	if reaction_panel.has_method("show_prompt"):
+		reaction_panel.show_prompt(text)
+	var key := "%s:%s:%s" % [kind, reactor, trigger]
+	if key != last_reaction_key:
+		last_reaction_key = key
+		reaction_offered.emit(pending)
 
 func _answer_reaction(accept: bool) -> void:
 	var pending: Dictionary = state.get("pending_reaction", {})
@@ -966,7 +890,7 @@ func _simple(action: String) -> void:
 	var before := state.duplicate(true)
 	var result: Dictionary = _submit_simple(current, action)
 	if not result.get("ok", false):
-		status_label.text = str(result.get("error", "failed"))
+		_set_status(str(result.get("error", "failed")))
 		return
 	if headless:
 		_refresh(false)
@@ -977,39 +901,22 @@ func _simple(action: String) -> void:
 	_refresh(false)
 
 func _rebuild_log() -> void:
-	var text := ""
-	for line in _combat_log():
-		text += str(line) + "\n"
-	log_box.text = text
-	log_box.custom_minimum_size.y = log_box.get_content_height()
-	var dice_text := ""
-	for entry in _dice_log():
-		dice_text += "#%s  %s  %s = %s\n" % [
-			entry.get("sequence", 0),
-			entry.get("notation", ""),
-			str(entry.get("dice", [])),
-			entry.get("total", 0)
-		]
-	dice_box.text = dice_text
-	dice_box.custom_minimum_size.y = dice_box.get_content_height()
+	if log_panel != null and log_panel.has_method("set_logs"):
+		log_panel.set_logs(_combat_log(), _dice_log())
+	var dice := _dice_log()
+	if dice.size() > last_dice_count:
+		for i in range(last_dice_count, dice.size()):
+			roll_logged.emit(dice[i])
+		last_dice_count = dice.size()
 	_scroll_logs_to_end()
 
 func _scroll_logs_to_end() -> void:
-	_scroll_logs_to_end_now()
-	await get_tree().process_frame
-	if log_box:
-		log_box.custom_minimum_size.y = log_box.get_content_height()
-	if dice_box:
-		dice_box.custom_minimum_size.y = dice_box.get_content_height()
-	_scroll_logs_to_end_now()
-	await get_tree().process_frame
-	_scroll_logs_to_end_now()
+	if log_panel != null and log_panel.has_method("scroll_to_end"):
+		await log_panel.scroll_to_end()
 
 func _scroll_logs_to_end_now() -> void:
-	if log_scroll:
-		log_scroll.scroll_vertical = int(log_scroll.get_v_scroll_bar().max_value)
-	if dice_scroll:
-		dice_scroll.scroll_vertical = int(dice_scroll.get_v_scroll_bar().max_value)
+	if log_panel != null and log_panel.has_method("scroll_to_end"):
+		log_panel.scroll_to_end()
 
 func _process(delta: float) -> void:
 	if coop:
@@ -1086,7 +993,7 @@ func _handle_explore_click() -> void:
 	var leader_id := _explore_actor_id()
 	var result: Dictionary = _submit_explore_move(leader_id, dest.x, dest.y)
 	if not result.get("ok", false):
-		status_label.text = str(result.get("error", "failed"))
+		_set_status(str(result.get("error", "failed")))
 		return
 	_refresh(false)
 
@@ -1119,7 +1026,7 @@ func _handle_click() -> void:
 		last_click_target_id = target_id
 		result = _submit_cast(current, selected_spell, target_id, cell.x, cell.y)
 	if not result.get("ok", false):
-		status_label.text = str(result.get("error", "failed"))
+		_set_status(str(result.get("error", "failed")))
 		return
 	busy = true
 	await _present_transition(before, _live_state())
@@ -1157,21 +1064,21 @@ func _update_overlays() -> void:
 		return
 	if mode == "move":
 		for cell in reachable:
-			_add_overlay(int(cell.get("x", 0)), int(cell.get("y", 0)), Color(0.25, 0.7, 0.42, 0.28))
+			_add_overlay(int(cell.get("x", 0)), int(cell.get("y", 0)), _pal("overlay_move"))
 		if _is_reachable(hover_cell):
 			for step in _preview_path(hover_cell):
-				_add_overlay(step.x, step.y, Color(1.0, 0.86, 0.2, 0.72))
+				_add_overlay(step.x, step.y, _pal("overlay_path"))
 	elif mode == "attack" or mode == "cast":
 		for cell in _range_cells():
-			_add_overlay(cell.x, cell.y, Color(0.7, 0.25, 0.2, 0.22))
+			_add_overlay(cell.x, cell.y, _pal("overlay_range"))
 		if selected_spell == "srd51.burning_hands" and hover_cell.x >= 0:
 			var caster := _current_actor()
 			for cell in _cone_cells(hover_cell):
 				var occupant := _actor_at(cell)
 				var friendly := not occupant.is_empty() and str(occupant.get("side", "")) == str(caster.get("side", ""))
-				_add_overlay(cell.x, cell.y, Color(0.25, 0.55, 1.0, 0.55) if friendly else Color(1.0, 0.45, 0.1, 0.5))
+				_add_overlay(cell.x, cell.y, _pal("overlay_aoe_friendly") if friendly else _pal("overlay_aoe"))
 		elif hover_cell.x >= 0:
-			_add_overlay(hover_cell.x, hover_cell.y, Color(0.95, 0.8, 0.2, 0.5))
+			_add_overlay(hover_cell.x, hover_cell.y, _pal("overlay_hover"))
 
 func _add_overlay(x: int, y: int, color: Color) -> void:
 	var tile := MeshInstance3D.new()
@@ -1209,7 +1116,7 @@ func _update_hover_label(hit: Dictionary) -> void:
 	hover_label.position = _cell_world(int(target.get("x", 0)), int(target.get("y", 0))) + Vector3(0, 2.4, 0)
 	hover_label.visible = true
 	if cover_text != "":
-		status_label.text = "%s%s" % [str(target.get("name", actor_id)), cover_text]
+		_set_status("%s%s" % [str(target.get("name", actor_id)), cover_text])
 
 func _hit_chance(attacker: Dictionary, target: Dictionary) -> int:
 	var bonus := 0
@@ -1438,8 +1345,9 @@ func _spawn_lights() -> void:
 		return
 	for light in state.get("lights", []):
 		var node := OmniLight3D.new()
-		node.light_color = Color(1.0, 0.72, 0.38)
-		node.light_energy = 3.4 if str(light.get("kind", "")) == "brazier" else 2.4
+		var kind := str(light.get("kind", "torch"))
+		node.light_color = _pal("brazier") if kind == "brazier" else _pal("torch")
+		node.light_energy = 3.4 if kind == "brazier" else 2.4
 		node.omni_range = (float(light.get("bright_feet", 20)) + float(light.get("dim_feet", 20))) / 5.0 * CELL
 		node.shadow_enabled = true
 		node.position = _feet_world(float(light.get("x_feet", 0.0)), float(light.get("y_feet", 0.0))) + Vector3(0, 1.6, 0)
@@ -1450,7 +1358,7 @@ func _spawn_lights() -> void:
 		mesh.height = 0.24
 		flame.mesh = mesh
 		flame.position = node.position
-		flame.material_override = _mat(Color(1.0, 0.55, 0.15), 0.3)
+		flame.material_override = _mat(_pal("brazier_flame") if str(light.get("kind", "")) == "brazier" else _pal("torch_flame"), 0.3)
 		lights_root.add_child(flame)
 
 func _build_navmesh(width: int, height: int, blocked: Dictionary) -> void:
@@ -1505,9 +1413,9 @@ func _update_fog() -> void:
 		mesh.size = Vector3(CELL - 0.02, 0.05, CELL - 0.02)
 		tile.mesh = mesh
 		tile.position = _cell_world(int(cell.get("x", 0)), int(cell.get("y", 0))) + Vector3(0, 0.12, 0)
-		var color := Color(0.01, 0.01, 0.015, 0.92) if fog_state == "unseen" else Color(0.04, 0.04, 0.06, 0.55)
+		var color := _pal("fog_unseen") if fog_state == "unseen" else _pal("fog_explored")
 		if party_has_darkvision and fog_state == "visible":
-			color = Color(0.2, 0.2, 0.22, 0.1)
+			color = _pal("fog_darkvision")
 		var mat := _mat(color, 0.8)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		tile.material_override = mat
@@ -1526,7 +1434,7 @@ func _update_zone_ring() -> void:
 		mesh.outer_radius = radius
 		ring.mesh = mesh
 		ring.position = _feet_world(float(anchor.get("x_feet", 0.0)), float(anchor.get("y_feet", 0.0))) + Vector3(0, 0.06, 0)
-		var mat := _mat(Color(0.85, 0.25, 0.2, 0.35), 0.4)
+		var mat := _mat(_pal("zone_ring"), 0.4)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		ring.material_override = mat
 		zone_root.add_child(ring)
@@ -1622,17 +1530,17 @@ func _start_coop() -> void:
 	transport.name = "CoopTransport"
 	add_child(transport)
 	_build_lobby()
-	DisplayServer.window_set_title("Hexcore Co-op %s" % coop_role.capitalize())
+	DisplayServer.window_set_title(str(ProjectSettings.get_setting("application/config/name", "Hexcore Sample")))
 	if coop_role == "host":
 		session = HexcoreSession.new()
 		var started: Dictionary = session.start_host(_data_root(), seed_value, 6)
 		if not started.get("ok", false):
-			status_label.text = "Host failed: %s" % started.get("error", "unknown")
+			_set_status("Host failed: %s" % started.get("error", "unknown"))
 			return
 		player_id = str(session.get_host_player_id())
 		var err: int = transport.host_listen(coop_port, 5)
 		if err != OK:
-			status_label.text = "Listen failed on port %s" % coop_port
+			_set_status("Listen failed on port %s" % coop_port)
 			return
 		transport.client_message.connect(_on_client_bytes)
 		transport.peer_left.connect(_on_peer_left)
@@ -1648,40 +1556,16 @@ func _start_coop() -> void:
 	transport.connection_failed.connect(_on_join_failed)
 	var join_err: int = transport.join_host(coop_address, coop_port)
 	if join_err != OK:
-		status_label.text = "Join failed"
+		_set_status("Join failed")
 		return
-	status_label.text = "Connecting to %s:%s" % [coop_address, coop_port]
+	_set_status("Connecting to %s:%s" % [coop_address, coop_port])
 	if coop_smoke:
 		smoke_started_ms = Time.get_ticks_msec()
 		call_deferred("_coop_smoke_client")
 
 func _build_lobby() -> void:
-	lobby_panel = PanelContainer.new()
-	lobby_panel.set_anchors_preset(Control.PRESET_CENTER)
-	lobby_panel.offset_left = -260
-	lobby_panel.offset_right = 260
-	lobby_panel.offset_top = -180
-	lobby_panel.offset_bottom = 180
-	hud.add_child(lobby_panel)
-	var box := VBoxContainer.new()
-	lobby_panel.add_child(box)
-	lobby_label = Label.new()
-	lobby_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(lobby_label)
-	for actor_id in ["fighter", "wizard", "cleric"]:
-		var captured: String = str(actor_id)
-		var button := Button.new()
-		button.text = "Claim %s" % actor_id.capitalize()
-		button.pressed.connect(func(): _lobby_claim(captured))
-		box.add_child(button)
-	var build := Button.new()
-	build.text = "Build claimed character"
-	build.pressed.connect(_lobby_build)
-	box.add_child(build)
-	var ready := Button.new()
-	ready.text = "Ready"
-	ready.pressed.connect(_lobby_ready)
-	box.add_child(ready)
+	if lobby_panel != null and lobby_panel.has_method("set_claim_ids"):
+		lobby_panel.set_claim_ids(["fighter", "wizard", "cleric"])
 
 func _rebuild_lobby() -> void:
 	if lobby_panel == null:
@@ -1710,7 +1594,8 @@ func _rebuild_lobby() -> void:
 			str(slot.get("claimed", [])),
 			"" if slot.get("connected", false) else "  (disconnected)",
 		]
-	lobby_label.text = text
+	if lobby_panel.has_method("set_lobby_text"):
+		lobby_panel.set_lobby_text(text)
 
 func _lobby_claim(actor_id: String) -> void:
 	if coop_role == "host":
@@ -1736,7 +1621,7 @@ func _claimed_actor() -> String:
 func _lobby_build() -> void:
 	var actor_id := _claimed_actor()
 	if actor_id == "":
-		status_label.text = "Claim a character before building"
+		_set_status("Claim a character before building")
 		return
 	var packed: PackedScene = load("res://creation.tscn")
 	var creator_view: Node = packed.instantiate()
@@ -1752,7 +1637,7 @@ func _submit_built_character(actor_id: String, draft_json: String) -> void:
 	if coop_role == "host":
 		var result: Dictionary = session.submit_character(player_id, actor_id, draft_json)
 		if not result.get("ok", false):
-			status_label.text = "Host rejected character: %s" % result.get("error", "")
+			_set_status("Host rejected character: %s" % result.get("error", ""))
 		_broadcast_lobby()
 		_refresh(false)
 		return
@@ -1770,7 +1655,7 @@ func _on_connected_to_host() -> void:
 	transport.send_to_host(codec.encode_hello("Client", rejoin_token))
 
 func _on_join_failed() -> void:
-	status_label.text = "Could not connect to host"
+	_set_status("Could not connect to host")
 
 func _on_peer_left(peer_id: int) -> void:
 	if not peer_players.has(peer_id):
@@ -1799,7 +1684,7 @@ func _on_client_bytes(peer_id: int, bytes: PackedByteArray) -> void:
 		return
 	var handled: Dictionary = session.handle_client_bytes(player, bytes)
 	if kind == "submit_character" and not handled.get("accepted", handled.get("ok", true)):
-		status_label.text = "Host rejected character: %s" % handled.get("error", "")
+		_set_status("Host rejected character: %s" % handled.get("error", ""))
 	_broadcast_views()
 	_refresh(false)
 
@@ -2041,3 +1926,200 @@ func _coop_smoke_client() -> void:
 	if not headless:
 		await _save_coop_shot("client")
 	get_tree().quit()
+
+func _wants_demo_party() -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--demo-party":
+			return true
+	return false
+
+func _parse_party_args() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--party-smoke":
+			party_smoke = true
+		elif arg.begins_with("--party="):
+			party_paths = PackedStringArray()
+			for path in arg.get_slice("=", 1).split(","):
+				var trimmed := str(path).strip_edges()
+				if trimmed != "":
+					party_paths.append(trimmed)
+
+func _ensure_creator() -> void:
+	if creator != null:
+		return
+	creator = HexcoreCreator.new()
+	creator.load_catalog(_data_root(), seed_value)
+
+func _saved_character_paths() -> PackedStringArray:
+	var out := PackedStringArray()
+	var dir := DirAccess.open("user://")
+	if dir == null:
+		return out
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() and file_name.ends_with(".json"):
+			out.append("user://%s" % file_name)
+		file_name = dir.get_next()
+	dir.list_dir_end()
+	return out
+
+func _show_party_select() -> void:
+	pending_party_choice = true
+	var panel: Node = hud_root.slot("party_select") if hud_root != null else null
+	if panel != null and panel.has_method("show_saves"):
+		panel.show_saves(_saved_character_paths())
+	_set_status("Choose a party")
+
+func _on_demo_party() -> void:
+	party_paths = PackedStringArray()
+	_hide_party_select()
+	_start_solo_encounter()
+
+func _on_party_chosen(paths: PackedStringArray) -> void:
+	party_paths = paths
+	_hide_party_select()
+	_start_solo_encounter()
+
+func _hide_party_select() -> void:
+	pending_party_choice = false
+	var panel: Node = hud_root.slot("party_select") if hud_root != null else null
+	if panel != null:
+		panel.visible = false
+
+func _start_solo_encounter() -> void:
+	encounter = HexcoreEncounter.new()
+	var started: Dictionary = encounter.start_sample(_data_root(), seed_value)
+	if not started.get("ok", false):
+		_set_status("Failed to start: %s" % started.get("error", "unknown"))
+		push_error("Failed to start: %s" % started.get("error", "unknown"))
+		return
+	if not party_paths.is_empty():
+		var applied: Dictionary = encounter.apply_party_sheets(party_paths)
+		if not applied.get("ok", false):
+			_set_status("Failed to load party: %s" % applied.get("error", "unknown"))
+			push_error(str(applied.get("error", "unknown")))
+			return
+		_remember_party_sheets()
+		party_loaded.emit(party_paths)
+		for actor in encounter.get_state().get("actors", []):
+			if str(actor.get("side", "")) == "party":
+				character_spawned.emit(str(actor.get("id", "")))
+	_refresh(false)
+	combat_events_seen = encounter.get_combat_log().size()
+	print("HEXCORE_SAMPLE_READY")
+	if headless:
+		_headless_smoke()
+		get_tree().quit()
+
+func _remember_party_sheets() -> void:
+	_ensure_creator()
+	party_sheets.clear()
+	var party_ids: Array = []
+	for actor in encounter.get_state().get("actors", []):
+		if str(actor.get("side", "")) == "party":
+			party_ids.append(str(actor.get("id", "")))
+	for i in party_paths.size():
+		if i >= party_ids.size():
+			break
+		var loaded: Dictionary = creator.load_sheet(party_paths[i])
+		if loaded.get("ok", false):
+			party_sheets[str(party_ids[i])] = {"path": party_paths[i], "sheet": loaded}
+
+func _persist_combat_xp() -> void:
+	if combat_xp_awarded:
+		return
+	combat_xp_awarded = true
+	if party_sheets.is_empty() or str(state.get("winner", "")) != "party":
+		return
+	_ensure_creator()
+	for actor_id in party_sheets.keys():
+		var entry: Dictionary = party_sheets[actor_id]
+		var awarded: Dictionary = creator.award_xp(entry.get("sheet", {}), 50)
+		if not awarded.get("ok", false):
+			continue
+		var sheet: Dictionary = awarded.get("sheet", awarded)
+		creator.save_sheet(sheet, str(entry.get("path", "")))
+		party_sheets[actor_id] = {"path": entry.get("path", ""), "sheet": sheet}
+		print("HEXCORE_XP_PERSISTED %s" % entry.get("path", ""))
+
+func _lobby_load_saved() -> void:
+	var actor_id := _claimed_actor()
+	if actor_id == "":
+		_set_status("Claim a character before loading")
+		return
+	_ensure_creator()
+	var paths := _saved_character_paths()
+	if paths.is_empty():
+		_set_status("No saved characters in user://")
+		return
+	var loaded: Dictionary = creator.load_sheet(paths[0])
+	if not loaded.get("ok", false):
+		_set_status("Could not load %s" % paths[0])
+		return
+	_submit_built_character(actor_id, creator.sheet_to_json(loaded))
+
+func _actor_id_named(actor_name: String) -> String:
+	for actor in state.get("actors", []):
+		if str(actor.get("name", "")) == actor_name or str(actor.get("id", "")) == actor_name:
+			return str(actor.get("id", ""))
+	return actor_name
+
+func _run_party_smoke() -> void:
+	_ensure_creator()
+	var draft := {
+		"name": "Smoke Fighter",
+		"race": "human",
+		"class": "fighter",
+		"background": "acolyte",
+		"ability_method": "standard_array",
+		"abilities": {"str": 15, "dex": 14, "con": 13, "int": 8, "wis": 12, "cha": 10},
+		"skills": ["athletics", "perception"],
+		"fighting_style": "defense",
+		"equipment_choices": [0, 0, 1, 0],
+	}
+	var built: Dictionary = creator.build_character(draft)
+	if not built.get("ok", false):
+		push_error("party smoke build failed: %s" % str(built.get("error", built.get("errors", ""))))
+		print("HEXCORE_PARTY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var sheet: Dictionary = built.get("sheet", built)
+	var path := "user://party_smoke_fighter.json"
+	var saved: Dictionary = creator.save_sheet(sheet, path)
+	if not saved.get("ok", false):
+		print("HEXCORE_PARTY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("HEXCORE_PARTY_SAVED")
+	party_paths = PackedStringArray([path])
+	encounter = HexcoreEncounter.new()
+	var started: Dictionary = encounter.start_sample(_data_root(), seed_value)
+	if not started.get("ok", false):
+		print("HEXCORE_PARTY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var applied: Dictionary = encounter.apply_party_sheets(party_paths)
+	if not applied.get("ok", false):
+		push_error("party smoke load failed: %s" % applied.get("error", ""))
+		print("HEXCORE_PARTY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_remember_party_sheets()
+	_refresh(false)
+	var fighter := _actor_in(state, "fighter")
+	if str(fighter.get("name", "")) != "Smoke Fighter":
+		push_error("loaded party name mismatch: %s" % fighter.get("name", ""))
+		print("HEXCORE_PARTY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if str(fighter.get("model", "")) == "":
+		push_error("loaded character missing race/class model")
+		print("HEXCORE_PARTY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("HEXCORE_PARTY_LOADED")
+	_headless_smoke()
+	print("HEXCORE_PARTY_SMOKE_OK")
+	get_tree().quit()
+

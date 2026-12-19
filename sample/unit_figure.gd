@@ -14,27 +14,25 @@ var anim: AnimationPlayer
 var current_clip := ""
 var loaded_model := ""
 var moving := false
+var nameplate: Node3D
+var palette: Dictionary = {}
 
 func setup(id: String, unit_side: String, actor: Dictionary = {}) -> void:
 	actor_id = id
 	side = unit_side
-	ring = _mesh_instance(_torus(0.42, 0.52), Color(1.0, 0.84, 0.28))
+	palette = load("res://ui/yaml_config.gd").load_map("res://ui/hud_palette.yaml")
+	ring = _mesh_instance(_torus(0.42, 0.52), _pal("ring"))
 	ring.position = Vector3(0.0, 0.04, 0.0)
 	ring.visible = false
 	add_child(ring)
-	label = Label3D.new()
-	label.position = Vector3(0.0, 1.95, 0.0)
-	label.font_size = 42
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.outline_size = 8
-	label.modulate = Color(0.95, 0.95, 0.92)
-	add_child(label)
-	hp_bar = _mesh_instance(_box(Vector3(0.9, 0.08, 0.08)), Color(0.12, 0.12, 0.14))
-	hp_bar.position = Vector3(0.0, 1.72, 0.0)
-	add_child(hp_bar)
-	hp_fill = _mesh_instance(_box(Vector3(0.86, 0.06, 0.09)), Color(0.3, 0.82, 0.38))
-	hp_fill.position = Vector3(0.0, 1.72, 0.0)
-	add_child(hp_fill)
+	var packed: PackedScene = load("res://ui/hud/nameplate.tscn")
+	nameplate = packed.instantiate()
+	add_child(nameplate)
+	label = nameplate.get_node("Caption")
+	hp_bar = nameplate.get_node("HpBar")
+	hp_fill = nameplate.get_node("HpFill")
+	if nameplate.has_method("apply_colors"):
+		nameplate.apply_colors(_pal("nameplate"), _pal("hp_bar"), _pal("hp_fill"))
 	var picker := StaticBody3D.new()
 	picker.collision_layer = 2
 	picker.collision_mask = 0
@@ -58,11 +56,17 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 		caption += "\nConcentrating"
 	if bool(actor.get("surprised", false)):
 		caption += "\nSurprised"
-	label.text = caption
+	if nameplate != null and nameplate.has_method("apply_caption"):
+		nameplate.apply_caption(caption)
+	else:
+		label.text = caption
 	ring.visible = active and hp > 0
 	var ratio: float = clamp(float(hp) / float(max_hp), 0.0, 1.0)
-	hp_fill.scale = Vector3(ratio, 1.0, 1.0)
-	hp_fill.position.x = -0.43 * (1.0 - ratio)
+	if nameplate != null and nameplate.has_method("apply_hp"):
+		nameplate.apply_hp(ratio)
+	else:
+		hp_fill.scale = Vector3(ratio, 1.0, 1.0)
+		hp_fill.position.x = -0.43 * (1.0 - ratio)
 	if hp <= 0 and not dying:
 		play_death()
 	elif hp > 0:
@@ -160,15 +164,18 @@ func _place_overlays() -> void:
 			height = aabb.position.y + aabb.size.y - global_position.y
 	elif body != null:
 		height = body.position.y + 0.7 * body.scale.y
-	if label != null:
-		label.position = Vector3(0.0, height + 0.28, 0.0)
-	if hp_bar != null:
-		hp_bar.position = Vector3(0.0, height + 0.08, 0.0)
-	if hp_fill != null:
-		hp_fill.position = Vector3(hp_fill.position.x, height + 0.08, 0.0)
+	if nameplate != null and nameplate.has_method("place"):
+		nameplate.place(height)
+	else:
+		if label != null:
+			label.position = Vector3(0.0, height + 0.28, 0.0)
+		if hp_bar != null:
+			hp_bar.position = Vector3(0.0, height + 0.08, 0.0)
+		if hp_fill != null:
+			hp_fill.position = Vector3(hp_fill.position.x, height + 0.08, 0.0)
 
 func _build_capsule(actor: Dictionary) -> void:
-	var color: Color = Color(0.28, 0.52, 0.92) if side == "party" else Color(0.82, 0.28, 0.24)
+	var color: Color = _pal("party_fallback") if side == "party" else _pal("enemy_fallback")
 	var tint := str(actor.get("model_tint", ""))
 	if tint != "":
 		color = load("res://yaml_color.gd").parse(tint, color)
@@ -236,7 +243,7 @@ func _collect_aabb(node: Node, boxes: Array[AABB]) -> void:
 func _tint_model(node: Node, tint: String) -> void:
 	if tint == "":
 		return
-	var color: Color = load("res://yaml_color.gd").parse(tint, Color.WHITE)
+	var color: Color = load("res://yaml_color.gd").parse(tint, _pal("nameplate"))
 	_tint_recursive(node, color)
 
 func _tint_recursive(node: Node, color: Color) -> void:
@@ -250,7 +257,9 @@ func _tint_recursive(node: Node, color: Color) -> void:
 			else:
 				mat = StandardMaterial3D.new()
 			mesh.material_override = mat
-		mat.albedo_color = Color(color.r, color.g, color.b, mat.albedo_color.a)
+		var tinted := color
+		tinted.a = mat.albedo_color.a
+		mat.albedo_color = tinted
 	for child in node.get_children():
 		_tint_recursive(child, color)
 
@@ -297,6 +306,10 @@ func _set_alpha(alpha: float) -> void:
 		if mat:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			mat.albedo_color.a = alpha
+
+func _pal(key: String) -> Color:
+	var parser = load("res://yaml_color.gd")
+	return parser.parse(palette.get(key, "#ffffff"), parser.parse("#ffffff", Color.WHITE))
 
 func _mesh_instance(mesh: Mesh, color: Color) -> MeshInstance3D:
 	var node := MeshInstance3D.new()

@@ -1,0 +1,29 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://ui/hud/nameplate.gd" id="1"]
+
+[sub_resource type="BoxMesh" id="bar"]
+size = Vector3(0.9, 0.08, 0.08)
+
+[sub_resource type="BoxMesh" id="fill"]
+size = Vector3(0.86, 0.06, 0.09)
+
+[node name="Nameplate" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Caption" type="Label3D" parent="."]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
+billboard = 1
+font_size = 42
+outline_size = 8
+
+[node name="HpBar" type="MeshInstance3D" parent="."]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
+mesh = SubResource("bar")
+
+[node name="HpFill" type="MeshInstance3D" parent="."]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
+mesh = SubResource("fill")

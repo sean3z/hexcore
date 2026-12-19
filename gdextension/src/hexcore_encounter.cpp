@@ -7,8 +7,11 @@
 #include "hexcore/cover.hpp"
 #include "hexcore/vision.hpp"
 
+#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
+
+#include <filesystem>
 
 using namespace godot;
 
@@ -17,6 +20,8 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::start_sample);
   ClassDB::bind_method(D_METHOD("start_combat_sample", "data_root", "seed"),
                        &HexcoreEncounter::start_combat_sample);
+  ClassDB::bind_method(D_METHOD("apply_party_sheets", "paths"),
+                       &HexcoreEncounter::apply_party_sheets);
   ClassDB::bind_method(D_METHOD("get_state"), &HexcoreEncounter::get_state);
   ClassDB::bind_method(D_METHOD("get_reachable", "actor_id"),
                        &HexcoreEncounter::get_reachable);
@@ -68,19 +73,64 @@ Dictionary HexcoreEncounter::result_dict(const hexcore::IntentResult& result) co
 
 Dictionary HexcoreEncounter::start_sample(const String& data_root, int64_t seed) {
   try {
+    data_root_ = std::string(data_root.utf8().get_data());
     dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
     encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
-    encounter_->load_from_data_root(std::string(data_root.utf8().get_data()),
-                                    "srd51/encounters/sample_exploration.yaml");
+    encounter_->load_from_data_root(data_root_, "srd51/encounters/sample_exploration.yaml");
     encounter_->start_exploration();
     encounter_->setup_single_player("player-1", "fighter");
     encounter_->set_prompt_reactions(true);
+    const std::filesystem::path root(data_root_);
+    const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
+    const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
+    catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
+    catalog_loaded_ = true;
     Dictionary result;
     result["ok"] = true;
     result["state"] = get_state();
     return result;
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcoreEncounter::apply_party_sheets(const Array& paths) {
+  if (!encounter_ || !catalog_loaded_) {
+    return fail("encounter has not started");
+  }
+  try {
+    std::vector<std::string> party_ids;
+    for (const hexcore::Actor& actor : encounter_->actors()) {
+      if (actor.side == hexcore::Side::Party) {
+        party_ids.push_back(actor.id);
+      }
+    }
+    if (paths.size() > static_cast<int>(party_ids.size())) {
+      return fail("party has more sheets than encounter slots");
+    }
+    for (int i = 0; i < paths.size(); ++i) {
+      const String raw = String(paths[i]);
+      const String resolved = ProjectSettings::get_singleton()->globalize_path(raw);
+      hexcore::CharacterSheet sheet =
+          hexcore::load_sheet_file(std::string(resolved.utf8().get_data()));
+      hexcore::CreationResult checked = hexcore::validate_sheet(sheet, catalog_);
+      if (!checked.ok) {
+        std::string error = "invalid character sheet";
+        if (!checked.errors.empty()) {
+          error = checked.errors.front();
+        }
+        return fail(String(error.c_str()));
+      }
+      encounter_->replace_party_character(
+          party_ids[static_cast<std::size_t>(i)],
+          hexcore::character_from_sheet(checked.sheet, catalog_));
+    }
+    Dictionary result;
+    result["ok"] = true;
+    result["state"] = get_state();
+    return result;
+  } catch (const std::exception& ex) {
     return fail(String(ex.what()));
   }
 }

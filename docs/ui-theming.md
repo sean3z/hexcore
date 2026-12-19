@@ -5,15 +5,22 @@ the C++ rules core.
 
 ## Theme
 
-Creation and level-up read every font, color, and StyleBox from
-`sample/ui/hexcore_theme.tres`. Assign that theme on the screen root, or
-replace the resource with a campaign theme that keeps the same type names:
+Creation, level-up, and the combat/exploration HUD read fonts, colors, and
+StyleBoxes from `sample/ui/hexcore_theme.tres`. Assign that theme on the
+screen root, or replace the resource with a campaign theme that keeps the
+same type names:
 
 - `Label`, `Button`, `LineEdit`, `PanelContainer`, `RichTextLabel`
 - variations `TitleLabel`, `ErrorLabel`, and `OpaquePanel`
+- HUD variations `StatusLabel`, `ModeLabel`, `HudTitle`, `FloaterLabel`,
+  `InitiativeChip`, `HudLog`, and `HudDice`
 
-Do not call `add_theme_*_override` in creation or level-up scripts. Change the
-Theme resource instead.
+Do not call `add_theme_*_override` in screen scripts. Change the Theme
+resource instead.
+
+World colors for figures, overlays, floaters, fog, lights, path/AoE
+previews, and initiative chips live in `sample/ui/hud_palette.yaml`.
+Scripts parse those hex values with `sample/yaml_color.gd`.
 
 ## Step scenes
 
@@ -30,6 +37,25 @@ Level-up is `sample/ui/level_up.tscn`. The chrome is
 `sample/ui/creation_shell.tscn`. Named nodes such as `%OptionList`,
 `%Detail`, and `%CloseButton` are the slots a replacement scene should keep
 if it wants to reuse the sample scripts.
+
+## HUD scenes
+
+The combat and exploration HUD is assembled from editor scenes listed in
+`sample/ui/hud_layout.yaml`:
+
+- `sample/ui/hud/status_bar.tscn`
+- `sample/ui/hud/initiative_bar.tscn`
+- `sample/ui/hud/action_hotbar.tscn`
+- `sample/ui/hud/combat_log.tscn`
+- `sample/ui/hud/reaction_prompt.tscn`
+- `sample/ui/hud/lobby_panel.tscn`
+- `sample/ui/hud/party_select.tscn`
+- `sample/ui/hud/nameplate.tscn`
+- `sample/ui/hud/damage_floater.tscn`
+
+A campaign can point a slot id at another scene that keeps the same methods
+and signals. The flow controller in `sample/main.gd` stays thin: it submits
+intents and pushes host state into those slots.
 
 ## Step order
 
@@ -48,8 +74,34 @@ The creation controller emits:
 - `level_up_started(sheet)`
 - `level_up_completed(sheet)`
 
+The combat and exploration sample emits:
+
+- `turn_started(actor_id)`
+- `turn_ended(actor_id)`
+- `action_selected(action_id)`
+- `roll_logged(entry)`
+- `damage_dealt(target_id, amount)`
+- `reaction_offered(pending)`
+- `unit_joined_initiative(actor_id)`
+- `combat_started`
+- `combat_ended(winner)`
+- `party_loaded(paths)`
+- `character_spawned(actor_id)`
+
 Connect those from a campaign script. Rules stay in the C++ core; the UI
-only submits drafts and level-up choices.
+only submits drafts, party sheets, and intents.
+
+## Party load
+
+Solo play can load characters saved from the creation screen. Use the party
+select panel, or pass `--party=path1,path2`. With no saved party the sample
+keeps the level-3 demo sheets. `--demo-party` skips the select panel.
+
+In co-op, claim a lobby slot, then build a character or load a saved JSON
+sheet. The host validates the sheet and spawns it as that player's unit.
+
+After a party victory, loaded JSON sheets receive a stub XP award and are
+saved back to the same files.
 
 ## Figures
 
@@ -57,6 +109,7 @@ Race and class YAML may set an optional `model` path. Creature YAML may do
 the same. Race YAML can also set `model_scale`, `model_width`, and
 `model_tint`. Class YAML can set `model_keep` for visible gear meshes. If
 the resource is missing, the sample falls back to the capsule figure.
+Loaded JSON characters receive the same race/class model, tint, and scale.
 
 Creation stage colors, camera framing, and preview scale live in
 `sample/ui/creation_stage.yaml`. Combat camera yaw, pitch, distance, and

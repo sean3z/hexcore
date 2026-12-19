@@ -73,6 +73,7 @@ var reaction_label: Label
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
+	DisplayServer.window_set_title("Hexcore Sample")
 	_parse_coop_args()
 	if _wants_creation():
 		get_tree().change_scene_to_file.call_deferred("res://creation.tscn")

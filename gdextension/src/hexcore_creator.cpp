@@ -178,6 +178,7 @@ Dictionary HexcoreCreator::get_race(const String& race_id) const {
   out["darkvision"] = it->second.darkvision_feet;
   out["skill_choice_count"] = it->second.skill_choice_count;
   out["flexible_ability_count"] = it->second.flexible_ability_count;
+  out["model"] = String(it->second.model.c_str());
   Array subraces;
   for (const hexcore::SubraceDef& subrace : it->second.subraces) {
     Dictionary row;
@@ -208,6 +209,22 @@ Dictionary HexcoreCreator::get_class(const String& class_id) const {
   out["subclass_level"] = it->second.subclass_level;
   out["subclasses"] = string_array(it->second.subclasses);
   out["spellcasting"] = String(it->second.spellcasting.c_str());
+  out["model"] = String(it->second.model.c_str());
+  Array asi;
+  for (int level : it->second.asi_levels) {
+    asi.push_back(level);
+  }
+  out["asi_levels"] = asi;
+  Array cantrips_known;
+  for (int count : it->second.cantrips_known) {
+    cantrips_known.push_back(count);
+  }
+  out["cantrips_known"] = cantrips_known;
+  Array spellbook;
+  for (int count : it->second.spellbook_spells) {
+    spellbook.push_back(count);
+  }
+  out["spellbook_spells"] = spellbook;
   Array bundles;
   for (const hexcore::EquipmentBundle& bundle : it->second.starting_equipment) {
     Array options;

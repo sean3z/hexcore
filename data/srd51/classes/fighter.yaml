@@ -3,6 +3,7 @@ id: srd51.class.fighter
 name: Fighter
 hit_die: 10
 spellcasting: none
+model: res://models/fighter.glb
 primary_abilities: [str, dex]
 saving_throws: [str, con]
 armor_proficiencies: [light, medium, heavy, shields]

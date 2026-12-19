@@ -6,3 +6,5 @@ required:
   name: string
   size: string
   speed: int
+optional:
+  model: string

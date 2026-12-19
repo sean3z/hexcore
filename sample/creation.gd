@@ -1,8 +1,15 @@
 extends Node3D
 
-const STEPS := ["Race", "Class", "Background", "Abilities", "Skills", "Review"]
-const ABILITY_KEYS := ["str", "dex", "con", "int", "wis", "cha"]
-const STANDARD := [15, 14, 13, 12, 10, 8]
+signal submitted(draft_json: String)
+signal step_changed(step_id: String, index: int)
+signal choice_made(step_id: String, key: String, value: Variant)
+signal character_created(sheet: Dictionary)
+signal level_up_started(sheet: Dictionary)
+signal level_up_completed(sheet: Dictionary)
+
+@export var steps_config := "res://ui/creation_steps.yaml"
+@export var step_scenes: Array[String] = []
+@export var skip_steps: Array[String] = []
 
 var creator
 var headless := false
@@ -10,41 +17,36 @@ var creation_smoke := false
 var coop_mode := false
 var coop_actor := ""
 var step := 0
+var steps: Array = []
 var races: Array = []
 var classes: Array = []
 var backgrounds: Array = []
 var draft: Dictionary = {}
 var sheet: Dictionary = {}
-var status := ""
 var figure: Node3D
-var ui: CanvasLayer
-var title: Label
-var body: VBoxContainer
-var detail: RichTextLabel
-var error_label: Label
-var next_button: Button
-var back_button: Button
-var level_panel: PanelContainer
-var pending_level_choice: Dictionary = {}
-
-signal submitted(draft_json: String)
+var shell: Control
+var current_step: Node
+var level_view: Node
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
+	DisplayServer.window_set_title("Hexcore Sample")
 	_parse_args()
-	_build_world()
-	_build_ui()
+	_setup_world()
+	shell = $UI
+	shell.back_button.pressed.connect(_back)
+	shell.next_button.pressed.connect(_next)
 	creator = HexcoreCreator.new()
 	var loaded: Dictionary = creator.load_catalog(_data_root(), 42)
 	if not loaded.get("ok", false):
-		status = "Failed to load catalog: %s" % loaded.get("error", "")
-		error_label.text = status
+		shell.error_label.text = "Failed to load catalog: %s" % loaded.get("error", "")
 		return
 	races = loaded.get("races", [])
 	classes = loaded.get("classes", [])
 	backgrounds = loaded.get("backgrounds", [])
+	_load_steps()
 	_reset_draft()
-	_refresh()
+	_show_step()
 	print("HEXCORE_CREATION_READY")
 	if creation_smoke or (headless and not coop_mode):
 		_run_smoke()
@@ -59,6 +61,48 @@ func _parse_args() -> void:
 
 func _data_root() -> String:
 	return ProjectSettings.globalize_path("res://").path_join("..").path_join("data").simplify_path()
+
+func _load_steps() -> void:
+	steps.clear()
+	if not step_scenes.is_empty():
+		for i in step_scenes.size():
+			steps.append({"id": "step_%d" % i, "title": "Step", "scene": step_scenes[i]})
+	else:
+		var path := ProjectSettings.globalize_path(steps_config)
+		var text := FileAccess.get_file_as_string(path)
+		var current := {}
+		for line in text.split("\n"):
+			var trimmed := line.strip_edges()
+			if trimmed.begins_with("- id:"):
+				if not current.is_empty():
+					steps.append(current)
+				current = {"id": trimmed.get_slice(":", 1).strip_edges()}
+			elif trimmed.begins_with("title:"):
+				current["title"] = trimmed.substr(trimmed.find(":") + 1).strip_edges()
+			elif trimmed.begins_with("scene:"):
+				current["scene"] = trimmed.substr(trimmed.find(":") + 1).strip_edges()
+		if not current.is_empty():
+			steps.append(current)
+	var kept: Array = []
+	for entry in steps:
+		if skip_steps.has(str(entry.get("id", ""))):
+			continue
+		kept.append(entry)
+	steps = kept
+
+func add_step(id: String, title: String, scene: String, index: int = -1) -> void:
+	var entry := {"id": id, "title": title, "scene": scene}
+	if index < 0 or index >= steps.size():
+		steps.append(entry)
+	else:
+		steps.insert(index, entry)
+
+func skip_step(id: String) -> void:
+	if not skip_steps.has(id):
+		skip_steps.append(id)
+	_load_steps()
+	step = clamp(step, 0, max(steps.size() - 1, 0))
+	_show_step()
 
 func _reset_draft() -> void:
 	draft = {
@@ -85,229 +129,27 @@ func _reset_draft() -> void:
 		"flexible_abilities": [],
 	}
 
-func _build_world() -> void:
-	var env := WorldEnvironment.new()
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.02, 0.018, 0.03)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.18, 0.14, 0.12)
-	environment.ambient_light_energy = 0.45
-	environment.glow_enabled = true
-	environment.glow_intensity = 0.4
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.environment = environment
-	add_child(env)
-
-	var key := SpotLight3D.new()
-	key.position = Vector3(2.4, 4.2, 3.2)
-	key.look_at_from_position(key.position, Vector3(0, 1.1, 0))
-	key.light_energy = 8.0
-	key.light_color = Color(1.0, 0.86, 0.7)
-	key.spot_range = 16.0
-	key.shadow_enabled = true
-	add_child(key)
-
-	var fill := OmniLight3D.new()
-	fill.position = Vector3(-2.5, 2.2, 1.5)
-	fill.light_energy = 1.4
-	fill.light_color = Color(0.45, 0.55, 0.85)
-	add_child(fill)
-
-	var floor_mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(18, 18)
-	floor_mesh.mesh = plane
-	var floor_mat := StandardMaterial3D.new()
-	floor_mat.albedo_color = Color(0.08, 0.07, 0.09)
-	floor_mat.roughness = 0.85
-	floor_mesh.material_override = floor_mat
-	add_child(floor_mesh)
-
-	var pedestal := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.15
-	cyl.bottom_radius = 1.35
-	cyl.height = 0.28
-	pedestal.mesh = cyl
-	pedestal.position = Vector3(0, 0.14, 0)
-	var ped_mat := StandardMaterial3D.new()
-	ped_mat.albedo_color = Color(0.22, 0.18, 0.12)
-	ped_mat.metallic = 0.35
-	pedestal.material_override = ped_mat
-	add_child(pedestal)
-
-	figure = Node3D.new()
-	figure.position = Vector3(0, 0.28, 0)
-	add_child(figure)
+func set_choice(key: String, value: Variant) -> void:
+	draft[key] = value
+	var step_id := str(steps[step].get("id", "")) if step < steps.size() else ""
+	choice_made.emit(step_id, key, value)
 	_rebuild_figure()
-
-	var camera := Camera3D.new()
-	camera.position = Vector3(0.0, 1.7, 4.4)
-	camera.look_at_from_position(camera.position, Vector3(0, 1.15, 0))
-	add_child(camera)
-
-func _rebuild_figure() -> void:
-	for child in figure.get_children():
-		child.queue_free()
-	var race := str(draft.get("race", "human"))
-	var class_id := str(draft.get("class", "fighter"))
-	var height := 1.7
-	if race == "halfling" or race == "gnome":
-		height = 1.15
-	elif race == "dwarf":
-		height = 1.4
-	var body_mesh := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.28
-	capsule.height = height
-	body_mesh.mesh = capsule
-	body_mesh.position = Vector3(0, height * 0.5, 0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = _class_color(class_id)
-	mat.roughness = 0.45
-	body_mesh.material_override = mat
-	figure.add_child(body_mesh)
-	var head := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.18
-	head.mesh = sphere
-	head.position = Vector3(0, height + 0.08, 0)
-	head.material_override = mat
-	figure.add_child(head)
-
-func _class_color(class_id: String) -> Color:
-	match class_id:
-		"wizard":
-			return Color(0.32, 0.38, 0.78)
-		"cleric":
-			return Color(0.78, 0.72, 0.42)
-		"rogue":
-			return Color(0.28, 0.32, 0.3)
-		_:
-			return Color(0.62, 0.28, 0.22)
-
-func _build_ui() -> void:
-	ui = CanvasLayer.new()
-	add_child(ui)
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui.add_child(root)
-
-	var left := PanelContainer.new()
-	left.position = Vector2(24, 24)
-	left.custom_minimum_size = Vector2(320, 780)
-	root.add_child(left)
-	var left_box := VBoxContainer.new()
-	left.add_child(left_box)
-	title = Label.new()
-	title.text = "Create a Character"
-	title.add_theme_font_size_override("font_size", 22)
-	left_box.add_child(title)
-	body = VBoxContainer.new()
-	left_box.add_child(body)
-
-	var right := PanelContainer.new()
-	right.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	right.offset_left = -360
-	right.offset_right = -24
-	right.offset_top = 24
-	right.offset_bottom = -24
-	root.add_child(right)
-	detail = RichTextLabel.new()
-	detail.bbcode_enabled = true
-	detail.fit_content = false
-	detail.custom_minimum_size = Vector2(320, 780)
-	right.add_child(detail)
-
-	error_label = Label.new()
-	error_label.position = Vector2(360, 820)
-	error_label.add_theme_color_override("font_color", Color(0.95, 0.55, 0.4))
-	root.add_child(error_label)
-
-	back_button = Button.new()
-	back_button.text = "Back"
-	back_button.position = Vector2(360, 860)
-	back_button.pressed.connect(_back)
-	root.add_child(back_button)
-	next_button = Button.new()
-	next_button.text = "Next"
-	next_button.position = Vector2(460, 860)
-	next_button.pressed.connect(_next)
-	root.add_child(next_button)
-
-	level_panel = PanelContainer.new()
-	level_panel.visible = false
-	level_panel.position = Vector2(360, 200)
-	level_panel.custom_minimum_size = Vector2(420, 280)
-	root.add_child(level_panel)
-
-func _refresh() -> void:
-	_rebuild_figure()
-	for child in body.get_children():
-		child.queue_free()
-	var step_label := Label.new()
-	step_label.text = "Step %d / %d  ·  %s" % [step + 1, STEPS.size(), STEPS[step]]
-	body.add_child(step_label)
-	match step:
-		0:
-			_step_race()
-		1:
-			_step_class()
-		2:
-			_step_background()
-		3:
-			_step_abilities()
-		4:
-			_step_skills()
-		_:
-			_step_review()
 	_refresh_detail()
-	back_button.disabled = step == 0
-	next_button.text = "Create" if step == STEPS.size() - 1 else "Next"
 
-func _add_option_buttons(items: Array, current: String, setter: Callable) -> void:
-	for item in items:
-		var id := str(item.get("id", item) if typeof(item) == TYPE_DICTIONARY else item)
-		var label := str(item.get("name", id) if typeof(item) == TYPE_DICTIONARY else item)
-		var button := Button.new()
-		button.text = label
-		button.toggle_mode = true
-		button.button_pressed = id == current
-		button.pressed.connect(func():
-			setter.call(id)
-			_refresh()
-		)
-		body.add_child(button)
+func readable_skill(skill: String) -> String:
+	var parts := skill.split("_")
+	for i in parts.size():
+		parts[i] = parts[i].capitalize()
+	return " ".join(parts)
 
-func _step_race() -> void:
-	_add_option_buttons(races, str(draft.get("race", "")), func(id):
-		draft["race"] = id
-		var race: Dictionary = creator.get_race(id)
-		var subs: Array = race.get("subraces", [])
-		draft["subrace"] = str(subs[0].get("id", "")) if subs.size() > 0 else ""
-		draft["racial_cantrip"] = "srd51.light" if str(draft["subrace"]) == "high_elf" else ""
-		draft["flexible_abilities"] = ["str", "dex"] if id == "half_elf" else []
-		draft["racial_skills"] = ["stealth", "perception"] if id == "half_elf" else []
-	)
-	var race: Dictionary = creator.get_race(str(draft.get("race", "")))
-	for sub in race.get("subraces", []):
-		var button := Button.new()
-		button.text = "Subrace: %s" % sub.get("name", "")
-		button.pressed.connect(func():
-			draft["subrace"] = str(sub.get("id", ""))
-			draft["racial_cantrip"] = "srd51.light" if str(draft["subrace"]) == "high_elf" else ""
-			_refresh()
-		)
-		body.add_child(button)
+func readable_skills(skills: Array) -> String:
+	var names: PackedStringArray = []
+	for skill in skills:
+		names.append(readable_skill(str(skill)))
+	return ", ".join(names)
 
-func _step_class() -> void:
-	_add_option_buttons(classes, str(draft.get("class", "")), func(id):
-		draft["class"] = id
-		_apply_class_defaults(id)
-	)
-
-func _apply_class_defaults(class_id: String) -> void:
+func apply_class_defaults(class_id: String) -> void:
+	set_choice("class", class_id)
 	var info: Dictionary = creator.get_class(class_id)
 	var picks: Array = info.get("skill_choices", [])
 	var need := int(info.get("skill_choice_count", 0))
@@ -337,89 +179,120 @@ func _apply_class_defaults(class_id: String) -> void:
 		draft["abilities"] = {"str": 8, "dex": 15, "con": 14, "int": 12, "wis": 10, "cha": 13}
 	else:
 		draft["abilities"] = {"str": 15, "dex": 14, "con": 13, "int": 8, "wis": 12, "cha": 10}
+	_rebuild_figure()
+	_refresh_detail()
 
-func _step_background() -> void:
-	_add_option_buttons(backgrounds, str(draft.get("background", "")), func(id):
-		draft["background"] = id
-	)
+func _setup_world() -> void:
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.02, 0.018, 0.03)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.18, 0.14, 0.12)
+	environment.ambient_light_energy = 0.45
+	$WorldEnvironment.environment = environment
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(18, 18)
+	$Floor.mesh = plane
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.albedo_color = Color(0.08, 0.07, 0.09)
+	$Floor.material_override = floor_mat
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 1.15
+	cyl.bottom_radius = 1.35
+	cyl.height = 0.28
+	$Pedestal.mesh = cyl
+	figure = $Figure
+	_rebuild_figure()
 
-func _step_abilities() -> void:
-	for method in ["standard_array", "point_buy", "rolled"]:
-		var button := Button.new()
-		button.text = method.replace("_", " ").capitalize()
-		button.pressed.connect(func():
-			draft["ability_method"] = method
-			if method == "rolled":
-				var rolled: Dictionary = creator.roll_ability_scores()
-				draft["rolled_scores"] = rolled.get("scores", [])
-				var scores: Array = draft["rolled_scores"]
-				if scores.size() == 6:
-					draft["abilities"] = {"str": scores[0], "dex": scores[1], "con": scores[2], "int": scores[3], "wis": scores[4], "cha": scores[5]}
-			elif method == "point_buy":
-				draft["abilities"] = {"str": 15, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 8}
-			_refresh()
-		)
-		body.add_child(button)
-	var abilities: Dictionary = draft.get("abilities", {})
-	for key in ABILITY_KEYS:
-		var row := HBoxContainer.new()
-		var label := Label.new()
-		label.text = "%s  %s" % [key.to_upper(), abilities.get(key, 10)]
-		label.custom_minimum_size = Vector2(90, 0)
-		row.add_child(label)
-		var minus := Button.new()
-		minus.text = "-"
-		minus.pressed.connect(func():
-			abilities[key] = int(abilities.get(key, 10)) - 1
-			draft["abilities"] = abilities
-			_refresh()
-		)
-		row.add_child(minus)
-		var plus := Button.new()
-		plus.text = "+"
-		plus.pressed.connect(func():
-			abilities[key] = int(abilities.get(key, 10)) + 1
-			draft["abilities"] = abilities
-			_refresh()
-		)
-		row.add_child(plus)
-		body.add_child(row)
+func _model_path() -> String:
+	var class_info: Dictionary = creator.get_class(str(draft.get("class", "fighter")))
+	var class_model := str(class_info.get("model", ""))
+	if class_model != "" and ResourceLoader.exists(class_model):
+		return class_model
+	var race: Dictionary = creator.get_race(str(draft.get("race", "human")))
+	var race_model := str(race.get("model", ""))
+	if race_model != "" and ResourceLoader.exists(race_model):
+		return race_model
+	return ""
 
-func _step_skills() -> void:
-	var info: Dictionary = creator.get_class(str(draft.get("class", "fighter")))
-	var selected: Array = draft.get("skills", []).duplicate()
-	for skill in info.get("skill_choices", []):
-		var button := Button.new()
-		button.text = str(skill)
-		button.toggle_mode = true
-		button.button_pressed = selected.has(skill)
-		button.pressed.connect(func():
-			if selected.has(skill):
-				selected.erase(skill)
-			else:
-				selected.append(skill)
-			draft["skills"] = selected
-			_refresh()
-		)
-		body.add_child(button)
+func _rebuild_figure() -> void:
+	if figure == null or creator == null:
+		return
+	for child in figure.get_children():
+		child.queue_free()
+	var model := _model_path()
+	if model != "":
+		var packed: PackedScene = load(model)
+		if packed != null:
+			figure.add_child(packed.instantiate())
+			return
+	var race := str(draft.get("race", "human"))
+	var class_id := str(draft.get("class", "fighter"))
+	var height := 1.7
+	if race == "halfling" or race == "gnome":
+		height = 1.15
+	elif race == "dwarf":
+		height = 1.4
+	var body_mesh := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.28
+	capsule.height = height
+	body_mesh.mesh = capsule
+	body_mesh.position = Vector3(0, height * 0.5, 0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = _class_color(class_id)
+	body_mesh.material_override = mat
+	figure.add_child(body_mesh)
+	var head := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.18
+	head.mesh = sphere
+	head.position = Vector3(0, height + 0.08, 0)
+	head.material_override = mat
+	figure.add_child(head)
 
-func _step_review() -> void:
-	var name_edit := LineEdit.new()
-	name_edit.text = str(draft.get("name", ""))
-	name_edit.text_changed.connect(func(value): draft["name"] = value)
-	body.add_child(name_edit)
-	var save := Button.new()
-	save.text = "Save JSON"
-	save.pressed.connect(_save_sheet)
-	body.add_child(save)
-	var load := Button.new()
-	load.text = "Load JSON"
-	load.pressed.connect(_load_sheet)
-	body.add_child(load)
-	var level := Button.new()
-	level.text = "Open Level Up"
-	level.pressed.connect(_show_level_up)
-	body.add_child(level)
+func _class_color(class_id: String) -> Color:
+	match class_id:
+		"wizard":
+			return Color(0.32, 0.38, 0.78)
+		"cleric":
+			return Color(0.78, 0.72, 0.42)
+		"rogue":
+			return Color(0.28, 0.32, 0.3)
+		_:
+			return Color(0.62, 0.28, 0.22)
+
+func _show_step() -> void:
+	if steps.is_empty():
+		return
+	for child in shell.step_host.get_children():
+		shell.step_host.remove_child(child)
+		child.free()
+	var entry: Dictionary = steps[step]
+	var packed: PackedScene = load(str(entry.get("scene", "")))
+	current_step = packed.instantiate()
+	shell.step_host.add_child(current_step)
+	if current_step.has_method("bind"):
+		current_step.bind(self)
+	shell.step_label.text = "Step %d / %d  ·  %s" % [step + 1, steps.size(), entry.get("title", "")]
+	shell.back_button.disabled = step == 0
+	shell.next_button.text = "Create" if step == steps.size() - 1 else "Next"
+	_rebuild_figure()
+	_refresh_detail()
+	_fit_panels()
+	step_changed.emit(str(entry.get("id", "")), step)
+
+func _fit_panels() -> void:
+	call_deferred("_fit_panels_now")
+
+func _fit_panels_now() -> void:
+	var left: Control = shell.get_node("LeftPanel")
+	var left_min := left.get_combined_minimum_size()
+	left.size = Vector2(max(left_min.x, 336.0), left_min.y)
+	var detail_panel: Control = shell.get_node("DetailPanel")
+	var detail_min := detail_panel.get_combined_minimum_size()
+	detail_panel.size = Vector2(max(detail_min.x, 336.0), detail_min.y)
+	detail_panel.position.x = shell.size.x - detail_panel.size.x - 24.0
 
 func _refresh_detail() -> void:
 	var race: Dictionary = creator.get_race(str(draft.get("race", "human")))
@@ -432,79 +305,100 @@ func _refresh_detail() -> void:
 		background.get("name", ""),
 	]
 	var abilities: Dictionary = draft.get("abilities", {})
-	for key in ABILITY_KEYS:
+	for key in ["str", "dex", "con", "int", "wis", "cha"]:
 		text += "%s %s\n" % [key.to_upper(), abilities.get(key, 10)]
-	text += "\nSkills: %s\n" % str(draft.get("skills", []))
-	if sheet.get("ok", false) or sheet.has("max_hp"):
+	text += "\nSkills: %s\n" % readable_skills(draft.get("skills", []))
+	if sheet.has("max_hp"):
 		text += "\nHP %s  AC %s  PB +%s\nLevel %s" % [
 			sheet.get("max_hp", ""), sheet.get("armor_class", ""),
 			sheet.get("proficiency_bonus", ""), sheet.get("level", 1)
 		]
-	detail.text = text
+	shell.detail.text = text
 
 func _back() -> void:
 	step = max(step - 1, 0)
-	_refresh()
+	_show_step()
 
 func _next() -> void:
-	if step < STEPS.size() - 1:
+	if step < steps.size() - 1:
 		step += 1
-		_refresh()
+		_show_step()
 		return
 	_create_character()
 
 func _create_character() -> void:
 	var built: Dictionary = creator.build_character(draft)
 	if not built.get("ok", false):
-		error_label.text = str(built.get("error", "invalid character"))
+		shell.error_label.text = str(built.get("error", "invalid character"))
 		return
 	sheet = built.get("sheet", built)
-	error_label.text = "Created %s" % sheet.get("name", "")
+	shell.error_label.text = "Created %s" % sheet.get("name", "")
 	_refresh_detail()
+	character_created.emit(sheet)
 	print("HEXCORE_CHARACTER_CREATED")
 	if coop_mode:
 		submitted.emit(creator.draft_to_json(draft))
 
-func _save_sheet() -> void:
+func save_sheet() -> void:
 	if sheet.is_empty():
 		_create_character()
 	var path := "user://%s.json" % str(sheet.get("name", "character"))
 	var saved: Dictionary = creator.save_sheet(sheet, path)
-	error_label.text = "Saved %s" % saved.get("path", path)
+	shell.error_label.text = "Saved %s" % saved.get("path", path)
 
-func _load_sheet() -> void:
+func load_sheet() -> void:
 	var path := "user://%s.json" % str(draft.get("name", "character"))
 	var loaded: Dictionary = creator.load_sheet(path)
 	if loaded.get("ok", false):
 		sheet = loaded
-		error_label.text = "Loaded %s" % loaded.get("name", "")
+		shell.error_label.text = "Loaded %s" % loaded.get("name", "")
 		_refresh_detail()
 
-func _show_level_up() -> void:
+func open_level_up() -> void:
 	if sheet.is_empty():
 		_create_character()
-	level_panel.visible = true
-	for child in level_panel.get_children():
+	if sheet.is_empty():
+		return
+	level_up_started.emit(sheet)
+	for child in shell.level_host.get_children():
 		child.queue_free()
-	var box := VBoxContainer.new()
-	level_panel.add_child(box)
-	var label := Label.new()
-	label.text = "Level up %s (%s)" % [sheet.get("name", ""), sheet.get("level", 1)]
-	box.add_child(label)
-	var avg := Button.new()
-	avg.text = "Average HP"
-	avg.pressed.connect(func(): _level_once(false))
-	box.add_child(avg)
-	var rolled := Button.new()
-	rolled.text = "Roll HP"
-	rolled.pressed.connect(func(): _level_once(true))
-	box.add_child(rolled)
+	var packed: PackedScene = load("res://ui/level_up.tscn")
+	level_view = packed.instantiate()
+	shell.level_host.add_child(level_view)
+	level_view.bind(self)
+	level_view.closed.connect(_close_level_up)
+	level_view.confirmed.connect(_confirm_level_up)
 
-func _level_choice(roll_hp: bool) -> Dictionary:
+func _close_level_up() -> void:
+	if level_view != null:
+		level_view.queue_free()
+		level_view = null
+
+func _confirm_level_up(choice: Dictionary) -> void:
+	var next := int(sheet.get("level", 1)) + 1
+	var awarded: Dictionary = creator.award_xp(sheet, creator.xp_for_level(next) - int(sheet.get("xp", 0)))
+	if not awarded.get("ok", false):
+		shell.error_label.text = str(awarded.get("error", "xp failed"))
+		return
+	sheet = awarded.get("sheet", awarded)
+	var leveled: Dictionary = creator.apply_level_up(sheet, choice)
+	if not leveled.get("ok", false):
+		if level_view != null:
+			level_view.error_label.text = str(leveled.get("error", "level up failed"))
+		sheet = awarded.get("sheet", sheet)
+		return
+	sheet = leveled.get("sheet", leveled)
+	shell.error_label.text = "Now level %s" % sheet.get("level", 1)
+	_refresh_detail()
+	level_up_completed.emit(sheet)
+	if level_view != null:
+		level_view.bind(self)
+
+func _smoke_choice() -> Dictionary:
 	var class_id := str(sheet.get("class", "fighter"))
 	var next := int(sheet.get("level", 1)) + 1
 	var choice := {
-		"roll_hp": roll_hp,
+		"roll_hp": false,
 		"subclass": "",
 		"take_feat": false,
 		"asi_one": "con",
@@ -536,24 +430,8 @@ func _level_choice(roll_hp: bool) -> Dictionary:
 		choice["new_cantrips"] = ["srd51.light"]
 	return choice
 
-func _level_once(roll_hp: bool) -> void:
-	var next := int(sheet.get("level", 1)) + 1
-	var awarded: Dictionary = creator.award_xp(sheet, creator.xp_for_level(next) - int(sheet.get("xp", 0)))
-	if not awarded.get("ok", false):
-		error_label.text = str(awarded.get("error", "xp failed"))
-		return
-	sheet = awarded.get("sheet", awarded)
-	var leveled: Dictionary = creator.apply_level_up(sheet, _level_choice(roll_hp))
-	if not leveled.get("ok", false):
-		error_label.text = str(leveled.get("error", "level up failed"))
-		return
-	sheet = leveled.get("sheet", leveled)
-	error_label.text = "Now level %s" % sheet.get("level", 1)
-	_refresh_detail()
-	_show_level_up()
-
 func _run_smoke() -> void:
-	_apply_class_defaults("fighter")
+	apply_class_defaults("fighter")
 	draft["race"] = "human"
 	draft["class"] = "fighter"
 	draft["background"] = "acolyte"
@@ -574,9 +452,9 @@ func _run_smoke() -> void:
 		return
 	sheet = loaded
 	for _i in 4:
-		_level_once(false)
+		_confirm_level_up(_smoke_choice())
 		if int(sheet.get("level", 0)) != _i + 2:
-			push_error("level up failed at %s: %s" % [_i + 2, error_label.text])
+			push_error("level up failed at %s: %s" % [_i + 2, shell.error_label.text])
 			print("HEXCORE_CREATION_SMOKE_FAILED")
 			get_tree().quit()
 			return

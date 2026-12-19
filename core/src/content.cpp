@@ -475,6 +475,7 @@ ClassDef class_from_tree(ryml::ConstNodeRef root) {
       class_def.starting_equipment.push_back(std::move(bundle));
     }
   }
+  class_def.model = yaml_io::optional_string(root, "model");
   return class_def;
 }
 
@@ -522,6 +523,7 @@ RaceDef race_from_tree(ryml::ConstNodeRef root) {
   race.flexible_ability_count = yaml_io::optional_int(root, "flexible_ability_count", 0);
   race.flexible_ability_bonus = yaml_io::optional_int(root, "flexible_ability_bonus", 0);
   race.hp_per_level = yaml_io::optional_int(root, "hp_per_level", 0);
+  race.model = yaml_io::optional_string(root, "model");
   if (yaml_io::has_child(root, "subraces")) {
     const auto node = root["subraces"];
     if (!node.is_seq()) {

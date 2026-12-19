@@ -127,6 +127,12 @@ godot --path sample -- --create
 godot --headless --path sample -- --creation-smoke
 ```
 
+## UI
+
+Creation and level-up screens are themed and replaceable. See
+[docs/ui-theming.md](docs/ui-theming.md) and the standing rules in
+[docs/framework-principles.md](docs/framework-principles.md).
+
 ## License
 
 Hexcore source is licensed under the Apache License, Version 2.0. See

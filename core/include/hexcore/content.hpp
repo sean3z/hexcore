@@ -188,6 +188,7 @@ struct RaceDef {
   int flexible_ability_count = 0;
   int flexible_ability_bonus = 0;
   int hp_per_level = 0;
+  std::string model;
   std::vector<SubraceDef> subraces;
 };
 
@@ -230,6 +231,7 @@ struct ClassDef {
   std::vector<std::pair<int, std::vector<std::string>>> domain_spells;
   std::vector<std::pair<int, std::vector<std::string>>> spell_list;
   std::vector<EquipmentBundle> starting_equipment;
+  std::string model;
 };
 
 struct LightDef {

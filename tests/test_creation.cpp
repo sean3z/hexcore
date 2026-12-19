@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "test_harness.hpp"
 
+#include "hexcore/content.hpp"
 #include "hexcore/creation.hpp"
 #include "hexcore/dice.hpp"
 #include "hexcore/session.hpp"
@@ -148,6 +149,14 @@ void test_creation() {
   CHECK(pack.classes.count("rogue") == 1);
   CHECK(pack.backgrounds.count("acolyte") == 1);
   CHECK_EQ(pack.classes.at("fighter").hit_die, 10);
+  CHECK_EQ(pack.races.at("dwarf").model, "res://models/dwarf.glb");
+  CHECK(pack.races.at("human").model.empty());
+  CHECK_EQ(pack.classes.at("fighter").model, "res://models/fighter.glb");
+  CHECK(pack.classes.at("wizard").model.empty());
+  const RaceDef modeled = load_race_yaml(
+      "schema_version: 1\nid: srd51.race.human\nname: Human\nsize: Medium\nspeed: 30\nmodel: res://models/human.glb\n",
+      "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  name: string\n  size: string\n  speed: int\n");
+  CHECK_EQ(modeled.model, "res://models/human.glb");
   CHECK_EQ(pack.classes.at("wizard").subclass_level, 2);
   CHECK_EQ(pack.classes.at("cleric").subclass_level, 1);
   CHECK_EQ(pack.classes.at("rogue").subclass_level, 3);
@@ -353,6 +362,21 @@ void test_creation() {
   CreationCatalog feats_on = pack;
   feats_on.rules.feats = true;
   CHECK(validate_level_up(asi_sheet, feat_choice, feats_on).ok);
+  LevelUpChoice missing_asi;
+  CHECK(!validate_level_up(asi_sheet, missing_asi, pack).ok);
+  LevelUpChoice asi_pick;
+  asi_pick.asi_one = Ability::Strength;
+  asi_pick.asi_one_amount = 2;
+  CHECK(validate_level_up(asi_sheet, asi_pick, pack).ok);
+  CharacterSheet wizard_ready = wizard.sheet;
+  wizard_ready = award_xp(wizard_ready, 300).sheet;
+  LevelUpChoice no_subclass;
+  no_subclass.new_spells = {"srd51.charm_person", "srd51.thunderwave"};
+  CHECK(!validate_level_up(wizard_ready, no_subclass, pack).ok);
+  LevelUpChoice wizard_pick;
+  wizard_pick.subclass = "evocation";
+  wizard_pick.new_spells = {"srd51.charm_person", "srd51.thunderwave"};
+  CHECK(validate_level_up(wizard_ready, wizard_pick, pack).ok);
 
   HostSession session;
   session.start_exploration(data_root(), 11, 2);

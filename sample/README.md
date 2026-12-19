@@ -42,6 +42,10 @@ per player unless `shared_party_vision` is enabled in `examples/rules.yaml`.
 After claiming, each player builds that character on the 3D creation screen.
 The host validates the draft before ready-up.
 
+Creation and level-up use `sample/ui/hexcore_theme.tres` and the step scenes
+listed in `sample/ui/creation_steps.yaml`. Restyle and replacement notes are
+in `docs/ui-theming.md`.
+
 Character creation:
 
 ```bash

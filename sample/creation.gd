@@ -188,16 +188,16 @@ func _setup_world() -> void:
 	stage = _load_stage()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(str(stage.get("background", "#07060a")))
+	environment.background_color = _stage_color("background", Color(0.027, 0.024, 0.039))
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(str(stage.get("ambient", "#2a221c")))
+	environment.ambient_light_color = _stage_color("ambient", Color(0.165, 0.133, 0.110))
 	environment.ambient_light_energy = float(stage.get("ambient_energy", 0.42))
 	$WorldEnvironment.environment = environment
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(18, 18)
 	$Floor.mesh = plane
 	var floor_mat := StandardMaterial3D.new()
-	floor_mat.albedo_color = Color(str(stage.get("floor", "#121014")))
+	floor_mat.albedo_color = _stage_color("floor", Color(0.071, 0.063, 0.078))
 	$Floor.material_override = floor_mat
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = float(stage.get("pedestal_top", 1.35))
@@ -205,10 +205,11 @@ func _setup_world() -> void:
 	cyl.height = 0.28
 	$Pedestal.mesh = cyl
 	var pedestal_mat := StandardMaterial3D.new()
-	pedestal_mat.albedo_color = Color(str(stage.get("pedestal", "#9a8468")))
+	var pedestal_color := _stage_color("pedestal", Color(0.604, 0.518, 0.408))
+	pedestal_mat.albedo_color = pedestal_color
 	pedestal_mat.roughness = float(stage.get("pedestal_roughness", 0.82))
 	pedestal_mat.emission_enabled = true
-	pedestal_mat.emission = Color(str(stage.get("pedestal", "#9a8468")))
+	pedestal_mat.emission = pedestal_color
 	pedestal_mat.emission_energy_multiplier = float(stage.get("pedestal_emission", 0.18))
 	$Pedestal.material_override = pedestal_mat
 	$KeyLight.light_energy = float(stage.get("key_light_energy", 3.6))
@@ -227,6 +228,19 @@ func _setup_world() -> void:
 	figure = $Figure
 	_rebuild_figure()
 
+func _stage_colors_applied() -> bool:
+	var pedestal := $Pedestal.material_override as StandardMaterial3D
+	var floor_mat := $Floor.material_override as StandardMaterial3D
+	if pedestal == null or floor_mat == null:
+		return false
+	var expected_pedestal := _stage_color("pedestal", Color(0, 0, 0))
+	var expected_floor := _stage_color("floor", Color(0, 0, 0))
+	var expected_bg := _stage_color("background", Color(0, 0, 0))
+	var env := $WorldEnvironment.environment as Environment
+	if env == null:
+		return false
+	return pedestal.albedo_color.is_equal_approx(expected_pedestal) and floor_mat.albedo_color.is_equal_approx(expected_floor) and env.background_color.is_equal_approx(expected_bg) and expected_pedestal.r > 0.2
+
 func _load_stage() -> Dictionary:
 	var path := ProjectSettings.globalize_path(stage_config)
 	var text := FileAccess.get_file_as_string(path)
@@ -237,8 +251,13 @@ func _load_stage() -> Dictionary:
 			continue
 		var key := trimmed.get_slice(":", 0).strip_edges()
 		var value := trimmed.substr(trimmed.find(":") + 1).strip_edges()
+		if value.begins_with("\"") and value.ends_with("\"") and value.length() >= 2:
+			value = value.substr(1, value.length() - 2)
 		values[key] = value
 	return values
+
+func _stage_color(key: String, fallback: Color) -> Color:
+	return load("res://yaml_color.gd").parse(stage.get(key, ""), fallback)
 
 func _figure_actor() -> Dictionary:
 	var class_info: Dictionary = creator.get_class(str(draft.get("class", "fighter")))
@@ -304,7 +323,7 @@ func _rebuild_figure() -> void:
 	body_mesh.position = Vector3(0, height * 0.5, 0)
 	var mat := StandardMaterial3D.new()
 	var tint := str(actor.get("model_tint", ""))
-	mat.albedo_color = Color(tint) if tint != "" else _class_color(class_id)
+	mat.albedo_color = load("res://yaml_color.gd").parse(tint, _class_color(class_id)) if tint != "" else _class_color(class_id)
 	body_mesh.material_override = mat
 	figure.add_child(body_mesh)
 	var head := MeshInstance3D.new()
@@ -511,6 +530,12 @@ func _run_smoke() -> void:
 		get_tree().quit()
 		return
 	print("HEXCORE_PREVIEW_IDLE_OK ", preview_clip)
+	if not _stage_colors_applied():
+		push_error("creation stage colors did not parse")
+		print("HEXCORE_CREATION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("HEXCORE_STAGE_COLORS_OK")
 	var built: Dictionary = creator.build_character(draft)
 	if not built.get("ok", false):
 		push_error("creation smoke build failed: %s" % str(built.get("errors", built.get("error", ""))))

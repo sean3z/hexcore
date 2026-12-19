@@ -168,10 +168,10 @@ func _place_overlays() -> void:
 		hp_fill.position = Vector3(hp_fill.position.x, height + 0.08, 0.0)
 
 func _build_capsule(actor: Dictionary) -> void:
-	var color := Color(0.28, 0.52, 0.92) if side == "party" else Color(0.82, 0.28, 0.24)
+	var color: Color = Color(0.28, 0.52, 0.92) if side == "party" else Color(0.82, 0.28, 0.24)
 	var tint := str(actor.get("model_tint", ""))
 	if tint != "":
-		color = Color(tint)
+		color = load("res://yaml_color.gd").parse(tint, color)
 	body = _mesh_instance(_capsule(0.32, 1.15), color)
 	body.position = Vector3(0.0, 0.7, 0.0)
 	add_child(body)
@@ -236,7 +236,7 @@ func _collect_aabb(node: Node, boxes: Array[AABB]) -> void:
 func _tint_model(node: Node, tint: String) -> void:
 	if tint == "":
 		return
-	var color := Color(tint)
+	var color: Color = load("res://yaml_color.gd").parse(tint, Color.WHITE)
 	_tint_recursive(node, color)
 
 func _tint_recursive(node: Node, color: Color) -> void:

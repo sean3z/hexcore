@@ -26,6 +26,8 @@ var seed_value := 42
 var headless := false
 
 var camera_rig: Node3D
+var occluders: Array = []
+var camera_fade: Dictionary = {}
 var units: Dictionary = {}
 var overlays: Node3D
 var vfx_root: Node3D
@@ -133,6 +135,7 @@ func _build_world() -> void:
 	camera_rig.name = "CameraRig"
 	camera_rig.set_script(load("res://camera_rig.gd"))
 	add_child(camera_rig)
+	camera_fade = _load_camera_fade()
 
 	overlays = Node3D.new()
 	add_child(overlays)
@@ -212,6 +215,8 @@ func _wall_block(pos: Vector3) -> Node3D:
 	wall.mesh = mesh
 	wall.position = Vector3(0.0, 1.2, 0.0)
 	wall.material_override = _mat(Color(0.14, 0.13, 0.12), 0.9)
+	wall.set_meta("occluder", true)
+	occluders.append(wall)
 	root.add_child(wall)
 	return root
 
@@ -250,6 +255,8 @@ func _add_wall(board: Node3D, pos: Vector3, size: Vector3) -> void:
 	wall.mesh = mesh
 	wall.position = pos
 	wall.material_override = _mat(Color(0.2, 0.19, 0.18), 0.92)
+	wall.set_meta("occluder", true)
+	occluders.append(wall)
 	board.add_child(wall)
 
 func _build_hud() -> void:
@@ -809,7 +816,10 @@ func _rebuild_turn_bar() -> void:
 
 func _initiative_portrait(actor: Dictionary, active: bool) -> Control:
 	var tint := str(actor.get("model_tint", ""))
-	var color := Color(tint) if tint != "" else (Color(0.28, 0.5, 0.88) if str(actor.get("side", "")) == "party" else Color(0.75, 0.28, 0.24))
+	var fallback := Color(0.28, 0.5, 0.88) if str(actor.get("side", "")) == "party" else Color(0.75, 0.28, 0.24)
+	var color: Color = fallback
+	if tint != "":
+		color = load("res://yaml_color.gd").parse(tint, fallback)
 	if active:
 		color = color.lightened(0.18)
 	var frame := PanelContainer.new()
@@ -1009,16 +1019,19 @@ func _process(delta: float) -> void:
 		_update_floaters(delta)
 		if not state.is_empty() and not busy:
 			_update_hover()
+		_fade_occluders()
 		return
 	if headless:
 		return
 	_update_floaters(delta)
 	if state.is_empty() or busy:
+		_fade_occluders()
 		return
 	if str(state.get("mode", "")) == "exploration" or _has_roamer():
 		encounter.advance_exploration(delta)
 		_refresh(false)
 	_update_hover()
+	_fade_occluders()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if headless or busy or state.is_empty() or state.get("finished", false):
@@ -1344,6 +1357,52 @@ func _is_reachable(cell: Vector2i) -> bool:
 		if int(entry.get("x", -1)) == cell.x and int(entry.get("y", -1)) == cell.y:
 			return true
 	return false
+
+func _load_camera_fade() -> Dictionary:
+	var path := ProjectSettings.globalize_path("res://ui/combat_camera.yaml")
+	var values := {"fade_occluders": "true", "fade_alpha": "0.16"}
+	if not FileAccess.file_exists(path):
+		return values
+	for line in FileAccess.get_file_as_string(path).split("\n"):
+		var trimmed := line.strip_edges()
+		if trimmed == "" or trimmed.begins_with("#") or not trimmed.contains(":"):
+			continue
+		values[trimmed.get_slice(":", 0).strip_edges()] = trimmed.substr(trimmed.find(":") + 1).strip_edges()
+	return values
+
+func _fade_occluders() -> void:
+	if not bool(str(camera_fade.get("fade_occluders", "true")) == "true"):
+		return
+	var camera := _active_camera()
+	if camera == null:
+		return
+	var fade_alpha := float(camera_fade.get("fade_alpha", 0.16))
+	var targets: Array[Vector3] = []
+	for actor in state.get("actors", []):
+		if not bool(actor.get("visible", true)) and str(actor.get("side", "")) != "party":
+			continue
+		targets.append(_actor_world_pos(actor) + Vector3(0.0, 1.0, 0.0))
+	for wall in occluders:
+		if wall == null or not is_instance_valid(wall):
+			continue
+		var mesh := wall as MeshInstance3D
+		if mesh == null or mesh.mesh == null:
+			continue
+		var mat := mesh.material_override as StandardMaterial3D
+		if mat == null:
+			continue
+		var aabb: AABB = mesh.global_transform * mesh.get_aabb()
+		var blocks := false
+		for target in targets:
+			if aabb.intersects_segment(camera.global_position, target) != null:
+				blocks = true
+				break
+		if blocks:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.albedo_color.a = fade_alpha
+		else:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			mat.albedo_color.a = 1.0
 
 func _follow_active() -> void:
 	var current := _current_actor()

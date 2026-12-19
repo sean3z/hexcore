@@ -59,4 +59,5 @@ the same. Race YAML can also set `model_scale`, `model_width`, and
 the resource is missing, the sample falls back to the capsule figure.
 
 Creation stage colors, camera framing, and preview scale live in
-`sample/ui/creation_stage.yaml`.
+`sample/ui/creation_stage.yaml`. Combat camera yaw, pitch, distance, and
+occluding-wall fade live in `sample/ui/combat_camera.yaml`.

@@ -150,14 +150,86 @@ struct Spell {
   std::string reaction_trigger;
 };
 
+struct EquipmentBundle {
+  int choose = 1;
+  std::vector<std::vector<std::string>> options;
+};
+
+struct SubraceDef {
+  std::string id;
+  std::string name;
+  AbilityScores ability_bonuses;
+  std::vector<std::string> traits;
+  std::vector<std::string> weapon_proficiencies;
+  std::vector<std::string> armor_proficiencies;
+  int hp_per_level = 0;
+  int extra_languages = 0;
+  std::string cantrip_ability;
+};
+
+struct RaceDef {
+  int schema_version = 0;
+  std::string id;
+  std::string name;
+  std::string size;
+  int speed = 30;
+  int darkvision_feet = 0;
+  std::vector<std::string> languages;
+  AbilityScores ability_bonuses;
+  std::vector<std::string> traits;
+  std::vector<std::string> weapon_proficiencies;
+  std::vector<std::string> armor_proficiencies;
+  std::vector<std::string> tool_proficiencies;
+  std::vector<std::string> tool_choices;
+  int tool_choice_count = 0;
+  std::vector<std::string> skill_proficiencies;
+  int skill_choice_count = 0;
+  int extra_languages = 0;
+  int flexible_ability_count = 0;
+  int flexible_ability_bonus = 0;
+  int hp_per_level = 0;
+  std::vector<SubraceDef> subraces;
+};
+
+struct BackgroundDef {
+  int schema_version = 0;
+  std::string id;
+  std::string name;
+  std::vector<std::string> skills;
+  int languages = 0;
+  std::vector<std::string> tools;
+  std::vector<std::string> equipment;
+  std::string feature;
+};
+
 struct ClassDef {
   int schema_version = 0;
   std::string id;
   std::string name;
   int hit_die = 8;
   std::string spellcasting;  // none, full
+  std::string spellcasting_ability;
+  std::string spell_prepare;  // prepared, known
   std::vector<std::vector<int>> slots_by_level;  // index 0 = character level 1
   std::vector<std::pair<int, std::vector<std::string>>> features_by_level;
+  std::vector<Ability> saving_throws;
+  std::vector<std::string> armor_proficiencies;
+  std::vector<std::string> weapon_proficiencies;
+  std::vector<std::string> tool_proficiencies;
+  std::vector<std::string> skill_choices;
+  int skill_choice_count = 0;
+  int expertise_count = 0;
+  int subclass_level = 0;
+  std::vector<std::string> subclasses;
+  std::vector<std::string> fighting_styles;
+  std::vector<int> asi_levels;
+  std::vector<int> cantrips_known;     // index 0 = level 1
+  std::vector<int> spellbook_spells;   // index 0 = level 1
+  std::string spells_prepared_formula;
+  std::vector<int> sneak_attack;  // d6 count, index 0 = level 1
+  std::vector<std::pair<int, std::vector<std::string>>> domain_spells;
+  std::vector<std::pair<int, std::vector<std::string>>> spell_list;
+  std::vector<EquipmentBundle> starting_equipment;
 };
 
 struct LightDef {
@@ -210,6 +282,8 @@ EncounterDef load_encounter_file(const std::string& path,
                                  const std::string& schema_path);
 LightDef load_light_file(const std::string& path, const std::string& schema_path);
 ClassDef load_class_file(const std::string& path, const std::string& schema_path);
+RaceDef load_race_file(const std::string& path, const std::string& schema_path);
+BackgroundDef load_background_file(const std::string& path, const std::string& schema_path);
 
 Creature load_creature_yaml(const std::string& yaml,
                             const std::string& schema_yaml);
@@ -220,6 +294,8 @@ EncounterDef load_encounter_yaml(const std::string& yaml,
                                  const std::string& schema_yaml);
 LightDef load_light_yaml(const std::string& yaml, const std::string& schema_yaml);
 ClassDef load_class_yaml(const std::string& yaml, const std::string& schema_yaml);
+RaceDef load_race_yaml(const std::string& yaml, const std::string& schema_yaml);
+BackgroundDef load_background_yaml(const std::string& yaml, const std::string& schema_yaml);
 
 std::vector<int> spell_slots_for_class(const ClassDef& class_def, int level);
 std::string scaled_spell_damage(const Spell& spell, int caster_level, int slot_level);

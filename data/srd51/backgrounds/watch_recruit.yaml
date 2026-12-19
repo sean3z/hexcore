@@ -1,0 +1,11 @@
+schema_version: 1
+id: hexcore.background.watch_recruit
+name: Watch Recruit
+skills: [perception, intimidation]
+languages: 0
+tools: []
+equipment:
+  - spear
+  - common_clothes
+  - pouch_10gp
+feature: local_watch

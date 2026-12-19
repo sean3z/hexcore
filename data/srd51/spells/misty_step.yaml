@@ -1,0 +1,13 @@
+schema_version: 1
+id: srd51.misty_step
+name: Misty Step
+level: 2
+school: conjuration
+casting_time: 1 bonus action
+range: Self
+range_feet: 0
+components: V
+duration: Instantaneous
+description: Briefly surrounded by silvery mist, you teleport up to 30 feet to an unoccupied space that you can see.
+concentration: false
+ritual: false

@@ -1,0 +1,19 @@
+schema_version: 1
+id: srd51.thunderwave
+name: Thunderwave
+level: 1
+school: evocation
+casting_time: 1 action
+range: Self (15-foot cube)
+range_feet: 15
+components: V, S
+duration: Instantaneous
+description: A wave of thunderous force sweeps out from you. Each creature in a 15-foot cube originating from you must make a Constitution saving throw. On a failed save, a creature takes 2d8 thunder damage and is pushed 10 feet away from you.
+damage: 2d8
+damage_type: thunder
+resolution: save
+save_ability: con
+half_on_save: true
+upcast_damage: 1d8
+concentration: false
+ritual: false

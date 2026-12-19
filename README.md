@@ -13,8 +13,9 @@ Hexcore is a slim framework. It is not a game and not a campaign editor.
 - **`gdextension/`** — thin GDExtension layer built with godot-cpp, pinned to
   Godot 4.5 (`godot-4.5-stable`).
 - **`data/srd51/`** — SRD 5.1 content as YAML: sample creatures, spells,
-  class slot tables, three level-3 PCs, and encounters. The 5e-bits/5e-database
-  project is a possible later conversion source and is not imported here.
+  class slot tables, races, backgrounds, three level-3 PCs, and encounters. The
+  5e-bits/5e-database project is a possible later conversion source and is not
+  imported here.
 - **`schemas/`** — versioned YAML schemas used to validate content.
 - **`tests/`** — core unit tests.
 - **`sample/`** — thin Godot 4.5 exploration and combat prototype.
@@ -113,6 +114,18 @@ godot --path sample -- --join 127.0.0.1:7777
 
 Each player claims a character in the lobby and readies up. The host stays
 authoritative. NAT traversal and Steam networking are not in this slice.
+
+Character creation and leveling live in the C++ core. A draft names race and
+subrace, class, background, ability scores (standard array, 27-point buy, or
+4d6-drop-lowest on the host dice), skills, starting equipment, and spells.
+The host validates co-op drafts for claimed lobby characters. Leveling runs
+from 1 to 5 for Fighter, Wizard, Cleric, and Rogue. Feats stay behind the
+`rules.yaml` switch.
+
+```bash
+godot --path sample -- --create
+godot --headless --path sample -- --creation-smoke
+```
 
 ## License
 

@@ -1,0 +1,8 @@
+schema_version: 1
+kind: race
+required:
+  schema_version: int
+  id: string
+  name: string
+  size: string
+  speed: int

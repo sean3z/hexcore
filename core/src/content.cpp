@@ -38,6 +38,88 @@ std::vector<std::string> read_string_seq(ryml::ConstNodeRef node) {
   return values;
 }
 
+std::vector<std::string> optional_string_seq(ryml::ConstNodeRef root, const char* key) {
+  if (!yaml_io::has_child(root, key)) {
+    return {};
+  }
+  return read_string_seq(root[ryml::to_csubstr(key)]);
+}
+
+std::vector<int> optional_int_seq(ryml::ConstNodeRef root, const char* key) {
+  std::vector<int> values;
+  if (!yaml_io::has_child(root, key)) {
+    return values;
+  }
+  const auto node = root[ryml::to_csubstr(key)];
+  if (!node.is_seq()) {
+    throw Error(std::string(key) + " must be a sequence");
+  }
+  for (ryml::ConstNodeRef child : node.children()) {
+    if (!child.has_val()) {
+      throw Error(std::string(key) + " entries must be integers");
+    }
+    values.push_back(yaml_io::parse_int_text(yaml_io::as_string(child.val()), key));
+  }
+  return values;
+}
+
+AbilityScores read_bonus_map(ryml::ConstNodeRef node) {
+  AbilityScores scores;
+  scores.strength = 0;
+  scores.dexterity = 0;
+  scores.constitution = 0;
+  scores.intelligence = 0;
+  scores.wisdom = 0;
+  scores.charisma = 0;
+  if (!node.readable() || !node.is_map()) {
+    return scores;
+  }
+  if (yaml_io::has_child(node, "str")) {
+    scores.strength = yaml_io::optional_int(node, "str", 0);
+  }
+  if (yaml_io::has_child(node, "dex")) {
+    scores.dexterity = yaml_io::optional_int(node, "dex", 0);
+  }
+  if (yaml_io::has_child(node, "con")) {
+    scores.constitution = yaml_io::optional_int(node, "con", 0);
+  }
+  if (yaml_io::has_child(node, "int")) {
+    scores.intelligence = yaml_io::optional_int(node, "int", 0);
+  }
+  if (yaml_io::has_child(node, "wis")) {
+    scores.wisdom = yaml_io::optional_int(node, "wis", 0);
+  }
+  if (yaml_io::has_child(node, "cha")) {
+    scores.charisma = yaml_io::optional_int(node, "cha", 0);
+  }
+  return scores;
+}
+
+std::vector<Ability> optional_ability_seq(ryml::ConstNodeRef root, const char* key) {
+  std::vector<Ability> values;
+  for (const std::string& text : optional_string_seq(root, key)) {
+    values.push_back(parse_ability(text));
+  }
+  return values;
+}
+
+std::vector<std::pair<int, std::vector<std::string>>> read_level_map(ryml::ConstNodeRef root,
+                                                                    const char* key) {
+  std::vector<std::pair<int, std::vector<std::string>>> table;
+  if (!yaml_io::has_child(root, key)) {
+    return table;
+  }
+  const auto node = root[ryml::to_csubstr(key)];
+  if (!node.is_map()) {
+    throw Error(std::string(key) + " must be a map");
+  }
+  for (ryml::ConstNodeRef child : node.children()) {
+    const int level = yaml_io::parse_int_text(yaml_io::as_string(child.key()), key);
+    table.push_back({level, read_string_seq(child)});
+  }
+  return table;
+}
+
 std::vector<DamageType> read_damage_seq(ryml::ConstNodeRef node) {
   std::vector<DamageType> values;
   for (const std::string& text : read_string_seq(node)) {
@@ -353,17 +435,116 @@ ClassDef class_from_tree(ryml::ConstNodeRef root) {
       class_def.slots_by_level.push_back(std::move(slots));
     }
   }
-  if (yaml_io::has_child(root, "features_by_level")) {
-    const auto table = root["features_by_level"];
-    if (!table.is_map()) {
-      throw Error("features_by_level must be a map");
+  class_def.features_by_level = read_level_map(root, "features_by_level");
+  class_def.spellcasting_ability = yaml_io::optional_string(root, "spellcasting_ability");
+  class_def.spell_prepare = yaml_io::optional_string(root, "spell_prepare");
+  class_def.saving_throws = optional_ability_seq(root, "saving_throws");
+  class_def.armor_proficiencies = optional_string_seq(root, "armor_proficiencies");
+  class_def.weapon_proficiencies = optional_string_seq(root, "weapon_proficiencies");
+  class_def.tool_proficiencies = optional_string_seq(root, "tool_proficiencies");
+  class_def.skill_choices = optional_string_seq(root, "skill_choices");
+  class_def.skill_choice_count = yaml_io::optional_int(root, "skill_choice_count", 0);
+  class_def.expertise_count = yaml_io::optional_int(root, "expertise_count", 0);
+  class_def.subclass_level = yaml_io::optional_int(root, "subclass_level", 0);
+  class_def.subclasses = optional_string_seq(root, "subclasses");
+  class_def.fighting_styles = optional_string_seq(root, "fighting_styles");
+  class_def.asi_levels = optional_int_seq(root, "asi_levels");
+  class_def.cantrips_known = optional_int_seq(root, "cantrips_known");
+  class_def.spellbook_spells = optional_int_seq(root, "spellbook_spells");
+  class_def.spells_prepared_formula = yaml_io::optional_string(root, "spells_prepared_formula");
+  class_def.sneak_attack = optional_int_seq(root, "sneak_attack");
+  class_def.domain_spells = read_level_map(root, "domain_spells");
+  class_def.spell_list = read_level_map(root, "spell_list");
+  if (yaml_io::has_child(root, "starting_equipment")) {
+    const auto packs = root["starting_equipment"];
+    if (!packs.is_seq()) {
+      throw Error("starting_equipment must be a sequence");
     }
-    for (ryml::ConstNodeRef child : table.children()) {
-      const int level = yaml_io::parse_int_text(yaml_io::as_string(child.key()), "level");
-      class_def.features_by_level.push_back({level, read_string_seq(child)});
+    for (ryml::ConstNodeRef pack : packs.children()) {
+      EquipmentBundle bundle;
+      bundle.choose = yaml_io::optional_int(pack, "choose", 1);
+      if (yaml_io::has_child(pack, "options")) {
+        const auto options = pack["options"];
+        if (!options.is_seq()) {
+          throw Error("equipment options must be a sequence");
+        }
+        for (ryml::ConstNodeRef option : options.children()) {
+          bundle.options.push_back(read_string_seq(option));
+        }
+      }
+      class_def.starting_equipment.push_back(std::move(bundle));
     }
   }
   return class_def;
+}
+
+SubraceDef subrace_from_tree(ryml::ConstNodeRef node) {
+  SubraceDef subrace;
+  subrace.id = yaml_io::require_string(node, "id");
+  subrace.name = yaml_io::require_string(node, "name");
+  if (yaml_io::has_child(node, "ability_bonuses")) {
+    subrace.ability_bonuses = read_bonus_map(node["ability_bonuses"]);
+  } else {
+    subrace.ability_bonuses = read_bonus_map(ryml::ConstNodeRef{});
+  }
+  subrace.traits = optional_string_seq(node, "traits");
+  subrace.weapon_proficiencies = optional_string_seq(node, "weapon_proficiencies");
+  subrace.armor_proficiencies = optional_string_seq(node, "armor_proficiencies");
+  subrace.hp_per_level = yaml_io::optional_int(node, "hp_per_level", 0);
+  subrace.extra_languages = yaml_io::optional_int(node, "extra_languages", 0);
+  subrace.cantrip_ability = yaml_io::optional_string(node, "cantrip_ability");
+  return subrace;
+}
+
+RaceDef race_from_tree(ryml::ConstNodeRef root) {
+  RaceDef race;
+  race.schema_version = yaml_io::require_int(root, "schema_version");
+  race.id = yaml_io::require_string(root, "id");
+  race.name = yaml_io::require_string(root, "name");
+  race.size = yaml_io::require_string(root, "size");
+  race.speed = yaml_io::require_int(root, "speed");
+  race.darkvision_feet = yaml_io::optional_int(root, "darkvision", 0);
+  race.languages = optional_string_seq(root, "languages");
+  if (yaml_io::has_child(root, "ability_bonuses")) {
+    race.ability_bonuses = read_bonus_map(root["ability_bonuses"]);
+  } else {
+    race.ability_bonuses = read_bonus_map(ryml::ConstNodeRef{});
+  }
+  race.traits = optional_string_seq(root, "traits");
+  race.weapon_proficiencies = optional_string_seq(root, "weapon_proficiencies");
+  race.armor_proficiencies = optional_string_seq(root, "armor_proficiencies");
+  race.tool_proficiencies = optional_string_seq(root, "tool_proficiencies");
+  race.tool_choices = optional_string_seq(root, "tool_choices");
+  race.tool_choice_count = yaml_io::optional_int(root, "tool_choice_count", 0);
+  race.skill_proficiencies = optional_string_seq(root, "skill_proficiencies");
+  race.skill_choice_count = yaml_io::optional_int(root, "skill_choice_count", 0);
+  race.extra_languages = yaml_io::optional_int(root, "extra_languages", 0);
+  race.flexible_ability_count = yaml_io::optional_int(root, "flexible_ability_count", 0);
+  race.flexible_ability_bonus = yaml_io::optional_int(root, "flexible_ability_bonus", 0);
+  race.hp_per_level = yaml_io::optional_int(root, "hp_per_level", 0);
+  if (yaml_io::has_child(root, "subraces")) {
+    const auto node = root["subraces"];
+    if (!node.is_seq()) {
+      throw Error("subraces must be a sequence");
+    }
+    for (ryml::ConstNodeRef child : node.children()) {
+      race.subraces.push_back(subrace_from_tree(child));
+    }
+  }
+  return race;
+}
+
+BackgroundDef background_from_tree(ryml::ConstNodeRef root) {
+  BackgroundDef background;
+  background.schema_version = yaml_io::require_int(root, "schema_version");
+  background.id = yaml_io::require_string(root, "id");
+  background.name = yaml_io::require_string(root, "name");
+  background.skills = optional_string_seq(root, "skills");
+  background.languages = yaml_io::optional_int(root, "languages", 0);
+  background.tools = optional_string_seq(root, "tools");
+  background.equipment = optional_string_seq(root, "equipment");
+  background.feature = yaml_io::require_string(root, "feature");
+  return background;
 }
 
 Character character_from_tree(ryml::ConstNodeRef root) {
@@ -543,6 +724,20 @@ ClassDef load_class_yaml(const std::string& yaml, const std::string& schema_yaml
   return class_from_tree(document.tree.rootref());
 }
 
+RaceDef load_race_yaml(const std::string& yaml, const std::string& schema_yaml) {
+  auto document = yaml_io::parse_yaml(yaml);
+  auto schema = yaml_io::parse_yaml(schema_yaml);
+  yaml_io::validate_against_schema(document.tree.rootref(), schema.tree.rootref());
+  return race_from_tree(document.tree.rootref());
+}
+
+BackgroundDef load_background_yaml(const std::string& yaml, const std::string& schema_yaml) {
+  auto document = yaml_io::parse_yaml(yaml);
+  auto schema = yaml_io::parse_yaml(schema_yaml);
+  yaml_io::validate_against_schema(document.tree.rootref(), schema.tree.rootref());
+  return background_from_tree(document.tree.rootref());
+}
+
 LightDef load_light_yaml(const std::string& yaml, const std::string& schema_yaml) {
   auto document = yaml_io::parse_yaml(yaml);
   auto schema = yaml_io::parse_yaml(schema_yaml);
@@ -572,6 +767,14 @@ LightDef load_light_file(const std::string& path, const std::string& schema_path
 
 ClassDef load_class_file(const std::string& path, const std::string& schema_path) {
   return load_class_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
+}
+
+RaceDef load_race_file(const std::string& path, const std::string& schema_path) {
+  return load_race_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
+}
+
+BackgroundDef load_background_file(const std::string& path, const std::string& schema_path) {
+  return load_background_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 std::vector<int> spell_slots_for_class(const ClassDef& class_def, int level) {

@@ -1,0 +1,13 @@
+schema_version: 1
+id: srd51.thaumaturgy
+name: Thaumaturgy
+level: 0
+school: transmutation
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V
+duration: Up to 1 minute
+description: You manifest a minor wonder, a sign of supernatural power, within range.
+concentration: false
+ritual: false

@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.charm_person
+name: Charm Person
+level: 1
+school: enchantment
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S
+duration: 1 hour
+description: You attempt to charm a humanoid you can see within range. It must make a Wisdom saving throw.
+resolution: save
+save_ability: wis
+concentration: false
+ritual: false

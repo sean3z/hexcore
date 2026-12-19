@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.background.acolyte
+name: Acolyte
+skills: [insight, religion]
+languages: 2
+tools: []
+equipment:
+  - holy_symbol
+  - prayer_book
+  - incense
+  - vestments
+  - common_clothes
+  - pouch_15gp
+feature: shelter_of_the_faithful

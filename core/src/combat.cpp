@@ -220,6 +220,23 @@ const Actor* Encounter::find_actor(const std::string& id) const {
   return nullptr;
 }
 
+void Encounter::replace_party_character(const std::string& actor_id, const Character& character) {
+  Actor* actor = find_actor(actor_id);
+  if (actor == nullptr || actor->side != Side::Party) {
+    throw Error("can only replace a party character");
+  }
+  const GridPos position = actor->position;
+  const WorldPos world = actor->world;
+  const ControlOwner control = actor->control;
+  const std::string follow = actor->follow_target_id;
+  Actor rebuilt = actor_from_character(character, actor_id, position);
+  rebuilt.world = world;
+  rebuilt.control = control;
+  rebuilt.follow_target_id = follow;
+  rebuilt.in_combat = actor->in_combat;
+  *actor = rebuilt;
+}
+
 const Actor* Encounter::current_actor() const {
   if (!started_ || turn_order_.empty() || finished_ || mode_ != PlayMode::Combat) {
     return nullptr;
@@ -325,7 +342,8 @@ void Encounter::load_from_data_root(const std::string& data_root,
   if (std::filesystem::exists(class_schema)) {
     const std::vector<std::string> class_files = {"srd51/classes/fighter.yaml",
                                                   "srd51/classes/wizard.yaml",
-                                                  "srd51/classes/cleric.yaml"};
+                                                  "srd51/classes/cleric.yaml",
+                                                  "srd51/classes/rogue.yaml"};
     for (const std::string& class_file : class_files) {
       const std::string path = join_path(data_root, class_file);
       if (std::filesystem::exists(path)) {

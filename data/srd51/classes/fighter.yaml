@@ -3,8 +3,37 @@ id: srd51.class.fighter
 name: Fighter
 hit_die: 10
 spellcasting: none
+primary_abilities: [str, dex]
+saving_throws: [str, con]
+armor_proficiencies: [light, medium, heavy, shields]
+weapon_proficiencies: [simple, martial]
+skill_choices: [acrobatics, animal_handling, athletics, history, insight, intimidation, perception, survival]
+skill_choice_count: 2
+subclass_level: 3
+subclasses: [champion]
+fighting_styles: [archery, defense, dueling, great_weapon_fighting, protection, two_weapon_fighting]
+asi_levels: [4, 6, 8, 12, 14, 16, 19]
 slots_by_level: []
 features_by_level:
-  1: [second_wind]
+  1: [fighting_style, second_wind]
   2: [action_surge]
-  3: [improved_critical]
+  3: [martial_archetype, improved_critical]
+  4: [ability_score_improvement]
+  5: [extra_attack]
+starting_equipment:
+  - choose: 1
+    options:
+      - [chain_mail]
+      - [leather_armor, longbow, arrows_20]
+  - choose: 1
+    options:
+      - [martial_weapon, shield]
+      - [martial_weapon, martial_weapon]
+  - choose: 1
+    options:
+      - [light_crossbow, bolts_20]
+      - [handaxe, handaxe]
+  - choose: 1
+    options:
+      - [dungeoneers_pack]
+      - [explorers_pack]

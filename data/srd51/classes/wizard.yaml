@@ -3,7 +3,20 @@ id: srd51.class.wizard
 name: Wizard
 hit_die: 6
 spellcasting: full
-# SRD 5.1 Wizard table: slots for spell levels 1–9 at character levels 1–20.
+spellcasting_ability: int
+spell_prepare: prepared
+primary_abilities: [int]
+saving_throws: [int, wis]
+armor_proficiencies: []
+weapon_proficiencies: [dagger, dart, sling, quarterstaff, light_crossbow]
+skill_choices: [arcana, history, insight, investigation, medicine, religion]
+skill_choice_count: 2
+subclass_level: 2
+subclasses: [evocation]
+asi_levels: [4, 8, 12, 16, 19]
+cantrips_known: [3, 3, 3, 4, 4]
+spellbook_spells: [6, 8, 10, 12, 14]
+spells_prepared_formula: int_plus_level
 slots_by_level:
   - [2, 0, 0, 0, 0, 0, 0, 0, 0]
   - [3, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -26,4 +39,53 @@ slots_by_level:
   - [4, 3, 3, 3, 3, 2, 1, 1, 1]
   - [4, 3, 3, 3, 3, 2, 2, 1, 1]
 features_by_level:
-  1: [arcane_recovery]
+  1: [spellcasting, arcane_recovery]
+  2: [arcane_tradition, evocation_savant, sculpt_spells]
+  3: []
+  4: [ability_score_improvement]
+  5: []
+starting_equipment:
+  - choose: 1
+    options:
+      - [quarterstaff]
+      - [dagger]
+  - choose: 1
+    options:
+      - [component_pouch]
+      - [arcane_focus]
+  - choose: 1
+    options:
+      - [scholars_pack]
+      - [explorers_pack]
+  - choose: 1
+    options:
+      - [spellbook]
+spell_list:
+  0:
+    - srd51.fire_bolt
+    - srd51.ray_of_frost
+    - srd51.shocking_grasp
+    - srd51.mage_hand
+    - srd51.light
+    - srd51.prestidigitation
+    - srd51.minor_illusion
+  1:
+    - srd51.magic_missile
+    - srd51.burning_hands
+    - srd51.shield
+    - srd51.detect_magic
+    - srd51.mage_armor
+    - srd51.sleep
+    - srd51.charm_person
+    - srd51.thunderwave
+    - srd51.identify
+  2:
+    - srd51.scorching_ray
+    - srd51.misty_step
+    - srd51.invisibility
+    - srd51.mirror_image
+  3:
+    - srd51.fireball
+    - srd51.counterspell
+    - srd51.fly
+    - srd51.lightning_bolt

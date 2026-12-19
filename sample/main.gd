@@ -34,7 +34,17 @@ var turn_bar: HBoxContainer
 var hotbar: HBoxContainer
 var resource_label: Label
 var log_box: RichTextLabel
+var dice_box: RichTextLabel
+var log_scroll: ScrollContainer
+var dice_scroll: ScrollContainer
 var hud: CanvasLayer
+var float_layer: CanvasLayer
+var floaters: Array = []
+var combat_events_seen := 0
+var last_event_target := ""
+var last_click_target_id := ""
+var floater_hp_before: Dictionary = {}
+var floater_ids_used: Dictionary = {}
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -47,6 +57,7 @@ func _ready() -> void:
 		push_error(status_label.text)
 		return
 	_refresh(false)
+	combat_events_seen = encounter.get_combat_log().size()
 	print("HEXCORE_SAMPLE_READY")
 	if headless:
 		_headless_smoke()
@@ -205,35 +216,68 @@ func _build_hud() -> void:
 	turn_bar.add_theme_constant_override("separation", 8)
 	root.add_child(turn_bar)
 
-	var log_panel := PanelContainer.new()
-	log_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	log_panel.anchor_left = 1.0
-	log_panel.anchor_right = 1.0
-	log_panel.offset_left = -390
-	log_panel.offset_right = -16
-	log_panel.offset_top = 60
-	log_panel.offset_bottom = -150
-	log_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.add_child(log_panel)
-	var log_margin := MarginContainer.new()
-	log_margin.add_theme_constant_override("margin_left", 10)
-	log_margin.add_theme_constant_override("margin_right", 10)
-	log_margin.add_theme_constant_override("margin_top", 10)
-	log_margin.add_theme_constant_override("margin_bottom", 10)
-	log_panel.add_child(log_margin)
+	float_layer = CanvasLayer.new()
+	float_layer.layer = 30
+	add_child(float_layer)
+
+	var side := PanelContainer.new()
+	side.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	side.anchor_left = 1.0
+	side.anchor_right = 1.0
+	side.anchor_top = 0.0
+	side.anchor_bottom = 1.0
+	side.offset_left = -430
+	side.offset_right = -16
+	side.offset_top = 148
+	side.offset_bottom = -148
+	side.clip_contents = true
+	side.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(side)
+	var side_box := VBoxContainer.new()
+	side_box.add_theme_constant_override("separation", 8)
+	side.add_child(side_box)
+	var log_title := Label.new()
+	log_title.text = "Combat log"
+	log_title.add_theme_font_size_override("font_size", 18)
+	side_box.add_child(log_title)
+	log_scroll = ScrollContainer.new()
+	log_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	log_scroll.size_flags_stretch_ratio = 1.4
+	log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side_box.add_child(log_scroll)
 	log_box = RichTextLabel.new()
 	log_box.bbcode_enabled = true
-	log_box.scroll_following = true
-	log_box.fit_content = false
-	log_margin.add_child(log_box)
+	log_box.fit_content = true
+	log_box.scroll_active = false
+	log_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	log_box.add_theme_font_size_override("normal_font_size", 18)
+	log_box.add_theme_font_size_override("bold_font_size", 18)
+	log_scroll.add_child(log_box)
+	var dice_title := Label.new()
+	dice_title.text = "Dice"
+	dice_title.add_theme_font_size_override("font_size", 18)
+	side_box.add_child(dice_title)
+	dice_scroll = ScrollContainer.new()
+	dice_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dice_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side_box.add_child(dice_scroll)
+	dice_box = RichTextLabel.new()
+	dice_box.bbcode_enabled = false
+	dice_box.fit_content = true
+	dice_box.scroll_active = false
+	dice_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dice_box.add_theme_font_size_override("normal_font_size", 17)
+	dice_scroll.add_child(dice_box)
+	get_viewport().size_changed.connect(_scroll_logs_to_end)
 
 	var bottom := PanelContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.anchor_top = 1.0
+	bottom.anchor_bottom = 1.0
 	bottom.offset_top = -132
 	bottom.offset_bottom = -12
 	bottom.offset_left = 16
-	bottom.offset_right = -406
+	bottom.offset_right = -446
 	bottom.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(bottom)
 	var bottom_box := VBoxContainer.new()
@@ -254,6 +298,7 @@ func _headless_smoke() -> void:
 		encounter.run_ai()
 		guard += 1
 	_refresh(false)
+	combat_events_seen = encounter.get_combat_log().size()
 	print("HEXCORE_SAMPLE_SMOKE_OK")
 
 func _refresh(animate: bool) -> void:
@@ -307,7 +352,6 @@ func _sync_units(previous: Dictionary, animate: bool) -> void:
 		elif not animate or headless:
 			figure.position = dest
 		figure.apply_state(actor, id == str(state.get("current", "")))
-		_spawn_hp_delta(previous, actor, dest)
 	for id in units.keys():
 		if not seen.has(id):
 			units[id].queue_free()
@@ -324,7 +368,7 @@ func _present_transition(before: Dictionary, after: Dictionary) -> void:
 		if figure.position.distance_to(dest) > 0.05:
 			await _tween_unit(figure, dest)
 		figure.apply_state(actor, id == str(after.get("current", "")))
-		_spawn_hp_delta(before, actor, dest)
+	_consume_combat_events(before)
 	_play_log_vfx(before, after)
 	_rebuild_hud()
 
@@ -333,26 +377,144 @@ func _tween_unit(figure: Node3D, dest: Vector3) -> void:
 	tween.tween_property(figure, "position", dest, 0.28).set_trans(Tween.TRANS_SINE)
 	await tween.finished
 
-func _spawn_hp_delta(previous: Dictionary, actor: Dictionary, dest: Vector3) -> void:
-	if previous.is_empty() or headless:
+func _consume_combat_events(before: Dictionary) -> void:
+	if headless:
+		combat_events_seen = encounter.get_combat_log().size()
 		return
-	var old := _actor_in(previous, str(actor.get("id", "")))
-	if old.is_empty():
+	floater_hp_before = {}
+	floater_ids_used = {}
+	for actor in before.get("actors", []):
+		floater_hp_before[str(actor.get("id", ""))] = int(actor.get("hp", 0))
+	var lines: Array = encounter.get_combat_log()
+	while combat_events_seen < lines.size():
+		_present_combat_line(str(lines[combat_events_seen]))
+		combat_events_seen += 1
+
+func _present_combat_line(line: String) -> void:
+	if line.contains(" attacks ") or line.contains(" opportunity-attacks ") or line.contains(" casts "):
+		last_event_target = _target_name_from_line(line)
+		if line.ends_with("MISS") or line.contains(" MISS"):
+			_spawn_floater_for(last_event_target, "Miss", Color(0.92, 0.92, 0.96), false)
 		return
-	var delta := int(actor.get("hp", 0)) - int(old.get("hp", 0))
-	if delta == 0:
+	if line.contains(" takes ") and line.contains(" damage"):
+		var target_name := line.get_slice(" takes ", 0)
+		var amount := line.get_slice(" takes ", 1).get_slice(" ", 0)
+		_spawn_floater_for(target_name, "-" + amount, Color(1.0, 0.28, 0.22), true)
 		return
-	var label := Label3D.new()
-	label.text = str(delta)
-	label.modulate = Color(0.95, 0.3, 0.25) if delta < 0 else Color(0.4, 0.9, 0.45)
-	label.font_size = 48
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = dest + Vector3(0.0, 2.2, 0.0)
-	vfx_root.add_child(label)
-	var tween := create_tween()
-	tween.tween_property(label, "position:y", label.position.y + 0.8, 0.7)
-	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.7)
-	tween.tween_callback(label.queue_free)
+	if line.contains(" heals ") and line.contains(" HP"):
+		var healed := line.get_slice(" heals ", 1).get_slice(" for ", 0)
+		var amount := line.get_slice(" for ", 1).get_slice(" ", 0)
+		_spawn_floater_for(healed, "+" + amount, Color(0.35, 0.95, 0.45), true)
+
+func _target_name_from_line(line: String) -> String:
+	if line.contains(" casts ") and line.contains(" at "):
+		return line.get_slice(" at ", 1).get_slice(":", 0)
+	if line.contains(" opportunity-attacks "):
+		return line.get_slice(" opportunity-attacks ", 1).get_slice(" with ", 0)
+	if line.contains(" attacks "):
+		return line.get_slice(" attacks ", 1).get_slice(" with ", 0)
+	return last_event_target
+
+func _spawn_floater_for(actor_name: String, text: String, color: Color, prefer_hp_change: bool) -> void:
+	var actor := _actor_for_floater(actor_name, prefer_hp_change)
+	if actor.is_empty():
+		return
+	var actor_id := str(actor.get("id", ""))
+	floater_ids_used[actor_id] = true
+	var world := _floater_world(actor)
+	var screen_label := Label.new()
+	screen_label.text = text
+	screen_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen_label.add_theme_font_size_override("font_size", 36)
+	screen_label.add_theme_color_override("font_color", color)
+	screen_label.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.03))
+	screen_label.add_theme_constant_override("outline_size", 10)
+	screen_label.z_index = 20
+	float_layer.add_child(screen_label)
+	floaters.append({
+		"screen_label": screen_label,
+		"world": world,
+		"age": 0.0,
+		"color": color,
+	})
+	_place_floater(floaters.back())
+
+func _floater_world(actor: Dictionary) -> Vector3:
+	var actor_id := str(actor.get("id", ""))
+	if units.has(actor_id):
+		var figure: Node3D = units[actor_id]
+		return figure.global_position + Vector3(0.0, 2.55, 0.0)
+	return _cell_world(int(actor.get("x", 0)), int(actor.get("y", 0))) + Vector3(0.0, 2.55, 0.0)
+
+func _active_camera() -> Camera3D:
+	var viewport_camera := get_viewport().get_camera_3d()
+	if viewport_camera != null:
+		return viewport_camera
+	if camera_rig != null and camera_rig.get("camera") != null:
+		return camera_rig.camera
+	return null
+
+func _place_floater(floater: Dictionary) -> void:
+	var camera := _active_camera()
+	var label: Label = floater["screen_label"]
+	if camera == null:
+		label.visible = false
+		return
+	var world: Vector3 = floater["world"]
+	if camera.is_position_behind(world):
+		label.visible = false
+		return
+	var screen := camera.unproject_position(world)
+	var view := get_viewport().get_visible_rect().size
+	var width := maxf(label.size.x, 48.0)
+	var height := maxf(label.size.y, 40.0)
+	label.position = screen - Vector2(width * 0.5, height)
+	label.visible = screen.x >= -40.0 and screen.y >= -40.0 and screen.x <= view.x + 40.0 and screen.y <= view.y + 40.0
+
+func _update_floaters(delta: float) -> void:
+	var kept: Array = []
+	for floater in floaters:
+		floater["age"] = float(floater["age"]) + delta
+		var age := float(floater["age"])
+		var screen_label: Label = floater["screen_label"]
+		if age >= 1.0:
+			screen_label.queue_free()
+			continue
+		var world: Vector3 = floater["world"]
+		world.y += delta * 0.85
+		floater["world"] = world
+		_place_floater(floater)
+		var color: Color = floater["color"]
+		color.a = 1.0 - age
+		screen_label.add_theme_color_override("font_color", color)
+		screen_label.modulate = Color(1, 1, 1, color.a)
+		kept.append(floater)
+	floaters = kept
+
+func _actor_for_floater(actor_name: String, prefer_hp_change: bool) -> Dictionary:
+	var matches: Array = []
+	for actor in state.get("actors", []):
+		if str(actor.get("name", "")) == actor_name:
+			matches.append(actor)
+	if matches.is_empty():
+		return {}
+	if prefer_hp_change:
+		for actor in matches:
+			var actor_id := str(actor.get("id", ""))
+			if floater_ids_used.has(actor_id):
+				continue
+			if int(actor.get("hp", 0)) != int(floater_hp_before.get(actor_id, actor.get("hp", 0))):
+				return actor
+	if last_click_target_id != "":
+		for actor in matches:
+			if str(actor.get("id", "")) == last_click_target_id:
+				return actor
+	if matches.size() == 1:
+		return matches[0]
+	var hovered := _actor_at(hover_cell)
+	if not hovered.is_empty() and str(hovered.get("name", "")) == actor_name:
+		return hovered
+	return matches[0]
 
 func _play_log_vfx(before: Dictionary, after: Dictionary) -> void:
 	if headless:
@@ -454,6 +616,7 @@ func _mode_caption() -> String:
 
 func _rebuild_turn_bar() -> void:
 	for child in turn_bar.get_children():
+		turn_bar.remove_child(child)
 		child.queue_free()
 	var current := str(state.get("current", ""))
 	for id in state.get("turn_order", []):
@@ -483,6 +646,7 @@ func _rebuild_turn_bar() -> void:
 
 func _rebuild_hotbar() -> void:
 	for child in hotbar.get_children():
+		hotbar.remove_child(child)
 		child.queue_free()
 	var current := _current_actor()
 	if current.is_empty():
@@ -552,21 +716,45 @@ func _simple(action: String) -> void:
 	_refresh(false)
 
 func _rebuild_log() -> void:
-	var text := "[b]Combat log[/b]\n"
+	var text := ""
 	for line in encounter.get_combat_log():
 		text += str(line) + "\n"
-	text += "\n[b]Dice[/b]\n"
+	log_box.text = text
+	log_box.custom_minimum_size.y = log_box.get_content_height()
+	var dice_text := ""
 	for entry in encounter.get_dice_log():
-		text += "#%s %s %s = %s\n" % [
+		dice_text += "#%s  %s  %s = %s\n" % [
 			entry.get("sequence", 0),
 			entry.get("notation", ""),
 			str(entry.get("dice", [])),
 			entry.get("total", 0)
 		]
-	log_box.text = text
+	dice_box.text = dice_text
+	dice_box.custom_minimum_size.y = dice_box.get_content_height()
+	_scroll_logs_to_end()
 
-func _process(_delta: float) -> void:
-	if headless or state.is_empty() or busy:
+func _scroll_logs_to_end() -> void:
+	_scroll_logs_to_end_now()
+	await get_tree().process_frame
+	if log_box:
+		log_box.custom_minimum_size.y = log_box.get_content_height()
+	if dice_box:
+		dice_box.custom_minimum_size.y = dice_box.get_content_height()
+	_scroll_logs_to_end_now()
+	await get_tree().process_frame
+	_scroll_logs_to_end_now()
+
+func _scroll_logs_to_end_now() -> void:
+	if log_scroll:
+		log_scroll.scroll_vertical = int(log_scroll.get_v_scroll_bar().max_value)
+	if dice_scroll:
+		dice_scroll.scroll_vertical = int(dice_scroll.get_v_scroll_bar().max_value)
+
+func _process(delta: float) -> void:
+	if headless:
+		return
+	_update_floaters(delta)
+	if state.is_empty() or busy:
 		return
 	_update_hover()
 
@@ -612,11 +800,13 @@ func _handle_click() -> void:
 			target_id = str(actor.get("id", ""))
 		if target_id == "":
 			return
+		last_click_target_id = target_id
 		result = encounter.submit_attack(current, target_id, selected_attack)
 	elif mode == "cast":
 		var target_id := str(hit.get("actor_id", ""))
 		if target_id == "":
 			target_id = str(_actor_at(cell).get("id", ""))
+		last_click_target_id = target_id
 		result = encounter.submit_cast(current, selected_spell, target_id, cell.x, cell.y)
 	if not result.get("ok", false):
 		status_label.text = str(result.get("error", "failed"))
@@ -664,8 +854,11 @@ func _update_overlays() -> void:
 		for cell in _range_cells():
 			_add_overlay(cell.x, cell.y, Color(0.7, 0.25, 0.2, 0.22))
 		if selected_spell == "srd51.burning_hands" and hover_cell.x >= 0:
+			var caster := _current_actor()
 			for cell in _cone_cells(hover_cell):
-				_add_overlay(cell.x, cell.y, Color(1.0, 0.45, 0.1, 0.45))
+				var occupant := _actor_at(cell)
+				var friendly := not occupant.is_empty() and str(occupant.get("side", "")) == str(caster.get("side", ""))
+				_add_overlay(cell.x, cell.y, Color(0.25, 0.55, 1.0, 0.55) if friendly else Color(1.0, 0.45, 0.1, 0.5))
 		elif hover_cell.x >= 0:
 			_add_overlay(hover_cell.x, hover_cell.y, Color(0.95, 0.8, 0.2, 0.5))
 

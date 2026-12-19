@@ -7,6 +7,9 @@ const SPELL_NAMES := {
 	"srd51.cure_wounds": "Cure Wounds",
 	"srd51.burning_hands": "Burning Hands",
 	"srd51.sacred_flame": "Sacred Flame",
+	"srd51.bless": "Bless",
+	"srd51.shield": "Shield",
+	"srd51.detect_magic": "Detect Magic",
 }
 
 var encounter
@@ -50,6 +53,8 @@ var last_event_target := ""
 var last_click_target_id := ""
 var floater_hp_before: Dictionary = {}
 var floater_ids_used: Dictionary = {}
+var reaction_panel: PanelContainer
+var reaction_label: Label
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -314,6 +319,32 @@ func _build_hud() -> void:
 	hotbar.add_theme_constant_override("separation", 6)
 	bottom_box.add_child(hotbar)
 
+	reaction_panel = PanelContainer.new()
+	reaction_panel.visible = false
+	reaction_panel.set_anchors_preset(Control.PRESET_CENTER)
+	reaction_panel.offset_left = -220
+	reaction_panel.offset_right = 220
+	reaction_panel.offset_top = -70
+	reaction_panel.offset_bottom = 70
+	reaction_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(reaction_panel)
+	var reaction_box := VBoxContainer.new()
+	reaction_panel.add_child(reaction_box)
+	reaction_label = Label.new()
+	reaction_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reaction_box.add_child(reaction_label)
+	var reaction_buttons := HBoxContainer.new()
+	reaction_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	reaction_box.add_child(reaction_buttons)
+	var accept := Button.new()
+	accept.text = "Use reaction"
+	accept.pressed.connect(func(): _answer_reaction(true))
+	reaction_buttons.add_child(accept)
+	var decline := Button.new()
+	decline.text = "Decline"
+	decline.pressed.connect(func(): _answer_reaction(false))
+	reaction_buttons.add_child(decline)
+
 func _headless_smoke() -> void:
 	if str(state.get("mode", "")) == "exploration":
 		encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 22.0, 12.5)
@@ -326,10 +357,19 @@ func _headless_smoke() -> void:
 	var guard := 0
 	while str(encounter.get_state().get("current_side", "")) == "enemy" and guard < 8:
 		encounter.run_ai()
+		_resolve_pending_reactions()
 		guard += 1
+	_resolve_pending_reactions()
 	_refresh(false)
 	combat_events_seen = encounter.get_combat_log().size()
 	print("HEXCORE_SAMPLE_SMOKE_OK")
+
+func _resolve_pending_reactions() -> void:
+	var safety := 0
+	while bool(encounter.get_state().get("pending_reaction", {}).get("active", false)) and safety < 8:
+		var pending: Dictionary = encounter.get_state().get("pending_reaction", {})
+		encounter.submit_reaction(str(pending.get("reactor", "")), true)
+		safety += 1
 
 func _refresh(animate: bool) -> void:
 	var previous := state.duplicate(true)
@@ -348,9 +388,12 @@ func _refresh(animate: bool) -> void:
 	_update_fog()
 	_update_zone_ring()
 	_rebuild_hud()
+	_update_reaction_prompt()
 	last_overlay_key = ""
 	_update_overlays()
 	_follow_active()
+	if bool(state.get("pending_reaction", {}).get("active", false)):
+		return
 	if str(state.get("current_side", "")) == "enemy" and not state.get("finished", false) and not headless:
 		call_deferred("_run_enemy")
 
@@ -361,6 +404,11 @@ func _run_enemy() -> void:
 	var before: Dictionary = encounter.get_state()
 	encounter.run_ai()
 	var after: Dictionary = encounter.get_state()
+	if bool(after.get("pending_reaction", {}).get("active", false)):
+		await _present_transition(before, after)
+		busy = false
+		_refresh(false)
+		return
 	await _present_transition(before, after)
 	busy = false
 	_refresh(false)
@@ -692,6 +740,22 @@ func _rebuild_hotbar() -> void:
 		child.queue_free()
 	if str(state.get("mode", "")) == "exploration":
 		resource_label.text = "Click ground to walk. Click a party member to lead. Darkvision shows in gray beyond torchlight."
+		_add_hotbar_button("Short Rest", func():
+			encounter.submit_simple(str(state.get("leader", "fighter")), "short_rest")
+			_refresh(false)
+		)
+		_add_hotbar_button("Long Rest", func():
+			encounter.submit_simple(str(state.get("leader", "fighter")), "long_rest")
+			_refresh(false)
+		)
+		_add_hotbar_button("Spend Hit Die", func():
+			encounter.submit_simple(str(state.get("leader", "fighter")), "spend_hit_die")
+			_refresh(false)
+		)
+		_add_hotbar_button("Hide", func():
+			encounter.submit_simple(str(state.get("leader", "fighter")), "hide")
+			_refresh(false)
+		)
 		for actor in state.get("actors", []):
 			if str(actor.get("side", "")) == "party":
 				var captured := str(actor.get("id", ""))
@@ -732,9 +796,13 @@ func _rebuild_hotbar() -> void:
 	_add_hotbar_button("Dash", func(): _simple("dash"))
 	_add_hotbar_button("Disengage", func(): _simple("disengage"))
 	_add_hotbar_button("Dodge", func(): _simple("dodge"))
+	_add_hotbar_button("Hide", func(): _simple("hide"))
 	_add_hotbar_button("Stand", func(): _simple("stand"))
 	if str(current.get("id", "")) == "fighter":
 		_add_hotbar_button("Second Wind", func(): _simple("second_wind"))
+		_add_hotbar_button("Action Surge", func(): _simple("action_surge"))
+	if str(current.get("id", "")) == "cleric":
+		_add_hotbar_button("Turn Undead", func(): _simple("channel_divinity"))
 	_add_hotbar_button("End Turn", func(): _simple("end_turn"))
 
 func _add_hotbar_button(text: String, callback: Callable) -> void:
@@ -749,6 +817,33 @@ func _set_mode(next: String) -> void:
 	selected_spell = ""
 	_rebuild_hud()
 	_update_overlays()
+
+func _update_reaction_prompt() -> void:
+	if reaction_panel == null:
+		return
+	var pending: Dictionary = state.get("pending_reaction", {})
+	var active := bool(pending.get("active", false))
+	reaction_panel.visible = active and not headless
+	if not active:
+		return
+	var kind := str(pending.get("kind", "reaction"))
+	var reactor := str(pending.get("reactor", ""))
+	var trigger := str(pending.get("trigger", ""))
+	if kind == "opportunity_attack":
+		reaction_label.text = "%s can make an opportunity attack against %s" % [reactor, trigger]
+	elif kind == "shield":
+		reaction_label.text = "%s can cast Shield" % reactor
+	else:
+		reaction_label.text = "%s can react" % reactor
+
+func _answer_reaction(accept: bool) -> void:
+	var pending: Dictionary = state.get("pending_reaction", {})
+	if not bool(pending.get("active", false)):
+		return
+	encounter.submit_reaction(str(pending.get("reactor", "")), accept)
+	_refresh(false)
+	if str(state.get("current_side", "")) == "enemy" and not bool(state.get("pending_reaction", {}).get("active", false)):
+		call_deferred("_run_enemy")
 
 func _simple(action: String) -> void:
 	if busy:
@@ -903,6 +998,7 @@ func _handle_click() -> void:
 	await _present_transition(before, encounter.get_state())
 	busy = false
 	_refresh(false)
+	_update_reaction_prompt()
 
 func _raycast() -> Dictionary:
 	var camera := get_viewport().get_camera_3d()
@@ -973,9 +1069,20 @@ func _update_hover_label(hit: Dictionary) -> void:
 	if target.is_empty() or current.is_empty() or str(target.get("side", "")) == str(current.get("side", "")):
 		return
 	var chance := _hit_chance(current, target)
-	hover_label.text = "%s  %d%%" % [str(target.get("name", actor_id)), chance]
+	var cover: Dictionary = encounter.get_cover(str(current.get("id", "")), actor_id)
+	var cover_name := str(cover.get("cover", "none"))
+	var cover_text := ""
+	if cover_name == "half":
+		cover_text = "  half cover +2"
+	elif cover_name == "three_quarters":
+		cover_text = "  3/4 cover +5"
+	elif cover_name == "total":
+		cover_text = "  total cover"
+	hover_label.text = "%s  %d%%%s" % [str(target.get("name", actor_id)), chance, cover_text]
 	hover_label.position = _cell_world(int(target.get("x", 0)), int(target.get("y", 0))) + Vector3(0, 2.4, 0)
 	hover_label.visible = true
+	if cover_text != "":
+		status_label.text = "%s%s" % [str(target.get("name", actor_id)), cover_text]
 
 func _hit_chance(attacker: Dictionary, target: Dictionary) -> int:
 	var bonus := 0

@@ -3,6 +3,8 @@ max_party_size: 6
 optional:
   feats: false
   multiclassing: false
+  # DMG 2014 optional rule. Advantage on melee attacks when an ally is
+  # opposite the target. Defaults off.
   flanking: false
   variant_encumbrance: false
   lingering_injuries: false

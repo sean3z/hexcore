@@ -13,7 +13,7 @@ Hexcore is a slim framework. It is not a game and not a campaign editor.
 - **`gdextension/`** — thin GDExtension layer built with godot-cpp, pinned to
   Godot 4.5 (`godot-4.5-stable`).
 - **`data/srd51/`** — SRD 5.1 content as YAML: sample creatures, spells,
-  three level-3 PCs, and a skirmish encounter. The 5e-bits/5e-database
+  class slot tables, three level-3 PCs, and encounters. The 5e-bits/5e-database
   project is a possible later conversion source and is not imported here.
 - **`schemas/`** — versioned YAML schemas used to validate content.
 - **`tests/`** — core unit tests.
@@ -29,7 +29,10 @@ The design anticipates host-authoritative networking for co-op parties of up
 to six players, where clients send intents. Networking is not implemented yet.
 
 Optional rules are limited to those in the 2014 books and are toggled in a
-per-campaign `rules.yaml`. Homebrew is out of scope for v1.
+per-campaign `rules.yaml`. Homebrew is out of scope for v1. The sample
+campaign leaves DMG flanking off. Spell slots, upcasting, concentration,
+reactions, surprise, Hide, cover, rests, and the listed class features are
+data-driven from the SRD 5.1 YAML pack.
 
 ## Requirements
 

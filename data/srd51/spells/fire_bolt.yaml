@@ -13,3 +13,9 @@ damage: 1d10
 damage_type: fire
 resolution: spell_attack
 attack_kind: ranged
+concentration: false
+ritual: false
+cantrip_scaling:
+  5: 2d10
+  11: 3d10
+  17: 4d10

@@ -99,6 +99,22 @@ const char* intent_type_name(IntentType type) {
       return "hide";
     case IntentType::Unhide:
       return "unhide";
+    case IntentType::ActionSurge:
+      return "action_surge";
+    case IntentType::ChannelDivinity:
+      return "channel_divinity";
+    case IntentType::ArcaneRecovery:
+      return "arcane_recovery";
+    case IntentType::ShortRest:
+      return "short_rest";
+    case IntentType::LongRest:
+      return "long_rest";
+    case IntentType::SpendHitDie:
+      return "spend_hit_die";
+    case IntentType::React:
+      return "react";
+    case IntentType::DeclineReaction:
+      return "decline_reaction";
   }
   throw Error("unknown intent type");
 }
@@ -149,6 +165,30 @@ IntentType parse_intent_type(std::string_view text) {
   }
   if (key == "unhide") {
     return IntentType::Unhide;
+  }
+  if (key == "action_surge") {
+    return IntentType::ActionSurge;
+  }
+  if (key == "channel_divinity" || key == "turn_undead") {
+    return IntentType::ChannelDivinity;
+  }
+  if (key == "arcane_recovery") {
+    return IntentType::ArcaneRecovery;
+  }
+  if (key == "short_rest") {
+    return IntentType::ShortRest;
+  }
+  if (key == "long_rest") {
+    return IntentType::LongRest;
+  }
+  if (key == "spend_hit_die") {
+    return IntentType::SpendHitDie;
+  }
+  if (key == "react") {
+    return IntentType::React;
+  }
+  if (key == "decline_reaction" || key == "decline") {
+    return IntentType::DeclineReaction;
   }
   throw Error("unknown intent type");
 }
@@ -264,7 +304,8 @@ void Encounter::load_from_data_root(const std::string& data_root,
   const std::vector<std::string> spell_files = {
       "srd51/spells/fire_bolt.yaml",     "srd51/spells/magic_missile.yaml",
       "srd51/spells/cure_wounds.yaml",   "srd51/spells/burning_hands.yaml",
-      "srd51/spells/sacred_flame.yaml"};
+      "srd51/spells/sacred_flame.yaml",  "srd51/spells/bless.yaml",
+      "srd51/spells/shield.yaml",        "srd51/spells/detect_magic.yaml"};
   for (const std::string& file : spell_files) {
     Spell spell = load_spell_file(join_path(data_root, file), spell_schema);
     spells_[spell.id] = std::move(spell);
@@ -276,7 +317,51 @@ void Encounter::load_from_data_root(const std::string& data_root,
       (std::filesystem::path(data_root).parent_path() / "examples" / "rules.yaml").string();
   const std::string rules_schema = join_path(schema_root, "rules.schema.yaml");
   if (std::filesystem::exists(rules_path)) {
-    join_radius_feet_ = load_rules_file(rules_path, rules_schema).combat_join_radius_feet;
+    rules_ = load_rules_file(rules_path, rules_schema);
+    join_radius_feet_ = rules_.combat_join_radius_feet;
+  }
+  classes_.clear();
+  const std::string class_schema = join_path(schema_root, "class.schema.yaml");
+  if (std::filesystem::exists(class_schema)) {
+    const std::vector<std::string> class_files = {"srd51/classes/fighter.yaml",
+                                                  "srd51/classes/wizard.yaml",
+                                                  "srd51/classes/cleric.yaml"};
+    for (const std::string& class_file : class_files) {
+      const std::string path = join_path(data_root, class_file);
+      if (std::filesystem::exists(path)) {
+        ClassDef def = load_class_file(path, class_schema);
+        classes_[lower_copy(def.name)] = def;
+      }
+    }
+  }
+  for (Actor& actor : actors_) {
+    if (actor.slots_remaining.empty() && actor.spellcasting.present) {
+      auto found = classes_.find(lower_copy(actor.spellcasting.present ? "" : ""));
+      (void)found;
+    }
+    if (actor.slots_remaining.empty() ||
+        (actor.slots_remaining.size() == 1 && actor.slots_remaining[0] == 0)) {
+      // filled below from class tables when a sheet omits slots
+    }
+  }
+  for (Actor& actor : actors_) {
+    std::string class_key;
+    if (actor.has_feature("arcane_recovery")) {
+      class_key = "wizard";
+    } else if (actor.has_feature("channel_divinity") || actor.has_feature("disciple_of_life")) {
+      class_key = "cleric";
+    } else if (actor.has_feature("second_wind")) {
+      class_key = "fighter";
+    }
+    auto found = classes_.find(class_key);
+    if (found != classes_.end() && actor.spellcasting.present &&
+        (actor.slots_remaining.size() <= 1)) {
+      actor.slots_remaining = spell_slots_for_class(found->second, actor.level);
+      actor.spellcasting.slots = actor.slots_remaining;
+    }
+    if (actor.slots_max.empty() || actor.slots_max.size() <= 1) {
+      actor.slots_max = actor.slots_remaining;
+    }
   }
   if (def.join_radius_feet >= 0) {
     join_radius_feet_ = def.join_radius_feet;
@@ -354,6 +439,7 @@ void Encounter::start() {
   winner_.clear();
   refresh_zone_center();
   update_party_fog();
+  determine_surprise();
   begin_turn();
 }
 
@@ -382,6 +468,7 @@ void Encounter::begin_turn() {
   actor->action_available = true;
   actor->bonus_available = true;
   actor->movement_remaining = actor->speed;
+  actor->shield_bonus = 0;
 
   if (!actor->alive()) {
     log_line(actor->name + " is dead and skips the turn");
@@ -425,6 +512,16 @@ void Encounter::begin_turn() {
     }
   } else if (actor->hp <= 0) {
     log_line(actor->name + " is unconscious and skips the turn");
+    end_turn();
+    return;
+  }
+
+  if (actor->surprised && round_ == 1) {
+    log_line(actor->name + " is surprised and cannot act this turn");
+    actor->action_available = false;
+    actor->bonus_available = false;
+    actor->movement_remaining = 0;
+    actor->surprised = false;
     end_turn();
     return;
   }
@@ -565,6 +662,15 @@ IntentResult Encounter::submit(const Intent& intent) {
   if (finished_) {
     return reject("encounter is finished");
   }
+  if (pending_.active) {
+    if (intent.type == IntentType::React) {
+      return resolve_reaction(intent, true);
+    }
+    if (intent.type == IntentType::DeclineReaction) {
+      return resolve_reaction(intent, false);
+    }
+    return reject("a reaction is pending");
+  }
   if (intent.type == IntentType::ClaimControl) {
     return resolve_claim_control(intent);
   }
@@ -601,6 +707,14 @@ IntentResult Encounter::submit(const Intent& intent) {
         return resolve_hide(*actor, true);
       case IntentType::Unhide:
         return resolve_hide(*actor, false);
+      case IntentType::ShortRest:
+        return resolve_short_rest(*actor);
+      case IntentType::LongRest:
+        return resolve_long_rest(*actor);
+      case IntentType::SpendHitDie:
+        return resolve_spend_hit_die(*actor, intent);
+      case IntentType::ArcaneRecovery:
+        return resolve_arcane_recovery(*actor, intent);
       case IntentType::Attack:
       case IntentType::CastSpell: {
         if (mode_ != PlayMode::Combat) {
@@ -657,6 +771,14 @@ IntentResult Encounter::submit(const Intent& intent) {
       return resolve_dodge(*actor);
     case IntentType::SecondWind:
       return resolve_second_wind(*actor);
+    case IntentType::ActionSurge:
+      return resolve_action_surge(*actor);
+    case IntentType::ChannelDivinity:
+      return resolve_channel_divinity(*actor);
+    case IntentType::Hide:
+      return resolve_hide(*actor, true);
+    case IntentType::Unhide:
+      return resolve_hide(*actor, false);
     case IntentType::Stand:
       return resolve_stand(*actor);
     case IntentType::EndTurn: {
@@ -670,9 +792,14 @@ IntentResult Encounter::submit(const Intent& intent) {
     case IntentType::SelectLeader:
     case IntentType::ClaimControl:
     case IntentType::SetFollow:
-    case IntentType::Hide:
-    case IntentType::Unhide:
+    case IntentType::ShortRest:
+    case IntentType::LongRest:
+    case IntentType::SpendHitDie:
+    case IntentType::ArcaneRecovery:
       return reject("that intent is only available while roaming");
+    case IntentType::React:
+    case IntentType::DeclineReaction:
+      return reject("no reaction is pending");
   }
   return reject("unknown intent");
 }
@@ -702,26 +829,17 @@ IntentResult Encounter::resolve_move(Actor& actor, const Intent& intent) {
   if (!path.ok) {
     return reject("no legal path to destination");
   }
-  GridPos cursor = actor.position;
-  for (GridPos step : path.steps) {
-    resolve_opportunity_attacks(actor, cursor, step);
-    if (!actor.conscious()) {
-      break;
-    }
-    cursor = step;
-    actor.position = step;
-  }
-  actor.movement_remaining -= path.cost_feet;
-  if (actor.movement_remaining < 0) {
-    actor.movement_remaining = 0;
-  }
-  log_line(actor.name + " moves to (" + std::to_string(actor.position.x) + "," +
-           std::to_string(actor.position.y) + ") for " + std::to_string(path.cost_feet) +
-           " ft");
-  sync_world_from_grid(actor);
-  check_finished();
+  paused_move_.active = true;
+  paused_move_.mover_id = actor.id;
+  paused_move_.steps = path.steps;
+  paused_move_.next_index = 0;
+  paused_move_.cost_feet = path.cost_feet;
+  paused_move_.destination = intent.destination;
+  paused_move_.step_reactions_resolved = false;
+  continue_paused_move();
   IntentResult result;
   result.ok = true;
+  result.needs_reaction = pending_.active;
   return result;
 }
 
@@ -747,9 +865,9 @@ void Encounter::resolve_opportunity_attacks(Actor& mover, GridPos from, GridPos 
     const bool was_in = grid_distance_feet(reactor.position, from) <= reach;
     const bool stays_in = grid_distance_feet(reactor.position, to) <= reach;
     if (was_in && !stays_in && can_see(reactor, mover)) {
-      reactor.reaction_available = false;
-      log_line(reactor.name + " makes an opportunity attack against " + mover.name);
-      resolve_weapon_hit(reactor, mover, *melee, true);
+      if (offer_or_take_opportunity(reactor, mover, from, to)) {
+        return;
+      }
       if (!mover.conscious()) {
         return;
       }
@@ -830,6 +948,9 @@ RollMode Encounter::attack_roll_mode(const Actor& attacker, const Actor& target,
       }
     }
   }
+  if (flanking_advantage(attacker, target)) {
+    advantage = true;
+  }
   return combine_mode(advantage, disadvantage);
 }
 
@@ -842,22 +963,25 @@ int Encounter::roll_damage_notation(const std::string& notation, bool critical) 
 }
 
 void Encounter::drop_to_zero(Actor& target, int leftover, bool critical) {
-  if (leftover >= target.max_hp) {
+  if (rules_.massive_damage && leftover >= target.max_hp) {
     target.hp = 0;
     add_condition(target.conditions, Condition::Dead);
     add_condition(target.conditions, Condition::Unconscious);
+    end_concentration(target, "died");
     log_line(target.name + " dies from massive damage");
     return;
   }
   target.hp = 0;
   if (!target.is_pc) {
     add_condition(target.conditions, Condition::Dead);
+    end_concentration(target, "died");
     log_line(target.name + " drops to 0 HP and dies");
     return;
   }
   add_condition(target.conditions, Condition::Unconscious);
   add_condition(target.conditions, Condition::Prone);
   add_condition(target.conditions, Condition::Incapacitated);
+  end_concentration(target, "incapacitated");
   target.death_successes = 0;
   target.death_failures = 0;
   log_line(target.name + " drops to 0 HP and falls unconscious");
@@ -900,6 +1024,7 @@ void Encounter::apply_damage(Actor& target, int amount, DamageType type, bool cr
   } else {
     target.hp -= applied;
   }
+  check_concentration_after_damage(target, applied);
 }
 
 void Encounter::apply_healing(Actor& target, int amount, const std::string& source_id) {
@@ -938,17 +1063,24 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
     bus_->emit(event);
     total = event.value;
   }
+  if (!attacker.blessed_by.empty()) {
+    total += dice_.roll("1d4").total;
+  }
   const int crit_on = attacker.has_feature("improved_critical") ? 19 : 20;
   const bool crit = natural >= crit_on;
   const bool fumble = natural == 1;
-  const bool hit = !fumble && (crit || total >= target.armor_class);
+  const int ac = effective_armor_class(attacker, target, false);
+  const bool hit = !fumble && (crit || total >= ac);
+
+  if (hit && offer_or_take_shield(target, attacker, total, natural, opportunity, attack)) {
+    return;
+  }
 
   std::string attack_log = attacker.name +
                            (opportunity ? " opportunity-attacks " : " attacks ") +
                            target.name + " with " + attack.name + ": d20=" +
                            std::to_string(natural) + "+" + std::to_string(bonus) + "=" +
-                           std::to_string(total) + " vs AC " +
-                           std::to_string(target.armor_class);
+                           std::to_string(total) + " vs AC " + std::to_string(ac);
   if (mode == RollMode::Advantage) {
     attack_log += " (adv)";
   } else if (mode == RollMode::Disadvantage) {
@@ -965,6 +1097,7 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   }
   const int damage = roll_damage_notation(attack.damage, crit);
   apply_damage(target, damage, attack.damage_type, crit, attacker.id);
+  apply_on_hit_rider(attacker, target, attack);
 }
 
 IntentResult Encounter::resolve_attack(Actor& actor, const Intent& intent,
@@ -1021,6 +1154,23 @@ IntentResult Encounter::resolve_dash(Actor& actor) {
 }
 
 IntentResult Encounter::resolve_disengage(Actor& actor) {
+  const bool nimble = actor.has_trait("Nimble Escape");
+  if (nimble && actor.bonus_available && !actor.action_available) {
+    actor.bonus_available = false;
+    actor.disengaged = true;
+    log_line(actor.name + " takes the Disengage action as a bonus action (Nimble Escape)");
+    IntentResult result;
+    result.ok = true;
+    return result;
+  }
+  if (nimble && actor.bonus_available) {
+    actor.bonus_available = false;
+    actor.disengaged = true;
+    log_line(actor.name + " takes the Disengage action as a bonus action (Nimble Escape)");
+    IntentResult result;
+    result.ok = true;
+    return result;
+  }
   if (!actor.action_available) {
     return reject("no action remaining");
   }
@@ -1084,15 +1234,21 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
   } else if (!actor.action_available) {
     return reject("no action remaining");
   }
-  if (spell->level > 0) {
-    if (static_cast<int>(actor.slots_remaining.size()) <= spell->level ||
-        actor.slots_remaining[static_cast<std::size_t>(spell->level)] <= 0) {
+  int slot_level = 0;
+  if (spell->level > 0 && !(intent.ritual && spell->ritual)) {
+    slot_level = choose_slot_level(actor, *spell, intent.slot_level);
+    if (static_cast<int>(actor.slots_remaining.size()) <= slot_level ||
+        actor.slots_remaining[static_cast<std::size_t>(slot_level)] <= 0) {
       return reject("no spell slot remaining");
     }
+  }
+  if (spell->concentration && !actor.concentrating_spell.empty()) {
+    end_concentration(actor, "casting another concentration spell");
   }
 
   const std::string resolution = lower_copy(spell->resolution);
   const int range_feet = parse_range_feet(*spell);
+  const std::string damage_notation = current_spell_damage(actor, *spell, slot_level);
 
   if (resolution == "spell_attack") {
     Actor* target = find_actor(intent.target_id);
@@ -1124,20 +1280,24 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       bus_->emit(event);
       total = event.value;
     }
+    if (!actor.blessed_by.empty()) {
+      total += dice_.roll("1d4").total;
+    }
     const bool crit = natural == 20;
-    const bool hit = natural != 1 && (crit || total >= target->armor_class);
+    const int ac = effective_armor_class(actor, *target, spell->ignore_cover);
+    const bool hit = natural != 1 && (crit || total >= ac);
     log_line(actor.name + " casts " + spell->name + " at " + target->name + ": d20=" +
              std::to_string(natural) + "+" + std::to_string(actor.spellcasting.attack_bonus) +
-             "=" + std::to_string(total) + " vs AC " + std::to_string(target->armor_class) +
+             "=" + std::to_string(total) + " vs AC " + std::to_string(ac) +
              (hit ? " HIT" : " MISS"));
     if (hit) {
-      const int damage = roll_damage_notation(spell->damage, crit);
+      const int damage = roll_damage_notation(damage_notation, crit);
       apply_damage(*target, damage, parse_damage_type(spell->damage_type), crit, actor.id);
     }
   } else if (resolution == "auto") {
     std::vector<std::string> targets = intent.missile_targets;
     if (targets.empty() && !intent.target_id.empty()) {
-      const int darts = spell->missiles > 0 ? spell->missiles : 1;
+      const int darts = scaled_missile_count(*spell, slot_level);
       targets.assign(static_cast<std::size_t>(darts), intent.target_id);
     }
     if (targets.empty()) {
@@ -1200,11 +1360,20 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       if (has_condition(victim->conditions, Condition::Poisoned)) {
         // Poisoned affects attacks and ability checks, not saves.
       }
-      const CheckResult save = saving_throw(dice_, request, bus_);
+      CheckResult save = saving_throw(dice_, request, bus_);
+      if (!victim->blessed_by.empty()) {
+        save.total += dice_.roll("1d4").total;
+        save.success = save.total >= save.dc;
+      }
+      if (!spell->ignore_cover && save_ability == Ability::Dexterity) {
+        save.total += cover_save_bonus(
+            cover_from_obstacles(map_, actor.position, victim->position));
+        save.success = save.total >= save.dc;
+      }
       log_line(victim->name + " " + ability_abbrev(save_ability) + " save vs " +
                spell->name + ": " + std::to_string(save.total) + " vs DC " +
                std::to_string(save.dc) + (save.success ? " SUCCESS" : " FAIL"));
-      int damage = dice_.roll(spell->damage).total;
+      int damage = dice_.roll(damage_notation.empty() ? spell->damage : damage_notation).total;
       if (save.success) {
         damage = spell->half_on_save ? damage / 2 : 0;
       }
@@ -1222,14 +1391,45 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
         grid_distance_feet(actor.position, target->position) > std::max(5, range_feet)) {
       return reject("heal target is out of range");
     }
-    int healing = dice_.roll(spell->healing.empty() ? spell->damage : spell->healing).total;
+    int healing = dice_.roll(scaled_spell_healing(*spell, slot_level)).total;
     healing += actor.abilities.modifier(actor.spellcasting.ability);
     if (actor.has_feature("disciple_of_life") && spell->level > 0) {
-      healing += 2 + spell->level;
+      healing += 2 + slot_level;
     }
     apply_healing(*target, healing, actor.id);
+  } else if (resolution == "buff") {
+    std::vector<std::string> targets = intent.bless_targets;
+    if (targets.empty() && !intent.target_id.empty()) {
+      targets.push_back(intent.target_id);
+    }
+    if (targets.empty()) {
+      targets.push_back(actor.id);
+    }
+    if (static_cast<int>(targets.size()) > std::max(1, spell->max_targets)) {
+      return reject("too many targets for that spell");
+    }
+    for (const std::string& target_id : targets) {
+      Actor* target = find_actor(target_id);
+      if (target == nullptr || !target->alive()) {
+        return reject("invalid buff target");
+      }
+      if (range_feet > 0 &&
+          grid_distance_feet(actor.position, target->position) > range_feet) {
+        return reject("buff target is out of range");
+      }
+      if (spell->id == "srd51.bless") {
+        target->blessed_by = actor.id;
+        actor.bless_targets.push_back(target->id);
+      }
+    }
+    log_line(actor.name + " casts " + spell->name);
   } else {
     return reject("spell resolution is not implemented");
+  }
+
+  if (spell->concentration) {
+    actor.concentrating_spell = spell->id;
+    log_line(actor.name + " is concentrating on " + spell->name);
   }
 
   if (bonus) {
@@ -1237,8 +1437,8 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
   } else {
     actor.action_available = false;
   }
-  if (spell->level > 0) {
-    actor.slots_remaining[static_cast<std::size_t>(spell->level)] -= 1;
+  if (spell->level > 0 && slot_level > 0) {
+    actor.slots_remaining[static_cast<std::size_t>(slot_level)] -= 1;
   }
   check_finished();
   IntentResult result;
@@ -1264,7 +1464,7 @@ Actor* Encounter::nearest_hostile(const Actor& actor) {
 }
 
 bool Encounter::run_ai_if_needed() {
-  if (!started_ || finished_) {
+  if (!started_ || finished_ || pending_.active) {
     return false;
   }
   Actor* actor = find_actor(turn_order_[static_cast<std::size_t>(turn_index_)]);

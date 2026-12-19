@@ -53,7 +53,12 @@ func setup(id: String, unit_side: String) -> void:
 func apply_state(actor: Dictionary, active: bool) -> void:
 	var hp := int(actor.get("hp", 0))
 	var max_hp: int = max(1, int(actor.get("max_hp", 1)))
-	label.text = "%s\n%d/%d" % [str(actor.get("name", actor_id)), hp, max_hp]
+	var caption := "%s\n%d/%d" % [str(actor.get("name", actor_id)), hp, max_hp]
+	if str(actor.get("concentrating", "")) != "":
+		caption += "\nConcentrating"
+	if bool(actor.get("surprised", false)):
+		caption += "\nSurprised"
+	label.text = caption
 	ring.visible = active and hp > 0
 	var ratio: float = clamp(float(hp) / float(max_hp), 0.0, 1.0)
 	hp_fill.scale = Vector3(ratio, 1.0, 1.0)

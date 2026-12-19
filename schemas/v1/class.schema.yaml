@@ -1,0 +1,7 @@
+schema_version: 1
+kind: class
+required:
+  schema_version: int
+  id: string
+  name: string
+  hit_die: int

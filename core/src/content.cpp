@@ -2,9 +2,12 @@
 #include "hexcore/content.hpp"
 
 #include "hexcore/ability.hpp"
+#include "hexcore/dice.hpp"
 #include "hexcore/error.hpp"
 #include "yaml_io.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <utility>
 
 namespace hexcore {
@@ -116,6 +119,15 @@ WeaponAttack read_attack(ryml::ConstNodeRef node) {
   attack.range_long = yaml_io::optional_int(node, "range_long", 0);
   attack.damage = yaml_io::require_string(node, "damage");
   attack.damage_type = parse_damage_type(yaml_io::require_string(node, "damage_type"));
+  if (yaml_io::has_child(node, "on_hit")) {
+    const auto rider = node["on_hit"];
+    if (!rider.is_map()) {
+      throw Error("on_hit must be a map");
+    }
+    attack.on_hit_save = yaml_io::optional_string(rider, "save");
+    attack.on_hit_dc = yaml_io::optional_int(rider, "dc", 0);
+    attack.on_hit_condition = yaml_io::optional_string(rider, "condition");
+  }
   return attack;
 }
 
@@ -273,7 +285,85 @@ Spell spell_from_tree(ryml::ConstNodeRef root) {
   spell.area = yaml_io::optional_string(root, "area");
   spell.area_size_feet = yaml_io::optional_int(root, "area_size_feet", 0);
   spell.missiles = yaml_io::optional_int(root, "missiles", 0);
+  spell.ritual = yaml_io::optional_bool(root, "ritual", false);
+  spell.concentration = yaml_io::optional_bool(root, "concentration", false);
+  spell.ignore_cover = yaml_io::optional_bool(root, "ignore_cover", false);
+  spell.max_targets = yaml_io::optional_int(root, "max_targets", 1);
+  spell.upcast_missiles = yaml_io::optional_int(root, "upcast_missiles", 0);
+  spell.upcast_damage = yaml_io::optional_string(root, "upcast_damage");
+  spell.upcast_healing = yaml_io::optional_string(root, "upcast_healing");
+  spell.reaction_trigger = yaml_io::optional_string(root, "reaction_trigger");
+  if (yaml_io::has_child(root, "cantrip_scaling")) {
+    const auto scaling = root["cantrip_scaling"];
+    if (!scaling.is_map()) {
+      throw Error("cantrip_scaling must be a map");
+    }
+    for (ryml::ConstNodeRef child : scaling.children()) {
+      const std::string key = yaml_io::as_string(child.key());
+      if (!child.has_val()) {
+        throw Error("cantrip_scaling values must be dice strings");
+      }
+      const std::string dice = yaml_io::as_string(child.val());
+      if (key == "5") {
+        spell.cantrip_scale_5 = dice;
+      } else if (key == "11") {
+        spell.cantrip_scale_11 = dice;
+      } else if (key == "17") {
+        spell.cantrip_scale_17 = dice;
+      }
+    }
+  }
+  if (!spell.concentration) {
+    const std::string duration = spell.duration;
+    std::string lower = duration;
+    for (char& ch : lower) {
+      ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    }
+    if (lower.find("concentration") != std::string::npos) {
+      spell.concentration = true;
+    }
+  }
   return spell;
+}
+
+ClassDef class_from_tree(ryml::ConstNodeRef root) {
+  ClassDef class_def;
+  class_def.schema_version = yaml_io::require_int(root, "schema_version");
+  class_def.id = yaml_io::require_string(root, "id");
+  class_def.name = yaml_io::require_string(root, "name");
+  class_def.hit_die = yaml_io::require_int(root, "hit_die");
+  class_def.spellcasting = yaml_io::optional_string(root, "spellcasting", "none");
+  if (yaml_io::has_child(root, "slots_by_level")) {
+    const auto table = root["slots_by_level"];
+    if (!table.is_seq()) {
+      throw Error("slots_by_level must be a sequence");
+    }
+    for (ryml::ConstNodeRef row : table.children()) {
+      if (!row.is_seq()) {
+        throw Error("slots_by_level rows must be sequences");
+      }
+      std::vector<int> slots;
+      slots.push_back(0);
+      for (ryml::ConstNodeRef cell : row.children()) {
+        if (!cell.has_val()) {
+          throw Error("slot counts must be integers");
+        }
+        slots.push_back(yaml_io::parse_int_text(yaml_io::as_string(cell.val()), "slots"));
+      }
+      class_def.slots_by_level.push_back(std::move(slots));
+    }
+  }
+  if (yaml_io::has_child(root, "features_by_level")) {
+    const auto table = root["features_by_level"];
+    if (!table.is_map()) {
+      throw Error("features_by_level must be a map");
+    }
+    for (ryml::ConstNodeRef child : table.children()) {
+      const int level = yaml_io::parse_int_text(yaml_io::as_string(child.key()), "level");
+      class_def.features_by_level.push_back({level, read_string_seq(child)});
+    }
+  }
+  return class_def;
 }
 
 Character character_from_tree(ryml::ConstNodeRef root) {
@@ -446,6 +536,13 @@ EncounterDef load_encounter_yaml(const std::string& yaml, const std::string& sch
   return encounter_from_tree(document.tree.rootref());
 }
 
+ClassDef load_class_yaml(const std::string& yaml, const std::string& schema_yaml) {
+  auto document = yaml_io::parse_yaml(yaml);
+  auto schema = yaml_io::parse_yaml(schema_yaml);
+  yaml_io::validate_against_schema(document.tree.rootref(), schema.tree.rootref());
+  return class_from_tree(document.tree.rootref());
+}
+
 LightDef load_light_yaml(const std::string& yaml, const std::string& schema_yaml) {
   auto document = yaml_io::parse_yaml(yaml);
   auto schema = yaml_io::parse_yaml(schema_yaml);
@@ -471,6 +568,88 @@ EncounterDef load_encounter_file(const std::string& path, const std::string& sch
 
 LightDef load_light_file(const std::string& path, const std::string& schema_path) {
   return load_light_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
+}
+
+ClassDef load_class_file(const std::string& path, const std::string& schema_path) {
+  return load_class_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
+}
+
+std::vector<int> spell_slots_for_class(const ClassDef& class_def, int level) {
+  if (level < 1 || class_def.slots_by_level.empty()) {
+    return {0};
+  }
+  const int index = std::min(level, static_cast<int>(class_def.slots_by_level.size())) - 1;
+  return class_def.slots_by_level[static_cast<std::size_t>(index)];
+}
+
+namespace {
+
+std::string add_dice_notation(const std::string& base, const std::string& extra, int times) {
+  if (times <= 0 || extra.empty()) {
+    return base;
+  }
+  DiceExpr start = parse_dice(base);
+  DiceExpr add = parse_dice(extra);
+  start.count += add.count * times;
+  start.modifier += add.modifier * times;
+  return start.to_string();
+}
+
+}  // namespace
+
+std::string scaled_spell_damage(const Spell& spell, int caster_level, int slot_level) {
+  std::string damage = spell.damage;
+  if (spell.level == 0) {
+    if (caster_level >= 17 && !spell.cantrip_scale_17.empty()) {
+      damage = spell.cantrip_scale_17;
+    } else if (caster_level >= 11 && !spell.cantrip_scale_11.empty()) {
+      damage = spell.cantrip_scale_11;
+    } else if (caster_level >= 5 && !spell.cantrip_scale_5.empty()) {
+      damage = spell.cantrip_scale_5;
+    }
+    return damage;
+  }
+  const int used = slot_level > 0 ? slot_level : spell.level;
+  return add_dice_notation(damage, spell.upcast_damage, used - spell.level);
+}
+
+std::string scaled_spell_healing(const Spell& spell, int slot_level) {
+  const std::string healing = spell.healing.empty() ? spell.damage : spell.healing;
+  const int used = slot_level > 0 ? slot_level : spell.level;
+  return add_dice_notation(healing, spell.upcast_healing, used - spell.level);
+}
+
+int scaled_missile_count(const Spell& spell, int slot_level) {
+  const int base = spell.missiles > 0 ? spell.missiles : 1;
+  const int used = slot_level > 0 ? slot_level : spell.level;
+  const int extra = std::max(0, used - spell.level) * spell.upcast_missiles;
+  return base + extra;
+}
+
+int parse_hit_die_sides(const std::string& hit_dice) {
+  const auto pos = hit_dice.find('d');
+  if (pos == std::string::npos) {
+    return 8;
+  }
+  int sides = 0;
+  for (std::size_t i = pos + 1; i < hit_dice.size(); ++i) {
+    if (!std::isdigit(static_cast<unsigned char>(hit_dice[i]))) {
+      break;
+    }
+    sides = sides * 10 + (hit_dice[i] - '0');
+  }
+  return sides > 0 ? sides : 8;
+}
+
+int parse_hit_die_count(const std::string& hit_dice) {
+  int count = 0;
+  for (char ch : hit_dice) {
+    if (!std::isdigit(static_cast<unsigned char>(ch))) {
+      break;
+    }
+    count = count * 10 + (ch - '0');
+  }
+  return count > 0 ? count : 1;
 }
 
 }  // namespace hexcore

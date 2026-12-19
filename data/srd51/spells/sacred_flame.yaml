@@ -14,3 +14,10 @@ damage_type: radiant
 resolution: save
 save_ability: dex
 half_on_save: false
+concentration: false
+ritual: false
+ignore_cover: true
+cantrip_scaling:
+  5: 2d8
+  11: 3d8
+  17: 4d8

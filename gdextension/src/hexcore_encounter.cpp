@@ -4,6 +4,7 @@
 #include "hexcore/actor.hpp"
 #include "hexcore/condition.hpp"
 #include "hexcore/error.hpp"
+#include "hexcore/cover.hpp"
 #include "hexcore/vision.hpp"
 
 #include <godot_cpp/core/class_db.hpp>
@@ -35,8 +36,15 @@ void HexcoreEncounter::_bind_methods() {
   ClassDB::bind_method(
       D_METHOD("submit_cast", "actor_id", "spell_id", "target_id", "aim_x", "aim_y"),
       &HexcoreEncounter::submit_cast);
+  ClassDB::bind_method(D_METHOD("submit_cast_slot", "actor_id", "spell_id", "target_id", "aim_x",
+                                "aim_y", "slot_level"),
+                       &HexcoreEncounter::submit_cast_slot);
   ClassDB::bind_method(D_METHOD("submit_simple", "actor_id", "action"),
                        &HexcoreEncounter::submit_simple);
+  ClassDB::bind_method(D_METHOD("submit_reaction", "actor_id", "accept"),
+                       &HexcoreEncounter::submit_reaction);
+  ClassDB::bind_method(D_METHOD("get_cover", "attacker_id", "target_id"),
+                       &HexcoreEncounter::get_cover);
   ClassDB::bind_method(D_METHOD("run_ai"), &HexcoreEncounter::run_ai);
   ClassDB::bind_method(D_METHOD("get_combat_log"), &HexcoreEncounter::get_combat_log);
   ClassDB::bind_method(D_METHOD("get_dice_log"), &HexcoreEncounter::get_dice_log);
@@ -66,6 +74,7 @@ Dictionary HexcoreEncounter::start_sample(const String& data_root, int64_t seed)
                                     "srd51/encounters/sample_exploration.yaml");
     encounter_->start_exploration();
     encounter_->setup_single_player("player-1", "fighter");
+    encounter_->set_prompt_reactions(true);
     Dictionary result;
     result["ok"] = true;
     result["state"] = get_state();
@@ -82,6 +91,7 @@ Dictionary HexcoreEncounter::start_combat_sample(const String& data_root, int64_
     encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
     encounter_->load_from_data_root(std::string(data_root.utf8().get_data()));
     encounter_->start();
+    encounter_->set_prompt_reactions(true);
     Dictionary result;
     result["ok"] = true;
     result["state"] = get_state();
@@ -229,9 +239,22 @@ Dictionary HexcoreEncounter::get_state() const {
       slots.push_back(slot);
     }
     entry["slots"] = slots;
+    entry["concentrating"] = String(actor.concentrating_spell.c_str());
+    entry["surprised"] = actor.surprised;
+    entry["blessed"] = !actor.blessed_by.empty();
+    entry["shield"] = actor.shield_bonus;
+    entry["hit_dice"] = actor.hit_dice_remaining;
+    entry["turned"] = actor.turned;
     actors.push_back(entry);
   }
   state["actors"] = actors;
+  Dictionary pending;
+  pending["active"] = encounter_->pending_reaction().active;
+  pending["reactor"] = String(encounter_->pending_reaction().reactor_id.c_str());
+  pending["kind"] = String(encounter_->pending_reaction().kind.c_str());
+  pending["trigger"] = String(encounter_->pending_reaction().trigger_id.c_str());
+  pending["attack"] = String(encounter_->pending_reaction().attack_name.c_str());
+  state["pending_reaction"] = pending;
 
   Array order;
   for (const std::string& id : encounter_->turn_order()) {
@@ -346,6 +369,46 @@ Dictionary HexcoreEncounter::submit_cast(const String& actor_id, const String& s
   intent.target_id = std::string(target_id.utf8().get_data());
   intent.aim = hexcore::GridPos{aim_x, aim_y};
   return result_dict(encounter_->submit(intent));
+}
+
+Dictionary HexcoreEncounter::submit_cast_slot(const String& actor_id, const String& spell_id,
+                                              const String& target_id, int aim_x, int aim_y,
+                                              int slot_level) {
+  if (!encounter_) {
+    return fail("encounter not started");
+  }
+  hexcore::Intent intent;
+  intent.type = hexcore::IntentType::CastSpell;
+  intent.actor_id = std::string(actor_id.utf8().get_data());
+  intent.action_id = std::string(spell_id.utf8().get_data());
+  intent.target_id = std::string(target_id.utf8().get_data());
+  intent.aim = hexcore::GridPos{aim_x, aim_y};
+  intent.slot_level = slot_level;
+  return result_dict(encounter_->submit(intent));
+}
+
+Dictionary HexcoreEncounter::submit_reaction(const String& actor_id, bool accept) {
+  if (!encounter_) {
+    return fail("encounter not started");
+  }
+  hexcore::Intent intent;
+  intent.type = accept ? hexcore::IntentType::React : hexcore::IntentType::DeclineReaction;
+  intent.actor_id = std::string(actor_id.utf8().get_data());
+  return result_dict(encounter_->submit(intent));
+}
+
+Dictionary HexcoreEncounter::get_cover(const String& attacker_id, const String& target_id) const {
+  Dictionary out;
+  if (!encounter_) {
+    out["ok"] = false;
+    return out;
+  }
+  const hexcore::Cover cover = encounter_->cover_against(std::string(attacker_id.utf8().get_data()),
+                                                         std::string(target_id.utf8().get_data()));
+  out["ok"] = true;
+  out["cover"] = String(hexcore::cover_name(cover));
+  out["ac_bonus"] = hexcore::cover_ac_bonus(cover);
+  return out;
 }
 
 Dictionary HexcoreEncounter::submit_simple(const String& actor_id, const String& action) {

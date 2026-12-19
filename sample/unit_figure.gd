@@ -84,7 +84,15 @@ func set_moving(is_moving: bool) -> void:
 		play_idle()
 
 func play_idle() -> void:
-	_play_clip(["Idle", "Idle_Combat", "Unarmed_Idle", "2H_Melee_Idle"], true)
+	_play_clip(["Idle", "Idle_Combat", "Unarmed_Idle"], true)
+
+func current_animation_clip() -> String:
+	return current_clip
+
+func is_standing_idle_clip(clip_name: String = "") -> bool:
+	var name := clip_name if clip_name != "" else current_clip
+	var leaf := name.get_file() if name.contains("/") else name
+	return leaf == "Idle" or leaf == "Idle_Combat" or leaf == "Unarmed_Idle"
 
 func play_move() -> void:
 	_play_clip(["Walking_A", "Walking_B", "Running_A"], true)
@@ -120,7 +128,6 @@ func _ensure_model(actor: Dictionary) -> void:
 			model_root = packed.instantiate()
 			add_child(model_root)
 			_hide_unused_gear(model_root, actor.get("model_keep", []))
-			_ground_model(model_root)
 			anim = _find_anim(model_root)
 			if anim != null and not anim.animation_finished.is_connected(_on_anim_finished):
 				anim.animation_finished.connect(_on_anim_finished)
@@ -139,15 +146,26 @@ func _apply_visuals(actor: Dictionary) -> void:
 	if model_root != null:
 		model_root.scale = Vector3(scale_y * width, scale_y, scale_y * width)
 		_tint_model(model_root, str(actor.get("model_tint", "")))
-		var height := 1.7 * scale_y / 0.5
-		if label != null:
-			label.position.y = height + 0.35
-		if hp_bar != null:
-			hp_bar.position.y = height + 0.12
-		if hp_fill != null:
-			hp_fill.position.y = height + 0.12
+		_ground_model(model_root)
+		_place_overlays()
 	elif body != null:
 		body.scale = Vector3(width, scale_y, width)
+		_place_overlays()
+
+func _place_overlays() -> void:
+	var height := 1.7
+	if model_root != null:
+		var aabb := _world_aabb(model_root)
+		if aabb.size.y > 0.05:
+			height = aabb.position.y + aabb.size.y - global_position.y
+	elif body != null:
+		height = body.position.y + 0.7 * body.scale.y
+	if label != null:
+		label.position = Vector3(0.0, height + 0.28, 0.0)
+	if hp_bar != null:
+		hp_bar.position = Vector3(0.0, height + 0.08, 0.0)
+	if hp_fill != null:
+		hp_fill.position = Vector3(hp_fill.position.x, height + 0.08, 0.0)
 
 func _build_capsule(actor: Dictionary) -> void:
 	var color := Color(0.28, 0.52, 0.92) if side == "party" else Color(0.82, 0.28, 0.24)
@@ -252,7 +270,7 @@ func _play_clip(candidates: Array, loop: bool) -> bool:
 	for candidate in candidates:
 		for clip in names:
 			var clip_name := str(clip)
-			if clip_name == str(candidate) or clip_name.ends_with("/" + str(candidate)) or clip_name.ends_with(str(candidate)):
+			if clip_name == str(candidate) or clip_name.ends_with("/" + str(candidate)):
 				if current_clip == clip_name and anim.is_playing() and loop:
 					return true
 				var animation := anim.get_animation(clip_name)

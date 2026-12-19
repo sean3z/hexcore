@@ -31,8 +31,8 @@ languages:
   - understands languages it knew in life but can't speak
 challenge: "1/4"
 xp: 50
-model: res://assets/kaykit/skeletons/Skeleton_Warrior.glb
-model_scale: 0.50
+model: res://assets/kaykit/skeletons/Skeleton_Minion.glb
+model_scale: 0.62
 model_width: 1.0
 actions:
   - name: Shortsword

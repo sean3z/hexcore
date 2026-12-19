@@ -1,12 +1,12 @@
 extends Node3D
 
-const MIN_DISTANCE := 10.0
-const MAX_DISTANCE := 34.0
+const MIN_DISTANCE := 8.0
+const MAX_DISTANCE := 28.0
 const EDGE := 18.0
 
 var yaw := 42.0
-var pitch := -52.0
-var distance := 22.0
+var pitch := -48.0
+var distance := 14.5
 var follow_point := Vector3.ZERO
 var follow_enabled := true
 var orbiting := false

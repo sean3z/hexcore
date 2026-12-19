@@ -8,7 +8,7 @@ trap 'rm -f "$LOG"' EXIT
 
 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --creation-smoke >"$LOG" 2>&1
 cat "$LOG"
-if grep -q "HEXCORE_CREATION_SMOKE_OK" "$LOG"; then
+if grep -q "HEXCORE_CREATION_SMOKE_OK" "$LOG" && grep -q "HEXCORE_PREVIEW_IDLE_OK Idle" "$LOG"; then
   echo "CREATION_SMOKE_OK"
   exit 0
 fi

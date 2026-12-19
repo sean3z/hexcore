@@ -13,7 +13,7 @@ armor_proficiencies: []
 skill_proficiencies: [perception]
 skill_choice_count: 0
 hp_per_level: 0
-model_scale: 0.52
+model_scale: 0.64
 model_width: 0.94
 model_tint: "#d7c4a3"
 subraces:

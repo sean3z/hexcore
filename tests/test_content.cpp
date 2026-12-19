@@ -31,7 +31,7 @@ void test_content() {
   const Creature skeleton = load_creature_file(
       root + "/data/srd51/creatures/skeleton.yaml",
       root + "/schemas/v1/creature.schema.yaml");
-  CHECK_EQ(skeleton.model, "res://assets/kaykit/skeletons/Skeleton_Warrior.glb");
+  CHECK_EQ(skeleton.model, "res://assets/kaykit/skeletons/Skeleton_Minion.glb");
   const Creature modeled = load_creature_yaml(
       "schema_version: 1\nid: srd51.wolf\nname: Wolf\nsize: Medium\ntype: beast\nalignment: unaligned\narmor_class: 13\nhit_points: 11\nhit_dice: 2d8+2\nspeed:\n  walk: 40\nabilities:\n  str: 12\n  dex: 15\n  con: 12\n  int: 3\n  wis: 12\n  cha: 6\npassive_perception: 13\nchallenge: \"1/4\"\nxp: 50\nmodel: res://assets/example.glb\nmodel_scale: 0.4\n",
       "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  name: string\n  size: string\n  type: string\n  alignment: string\n  armor_class: int\n  hit_points: int\n  hit_dice: string\n  speed: map\n  abilities: map\n  passive_perception: int\n  challenge: string\n  xp: int\n");

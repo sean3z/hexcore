@@ -151,7 +151,8 @@ void test_creation() {
   CHECK_EQ(pack.classes.at("fighter").hit_die, 10);
   CHECK(pack.races.at("dwarf").model.empty());
   CHECK(pack.races.at("human").model.empty());
-  CHECK_EQ(pack.races.at("halfling").model_scale < 0.4f, true);
+  CHECK(pack.races.at("halfling").model_scale < pack.races.at("human").model_scale);
+  CHECK(pack.races.at("gnome").model_scale < pack.races.at("human").model_scale);
   CHECK_EQ(pack.races.at("dwarf").model_width > 1.0f, true);
   CHECK_EQ(pack.classes.at("fighter").model, "res://assets/kaykit/adventurers/Knight.glb");
   CHECK_EQ(pack.classes.at("wizard").model, "res://assets/kaykit/adventurers/Mage.glb");

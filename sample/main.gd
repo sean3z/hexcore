@@ -796,12 +796,7 @@ func _rebuild_turn_bar() -> void:
 		var chip := PanelContainer.new()
 		var box := VBoxContainer.new()
 		chip.add_child(box)
-		var portrait := ColorRect.new()
-		portrait.custom_minimum_size = Vector2(54, 54)
-		portrait.color = Color(0.28, 0.5, 0.88) if str(actor.get("side", "")) == "party" else Color(0.75, 0.28, 0.24)
-		if str(id) == current:
-			portrait.color = portrait.color.lightened(0.2)
-		box.add_child(portrait)
+		box.add_child(_initiative_portrait(actor, str(id) == current))
 		var name := Label.new()
 		name.text = str(actor.get("name", id))
 		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -811,6 +806,34 @@ func _rebuild_turn_bar() -> void:
 		hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(hp)
 		turn_bar.add_child(chip)
+
+func _initiative_portrait(actor: Dictionary, active: bool) -> Control:
+	var tint := str(actor.get("model_tint", ""))
+	var color := Color(tint) if tint != "" else (Color(0.28, 0.5, 0.88) if str(actor.get("side", "")) == "party" else Color(0.75, 0.28, 0.24))
+	if active:
+		color = color.lightened(0.18)
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(54, 54)
+	var stack := Control.new()
+	stack.custom_minimum_size = Vector2(54, 54)
+	frame.add_child(stack)
+	var swatch := ColorRect.new()
+	swatch.color = color.darkened(0.35)
+	swatch.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stack.add_child(swatch)
+	var badge := ColorRect.new()
+	badge.color = color
+	badge.position = Vector2(8, 8)
+	badge.size = Vector2(38, 38)
+	stack.add_child(badge)
+	var mark := Label.new()
+	var caption := str(actor.get("name", actor.get("id", "?")))
+	mark.text = caption.substr(0, 1).to_upper()
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stack.add_child(mark)
+	return frame
 
 func _rebuild_hotbar() -> void:
 	for child in hotbar.get_children():

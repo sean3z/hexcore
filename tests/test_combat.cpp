@@ -129,9 +129,9 @@ void test_combat() {
            "res://assets/kaykit/adventurers/Mage.glb");
   CHECK_EQ(encounter_a.find_actor("cleric")->model,
            "res://assets/kaykit/adventurers/Knight.glb");
-  CHECK(encounter_a.find_actor("cleric")->model_scale < 0.5f);
+  CHECK(encounter_a.find_actor("cleric")->model_scale < 0.6f);
   CHECK_EQ(encounter_a.find_actor("skeleton")->model,
-           "res://assets/kaykit/skeletons/Skeleton_Warrior.glb");
+           "res://assets/kaykit/skeletons/Skeleton_Minion.glb");
   CHECK(encounter_a.find_actor("wolf")->model.empty());
 
   DiceEngine dice_b(42);

@@ -30,7 +30,7 @@ languages:
 challenge: "1/4"
 xp: 50
 model: res://assets/kaykit/adventurers/Rogue_Hooded.glb
-model_scale: 0.34
+model_scale: 0.42
 model_width: 0.92
 model_tint: "#6d8a3c"
 model_keep: [Knife]

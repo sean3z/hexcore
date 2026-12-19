@@ -10,7 +10,7 @@
 #include <c4/yml/parse.hpp>
 
 #include <fstream>
-#include <sstream>
+#include <iterator>
 #include <string>
 #include <string_view>
 
@@ -54,9 +54,7 @@ inline std::string read_file(const std::string& path) {
   if (!in) {
     throw Error("failed to open file: " + path);
   }
-  std::ostringstream buffer;
-  buffer << in.rdbuf();
-  return buffer.str();
+  return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
 inline bool has_child(ryml::ConstNodeRef node, const char* key) {
@@ -152,6 +150,13 @@ inline bool optional_bool(ryml::ConstNodeRef node, const char* key, bool fallbac
     throw Error(std::string("field must be a boolean: ") + key);
   }
   return parse_bool_text(as_string(child.val()), key);
+}
+
+inline int parse_signed_bonus(std::string_view text, const char* key) {
+  if (!text.empty() && text.front() == '+') {
+    text.remove_prefix(1);
+  }
+  return parse_int_text(text, key);
 }
 
 struct ParsedYaml {

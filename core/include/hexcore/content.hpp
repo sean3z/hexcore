@@ -2,6 +2,8 @@
 #pragma once
 
 #include "hexcore/ability.hpp"
+#include "hexcore/condition.hpp"
+#include "hexcore/damage.hpp"
 
 #include <string>
 #include <vector>
@@ -20,6 +22,31 @@ struct CreatureAction {
   std::string text;
   std::string attack_bonus;
   std::string damage;
+};
+
+struct WeaponAttack {
+  std::string name;
+  std::string kind;  // melee, ranged, melee_or_ranged
+  int bonus = 0;
+  bool bonus_set = false;
+  Ability ability = Ability::Strength;
+  bool ability_set = false;
+  bool proficient = true;
+  bool finesse = false;
+  int reach_feet = 5;
+  int range_normal = 0;
+  int range_long = 0;
+  std::string damage;
+  DamageType damage_type = DamageType::Bludgeoning;
+};
+
+struct Spellcasting {
+  bool present = false;
+  Ability ability = Ability::Intelligence;
+  int save_dc = 0;
+  int attack_bonus = 0;
+  std::vector<int> slots;  // index 0 unused, slots[1] = 1st-level slots
+  std::vector<std::string> spells;
 };
 
 struct Creature {
@@ -42,6 +69,32 @@ struct Creature {
   std::vector<std::string> languages;
   std::vector<NamedText> traits;
   std::vector<CreatureAction> actions;
+  std::vector<WeaponAttack> attacks;
+  Defenses defenses;
+  std::vector<Condition> condition_immunities;
+  std::vector<Ability> save_proficiencies;
+};
+
+struct Character {
+  int schema_version = 0;
+  std::string id;
+  std::string name;
+  std::string class_name;
+  std::string subclass;
+  int level = 1;
+  std::string size;
+  std::string alignment;
+  int armor_class = 0;
+  std::string armor_note;
+  int hit_points = 0;
+  std::string hit_dice;
+  int speed_walk = 30;
+  AbilityScores abilities;
+  std::vector<WeaponAttack> attacks;
+  Defenses defenses;
+  std::vector<Ability> save_proficiencies;
+  Spellcasting spellcasting;
+  std::vector<std::string> features;
 };
 
 struct Spell {
@@ -57,14 +110,50 @@ struct Spell {
   std::string description;
   std::string damage;
   std::string damage_type;
+  std::string resolution;  // spell_attack, save, auto, heal
+  std::string attack_kind;  // ranged, melee
+  std::string save_ability;
+  bool half_on_save = false;
+  std::string healing;
+  int range_feet = 0;
+  std::string area;  // cone, none
+  int area_size_feet = 0;
+  int missiles = 0;
+};
+
+struct EncounterSpawn {
+  std::string file;
+  std::string instance_id;
+  int x = 0;
+  int y = 0;
+};
+
+struct EncounterDef {
+  int schema_version = 0;
+  std::string id;
+  std::string name;
+  int width = 0;
+  int height = 0;
+  std::vector<std::pair<int, int>> difficult;
+  std::vector<std::pair<int, int>> blocked;
+  std::vector<EncounterSpawn> party;
+  std::vector<EncounterSpawn> enemies;
 };
 
 Creature load_creature_file(const std::string& path,
                             const std::string& schema_path);
 Spell load_spell_file(const std::string& path, const std::string& schema_path);
+Character load_character_file(const std::string& path,
+                              const std::string& schema_path);
+EncounterDef load_encounter_file(const std::string& path,
+                                 const std::string& schema_path);
 
 Creature load_creature_yaml(const std::string& yaml,
                             const std::string& schema_yaml);
 Spell load_spell_yaml(const std::string& yaml, const std::string& schema_yaml);
+Character load_character_yaml(const std::string& yaml,
+                              const std::string& schema_yaml);
+EncounterDef load_encounter_yaml(const std::string& yaml,
+                                 const std::string& schema_yaml);
 
 }  // namespace hexcore

@@ -6,7 +6,6 @@
 #include <cctype>
 #include <exception>
 #include <limits>
-#include <sstream>
 
 namespace hexcore {
 namespace {
@@ -50,19 +49,18 @@ int parse_int(std::string_view text, const char* what) {
 }  // namespace
 
 std::string DiceExpr::to_string() const {
-  std::ostringstream out;
-  out << count << "d" << sides;
+  std::string out = std::to_string(count) + "d" + std::to_string(sides);
   if (modifier > 0) {
-    out << "+" << modifier;
+    out += "+" + std::to_string(modifier);
   } else if (modifier < 0) {
-    out << modifier;
+    out += std::to_string(modifier);
   }
   if (mode == RollMode::Advantage) {
-    out << " adv";
+    out += " adv";
   } else if (mode == RollMode::Disadvantage) {
-    out << " dis";
+    out += " dis";
   }
-  return out.str();
+  return out;
 }
 
 DiceExpr parse_dice(std::string_view notation) {

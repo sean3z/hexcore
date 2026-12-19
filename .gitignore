@@ -22,7 +22,11 @@ CMakeUserPresets.json
 
 # Godot
 .godot/
+!/sample/.godot/
+/sample/.godot/*
+!/sample/.godot/extension_list.cfg
 *.translation
+/sample/bin/
 
 # Editors
 .vscode/

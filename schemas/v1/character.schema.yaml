@@ -1,0 +1,13 @@
+schema_version: 1
+kind: character
+required:
+  schema_version: int
+  id: string
+  name: string
+  class: string
+  level: int
+  armor_class: int
+  hit_points: int
+  hit_dice: string
+  speed: map
+  abilities: map

@@ -56,6 +56,9 @@ void test_protocol() {
   actor.hp = 28;
   actor.world_x_feet = 12.5f;
   actor.conditions = {"prone"};
+  actor.model = "res://assets/kaykit/adventurers/Knight.glb";
+  actor.model_scale = 0.5f;
+  actor.model_keep = {"1H_Sword"};
   snap.snapshot.actors.push_back(actor);
   ViewFogCell fog;
   fog.x = 2;
@@ -87,6 +90,8 @@ void test_protocol() {
   CHECK_EQ(snap_back.snapshot.tick, 9u);
   CHECK_EQ(snap_back.snapshot.actors.size(), 1u);
   CHECK_EQ(snap_back.snapshot.actors[0].hp, 28);
+  CHECK_EQ(snap_back.snapshot.actors[0].model, "res://assets/kaykit/adventurers/Knight.glb");
+  CHECK_EQ(snap_back.snapshot.actors[0].model_keep.size(), 1u);
   CHECK_EQ(snap_back.snapshot.fog[0].state, "visible");
   CHECK_EQ(snap_back.snapshot.blocked[0].x, 6);
   CHECK_EQ(snap_back.snapshot.lights[0].id, "torch-west-1");

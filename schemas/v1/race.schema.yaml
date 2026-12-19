@@ -8,3 +8,6 @@ required:
   speed: int
 optional:
   model: string
+  model_scale: float
+  model_width: float
+  model_tint: string

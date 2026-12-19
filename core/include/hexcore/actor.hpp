@@ -103,6 +103,14 @@ struct Actor {
   int death_failures = 0;
   std::string fear_source_id;
   std::string creature_type;
+  std::string race;
+  std::string class_name;
+  std::string size;
+  std::string model;
+  float model_scale = 1.0f;
+  float model_width = 1.0f;
+  std::string model_tint;
+  std::vector<std::string> model_keep;
 
   bool has_feature(const std::string& feature) const;
   bool has_trait(const std::string& trait) const;

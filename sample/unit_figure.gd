@@ -9,17 +9,15 @@ var label: Label3D
 var hp_bar: MeshInstance3D
 var hp_fill: MeshInstance3D
 var dying := false
+var model_root: Node3D
+var anim: AnimationPlayer
+var current_clip := ""
+var loaded_model := ""
+var moving := false
 
-func setup(id: String, unit_side: String) -> void:
+func setup(id: String, unit_side: String, actor: Dictionary = {}) -> void:
 	actor_id = id
 	side = unit_side
-	var color := Color(0.28, 0.52, 0.92) if side == "party" else Color(0.82, 0.28, 0.24)
-	body = _mesh_instance(_capsule(0.32, 1.15), color)
-	body.position = Vector3(0.0, 0.7, 0.0)
-	add_child(body)
-	head = _mesh_instance(_sphere(0.24), color.lightened(0.15))
-	head.position = Vector3(0.0, 1.42, 0.0)
-	add_child(head)
 	ring = _mesh_instance(_torus(0.42, 0.52), Color(1.0, 0.84, 0.28))
 	ring.position = Vector3(0.0, 0.04, 0.0)
 	ring.visible = false
@@ -49,8 +47,10 @@ func setup(id: String, unit_side: String) -> void:
 	picker.add_child(shape)
 	picker.set_meta("actor_id", id)
 	add_child(picker)
+	_ensure_model(actor)
 
 func apply_state(actor: Dictionary, active: bool) -> void:
+	_ensure_model(actor)
 	var hp := int(actor.get("hp", 0))
 	var max_hp: int = max(1, int(actor.get("max_hp", 1)))
 	var caption := "%s\n%d/%d" % [str(actor.get("name", actor_id)), hp, max_hp]
@@ -67,19 +67,232 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 		play_death()
 	elif hp > 0:
 		dying = false
-		rotation_degrees = Vector3.ZERO
+		if model_root == null:
+			rotation_degrees = Vector3.ZERO
 		visible = true
 		_set_alpha(1.0)
+		if not moving:
+			play_idle()
+
+func set_moving(is_moving: bool) -> void:
+	moving = is_moving
+	if dying:
+		return
+	if moving:
+		play_move()
+	else:
+		play_idle()
+
+func play_idle() -> void:
+	_play_clip(["Idle", "Idle_Combat", "Unarmed_Idle"], true)
+
+func current_animation_clip() -> String:
+	return current_clip
+
+func is_standing_idle_clip(clip_name: String = "") -> bool:
+	var name := clip_name if clip_name != "" else current_clip
+	var leaf := name.get_file() if name.contains("/") else name
+	return leaf == "Idle" or leaf == "Idle_Combat" or leaf == "Unarmed_Idle"
+
+func play_move() -> void:
+	_play_clip(["Walking_A", "Walking_B", "Running_A"], true)
+
+func play_attack() -> void:
+	_play_clip(["1H_Melee_Attack_Chop", "1H_Melee_Attack_Stab", "Unarmed_Melee_Attack_Punch_A"], false)
+
+func play_cast() -> void:
+	_play_clip(["Spellcasting", "Spellcast_Shoot", "Spellcast_Raise"], false)
+
+func play_hit() -> void:
+	_play_clip(["Hit_A", "Hit_B"], false)
 
 func play_death() -> void:
 	dying = true
 	ring.visible = false
+	if _play_clip(["Death_A", "Death_B", "Death_C_Skeletons"], false):
+		return
 	var tween := create_tween()
 	tween.tween_property(self, "rotation_degrees:z", 82.0, 0.45)
 	tween.parallel().tween_method(_set_alpha, 1.0, 0.25, 0.55)
 
+func _ensure_model(actor: Dictionary) -> void:
+	var path := str(actor.get("model", ""))
+	if path == loaded_model and (model_root != null or body != null):
+		_apply_visuals(actor)
+		return
+	_clear_figure()
+	loaded_model = path
+	if path != "" and ResourceLoader.exists(path):
+		var packed: PackedScene = load(path)
+		if packed != null:
+			model_root = packed.instantiate()
+			add_child(model_root)
+			_hide_unused_gear(model_root, actor.get("model_keep", []))
+			anim = _find_anim(model_root)
+			if anim != null and not anim.animation_finished.is_connected(_on_anim_finished):
+				anim.animation_finished.connect(_on_anim_finished)
+			_apply_visuals(actor)
+			play_idle()
+			return
+	_build_capsule(actor)
+
+func _apply_visuals(actor: Dictionary) -> void:
+	var scale_y := float(actor.get("model_scale", 1.0))
+	if scale_y <= 0.0:
+		scale_y = 1.0
+	var width := float(actor.get("model_width", 1.0))
+	if width <= 0.0:
+		width = 1.0
+	if model_root != null:
+		model_root.scale = Vector3(scale_y * width, scale_y, scale_y * width)
+		_tint_model(model_root, str(actor.get("model_tint", "")))
+		_ground_model(model_root)
+		_place_overlays()
+	elif body != null:
+		body.scale = Vector3(width, scale_y, width)
+		_place_overlays()
+
+func _place_overlays() -> void:
+	var height := 1.7
+	if model_root != null:
+		var aabb := _world_aabb(model_root)
+		if aabb.size.y > 0.05:
+			height = aabb.position.y + aabb.size.y - global_position.y
+	elif body != null:
+		height = body.position.y + 0.7 * body.scale.y
+	if label != null:
+		label.position = Vector3(0.0, height + 0.28, 0.0)
+	if hp_bar != null:
+		hp_bar.position = Vector3(0.0, height + 0.08, 0.0)
+	if hp_fill != null:
+		hp_fill.position = Vector3(hp_fill.position.x, height + 0.08, 0.0)
+
+func _build_capsule(actor: Dictionary) -> void:
+	var color: Color = Color(0.28, 0.52, 0.92) if side == "party" else Color(0.82, 0.28, 0.24)
+	var tint := str(actor.get("model_tint", ""))
+	if tint != "":
+		color = load("res://yaml_color.gd").parse(tint, color)
+	body = _mesh_instance(_capsule(0.32, 1.15), color)
+	body.position = Vector3(0.0, 0.7, 0.0)
+	add_child(body)
+	head = _mesh_instance(_sphere(0.24), color.lightened(0.15))
+	head.position = Vector3(0.0, 1.42, 0.0)
+	add_child(head)
+	_apply_visuals(actor)
+
+func _clear_figure() -> void:
+	if model_root != null:
+		model_root.queue_free()
+		model_root = null
+	if body != null:
+		body.queue_free()
+		body = null
+	if head != null:
+		head.queue_free()
+		head = null
+	anim = null
+	current_clip = ""
+
+func _hide_unused_gear(node: Node, keep_value: Variant) -> void:
+	var keep: Array = []
+	if typeof(keep_value) == TYPE_ARRAY:
+		keep = keep_value
+	elif typeof(keep_value) == TYPE_PACKED_STRING_ARRAY:
+		for item in keep_value:
+			keep.append(item)
+	_hide_gear_recursive(node, keep)
+
+func _hide_gear_recursive(node: Node, keep: Array) -> void:
+	var parent_name := str(node.get_parent().name) if node.get_parent() != null else ""
+	if parent_name.begins_with("handslot"):
+		node.visible = keep.is_empty() or keep.has(str(node.name))
+	for child in node.get_children():
+		_hide_gear_recursive(child, keep)
+
+func _ground_model(node: Node3D) -> void:
+	var aabb := _world_aabb(node)
+	if aabb.size.y <= 0.001:
+		return
+	node.position.y -= aabb.position.y
+
+func _world_aabb(node: Node) -> AABB:
+	var boxes: Array[AABB] = []
+	_collect_aabb(node, boxes)
+	if boxes.is_empty():
+		return AABB()
+	var merged := boxes[0]
+	for i in range(1, boxes.size()):
+		merged = merged.merge(boxes[i])
+	return merged
+
+func _collect_aabb(node: Node, boxes: Array[AABB]) -> void:
+	if node is MeshInstance3D:
+		var mesh := node as MeshInstance3D
+		if mesh.visible and mesh.mesh != null:
+			boxes.append(mesh.global_transform * mesh.get_aabb())
+	for child in node.get_children():
+		_collect_aabb(child, boxes)
+
+func _tint_model(node: Node, tint: String) -> void:
+	if tint == "":
+		return
+	var color: Color = load("res://yaml_color.gd").parse(tint, Color.WHITE)
+	_tint_recursive(node, color)
+
+func _tint_recursive(node: Node, color: Color) -> void:
+	if node is MeshInstance3D:
+		var mesh := node as MeshInstance3D
+		var mat := mesh.material_override as StandardMaterial3D
+		if mat == null:
+			var base := mesh.get_active_material(0)
+			if base is StandardMaterial3D:
+				mat = (base as StandardMaterial3D).duplicate()
+			else:
+				mat = StandardMaterial3D.new()
+			mesh.material_override = mat
+		mat.albedo_color = Color(color.r, color.g, color.b, mat.albedo_color.a)
+	for child in node.get_children():
+		_tint_recursive(child, color)
+
+func _find_anim(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node
+	for child in node.get_children():
+		var found := _find_anim(child)
+		if found != null:
+			return found
+	return null
+
+func _play_clip(candidates: Array, loop: bool) -> bool:
+	if anim == null:
+		return false
+	var names := anim.get_animation_list()
+	for candidate in candidates:
+		for clip in names:
+			var clip_name := str(clip)
+			if clip_name == str(candidate) or clip_name.ends_with("/" + str(candidate)):
+				if current_clip == clip_name and anim.is_playing() and loop:
+					return true
+				var animation := anim.get_animation(clip_name)
+				if animation != null:
+					animation.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+				anim.play(clip_name)
+				current_clip = clip_name
+				return true
+	return false
+
+func _on_anim_finished(_name: StringName) -> void:
+	if dying:
+		return
+	if moving:
+		play_move()
+	else:
+		play_idle()
+
 func _set_alpha(alpha: float) -> void:
 	for mesh in [body, head]:
+		if mesh == null:
+			continue
 		var mat := mesh.material_override as StandardMaterial3D
 		if mat:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

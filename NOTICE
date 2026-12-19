@@ -26,3 +26,10 @@ time and are not vendored in this repository.
 
 - rapidyaml (MIT License) — https://github.com/biojppm/rapidyaml
 - godot-cpp (MIT License) — https://github.com/godotengine/godot-cpp
+
+-------------------------------------------------------------------------------
+Sample 3D figures
+-------------------------------------------------------------------------------
+
+Default sample figures are KayKit models by Kay Lousberg, released under
+CC0 1.0. See assets/CREDITS.md and assets/LICENSES.md.

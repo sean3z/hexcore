@@ -4,6 +4,8 @@ name: Wizard
 hit_die: 6
 spellcasting: full
 spellcasting_ability: int
+model: res://assets/kaykit/adventurers/Mage.glb
+model_keep: [2H_Staff]
 spell_prepare: prepared
 primary_abilities: [int]
 saving_throws: [int, wis]

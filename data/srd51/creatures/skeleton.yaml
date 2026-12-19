@@ -31,6 +31,9 @@ languages:
   - understands languages it knew in life but can't speak
 challenge: "1/4"
 xp: 50
+model: res://assets/kaykit/skeletons/Skeleton_Minion.glb
+model_scale: 0.62
+model_width: 1.0
 actions:
   - name: Shortsword
     text: "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) piercing damage."

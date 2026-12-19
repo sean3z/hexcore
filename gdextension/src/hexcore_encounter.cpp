@@ -245,6 +245,18 @@ Dictionary HexcoreEncounter::get_state() const {
     entry["shield"] = actor.shield_bonus;
     entry["hit_dice"] = actor.hit_dice_remaining;
     entry["turned"] = actor.turned;
+    entry["race"] = String(actor.race.c_str());
+    entry["class"] = String(actor.class_name.c_str());
+    entry["size"] = String(actor.size.c_str());
+    entry["model"] = String(actor.model.c_str());
+    entry["model_scale"] = actor.model_scale;
+    entry["model_width"] = actor.model_width;
+    entry["model_tint"] = String(actor.model_tint.c_str());
+    Array keep;
+    for (const std::string& piece : actor.model_keep) {
+      keep.push_back(String(piece.c_str()));
+    }
+    entry["model_keep"] = keep;
     actors.push_back(entry);
   }
   state["actors"] = actors;

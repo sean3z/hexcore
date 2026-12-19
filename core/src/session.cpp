@@ -702,6 +702,11 @@ ViewActor HostSession::view_actor(const Actor& actor, const std::string& player_
   }
   view.spells = actor.spellcasting.spells;
   view.darkvision = actor.darkvision_feet;
+  view.model = actor.model;
+  view.model_scale = actor.model_scale;
+  view.model_width = actor.model_width;
+  view.model_tint = actor.model_tint;
+  view.model_keep = actor.model_keep;
   return view;
 }
 

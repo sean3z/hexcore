@@ -16,4 +16,6 @@ traits: []
 extra_languages: 1
 skill_choice_count: 0
 hp_per_level: 0
+model_scale: 0.62
+model_width: 1.0
 subraces: []

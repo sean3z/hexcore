@@ -336,6 +336,15 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
       spells.push_back(String(spell.c_str()));
     }
     entry["spells"] = spells;
+    entry["model"] = String(actor.model.c_str());
+    entry["model_scale"] = actor.model_scale;
+    entry["model_width"] = actor.model_width;
+    entry["model_tint"] = String(actor.model_tint.c_str());
+    Array keep;
+    for (const std::string& piece : actor.model_keep) {
+      keep.push_back(String(piece.c_str()));
+    }
+    entry["model_keep"] = keep;
     actors.push_back(entry);
   }
   state["actors"] = actors;

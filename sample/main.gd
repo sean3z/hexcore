@@ -26,6 +26,8 @@ var seed_value := 42
 var headless := false
 
 var camera_rig: Node3D
+var occluders: Array = []
+var camera_fade: Dictionary = {}
 var units: Dictionary = {}
 var overlays: Node3D
 var vfx_root: Node3D
@@ -133,6 +135,7 @@ func _build_world() -> void:
 	camera_rig.name = "CameraRig"
 	camera_rig.set_script(load("res://camera_rig.gd"))
 	add_child(camera_rig)
+	camera_fade = _load_camera_fade()
 
 	overlays = Node3D.new()
 	add_child(overlays)
@@ -212,6 +215,8 @@ func _wall_block(pos: Vector3) -> Node3D:
 	wall.mesh = mesh
 	wall.position = Vector3(0.0, 1.2, 0.0)
 	wall.material_override = _mat(Color(0.14, 0.13, 0.12), 0.9)
+	wall.set_meta("occluder", true)
+	occluders.append(wall)
 	root.add_child(wall)
 	return root
 
@@ -250,6 +255,8 @@ func _add_wall(board: Node3D, pos: Vector3, size: Vector3) -> void:
 	wall.mesh = mesh
 	wall.position = pos
 	wall.material_override = _mat(Color(0.2, 0.19, 0.18), 0.92)
+	wall.set_meta("occluder", true)
+	occluders.append(wall)
 	board.add_child(wall)
 
 func _build_hud() -> void:
@@ -457,17 +464,21 @@ func _sync_units(previous: Dictionary, animate: bool) -> void:
 			var figure := Node3D.new()
 			figure.set_script(load("res://unit_figure.gd"))
 			add_child(figure)
-			figure.setup(id, str(actor.get("side", "party")))
+			figure.setup(id, str(actor.get("side", "party")), actor)
 			figure.position = _cell_world(int(actor.get("x", 0)), int(actor.get("y", 0)))
 			units[id] = figure
 		var figure: Node3D = units[id]
 		var dest := _actor_world_pos(actor)
 		if coop and not _owns_actor(id) and figure.position.distance_to(dest) > 0.05:
 			figure.position = figure.position.lerp(dest, 0.28)
+			if figure.has_method("set_moving"):
+				figure.set_moving(true)
 		elif animate and not headless and figure.position.distance_to(dest) > 0.05:
 			_tween_unit(figure, dest)
 		elif not animate or headless:
 			figure.position = dest
+			if figure.has_method("set_moving"):
+				figure.set_moving(false)
 		var visible := bool(actor.get("visible", true)) or str(actor.get("side", "")) == "party"
 		figure.visible = visible or int(actor.get("hp", 0)) <= 0 and str(actor.get("side", "")) == "party"
 		if str(actor.get("side", "")) == "enemy":
@@ -488,15 +499,21 @@ func _present_transition(before: Dictionary, after: Dictionary) -> void:
 		var figure: Node3D = units[id]
 		if figure.position.distance_to(dest) > 0.05:
 			await _tween_unit(figure, dest)
+		elif figure.has_method("set_moving"):
+			figure.set_moving(false)
 		figure.apply_state(actor, id == str(after.get("current", "")))
 	_consume_combat_events(before)
 	_play_log_vfx(before, after)
 	_rebuild_hud()
 
 func _tween_unit(figure: Node3D, dest: Vector3) -> void:
+	if figure.has_method("set_moving"):
+		figure.set_moving(true)
 	var tween := create_tween()
 	tween.tween_property(figure, "position", dest, 0.28).set_trans(Tween.TRANS_SINE)
 	await tween.finished
+	if figure.has_method("set_moving"):
+		figure.set_moving(false)
 
 func _consume_combat_events(before: Dictionary) -> void:
 	if headless:
@@ -514,6 +531,7 @@ func _consume_combat_events(before: Dictionary) -> void:
 func _present_combat_line(line: String) -> void:
 	if line.contains(" attacks ") or line.contains(" opportunity-attacks ") or line.contains(" casts "):
 		last_event_target = _target_name_from_line(line)
+		_play_unit_action(line)
 		if line.ends_with("MISS") or line.contains(" MISS"):
 			_spawn_floater_for(last_event_target, "Miss", Color(0.92, 0.92, 0.96), false)
 		return
@@ -521,11 +539,41 @@ func _present_combat_line(line: String) -> void:
 		var target_name := line.get_slice(" takes ", 0)
 		var amount := line.get_slice(" takes ", 1).get_slice(" ", 0)
 		_spawn_floater_for(target_name, "-" + amount, Color(1.0, 0.28, 0.22), true)
+		_play_unit_hit(target_name)
 		return
 	if line.contains(" heals ") and line.contains(" HP"):
 		var healed := line.get_slice(" heals ", 1).get_slice(" for ", 0)
 		var amount := line.get_slice(" for ", 1).get_slice(" ", 0)
 		_spawn_floater_for(healed, "+" + amount, Color(0.35, 0.95, 0.45), true)
+
+func _play_unit_action(line: String) -> void:
+	var actor_name := line.get_slice(" ", 0)
+	if line.contains(" casts "):
+		actor_name = line.get_slice(" casts ", 0)
+	elif line.contains(" opportunity-attacks "):
+		actor_name = line.get_slice(" opportunity-attacks ", 0)
+	elif line.contains(" attacks "):
+		actor_name = line.get_slice(" attacks ", 0)
+	var figure := _figure_named(actor_name)
+	if figure == null:
+		return
+	if line.contains(" casts ") and figure.has_method("play_cast"):
+		figure.play_cast()
+	elif figure.has_method("play_attack"):
+		figure.play_attack()
+
+func _play_unit_hit(actor_name: String) -> void:
+	var figure := _figure_named(actor_name)
+	if figure != null and figure.has_method("play_hit"):
+		figure.play_hit()
+
+func _figure_named(actor_name: String) -> Node3D:
+	for actor in state.get("actors", []):
+		if str(actor.get("name", "")) == actor_name or str(actor.get("id", "")) == actor_name:
+			var id := str(actor.get("id", ""))
+			if units.has(id):
+				return units[id]
+	return null
 
 func _target_name_from_line(line: String) -> String:
 	if line.contains(" casts ") and line.contains(" at "):
@@ -755,12 +803,7 @@ func _rebuild_turn_bar() -> void:
 		var chip := PanelContainer.new()
 		var box := VBoxContainer.new()
 		chip.add_child(box)
-		var portrait := ColorRect.new()
-		portrait.custom_minimum_size = Vector2(54, 54)
-		portrait.color = Color(0.28, 0.5, 0.88) if str(actor.get("side", "")) == "party" else Color(0.75, 0.28, 0.24)
-		if str(id) == current:
-			portrait.color = portrait.color.lightened(0.2)
-		box.add_child(portrait)
+		box.add_child(_initiative_portrait(actor, str(id) == current))
 		var name := Label.new()
 		name.text = str(actor.get("name", id))
 		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -770,6 +813,37 @@ func _rebuild_turn_bar() -> void:
 		hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(hp)
 		turn_bar.add_child(chip)
+
+func _initiative_portrait(actor: Dictionary, active: bool) -> Control:
+	var tint := str(actor.get("model_tint", ""))
+	var fallback := Color(0.28, 0.5, 0.88) if str(actor.get("side", "")) == "party" else Color(0.75, 0.28, 0.24)
+	var color: Color = fallback
+	if tint != "":
+		color = load("res://yaml_color.gd").parse(tint, fallback)
+	if active:
+		color = color.lightened(0.18)
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(54, 54)
+	var stack := Control.new()
+	stack.custom_minimum_size = Vector2(54, 54)
+	frame.add_child(stack)
+	var swatch := ColorRect.new()
+	swatch.color = color.darkened(0.35)
+	swatch.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stack.add_child(swatch)
+	var badge := ColorRect.new()
+	badge.color = color
+	badge.position = Vector2(8, 8)
+	badge.size = Vector2(38, 38)
+	stack.add_child(badge)
+	var mark := Label.new()
+	var caption := str(actor.get("name", actor.get("id", "?")))
+	mark.text = caption.substr(0, 1).to_upper()
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stack.add_child(mark)
+	return frame
 
 func _rebuild_hotbar() -> void:
 	for child in hotbar.get_children():
@@ -945,16 +1019,19 @@ func _process(delta: float) -> void:
 		_update_floaters(delta)
 		if not state.is_empty() and not busy:
 			_update_hover()
+		_fade_occluders()
 		return
 	if headless:
 		return
 	_update_floaters(delta)
 	if state.is_empty() or busy:
+		_fade_occluders()
 		return
 	if str(state.get("mode", "")) == "exploration" or _has_roamer():
 		encounter.advance_exploration(delta)
 		_refresh(false)
 	_update_hover()
+	_fade_occluders()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if headless or busy or state.is_empty() or state.get("finished", false):
@@ -1280,6 +1357,52 @@ func _is_reachable(cell: Vector2i) -> bool:
 		if int(entry.get("x", -1)) == cell.x and int(entry.get("y", -1)) == cell.y:
 			return true
 	return false
+
+func _load_camera_fade() -> Dictionary:
+	var path := ProjectSettings.globalize_path("res://ui/combat_camera.yaml")
+	var values := {"fade_occluders": "true", "fade_alpha": "0.16"}
+	if not FileAccess.file_exists(path):
+		return values
+	for line in FileAccess.get_file_as_string(path).split("\n"):
+		var trimmed := line.strip_edges()
+		if trimmed == "" or trimmed.begins_with("#") or not trimmed.contains(":"):
+			continue
+		values[trimmed.get_slice(":", 0).strip_edges()] = trimmed.substr(trimmed.find(":") + 1).strip_edges()
+	return values
+
+func _fade_occluders() -> void:
+	if not bool(str(camera_fade.get("fade_occluders", "true")) == "true"):
+		return
+	var camera := _active_camera()
+	if camera == null:
+		return
+	var fade_alpha := float(camera_fade.get("fade_alpha", 0.16))
+	var targets: Array[Vector3] = []
+	for actor in state.get("actors", []):
+		if not bool(actor.get("visible", true)) and str(actor.get("side", "")) != "party":
+			continue
+		targets.append(_actor_world_pos(actor) + Vector3(0.0, 1.0, 0.0))
+	for wall in occluders:
+		if wall == null or not is_instance_valid(wall):
+			continue
+		var mesh := wall as MeshInstance3D
+		if mesh == null or mesh.mesh == null:
+			continue
+		var mat := mesh.material_override as StandardMaterial3D
+		if mat == null:
+			continue
+		var aabb: AABB = mesh.global_transform * mesh.get_aabb()
+		var blocks := false
+		for target in targets:
+			if aabb.intersects_segment(camera.global_position, target) != null:
+				blocks = true
+				break
+		if blocks:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.albedo_color.a = fade_alpha
+		else:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			mat.albedo_color.a = 1.0
 
 func _follow_active() -> void:
 	var current := _current_actor()

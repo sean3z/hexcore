@@ -149,10 +149,15 @@ void test_creation() {
   CHECK(pack.classes.count("rogue") == 1);
   CHECK(pack.backgrounds.count("acolyte") == 1);
   CHECK_EQ(pack.classes.at("fighter").hit_die, 10);
-  CHECK_EQ(pack.races.at("dwarf").model, "res://models/dwarf.glb");
+  CHECK(pack.races.at("dwarf").model.empty());
   CHECK(pack.races.at("human").model.empty());
-  CHECK_EQ(pack.classes.at("fighter").model, "res://models/fighter.glb");
-  CHECK(pack.classes.at("wizard").model.empty());
+  CHECK(pack.races.at("halfling").model_scale < pack.races.at("human").model_scale);
+  CHECK(pack.races.at("gnome").model_scale < pack.races.at("human").model_scale);
+  CHECK_EQ(pack.races.at("dwarf").model_width > 1.0f, true);
+  CHECK_EQ(pack.classes.at("fighter").model, "res://assets/kaykit/adventurers/Knight.glb");
+  CHECK_EQ(pack.classes.at("wizard").model, "res://assets/kaykit/adventurers/Mage.glb");
+  CHECK_EQ(pack.classes.at("cleric").model, "res://assets/kaykit/adventurers/Knight.glb");
+  CHECK_EQ(pack.classes.at("rogue").model, "res://assets/kaykit/adventurers/Rogue_Hooded.glb");
   const RaceDef modeled = load_race_yaml(
       "schema_version: 1\nid: srd51.race.human\nname: Human\nsize: Medium\nspeed: 30\nmodel: res://models/human.glb\n",
       "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  name: string\n  size: string\n  speed: int\n");

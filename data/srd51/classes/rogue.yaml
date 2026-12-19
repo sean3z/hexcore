@@ -3,6 +3,8 @@ id: srd51.class.rogue
 name: Rogue
 hit_die: 8
 spellcasting: none
+model: res://assets/kaykit/adventurers/Rogue_Hooded.glb
+model_keep: [Knife, Knife_Offhand]
 primary_abilities: [dex]
 saving_throws: [dex, int]
 armor_proficiencies: [light]

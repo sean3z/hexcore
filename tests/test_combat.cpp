@@ -122,6 +122,17 @@ void test_combat() {
   CHECK(encounter_a.current_actor() != nullptr);
   CHECK_EQ(encounter_a.turn_order().size(), 7u);
   CHECK(!dice_a.log().empty());
+  CHECK(encounter_a.find_actor("fighter") != nullptr);
+  CHECK_EQ(encounter_a.find_actor("fighter")->model,
+           "res://assets/kaykit/adventurers/Knight.glb");
+  CHECK_EQ(encounter_a.find_actor("wizard")->model,
+           "res://assets/kaykit/adventurers/Mage.glb");
+  CHECK_EQ(encounter_a.find_actor("cleric")->model,
+           "res://assets/kaykit/adventurers/Knight.glb");
+  CHECK(encounter_a.find_actor("cleric")->model_scale < 0.6f);
+  CHECK_EQ(encounter_a.find_actor("skeleton")->model,
+           "res://assets/kaykit/skeletons/Skeleton_Minion.glb");
+  CHECK(encounter_a.find_actor("wolf")->model.empty());
 
   DiceEngine dice_b(42);
   Encounter encounter_b(dice_b);

@@ -1,12 +1,13 @@
 extends Node3D
 
-const MIN_DISTANCE := 10.0
-const MAX_DISTANCE := 34.0
+const MIN_DISTANCE := 8.0
+const MAX_DISTANCE := 28.0
 const EDGE := 18.0
 
-var yaw := 42.0
-var pitch := -52.0
-var distance := 22.0
+var yaw := 18.0
+var pitch := -40.0
+var distance := 15.5
+@export var camera_config := "res://ui/combat_camera.yaml"
 var follow_point := Vector3.ZERO
 var follow_enabled := true
 var orbiting := false
@@ -20,7 +21,25 @@ func _ready() -> void:
 		add_child(camera)
 	camera.current = true
 	camera.fov = 42.0
+	_load_camera_config()
 	_apply_camera()
+
+func _load_camera_config() -> void:
+	var path := ProjectSettings.globalize_path(camera_config)
+	if not FileAccess.file_exists(path):
+		return
+	for line in FileAccess.get_file_as_string(path).split("\n"):
+		var trimmed := line.strip_edges()
+		if trimmed == "" or trimmed.begins_with("#") or not trimmed.contains(":"):
+			continue
+		var key := trimmed.get_slice(":", 0).strip_edges()
+		var value := trimmed.substr(trimmed.find(":") + 1).strip_edges()
+		if key == "yaw":
+			yaw = float(value)
+		elif key == "pitch":
+			pitch = float(value)
+		elif key == "distance":
+			distance = float(value)
 
 func set_follow(point: Vector3) -> void:
 	follow_point = point

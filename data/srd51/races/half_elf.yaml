@@ -13,4 +13,7 @@ flexible_ability_count: 2
 flexible_ability_bonus: 1
 extra_languages: 1
 hp_per_level: 0
+model_scale: 0.63
+model_width: 0.97
+model_tint: "#dcc7a6"
 subraces: []

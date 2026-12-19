@@ -224,6 +224,14 @@ void write_actor(Writer& out, const ViewActor& actor) {
     out.str(spell);
   }
   out.i32(actor.darkvision);
+  out.str(actor.model);
+  out.f32(actor.model_scale);
+  out.f32(actor.model_width);
+  out.str(actor.model_tint);
+  out.u16(static_cast<std::uint16_t>(actor.model_keep.size()));
+  for (const std::string& piece : actor.model_keep) {
+    out.str(piece);
+  }
 }
 
 ViewActor read_actor(Reader& in) {
@@ -265,6 +273,14 @@ ViewActor read_actor(Reader& in) {
     actor.spells.push_back(in.str());
   }
   actor.darkvision = in.i32();
+  actor.model = in.str();
+  actor.model_scale = in.f32();
+  actor.model_width = in.f32();
+  actor.model_tint = in.str();
+  const std::uint16_t keep = in.u16();
+  for (std::uint16_t i = 0; i < keep; ++i) {
+    actor.model_keep.push_back(in.str());
+  }
   return actor;
 }
 

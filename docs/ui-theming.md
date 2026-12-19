@@ -53,5 +53,11 @@ only submits drafts and level-up choices.
 
 ## Figures
 
-Race and class YAML may set an optional `model` path. If the resource is
-missing, the sample falls back to the capsule figure.
+Race and class YAML may set an optional `model` path. Creature YAML may do
+the same. Race YAML can also set `model_scale`, `model_width`, and
+`model_tint`. Class YAML can set `model_keep` for visible gear meshes. If
+the resource is missing, the sample falls back to the capsule figure.
+
+Creation stage colors, camera framing, and preview scale live in
+`sample/ui/creation_stage.yaml`. Combat camera yaw, pitch, distance, and
+occluding-wall fade live in `sample/ui/combat_camera.yaml`.

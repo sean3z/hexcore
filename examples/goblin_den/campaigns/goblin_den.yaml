@@ -1,0 +1,41 @@
+schema_version: 1
+id: hexcore.campaign.goblin_den
+name: Goblin Den
+start_room: den_mouth
+rooms:
+  - id: den_mouth
+    name: Den Mouth
+    encounter: srd51/encounters/den_mouth.yaml
+    entries:
+      - id: cave_mouth
+        x: 2
+        y: 2
+      - id: from_heart
+        x: 22
+        y: 6
+  - id: den_heart
+    name: Den Heart
+    encounter: srd51/encounters/den_heart.yaml
+    entries:
+      - id: from_mouth
+        x: 1
+        y: 6
+doors:
+  - id: mouth_to_heart
+    from_room: den_mouth
+    to_room: den_heart
+    to_entry: from_mouth
+    closed: false
+    locked: false
+    cells:
+      - [23, 6]
+      - [23, 7]
+  - id: heart_to_mouth
+    from_room: den_heart
+    to_room: den_mouth
+    to_entry: from_heart
+    closed: false
+    locked: false
+    cells:
+      - [0, 5]
+      - [0, 6]

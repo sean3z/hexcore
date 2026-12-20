@@ -535,6 +535,22 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
     view.ending_outcome = campaign_->ending_outcome();
     view.revealed_doors = campaign_->revealed_hidden_doors();
   }
+  const ImmersionDef immersion =
+      campaign_ ? campaign_->current_immersion() : encounter_->immersion();
+  view.immersion_ambient = immersion.ambient;
+  view.immersion_music = immersion.music;
+  view.immersion_read_aloud = immersion.read_aloud;
+  view.immersion_camera_enabled = immersion.camera.enabled;
+  view.immersion_camera_pan = immersion.camera.pan;
+  view.immersion_camera_duration = immersion.camera.duration;
+  view.immersion_camera_skippable = immersion.camera.skippable;
+  view.immersion_ambient_color = immersion.lighting.ambient_color;
+  view.immersion_ambient_energy = immersion.lighting.ambient_energy;
+  view.immersion_fog_enabled = immersion.lighting.fog_enabled;
+  view.immersion_fog_color = immersion.lighting.fog_color;
+  view.immersion_fog_density = immersion.lighting.fog_density;
+  view.immersion_volumetric = immersion.lighting.volumetric;
+  view.immersion_volumetric_density = immersion.lighting.volumetric_density;
   return view;
 }
 
@@ -887,6 +903,8 @@ ViewActor HostSession::view_actor(const Actor& actor, const std::string& player_
   view.class_name = actor.class_name;
   view.darkvision = actor.darkvision_feet;
   view.model = actor.model;
+  view.portrait = actor.portrait;
+  view.temp_hp = actor.temp_hp;
   view.model_scale = actor.model_scale;
   view.model_width = actor.model_width;
   view.model_tint = actor.model_tint;

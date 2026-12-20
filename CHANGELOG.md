@@ -9,6 +9,10 @@ First playable Hexcore slice.
 - Runtime YAML and `.glb` loading, optional `.pck` screens
 - `hexcore-lint` runs on every pack before play
 - Briarwatch Manor ships as the example pack
+- Goblin Den ships as a second example pack
+- Room immersion: ambient audio, music, read-aloud text, camera entry, lighting
+- Portraits on dialogue and the initiative bar
+- Billboarded unit health bars with Theme colors
 - Title screen campaign picker, host, and join
 - Player-facing co-op errors when no host answers, and for version mismatch
 - Linux and Windows player builds, author SDK zip, and SRD / KayKit credits

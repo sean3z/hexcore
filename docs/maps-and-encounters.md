@@ -78,6 +78,9 @@ triggers:
     height: 6
 ```
 
+Optional `immersion` data sets room audio, read-aloud text, camera entry,
+and lighting. See [immersion.md](immersion.md).
+
 Required fields are `schema_version`, `id`, `name`, `map`, `party`, and
 `enemies`. `spawn_points` and `monsters` are accepted aliases. Each light
 should name an SRD light kind (`torch`, `brazier`, `lantern`) and the

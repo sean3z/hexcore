@@ -5,6 +5,7 @@
 #include "hexcore/combat.hpp"
 #include "hexcore/creation.hpp"
 #include "hexcore/dice.hpp"
+#include "hexcore/immersion.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/narrative.hpp"
 
@@ -30,6 +31,7 @@ struct CampaignRoom {
   std::string name;
   std::string encounter;
   std::vector<CampaignEntry> entries;
+  ImmersionDef immersion;
 };
 
 struct CampaignDoor {
@@ -143,6 +145,7 @@ class CampaignSession {
   const std::string& current_room() const { return current_room_; }
   const std::string& campaign_id() const { return campaign_.id; }
   const CampaignDef& campaign() const { return campaign_; }
+  ImmersionDef current_immersion() const;
   const std::unordered_map<std::string, DoorState>& door_states() const { return doors_; }
   bool ending_complete() const { return ending_complete_; }
   const std::string& ending_outcome() const { return ending_outcome_; }

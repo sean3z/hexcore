@@ -62,11 +62,18 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 		label.text = caption
 	ring.visible = active and hp > 0
 	var ratio: float = clamp(float(hp) / float(max_hp), 0.0, 1.0)
-	if nameplate != null and nameplate.has_method("apply_hp"):
+	var temp_hp := int(actor.get("temp_hp", 0))
+	if nameplate != null and nameplate.has_method("apply_vitals"):
+		nameplate.apply_vitals(hp, max_hp, temp_hp)
+	elif nameplate != null and nameplate.has_method("apply_hp"):
 		nameplate.apply_hp(ratio)
 	else:
 		hp_fill.scale = Vector3(ratio, 1.0, 1.0)
 		hp_fill.position.x = -0.43 * (1.0 - ratio)
+	if nameplate != null and nameplate.has_method("set_footprint"):
+		nameplate.set_footprint(float(actor.get("model_width", 1.0)))
+	if nameplate != null and nameplate.has_method("set_bar_visible"):
+		nameplate.set_bar_visible(bool(actor.get("visible", true)) or side == "party")
 	if hp <= 0 and not dying:
 		play_death()
 	elif hp > 0:

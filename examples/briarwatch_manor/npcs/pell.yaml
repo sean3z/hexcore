@@ -2,6 +2,7 @@ schema_version: 1
 id: briarwatch.npc.pell
 name: Pell
 model: commoner
+portrait: res://assets/portraits/pell.png
 model_scale: 0.55
 model_width: 1.0
 model_tint: "#c5d4ea"

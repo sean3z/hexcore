@@ -4,6 +4,8 @@ signal response_chosen(response_id: String)
 signal closed
 
 @onready var speaker_label: Label = %SpeakerLabel
+@onready var portrait_rect: TextureRect = %Portrait
+@onready var letter_tile: Label = %LetterTile
 @onready var body_label: Label = %BodyLabel
 @onready var check_label: Label = %CheckLabel
 @onready var response_list: VBoxContainer = %ResponseList
@@ -21,6 +23,7 @@ func show_dialogue(dialogue: Dictionary, local_player_id: String) -> void:
 	if not visible:
 		return
 	speaker_label.text = str(dialogue.get("speaker", dialogue.get("npc_name", "NPC")))
+	_apply_portrait(dialogue)
 	body_label.text = str(dialogue.get("text", ""))
 	var last_check := str(dialogue.get("last_check", ""))
 	check_label.text = last_check
@@ -41,3 +44,31 @@ func show_dialogue(dialogue: Dictionary, local_player_id: String) -> void:
 		button.pressed.connect(func(): response_chosen.emit(response_id))
 		response_list.add_child(button)
 	close_button.disabled = not can_choose
+
+func _apply_portrait(dialogue: Dictionary) -> void:
+	var path := str(dialogue.get("portrait", ""))
+	var texture: Texture2D = null
+	if path != "":
+		var resolved := path
+		if not resolved.begins_with("res://") and not resolved.begins_with("user://"):
+			resolved = "res://" + resolved.trim_prefix("/")
+		if ResourceLoader.exists(resolved):
+			texture = load(resolved)
+		elif FileAccess.file_exists(resolved):
+			var image := Image.new()
+			if image.load(resolved) == OK:
+				texture = ImageTexture.create_from_image(image)
+		elif FileAccess.file_exists(ProjectSettings.globalize_path(resolved)):
+			var image := Image.new()
+			if image.load(ProjectSettings.globalize_path(resolved)) == OK:
+				texture = ImageTexture.create_from_image(image)
+	if texture != null:
+		portrait_rect.texture = texture
+		portrait_rect.visible = true
+		letter_tile.visible = false
+	else:
+		portrait_rect.texture = null
+		portrait_rect.visible = false
+		letter_tile.visible = true
+		var caption := str(dialogue.get("speaker", dialogue.get("npc_name", "?")))
+		letter_tile.text = caption.substr(0, 1).to_upper()

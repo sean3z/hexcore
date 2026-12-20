@@ -2,6 +2,7 @@
 #include "hexcore/combat.hpp"
 
 #include "hexcore/content.hpp"
+#include "hexcore/immersion.hpp"
 #include "hexcore/models.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/inventory.hpp"
@@ -510,6 +511,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
   encounter_id_ = def.id;
   encounter_name_ = def.name;
   map_scene_ = def.map_scene;
+  immersion_ = def.immersion;
   triggers_ = def.triggers;
   pending_xp_share_ = 0;
   xp_ready_ = false;
@@ -2444,6 +2446,10 @@ IntentResult Encounter::resolve_pickup_drop(Actor& actor, const Intent& intent) 
   IntentResult result;
   result.ok = true;
   return result;
+}
+
+void Encounter::apply_immersion_overlay(const ImmersionDef& overlay) {
+  immersion_ = merge_immersion(immersion_, overlay);
 }
 
 }  // namespace hexcore

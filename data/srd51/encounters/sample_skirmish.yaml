@@ -48,3 +48,20 @@ enemies:
     id: skeleton
     x: 14
     y: 5
+immersion:
+  ambient: res://assets/audio/ambient_den.ogg
+  music: res://assets/audio/music_combat.ogg
+  read_aloud: "The den opens into a rough hall of stolen crates. Goblins, a wolf, and a rattling skeleton hold the far side."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#16120e"
+    ambient_energy: 0.18
+    fog_enabled: true
+    fog_color: "#0b0908"
+    fog_density: 0.03
+    volumetric: false
+    volumetric_density: 0.0

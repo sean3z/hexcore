@@ -116,6 +116,8 @@ struct Actor {
   std::string class_name;
   std::string size;
   std::string model;
+  std::string portrait;
+  int temp_hp = 0;
   float model_scale = 1.0f;
   float model_width = 1.0f;
   std::string model_tint;

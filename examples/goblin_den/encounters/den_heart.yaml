@@ -1,0 +1,67 @@
+schema_version: 1
+id: hexcore.encounter.den_heart
+name: Goblin Den Heart
+map:
+  scene: res://maps/sample_skirmish.tscn
+  width: 16
+  height: 12
+  difficult:
+    - [6, 4]
+    - [6, 5]
+    - [6, 6]
+    - [7, 4]
+    - [7, 5]
+    - [7, 6]
+    - [8, 5]
+  blocked:
+    - [4, 2]
+    - [4, 9]
+    - [11, 2]
+    - [11, 9]
+party:
+  - file: characters/fighter.yaml
+    id: fighter
+    x: 1
+    y: 4
+  - file: characters/wizard.yaml
+    id: wizard
+    x: 1
+    y: 6
+  - file: characters/cleric.yaml
+    id: cleric
+    x: 1
+    y: 8
+enemies:
+  - file: creatures/goblin.yaml
+    id: goblin-1
+    x: 14
+    y: 3
+  - file: creatures/goblin.yaml
+    id: goblin-2
+    x: 14
+    y: 8
+  - file: creatures/wolf.yaml
+    id: wolf
+    x: 13
+    y: 6
+  - file: creatures/skeleton.yaml
+    id: skeleton
+    x: 14
+    y: 5
+immersion:
+  ambient: res://assets/audio/ambient_den.ogg
+  music: res://assets/audio/music_combat.ogg
+  read_aloud: "The den opens into a rough hall of stolen crates. Goblins, a wolf, and a rattling skeleton hold the far side."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#16120e"
+    ambient_energy: 0.18
+    fog_enabled: true
+    fog_color: "#0b0908"
+    fog_density: 0.03
+    volumetric: false
+    volumetric_density: 0.0

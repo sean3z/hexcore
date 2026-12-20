@@ -78,6 +78,7 @@ Actor actor_from_character(const Character& character, const std::string& instan
   actor.class_name = character.class_name;
   actor.size = character.size;
   actor.model = character.model;
+  actor.portrait = character.portrait;
   actor.level = character.level;
   actor.abilities = character.abilities;
   actor.armor_class = character.armor_class;
@@ -144,6 +145,7 @@ Actor actor_from_creature(const Creature& creature, const std::string& instance_
   actor.is_pc = false;
   actor.size = creature.size;
   actor.model = creature.model;
+  actor.portrait = creature.portrait;
   actor.model_scale = creature.model_scale;
   actor.model_width = creature.model_width;
   actor.model_tint = creature.model_tint;

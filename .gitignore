@@ -23,6 +23,8 @@ CMakeUserPresets.json
 # Godot
 *.import
 /assets/**/*.png
+!/assets/portraits/
+!/assets/portraits/*.png
 .godot/
 !/sample/.godot/
 /sample/.godot/*

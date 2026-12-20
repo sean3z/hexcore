@@ -7,6 +7,7 @@ required:
   disposition: string
 optional:
   model: string
+  portrait: string
   model_scale: float
   model_width: float
   model_tint: string

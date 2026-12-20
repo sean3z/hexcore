@@ -27,6 +27,7 @@ challenge: "1/4"
 xp: 50
 loot_table: srd51/loot/zombie.yaml
 model: zombie
+portrait: res://assets/portraits/zombie.png
 model_scale: 0.64
 model_width: 1.05
 model_tint: "#6b7a4a"

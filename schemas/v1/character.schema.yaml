@@ -24,6 +24,7 @@ required:
       cha: int
 optional:
   model: string
+  portrait: string
   race: string
   subclass: string
   size: string

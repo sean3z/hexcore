@@ -492,6 +492,7 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
                   "legendary_resistance must be between 0 and 5");
   }
   creature.model = yaml_io::optional_string(root, "model");
+  creature.portrait = yaml_io::optional_string(root, "portrait");
   creature.model_scale_set = yaml_io::has_child(root, "model_scale");
   creature.model_scale = yaml_io::optional_float(root, "model_scale", 1.0f);
   yaml_io::require_finite_positive(root, "model_scale", creature.model_scale);
@@ -736,6 +737,7 @@ Character character_from_tree(ryml::ConstNodeRef root) {
   character.race = yaml_io::optional_string(root, "race", "human");
   character.class_name = yaml_io::require_string(root, "class");
   character.model = yaml_io::optional_string(root, "model");
+  character.portrait = yaml_io::optional_string(root, "portrait");
   character.subclass = yaml_io::optional_string(root, "subclass");
   character.level = yaml_io::require_int(root, "level");
   yaml_io::require_range(root, "level", character.level, 1, 20);
@@ -1144,6 +1146,9 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
   }
   if (yaml_io::has_child(root, "npcs")) {
     remember_spawn_seq(root["npcs"]);
+  }
+  if (yaml_io::has_child(root, "immersion")) {
+    encounter.immersion = parse_immersion(root["immersion"]);
   }
   return encounter;
 }

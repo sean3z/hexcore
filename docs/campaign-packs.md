@@ -66,6 +66,10 @@ merged pack. Base SRD files stay available unless the campaign overrides them.
 
 ## Models and screens
 
+YAML `portrait` values may be `res://assets/portraits/...` or a pack-relative
+PNG. Missing portraits fall back to the letter tile. Room `immersion` fields
+are documented in [immersion.md](immersion.md).
+
 YAML `model` values may be:
 
 - a shared base id such as `goblin` or `knight` (see [models.md](models.md))

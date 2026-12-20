@@ -1,0 +1,21 @@
+schema_version: 1
+id: goblin_den.dialogue.skrit
+start: greet
+nodes:
+  - id: greet
+    speaker: Skrit
+    text: "You smell like the manor road. The den heart is loud tonight. Keep your steel low if you want to talk."
+    responses:
+      - id: ask
+        text: "Who holds the den?"
+        next: hold
+      - id: leave
+        text: "We will look around."
+        next: end
+  - id: hold
+    speaker: Skrit
+    text: "Goblins, a wolf, and bones that still walk. I only watch the mouth."
+    responses:
+      - id: thanks
+        text: "Thank you."
+        next: end

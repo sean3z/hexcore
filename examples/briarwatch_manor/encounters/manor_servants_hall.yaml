@@ -70,3 +70,20 @@ traps:
 triggers:
   - id: servant-notice
     kind: notice
+immersion:
+  ambient: res://assets/audio/ambient_manor.ogg
+  music: res://assets/audio/music_manor.ogg
+  read_aloud: "The servants hall smells of old smoke and wet stone. A goblin has made a nest among the broken chairs."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#18140f"
+    ambient_energy: 0.17
+    fog_enabled: true
+    fog_color: "#0d0b09"
+    fog_density: 0.03
+    volumetric: false
+    volumetric_density: 0.0

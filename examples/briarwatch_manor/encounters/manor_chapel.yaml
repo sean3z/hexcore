@@ -44,3 +44,20 @@ lights:
 triggers:
   - id: chapel-notice
     kind: notice
+immersion:
+  ambient: res://assets/audio/ambient_crypt.ogg
+  music: res://assets/audio/music_crypt.ogg
+  read_aloud: "The chapel altar is cracked. Candle stubs remain, and a draft rises from somewhere beneath the north wall."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#141820"
+    ambient_energy: 0.16
+    fog_enabled: true
+    fog_color: "#090b10"
+    fog_density: 0.034
+    volumetric: false
+    volumetric_density: 0.0

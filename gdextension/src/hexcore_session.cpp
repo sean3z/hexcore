@@ -3,6 +3,7 @@
 
 #include "hexcore/error.hpp"
 
+#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -13,6 +14,8 @@ using namespace godot;
 void HexcoreSession::_bind_methods() {
   ClassDB::bind_method(D_METHOD("start_host", "data_root", "seed", "max_players"),
                        &HexcoreSession::start_host);
+  ClassDB::bind_method(D_METHOD("save_game", "path"), &HexcoreSession::save_game);
+  ClassDB::bind_method(D_METHOD("load_game", "path"), &HexcoreSession::load_game);
   ClassDB::bind_method(D_METHOD("join_player", "display_name", "rejoin_token"),
                        &HexcoreSession::join_player);
   ClassDB::bind_method(D_METHOD("claim", "player_id", "actor_id"), &HexcoreSession::claim);
@@ -89,6 +92,34 @@ Dictionary HexcoreSession::start_host(const String& data_root, int64_t seed, int
     Dictionary result = ok_result();
     result["player_id"] = String(session_->host_player_id().c_str());
     result["lobby"] = get_lobby();
+    result["state"] = get_view_state(session_->host_player_id().c_str());
+    return result;
+  } catch (const std::exception& ex) {
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcoreSession::save_game(const String& path) {
+  if (!session_) {
+    return fail("session not started");
+  }
+  try {
+    const String resolved = ProjectSettings::get_singleton()->globalize_path(path);
+    session_->save_game(std::string(resolved.utf8().get_data()));
+    return ok_result();
+  } catch (const std::exception& ex) {
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcoreSession::load_game(const String& path) {
+  if (!session_) {
+    return fail("session not started");
+  }
+  try {
+    const String resolved = ProjectSettings::get_singleton()->globalize_path(path);
+    session_->load_game(std::string(resolved.utf8().get_data()));
+    Dictionary result = ok_result();
     result["state"] = get_view_state(session_->host_player_id().c_str());
     return result;
   } catch (const std::exception& ex) {

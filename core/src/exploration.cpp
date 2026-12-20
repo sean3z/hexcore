@@ -784,8 +784,7 @@ void Encounter::insert_initiative(Actor& actor) {
   const InitiativeEntry& entry = rolled.front();
   initiative_totals_[actor.id] = entry.total;
   initiative_dex_[actor.id] = actor.abilities.dexterity;
-  log_line(actor.id + " initiative " + std::to_string(entry.natural) + "+" +
-           std::to_string(entry.dexterity_modifier) + "=" + std::to_string(entry.total));
+  log_line(format_initiative_log(actor.name, entry));
 
   std::size_t insert_at = turn_order_.size();
   for (std::size_t i = 0; i < turn_order_.size(); ++i) {
@@ -920,8 +919,8 @@ void Encounter::enter_combat(const std::string& reason) {
     turn_order_.push_back(entry.id);
     initiative_totals_[entry.id] = entry.total;
     initiative_dex_[entry.id] = entry.dexterity;
-    log_line(entry.id + " initiative " + std::to_string(entry.natural) + "+" +
-             std::to_string(entry.dexterity_modifier) + "=" + std::to_string(entry.total));
+    const Actor* named = find_actor(entry.id);
+    log_line(format_initiative_log(named != nullptr ? named->name : entry.id, entry));
   }
   deferred_join_ids_.clear();
   for (const Actor& actor : actors_) {

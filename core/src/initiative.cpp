@@ -55,4 +55,16 @@ std::vector<InitiativeEntry> roll_initiative(DiceEngine& dice,
   return order;
 }
 
+std::string format_initiative_modifier(int modifier) {
+  if (modifier < 0) {
+    return std::to_string(modifier);
+  }
+  return "+" + std::to_string(modifier);
+}
+
+std::string format_initiative_log(const std::string& display_name, const InitiativeEntry& entry) {
+  return display_name + " initiative " + std::to_string(entry.natural) +
+         format_initiative_modifier(entry.dexterity_modifier) + "=" + std::to_string(entry.total);
+}
+
 }  // namespace hexcore

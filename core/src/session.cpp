@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/session.hpp"
 
+#include "hexcore/campaign.hpp"
 #include "hexcore/condition.hpp"
 #include "hexcore/creation.hpp"
 #include "hexcore/error.hpp"
+#include "hexcore/save.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -67,6 +69,20 @@ void HostSession::start_exploration(const std::string& data_root, std::uint64_t 
     throw Error(host.error);
   }
   host_player_id_ = host.player_id;
+}
+
+void HostSession::save_game(const std::string& path) const {
+  if (!encounter_) {
+    throw Error("session has not started");
+  }
+  save_campaign_file(capture_encounter_save(*encounter_, encounter_->encounter_id()), path);
+}
+
+void HostSession::load_game(const std::string& path) {
+  if (!encounter_) {
+    throw Error("session has not started");
+  }
+  apply_encounter_save(*encounter_, load_campaign_save_file(path));
 }
 
 JoinResult HostSession::join(const std::string& display_name, const std::string& rejoin_token) {

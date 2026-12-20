@@ -85,7 +85,7 @@ func safe_rect(view_size: Vector2, hud_safe: Rect2 = Rect2()) -> Rect2:
 	if hud_safe.size.x > 1.0 and hud_safe.size.y > 1.0:
 		if hud_safe.size.x > safe_padding * 4.0 and hud_safe.size.y > safe_padding * 4.0:
 			var padded := hud_safe.grow(-safe_padding)
-			if padded.size.x > 1.0 and padded.size.y > 1.0:
+			if padded.size.x > 48.0 and padded.size.y > 48.0:
 				return padded
 		return hud_safe
 	var left := minf(safe_left, view_size.x * 0.08)
@@ -112,13 +112,27 @@ func frame_combatants(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2
 	global_position = centroid
 	distance = combat_min_distance
 	var safe := safe_rect(view_size, hud_safe)
+	var framed := false
 	for _i in 28:
 		_apply_camera()
 		if _points_inside_safe(points, safe):
-			return
+			framed = true
+			break
 		if distance >= combat_max_distance:
-			return
+			break
 		distance = minf(combat_max_distance, distance + combat_distance_step)
+	if not framed:
+		_apply_camera()
+		return
+	# Pull back in until the next tighter step would leave the HUD safe area.
+	var step := maxf(combat_distance_step * 0.25, 0.15)
+	while distance - step >= combat_min_distance:
+		distance -= step
+		_apply_camera()
+		if not _points_inside_safe(points, safe):
+			distance += step
+			_apply_camera()
+			return
 	_apply_camera()
 
 func combatants_framed(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2()) -> bool:

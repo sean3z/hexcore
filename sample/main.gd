@@ -89,6 +89,13 @@ var reaction_smoke := false
 var encounter_path := ""
 var host_sheet_paths: Dictionary = {}
 var shot_hold := false
+var loaded_map_scene := ""
+var title_screen: Node
+var manor_rooms_smoke := false
+var campaign_save_path := "user://briarwatch_manor.save.json"
+var camera_config: Dictionary = {}
+var last_saved_room := ""
+var last_host_save_ms := 0
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -115,8 +122,14 @@ func _ready() -> void:
 	if manor_smoke:
 		_start_solo_encounter()
 		return
+	if manor_rooms_smoke:
+		_start_solo_encounter()
+		return
 	if reaction_smoke:
 		_run_reaction_smoke()
+		return
+	if not headless and not _wants_demo_party() and party_paths.is_empty() and encounter_path == "":
+		_show_title_screen()
 		return
 	if not headless and party_paths.is_empty() and not _wants_demo_party():
 		_show_party_select()
@@ -161,6 +174,7 @@ func _build_world() -> void:
 	camera_rig.set_script(load("res://camera_rig.gd"))
 	add_child(camera_rig)
 	camera_fade = _load_camera_fade()
+	camera_config = load("res://ui/yaml_config.gd").load_map("res://ui/combat_camera.yaml")
 
 	overlays = Node3D.new()
 	add_child(overlays)
@@ -179,10 +193,32 @@ func _build_world() -> void:
 	hover_label.visible = false
 	add_child(hover_label)
 
+func _clear_board() -> void:
+	var board := get_node_or_null("Board")
+	if board != null:
+		remove_child(board)
+		board.free()
+	if lights_root != null:
+		for child in lights_root.get_children():
+			lights_root.remove_child(child)
+			child.free()
+	if nav_region != null:
+		nav_region.queue_free()
+		nav_region = null
+	if fog_root != null:
+		for child in fog_root.get_children():
+			fog_root.remove_child(child)
+			child.free()
+	occluders.clear()
+	loaded_map_scene = ""
+
 func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dictionary) -> void:
-	if has_node("Board"):
-		return
 	var scene_path := str(state.get("map_scene", ""))
+	if has_node("Board") and loaded_map_scene == scene_path:
+		return
+	if has_node("Board"):
+		_clear_board()
+	loaded_map_scene = scene_path
 	if scene_path != "" and ResourceLoader.exists(scene_path):
 		var packed: PackedScene = load(scene_path)
 		if packed != null:
@@ -349,6 +385,10 @@ func _build_hud() -> void:
 		party_select.demo_chosen.connect(_on_demo_party)
 		party_select.party_chosen.connect(_on_party_chosen)
 		party_select.create_pressed.connect(func(): get_tree().change_scene_to_file("res://creation.tscn"))
+	title_screen = load("res://ui/title_screen.tscn").instantiate()
+	hud.add_child(title_screen)
+	title_screen.continue_pressed.connect(_on_continue_game)
+	title_screen.new_game_pressed.connect(_on_new_game)
 	get_viewport().size_changed.connect(_scroll_logs_to_end)
 
 func _set_status(text: String) -> void:
@@ -441,6 +481,10 @@ func _refresh(animate: bool) -> void:
 	last_overlay_key = ""
 	_update_overlays()
 	_follow_active()
+	var room_now := str(state.get("current_room", ""))
+	if room_now != "" and room_now != last_saved_room and not coop:
+		last_saved_room = room_now
+		_persist_campaign_save()
 	if bool(state.get("pending_reaction", {}).get("active", false)):
 		return
 	if not coop and str(state.get("current_side", "")) == "enemy" and not state.get("finished", false) and not headless:
@@ -1462,10 +1506,10 @@ func _hud_safe_rect() -> Rect2:
 	var view := get_viewport().get_visible_rect()
 	if view.size.x < 320.0 or view.size.y < 240.0:
 		return Rect2(view.size * 0.08, view.size * 0.84)
-	var top := 156.0
-	var bottom := view.size.y - 184.0
-	var left := 16.0
-	var right := view.size.x - 438.0
+	var top := float(camera_config.get("safe_top", 156.0))
+	var bottom := view.size.y - float(camera_config.get("safe_bottom", 184.0))
+	var left := float(camera_config.get("safe_left", 16.0))
+	var right := view.size.x - float(camera_config.get("safe_right", 438.0))
 	if turn_bar is Control:
 		top = maxf(top, (turn_bar as Control).get_global_rect().end.y)
 	if hotbar_panel is Control and (hotbar_panel as Control).visible:
@@ -1532,6 +1576,7 @@ func _has_roamer() -> bool:
 func _spawn_lights() -> void:
 	if lights_root.get_child_count() > 0:
 		return
+	# rebuilt after a room change once lights_root is cleared
 	for light in state.get("lights", []):
 		var node := OmniLight3D.new()
 		var kind := str(light.get("kind", "torch"))
@@ -1944,6 +1989,9 @@ func _coop_process(delta: float) -> void:
 		if session.is_playing():
 			session.tick(delta)
 			_broadcast_views()
+			if Time.get_ticks_msec() - last_host_save_ms > 2000:
+				last_host_save_ms = Time.get_ticks_msec()
+				_persist_campaign_save()
 		_refresh(false)
 	elif coop_role == "client" and not client_state.is_empty():
 		_refresh(false)
@@ -2158,6 +2206,8 @@ func _parse_party_args() -> void:
 			manor_smoke = true
 		elif arg == "--reaction-smoke":
 			reaction_smoke = true
+		elif arg == "--manor-rooms-smoke":
+			manor_rooms_smoke = true
 		elif arg.begins_with("--encounter="):
 			encounter_path = arg.get_slice("=", 1)
 		elif arg.begins_with("--party="):
@@ -2238,8 +2288,14 @@ func _start_solo_encounter() -> void:
 	if manor_smoke:
 		_run_manor_smoke()
 		return
+	if manor_rooms_smoke:
+		_run_manor_rooms_smoke()
+		return
 	if _wants_manor_shot():
 		_run_manor_shot()
+		return
+	if _wants_review_shot():
+		_run_review_shot()
 		return
 	if headless and not hud_layout_smoke:
 		_headless_smoke()
@@ -2429,6 +2485,12 @@ func _wants_manor_shot() -> bool:
 			return true
 	return false
 
+func _wants_review_shot() -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--review-shot":
+			return true
+	return false
+
 func _save_manor_shot(label: String) -> void:
 	shot_hold = true
 	await get_tree().process_frame
@@ -2457,6 +2519,27 @@ func _run_manor_shot() -> void:
 			await get_tree().process_frame
 			guard += 1
 	await _save_manor_shot("combat")
+	get_tree().quit()
+
+func _run_review_shot() -> void:
+	if not _walk_leader_to(2.5, 32.5, "dining_hall"):
+		push_error("review shot could not enter the dining hall")
+		get_tree().quit()
+		return
+	await _save_manor_shot("dining_hall")
+	if not _walk_leader_to(77.5, 52.5, "entry_hall"):
+		push_error("review shot could not return to the entry hall")
+		get_tree().quit()
+		return
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 42.5, 27.5)
+	var guard := 0
+	while str(state.get("mode", "")) != "combat" and guard < 24:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		await get_tree().process_frame
+		guard += 1
+	_follow_active()
+	await _save_manor_shot("combat_framing")
 	get_tree().quit()
 
 func _run_manor_smoke() -> void:
@@ -2798,4 +2881,107 @@ func _assert_level5_caster_hotbar() -> bool:
 		hotbar_panel.set_groups(_hotbar_groups_for(caster), true)
 	await get_tree().process_frame
 	return _assert_hotbar_fit("level5")
+
+func _save_exists() -> bool:
+	return FileAccess.file_exists(campaign_save_path)
+
+func _show_title_screen() -> void:
+	if title_screen != null and title_screen.has_method("show_title"):
+		title_screen.show_title(_save_exists())
+	_set_status("Briarwatch Manor")
+
+func _on_continue_game() -> void:
+	if title_screen != null and title_screen.has_method("hide_title"):
+		title_screen.hide_title()
+	_start_solo_encounter()
+	if encounter != null:
+		var loaded: Dictionary = encounter.load_game(campaign_save_path)
+		if not loaded.get("ok", false):
+			_set_status("Failed to load: %s" % loaded.get("error", "unknown"))
+			return
+		_refresh(false)
+
+func _on_new_game() -> void:
+	if title_screen != null and title_screen.has_method("hide_title"):
+		title_screen.hide_title()
+	if party_paths.is_empty() and not _wants_demo_party():
+		_show_party_select()
+		return
+	_start_solo_encounter()
+
+func _persist_campaign_save() -> void:
+	if coop and coop_role == "host" and session != null and session.has_method("save_game"):
+		session.save_game(campaign_save_path)
+		return
+	if encounter != null and encounter.has_method("save_game"):
+		encounter.save_game(campaign_save_path)
+
+func _walk_leader_to(x_feet: float, y_feet: float, room_id: String, limit: int = 48) -> bool:
+	if encounter == null:
+		return false
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, x_feet, y_feet)
+	var guard := 0
+	while guard < limit:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		if str(state.get("current_room", "")) == room_id:
+			return true
+		if str(state.get("mode", "")) == "combat":
+			return false
+		guard += 1
+	return str(state.get("current_room", "")) == room_id
+
+func _run_manor_rooms_smoke() -> void:
+	if str(state.get("current_room", "")) != "entry_hall":
+		push_error("rooms smoke started in %s" % state.get("current_room", ""))
+		print("MANOR_ROOMS_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if not _walk_leader_to(2.5, 32.5, "dining_hall"):
+		push_error("rooms smoke did not enter the dining hall")
+		print("MANOR_ROOMS_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if str(state.get("map_scene", "")) != "res://maps/manor_dining_hall.tscn":
+		push_error("rooms smoke dining map is %s" % state.get("map_scene", ""))
+		print("MANOR_ROOMS_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if not has_node("Board"):
+		push_error("rooms smoke did not instance the dining hall")
+		print("MANOR_ROOMS_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var saved: Dictionary = encounter.save_game(campaign_save_path)
+	if not saved.get("ok", false):
+		push_error("rooms smoke save failed: %s" % saved.get("error", ""))
+		print("MANOR_ROOMS_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	encounter = HexcoreEncounter.new()
+	var started: Dictionary = encounter.start_sample(_data_root(), seed_value)
+	if not started.get("ok", false):
+		print("MANOR_ROOMS_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var loaded: Dictionary = encounter.load_game(campaign_save_path)
+	if not loaded.get("ok", false):
+		push_error("rooms smoke load failed: %s" % loaded.get("error", ""))
+		print("MANOR_ROOMS_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_clear_board()
+	_refresh(false)
+	if str(state.get("current_room", "")) != "dining_hall":
+		push_error("rooms smoke reload room is %s" % state.get("current_room", ""))
+		print("MANOR_ROOMS_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if not _walk_leader_to(77.5, 52.5, "entry_hall"):
+		push_error("rooms smoke did not return to the entry hall")
+		print("MANOR_ROOMS_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("MANOR_ROOMS_SMOKE_OK")
+	get_tree().quit()
 

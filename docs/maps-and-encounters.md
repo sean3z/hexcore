@@ -98,10 +98,29 @@ Load the new file with `--encounter=` or point a campaign host at that
 relative path under `data/`. The C++ loader rejects files that fail the
 schema, leave the map, or use an unknown trigger kind.
 
+## Campaign rooms and doors
+
+Room links live in a campaign YAML file validated against
+`schemas/v1/campaign.schema.yaml`. Each room names an encounter, entry
+spawn points, and doors with cells plus closed or locked state.
+
+`data/srd51/campaigns/briarwatch_manor.yaml` connects the entry hall to
+the dining hall. Walking onto an open door cell out of initiative loads
+the next map and carries the party over. Transitions are refused during
+initiative.
+
+## Campaign saves
+
+The C++ core writes a versioned JSON save to a host path (the sample uses
+`user://briarwatch_manor.save.json`). The save stores party HP, XP, level,
+spent resources, cleared encounters, door states, and the current room.
+Co-op writes that file on the host.
+
 ## Reference room
 
 `data/srd51/encounters/manor_entry_hall.yaml` and
 `sample/maps/manor_entry_hall.tscn` are the first room of the original
 Briarwatch Manor setting. The hall is dim, lit by a hooded lantern and
-torches, and held by a skeleton and a zombie. No Wizards of the Coast
-product-identity names or places are used.
+torches, and held by a skeleton and a zombie. The dining hall is
+`manor_dining_hall`. No Wizards of the Coast product-identity names or
+places are used.

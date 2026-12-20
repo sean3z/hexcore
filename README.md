@@ -150,7 +150,8 @@ Race, class, and creature YAML `model` fields point at those files. If a
 model is missing, the sample falls back to the capsule figure.
 
 Maps are editor-built scenes. Encounters name the scene, spawns, monsters,
-lights, triggers, and join radius in YAML. See
+lights, triggers, and join radius in YAML. Campaign YAML links rooms with
+doors, entry spawns, and locked or closed state. See
 [docs/maps-and-encounters.md](docs/maps-and-encounters.md).
 
 This work is 5E compatible.

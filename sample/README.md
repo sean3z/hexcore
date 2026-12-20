@@ -5,8 +5,10 @@ C++ core through `HexcoreEncounter`. Out of initiative, click the ground to
 walk the leader; companions follow in formation. Click a party member to
 make them leader. Fog of war shows current sight, dimming previously seen
 cells. Enemies stay hidden until the party can see them. The dwarf cleric
-has darkvision 60 ft. The default room is the Briarwatch Manor entry hall. Walking into the hall
-or being noticed by the undead starts initiative. Load the older torchlit
+has darkvision 60 ft. The default room is the Briarwatch Manor entry hall. A south door leads to
+the dining hall. Walking into the hall or being noticed by the undead
+starts initiative. Continue and New Game use the title screen; campaign
+saves are written by the C++ core. Load the older torchlit
 ambush with `--encounter=srd51/encounters/sample_exploration.yaml`. A
 subtle ring marks the combat join radius. Combat shows cover on hover,
 concentration on unit labels, and a reaction prompt for opportunity

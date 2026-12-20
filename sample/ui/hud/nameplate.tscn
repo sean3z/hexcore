@@ -23,6 +23,19 @@ no_depth_test = true
 font_size = 42
 outline_size = 8
 
+[node name="HpText" type="Label3D" parent="."]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.58, 0)
+render_priority = 17
+sorting_offset = 8.0
+billboard = 1
+shaded = false
+double_sided = true
+no_depth_test = true
+pixel_size = 0.008
+font_size = 28
+outline_size = 6
+
 [node name="HpBar" type="MeshInstance3D" parent="."]
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)

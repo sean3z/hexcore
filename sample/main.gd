@@ -6151,8 +6151,6 @@ func _run_entry_hall_shot() -> void:
 	_refresh(false)
 	if camera_rig != null and camera_rig.has_method("skip_entry_pan"):
 		camera_rig.skip_entry_pan()
-	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
-		read_aloud_screen.hide_text()
 	shot_camera_lock = true
 	_frame_party_entry()
 	_separate_nameplates()

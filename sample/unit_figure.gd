@@ -51,7 +51,7 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 	_ensure_model(actor)
 	var hp := int(actor.get("hp", 0))
 	var max_hp: int = max(1, int(actor.get("max_hp", 1)))
-	var caption := "%s\n%d/%d" % [str(actor.get("name", actor_id)), hp, max_hp]
+	var caption := str(actor.get("name", actor_id))
 	if str(actor.get("concentrating", "")) != "":
 		caption += "\nConcentrating"
 	if bool(actor.get("surprised", false)):

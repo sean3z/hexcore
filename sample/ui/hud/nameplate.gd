@@ -7,6 +7,7 @@ const TEX_H := 14
 const OVERLAY_PRIORITY := 16
 
 var caption: Label3D
+var hp_text: Label3D
 var hp_bar: MeshInstance3D
 var hp_fill: MeshInstance3D
 var bar_sprite: Sprite3D
@@ -26,6 +27,8 @@ func _ready() -> void:
 func _bind() -> void:
 	if caption == null:
 		caption = get_node_or_null("Caption")
+	if hp_text == null:
+		hp_text = get_node_or_null("HpText")
 	if hp_bar == null:
 		hp_bar = get_node_or_null("HpBar")
 	if hp_fill == null:
@@ -50,6 +53,18 @@ func _draw_on_top() -> void:
 		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		caption.autowrap_mode = TextServer.AUTOWRAP_OFF
 		caption.width = 2048.0
+	_ensure_hp_text()
+	if hp_text != null:
+		hp_text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		hp_text.shaded = false
+		hp_text.double_sided = true
+		hp_text.no_depth_test = true
+		hp_text.render_priority = OVERLAY_PRIORITY + 1
+		hp_text.sorting_offset = 8.0
+		hp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hp_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+		hp_text.width = 2048.0
 	if bar_sprite != null:
 		bar_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		bar_sprite.shaded = false
@@ -64,9 +79,18 @@ func draws_on_top() -> bool:
 	_draw_on_top()
 	if caption == null or not caption.no_depth_test:
 		return false
+	if hp_text == null or not hp_text.no_depth_test:
+		return false
 	if bar_sprite == null or not bar_sprite.no_depth_test:
 		return false
 	return caption.render_priority >= OVERLAY_PRIORITY and bar_sprite.render_priority >= OVERLAY_PRIORITY
+
+func _ensure_hp_text() -> void:
+	_bind()
+	if hp_text == null:
+		hp_text = Label3D.new()
+		hp_text.name = "HpText"
+		add_child(hp_text)
 
 func _ensure_sprite() -> void:
 	_bind()
@@ -106,6 +130,15 @@ func _apply_theme_caption() -> void:
 		caption.outline_size = theme_res.get_constant("outline_size", "Nameplate")
 	caption.modulate = _theme_label_color("font_color", Color(0.95, 0.93, 0.86, 1))
 	caption.outline_modulate = _theme_label_color("font_outline_color", Color(0.04, 0.03, 0.05, 1))
+	_ensure_hp_text()
+	if hp_text != null:
+		if theme_res != null and theme_res.has_font("font", "Nameplate"):
+			hp_text.font = theme_res.get_font("font", "Nameplate")
+		hp_text.font_size = 28
+		hp_text.outline_size = 6
+		hp_text.modulate = _theme_label_color("font_color", Color(0.95, 0.93, 0.86, 1))
+		hp_text.outline_modulate = _theme_label_color("font_outline_color", Color(0.04, 0.03, 0.05, 1))
+		hp_text.pixel_size = 0.008
 
 func apply_caption(text: String) -> void:
 	_bind()
@@ -125,6 +158,9 @@ func apply_vitals(hp: int, max_hp: int, temp_hp: int = 0) -> void:
 	last_hp = hp
 	last_max_hp = max(1, max_hp)
 	last_temp_hp = max(0, temp_hp)
+	_ensure_hp_text()
+	if hp_text != null:
+		hp_text.text = "%d/%d" % [last_hp, last_max_hp]
 	_paint_bar()
 
 func set_footprint(width: float) -> void:
@@ -138,9 +174,12 @@ func place(height: float) -> void:
 	_ensure_sprite()
 	_draw_on_top()
 	if caption != null:
-		caption.position = Vector3(0.0, height + 0.34, 0.0)
+		caption.position = Vector3(0.0, height + 0.42, 0.0)
 	if bar_sprite != null:
-		bar_sprite.position = Vector3(0.0, height + 0.10, 0.0)
+		bar_sprite.position = Vector3(0.0, height + 0.16, 0.0)
+	_ensure_hp_text()
+	if hp_text != null:
+		hp_text.position = Vector3(0.0, height + 0.02, 0.0)
 	if hp_bar != null:
 		hp_bar.visible = false
 	if hp_fill != null:
@@ -163,6 +202,9 @@ func set_shown(shown: bool) -> void:
 	_bind()
 	if caption != null:
 		caption.visible = shown
+	_ensure_hp_text()
+	if hp_text != null:
+		hp_text.visible = shown
 	set_bar_visible(shown)
 
 func _theme_color(name: String, fallback: Color) -> Color:

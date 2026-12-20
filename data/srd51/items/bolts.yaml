@@ -1,0 +1,5 @@
+schema_version: 1
+id: bolts
+name: Bolts
+kind: ammunition
+quantity: 20

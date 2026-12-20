@@ -1,0 +1,26 @@
+schema_version: 1
+kind: item
+required:
+  schema_version: int
+  id: string
+  name: string
+  kind: string
+optional:
+  category: string
+  weapon_kind: string
+  damage: string
+  damage_type: string
+  versatile_damage: string
+  properties: seq
+  range_normal: int
+  range_long: int
+  reach: int
+  armor_category: string
+  ac_base: int
+  dex_cap: int
+  ac_bonus: int
+  strength_requirement: int
+  stealth_disadvantage: bool
+  healing: string
+  ammunition: string
+  quantity: int

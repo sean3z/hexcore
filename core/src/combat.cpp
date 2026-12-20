@@ -3,6 +3,7 @@
 
 #include "hexcore/content.hpp"
 #include "hexcore/error.hpp"
+#include "hexcore/inventory.hpp"
 #include "hexcore/xp.hpp"
 #include "hexcore/initiative.hpp"
 #include "hexcore/rules.hpp"
@@ -117,6 +118,20 @@ const char* intent_type_name(IntentType type) {
       return "react";
     case IntentType::DeclineReaction:
       return "decline_reaction";
+    case IntentType::OpenContainer:
+      return "open_container";
+    case IntentType::TakeItem:
+      return "take_item";
+    case IntentType::EquipItem:
+      return "equip_item";
+    case IntentType::UnequipItem:
+      return "unequip_item";
+    case IntentType::UseItem:
+      return "use_item";
+    case IntentType::TransferItem:
+      return "transfer_item";
+    case IntentType::PickupDrop:
+      return "pickup_drop";
   }
   throw Error("unknown intent type");
 }
@@ -192,6 +207,27 @@ IntentType parse_intent_type(std::string_view text) {
   if (key == "decline_reaction" || key == "decline") {
     return IntentType::DeclineReaction;
   }
+  if (key == "open_container") {
+    return IntentType::OpenContainer;
+  }
+  if (key == "take_item") {
+    return IntentType::TakeItem;
+  }
+  if (key == "equip_item" || key == "equip") {
+    return IntentType::EquipItem;
+  }
+  if (key == "unequip_item" || key == "unequip") {
+    return IntentType::UnequipItem;
+  }
+  if (key == "use_item") {
+    return IntentType::UseItem;
+  }
+  if (key == "transfer_item") {
+    return IntentType::TransferItem;
+  }
+  if (key == "pickup_drop") {
+    return IntentType::PickupDrop;
+  }
   throw Error("unknown intent type");
 }
 
@@ -238,6 +274,7 @@ void Encounter::replace_party_character(const std::string& actor_id, const Chara
   rebuilt.in_combat = actor->in_combat;
   apply_visuals(rebuilt);
   *actor = rebuilt;
+  seed_actor_inventory(*actor, character);
   filter_class_spells();
 }
 
@@ -434,6 +471,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
   triggers_ = def.triggers;
   pending_xp_share_ = 0;
   xp_ready_ = false;
+  items_ = load_item_catalog(data_root, schema_root);
 
   map_ = GridMap{};
   map_.width = def.width;
@@ -448,19 +486,26 @@ void Encounter::load_from_data_root(const std::string& data_root,
   }
 
   actors_.clear();
+  creature_loot_.clear();
   const std::string character_schema = join_path(schema_root, "character.schema.yaml");
   const std::string creature_schema = join_path(schema_root, "creature.schema.yaml");
   for (const EncounterSpawn& spawn : def.party) {
     const Character character =
         load_character_file(join_path(data_root, "srd51/" + spawn.file), character_schema);
-    actors_.push_back(actor_from_character(character, spawn.instance_id,
-                                           GridPos{spawn.x, spawn.y}));
+    Actor spawned = actor_from_character(character, spawn.instance_id, GridPos{spawn.x, spawn.y});
+    seed_actor_inventory(spawned, character);
+    actors_.push_back(std::move(spawned));
   }
   for (const EncounterSpawn& spawn : def.enemies) {
     const Creature creature =
         load_creature_file(join_path(data_root, "srd51/" + spawn.file), creature_schema);
     actors_.push_back(
         actor_from_creature(creature, spawn.instance_id, GridPos{spawn.x, spawn.y}));
+    if (!creature.loot_table.empty()) {
+      creature_loot_[spawn.instance_id] = creature.loot_table;
+    } else {
+      creature_loot_[spawn.instance_id] = creature.id;
+    }
   }
 
   spells_.clear();
@@ -473,6 +518,25 @@ void Encounter::load_from_data_root(const std::string& data_root,
       }
       Spell spell = load_spell_file(entry.path().string(), spell_schema);
       spells_[spell.id] = std::move(spell);
+    }
+  }
+
+  containers_.clear();
+  drops_.clear();
+  next_drop_ = 1;
+  for (const EncounterContainer& placed : def.containers) {
+    ContainerState container;
+    container.id = placed.id;
+    container.name = placed.name;
+    container.loot_table = placed.loot_table;
+    container.scene_node = placed.scene_node;
+    container.x = placed.x;
+    container.y = placed.y;
+    containers_.push_back(std::move(container));
+  }
+  for (Actor& actor : actors_) {
+    if (actor.side == Side::Party && !actor.inventory.items.empty()) {
+      recompute_loadout(actor, items_, bus_);
     }
   }
 
@@ -498,6 +562,24 @@ void Encounter::load_from_data_root(const std::string& data_root,
         ClassDef def = load_class_file(path, class_schema);
         classes_[lower_copy(def.name)] = def;
       }
+    }
+  }
+  for (Actor& actor : actors_) {
+    if (actor.side != Side::Party) {
+      continue;
+    }
+    auto found = classes_.find(lower_copy(actor.class_name));
+    if (found == classes_.end()) {
+      continue;
+    }
+    if (actor.armor_proficiencies.empty()) {
+      actor.armor_proficiencies = found->second.armor_proficiencies;
+    }
+    if (actor.weapon_proficiencies.empty()) {
+      actor.weapon_proficiencies = found->second.weapon_proficiencies;
+    }
+    if (!actor.inventory.items.empty()) {
+      recompute_loadout(actor, items_, bus_);
     }
   }
   races_.clear();
@@ -953,6 +1035,20 @@ IntentResult Encounter::submit(const Intent& intent) {
         return resolve_spend_hit_die(*actor, intent);
       case IntentType::ArcaneRecovery:
         return resolve_arcane_recovery(*actor, intent);
+      case IntentType::OpenContainer:
+        return resolve_open_container(*actor, intent);
+      case IntentType::TakeItem:
+        return resolve_take_item(*actor, intent);
+      case IntentType::EquipItem:
+        return resolve_equip(*actor, intent);
+      case IntentType::UnequipItem:
+        return resolve_unequip(*actor, intent);
+      case IntentType::UseItem:
+        return resolve_use_item(*actor, intent);
+      case IntentType::TransferItem:
+        return resolve_transfer_item(*actor, intent);
+      case IntentType::PickupDrop:
+        return resolve_pickup_drop(*actor, intent);
       case IntentType::Attack:
       case IntentType::CastSpell: {
         if (mode_ != PlayMode::Combat) {
@@ -1019,6 +1115,15 @@ IntentResult Encounter::submit(const Intent& intent) {
       return resolve_hide(*actor, false);
     case IntentType::Stand:
       return resolve_stand(*actor);
+    case IntentType::UseItem:
+      return resolve_use_item(*actor, intent);
+    case IntentType::OpenContainer:
+    case IntentType::TakeItem:
+    case IntentType::EquipItem:
+    case IntentType::UnequipItem:
+    case IntentType::TransferItem:
+    case IntentType::PickupDrop:
+      return reject("inventory management is blocked during combat");
     case IntentType::EndTurn: {
       log_line(actor->name + " ends the turn");
       end_turn();
@@ -1189,6 +1294,9 @@ RollMode Encounter::attack_roll_mode(const Actor& attacker, const Actor& target,
   if (flanking_advantage(attacker, target)) {
     advantage = true;
   }
+  if (!attacker.armor_proficient) {
+    disadvantage = true;
+  }
   return combine_mode(advantage, disadvantage);
 }
 
@@ -1207,6 +1315,7 @@ void Encounter::drop_to_zero(Actor& target, int leftover, bool critical) {
     add_condition(target.conditions, Condition::Unconscious);
     end_concentration(target, "died");
     log_line(target.name + " dies from massive damage");
+    maybe_drop_loot(target);
     return;
   }
   target.hp = 0;
@@ -1214,6 +1323,7 @@ void Encounter::drop_to_zero(Actor& target, int leftover, bool critical) {
     add_condition(target.conditions, Condition::Dead);
     end_concentration(target, "died");
     log_line(target.name + " drops to 0 HP and dies");
+    maybe_drop_loot(target);
     return;
   }
   add_condition(target.conditions, Condition::Unconscious);
@@ -1450,6 +1560,9 @@ IntentResult Encounter::resolve_second_wind(Actor& actor) {
 }
 
 IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
+  if (!actor.armor_proficient) {
+    return reject("cannot cast spells while wearing armor without proficiency");
+  }
   const Spell* spell = find_spell(intent.action_id);
   if (spell == nullptr) {
     return reject("unknown spell");
@@ -1815,6 +1928,398 @@ void Encounter::set_hp_for_test(const std::string& actor_id, int hp) {
   } else {
     refresh_death_state(*actor);
   }
+}
+
+ContainerState* Encounter::find_container(const std::string& id) {
+  for (ContainerState& container : containers_) {
+    if (container.id == id) {
+      return &container;
+    }
+  }
+  return nullptr;
+}
+
+const ContainerState* Encounter::find_container(const std::string& id) const {
+  for (const ContainerState& container : containers_) {
+    if (container.id == id) {
+      return &container;
+    }
+  }
+  return nullptr;
+}
+
+void Encounter::restore_containers(const std::vector<ContainerState>& containers) {
+  containers_ = containers;
+}
+
+void Encounter::restore_drops(const std::vector<WorldDrop>& drops) {
+  drops_ = drops;
+  next_drop_ = 1;
+  for (const WorldDrop& drop : drops_) {
+    if (drop.id.rfind("drop-", 0) == 0) {
+      try {
+        next_drop_ = std::max(next_drop_, std::stoi(drop.id.substr(5)) + 1);
+      } catch (...) {
+      }
+    }
+  }
+}
+
+void Encounter::apply_inventory(Actor& actor, const Inventory& inventory) {
+  actor.inventory = inventory;
+  recompute_loadout(actor, items_, bus_);
+}
+
+void Encounter::seed_actor_inventory(Actor& actor, const Character& character) {
+  if (character.armor_proficiencies.empty() || character.weapon_proficiencies.empty()) {
+    std::string class_key = lower_copy(character.class_name);
+    auto found = classes_.find(class_key);
+    if (found != classes_.end()) {
+      if (actor.armor_proficiencies.empty()) {
+        actor.armor_proficiencies = found->second.armor_proficiencies;
+      }
+      if (actor.weapon_proficiencies.empty()) {
+        actor.weapon_proficiencies = found->second.weapon_proficiencies;
+      }
+    }
+  } else {
+    actor.armor_proficiencies = character.armor_proficiencies;
+    actor.weapon_proficiencies = character.weapon_proficiencies;
+  }
+  if (!character.fighting_style.empty()) {
+    actor.fighting_style = character.fighting_style;
+  }
+  if (character.equipment.empty()) {
+    return;
+  }
+  actor.inventory = inventory_from_item_ids(character.equipment, items_);
+  auto bind_slot = [&](const std::string& item_id) -> std::string {
+    if (item_id.empty()) {
+      return {};
+    }
+    const ItemStack* stack = find_stack_by_item(actor.inventory, item_id);
+    return stack == nullptr ? std::string() : stack->instance_id;
+  };
+  if (!character.equipped_main_hand.empty() || !character.equipped_off_hand.empty() ||
+      !character.equipped_armor.empty()) {
+    actor.inventory.equipped.main_hand = bind_slot(character.equipped_main_hand);
+    actor.inventory.equipped.off_hand = bind_slot(character.equipped_off_hand);
+    actor.inventory.equipped.armor = bind_slot(character.equipped_armor);
+  } else {
+    auto_equip(actor.inventory, items_);
+  }
+  recompute_loadout(actor, items_, bus_);
+}
+
+void Encounter::maybe_drop_loot(Actor& target) {
+  if (target.is_pc) {
+    return;
+  }
+  std::string table_id;
+  auto mapped = creature_loot_.find(target.id);
+  if (mapped != creature_loot_.end()) {
+    table_id = mapped->second;
+  } else {
+    table_id = target.content_id;
+  }
+  auto found = items_.loot_tables.find(table_id);
+  if (found == items_.loot_tables.end()) {
+    const auto slash = table_id.rfind('/');
+    std::string stem = table_id;
+    if (slash != std::string::npos) {
+      stem = table_id.substr(slash + 1);
+    }
+    if (stem.size() > 5 && stem.substr(stem.size() - 5) == ".yaml") {
+      stem = stem.substr(0, stem.size() - 5);
+    }
+    found = items_.loot_tables.find(stem);
+  }
+  if (found == items_.loot_tables.end()) {
+    const auto dot = target.content_id.rfind('.');
+    if (dot != std::string::npos) {
+      found = items_.loot_tables.find(target.content_id.substr(dot + 1));
+    }
+  }
+  if (found == items_.loot_tables.end()) {
+    return;
+  }
+  Inventory ids;
+  WorldDrop drop;
+  drop.id = "drop-" + std::to_string(next_drop_++);
+  drop.source_id = target.id;
+  drop.x = target.position.x;
+  drop.y = target.position.y;
+  drop.items = roll_loot_table(dice_, found->second, ids);
+  if (drop.items.empty()) {
+    return;
+  }
+  log_line(target.name + " drops loot");
+  drops_.push_back(std::move(drop));
+}
+
+bool Encounter::inventory_intent_allowed(const Actor& actor, IntentType type) const {
+  if (mode_ == PlayMode::Combat && actor.in_combat) {
+    return type == IntentType::UseItem;
+  }
+  return true;
+}
+
+IntentResult Encounter::resolve_open_container(Actor& actor, const Intent& intent) {
+  if (mode_ == PlayMode::Combat && actor.in_combat) {
+    return reject("chests can only be opened outside initiative");
+  }
+  ContainerState* container = find_container(intent.target_id.empty() ? intent.action_id
+                                                                     : intent.target_id);
+  if (container == nullptr) {
+    return reject("unknown container");
+  }
+  if (grid_distance_feet(actor.position, GridPos{container->x, container->y}) > 15) {
+    return reject("container is too far away");
+  }
+  if (!container->opened) {
+    auto found = items_.loot_tables.find(container->loot_table);
+    if (found == items_.loot_tables.end()) {
+      const auto slash = container->loot_table.rfind('/');
+      std::string stem = container->loot_table;
+      if (slash != std::string::npos) {
+        stem = container->loot_table.substr(slash + 1);
+      }
+      if (stem.size() > 5 && stem.substr(stem.size() - 5) == ".yaml") {
+        stem = stem.substr(0, stem.size() - 5);
+      }
+      found = items_.loot_tables.find(stem);
+    }
+    if (found == items_.loot_tables.end()) {
+      return reject("unknown loot table");
+    }
+    container->contents = roll_loot_table(dice_, found->second, actor.inventory);
+    container->opened = true;
+    log_line(actor.name + " opens " + container->name);
+  }
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_take_item(Actor& actor, const Intent& intent) {
+  if (mode_ == PlayMode::Combat && actor.in_combat) {
+    return reject("inventory management is blocked during combat");
+  }
+  ContainerState* container = find_container(intent.target_id);
+  if (container == nullptr || !container->opened) {
+    return reject("container is not open");
+  }
+  const std::string instance = intent.item_instance.empty() ? intent.action_id : intent.item_instance;
+  if (instance.empty() || instance == "all") {
+    for (ItemStack stack : container->contents) {
+      add_item(actor.inventory, items_, stack.item_id, stack.quantity);
+    }
+    container->contents.clear();
+    log_line(actor.name + " takes the contents of " + container->name);
+  } else {
+    auto it = std::find_if(container->contents.begin(), container->contents.end(),
+                           [&](const ItemStack& stack) { return stack.instance_id == instance; });
+    if (it == container->contents.end()) {
+      return reject("item is not in that container");
+    }
+    add_item(actor.inventory, items_, it->item_id, it->quantity);
+    container->contents.erase(it);
+    log_line(actor.name + " takes an item from " + container->name);
+  }
+  recompute_loadout(actor, items_, bus_);
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_equip(Actor& actor, const Intent& intent) {
+  if (mode_ == PlayMode::Combat && actor.in_combat) {
+    return reject("inventory management is blocked during combat");
+  }
+  const std::string instance = intent.item_instance.empty() ? intent.action_id : intent.item_instance;
+  ItemStack* stack = find_stack_mut(actor.inventory, instance);
+  if (stack == nullptr) {
+    stack = const_cast<ItemStack*>(find_stack_by_item(actor.inventory, instance));
+  }
+  if (stack == nullptr) {
+    return reject("item is not in the pack");
+  }
+  const ItemDef* def = find_item(items_, stack->item_id);
+  if (def == nullptr) {
+    return reject("unknown item");
+  }
+  std::string slot = intent.slot;
+  if (slot.empty()) {
+    if (def->kind == ItemKind::Armor) {
+      slot = "armor";
+    } else if (def->kind == ItemKind::Shield) {
+      slot = "off_hand";
+    } else if (def->kind == ItemKind::Weapon) {
+      slot = "main_hand";
+    } else {
+      return reject("that item cannot be equipped");
+    }
+  }
+  auto unequip_slot = [&](std::string& current) { current.clear(); };
+  if (slot == "armor") {
+    if (def->kind != ItemKind::Armor) {
+      return reject("only armor goes in the armor slot");
+    }
+    actor.inventory.equipped.armor = stack->instance_id;
+  } else if (slot == "off_hand") {
+    if (def->kind != ItemKind::Shield && def->kind != ItemKind::Weapon) {
+      return reject("off hand needs a shield or weapon");
+    }
+    const ItemStack* main = find_stack(actor.inventory, actor.inventory.equipped.main_hand);
+    const ItemDef* main_def = main == nullptr ? nullptr : find_item(items_, main->item_id);
+    if (main_def != nullptr && item_has_property(*main_def, "two_handed")) {
+      actor.inventory.equipped.main_hand.clear();
+    }
+    actor.inventory.equipped.off_hand = stack->instance_id;
+  } else if (slot == "main_hand") {
+    if (def->kind != ItemKind::Weapon) {
+      return reject("main hand needs a weapon");
+    }
+    if (item_has_property(*def, "two_handed")) {
+      actor.inventory.equipped.off_hand.clear();
+    }
+    actor.inventory.equipped.main_hand = stack->instance_id;
+  } else {
+    return reject("unknown equipment slot");
+  }
+  (void)unequip_slot;
+  recompute_loadout(actor, items_, bus_);
+  log_line(actor.name + " equips " + def->name);
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_unequip(Actor& actor, const Intent& intent) {
+  if (mode_ == PlayMode::Combat && actor.in_combat) {
+    return reject("inventory management is blocked during combat");
+  }
+  const std::string slot = intent.slot.empty() ? intent.action_id : intent.slot;
+  if (slot == "armor") {
+    actor.inventory.equipped.armor.clear();
+  } else if (slot == "off_hand") {
+    actor.inventory.equipped.off_hand.clear();
+  } else if (slot == "main_hand") {
+    actor.inventory.equipped.main_hand.clear();
+  } else {
+    return reject("unknown equipment slot");
+  }
+  recompute_loadout(actor, items_, bus_);
+  log_line(actor.name + " unequips " + slot);
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_use_item(Actor& actor, const Intent& intent) {
+  const std::string instance = intent.item_instance.empty() ? intent.action_id : intent.item_instance;
+  ItemStack* stack = find_stack_mut(actor.inventory, instance);
+  if (stack == nullptr) {
+    stack = const_cast<ItemStack*>(find_stack_by_item(actor.inventory, instance));
+  }
+  if (stack == nullptr) {
+    return reject("item is not in the pack");
+  }
+  const ItemDef* def = find_item(items_, stack->item_id);
+  if (def == nullptr || def->kind != ItemKind::Consumable) {
+    return reject("that item cannot be used");
+  }
+  if (mode_ == PlayMode::Combat && actor.in_combat) {
+    if (!actor.action_available) {
+      return reject("no action remaining");
+    }
+    actor.action_available = false;
+  }
+  Actor* target = &actor;
+  if (!intent.target_id.empty()) {
+    Actor* other = find_actor(intent.target_id);
+    if (other == nullptr) {
+      return reject("unknown target");
+    }
+    target = other;
+  }
+  if (!def->healing.empty()) {
+    const int healed = dice_.roll(def->healing).total;
+    apply_healing(*target, healed, actor.id);
+    log_line(actor.name + " uses " + def->name + " on " + target->name);
+  } else {
+    log_line(actor.name + " uses " + def->name);
+  }
+  stack->quantity -= 1;
+  if (stack->quantity <= 0) {
+    const std::string gone = stack->instance_id;
+    actor.inventory.items.erase(
+        std::remove_if(actor.inventory.items.begin(), actor.inventory.items.end(),
+                       [&](const ItemStack& item) { return item.instance_id == gone; }),
+        actor.inventory.items.end());
+  }
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_transfer_item(Actor& actor, const Intent& intent) {
+  if (mode_ == PlayMode::Combat && actor.in_combat) {
+    return reject("inventory management is blocked during combat");
+  }
+  Actor* dest = find_actor(intent.target_id);
+  if (dest == nullptr || dest->side != Side::Party) {
+    return reject("can only transfer to a party member");
+  }
+  const std::string instance = intent.item_instance.empty() ? intent.action_id : intent.item_instance;
+  ItemStack* stack = find_stack_mut(actor.inventory, instance);
+  if (stack == nullptr) {
+    return reject("item is not in the pack");
+  }
+  if (actor.inventory.equipped.main_hand == stack->instance_id) {
+    actor.inventory.equipped.main_hand.clear();
+  }
+  if (actor.inventory.equipped.off_hand == stack->instance_id) {
+    actor.inventory.equipped.off_hand.clear();
+  }
+  if (actor.inventory.equipped.armor == stack->instance_id) {
+    actor.inventory.equipped.armor.clear();
+  }
+  add_item(dest->inventory, items_, stack->item_id, stack->quantity);
+  const std::string gone = stack->instance_id;
+  actor.inventory.items.erase(
+      std::remove_if(actor.inventory.items.begin(), actor.inventory.items.end(),
+                     [&](const ItemStack& item) { return item.instance_id == gone; }),
+      actor.inventory.items.end());
+  recompute_loadout(actor, items_, bus_);
+  recompute_loadout(*dest, items_, bus_);
+  log_line(actor.name + " gives an item to " + dest->name);
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_pickup_drop(Actor& actor, const Intent& intent) {
+  if (mode_ == PlayMode::Combat && actor.in_combat) {
+    return reject("inventory management is blocked during combat");
+  }
+  const std::string drop_id = intent.target_id.empty() ? intent.action_id : intent.target_id;
+  auto it = std::find_if(drops_.begin(), drops_.end(),
+                         [&](const WorldDrop& drop) { return drop.id == drop_id; });
+  if (it == drops_.end()) {
+    return reject("unknown loot drop");
+  }
+  if (grid_distance_feet(actor.position, GridPos{it->x, it->y}) > 10) {
+    return reject("loot is too far away");
+  }
+  for (const ItemStack& stack : it->items) {
+    add_item(actor.inventory, items_, stack.item_id, stack.quantity);
+  }
+  log_line(actor.name + " picks up loot");
+  drops_.erase(it);
+  IntentResult result;
+  result.ok = true;
+  return result;
 }
 
 }  // namespace hexcore

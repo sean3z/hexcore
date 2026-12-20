@@ -7,6 +7,7 @@
 #include "hexcore/cover.hpp"
 #include "hexcore/dice.hpp"
 #include "hexcore/grid.hpp"
+#include "hexcore/inventory.hpp"
 #include "hexcore/modifier.hpp"
 #include "hexcore/rules.hpp"
 #include "hexcore/vision.hpp"
@@ -45,7 +46,14 @@ enum class IntentType {
   LongRest,
   SpendHitDie,
   React,
-  DeclineReaction
+  DeclineReaction,
+  OpenContainer,
+  TakeItem,
+  EquipItem,
+  UnequipItem,
+  UseItem,
+  TransferItem,
+  PickupDrop
 };
 
 // Client-submitted intent. The host validates and resolves it.
@@ -65,6 +73,8 @@ struct Intent {
   int slot_level = 0;
   bool ritual = false;
   int hit_dice = 1;
+  std::string item_instance;
+  std::string slot;
 };
 
 struct IntentResult {
@@ -163,6 +173,14 @@ class Encounter {
   bool prompt_reactions() const { return prompt_reactions_; }
   const PendingReaction& pending_reaction() const { return pending_; }
   const RulesConfig& rules() const { return rules_; }
+  const ItemCatalog& items() const { return items_; }
+  const std::vector<ContainerState>& containers() const { return containers_; }
+  const std::vector<WorldDrop>& drops() const { return drops_; }
+  ContainerState* find_container(const std::string& id);
+  const ContainerState* find_container(const std::string& id) const;
+  void restore_containers(const std::vector<ContainerState>& containers);
+  void restore_drops(const std::vector<WorldDrop>& drops);
+  void apply_inventory(Actor& actor, const Inventory& inventory);
   Cover cover_against(const std::string& attacker_id, const std::string& target_id) const;
   int effective_armor_class(const Actor& attacker, const Actor& target,
                             bool ignore_cover) const;
@@ -213,6 +231,16 @@ class Encounter {
   IntentResult resolve_long_rest(Actor& actor);
   IntentResult resolve_spend_hit_die(Actor& actor, const Intent& intent);
   IntentResult resolve_reaction(const Intent& intent, bool accept);
+  IntentResult resolve_open_container(Actor& actor, const Intent& intent);
+  IntentResult resolve_take_item(Actor& actor, const Intent& intent);
+  IntentResult resolve_equip(Actor& actor, const Intent& intent);
+  IntentResult resolve_unequip(Actor& actor, const Intent& intent);
+  IntentResult resolve_use_item(Actor& actor, const Intent& intent);
+  IntentResult resolve_transfer_item(Actor& actor, const Intent& intent);
+  IntentResult resolve_pickup_drop(Actor& actor, const Intent& intent);
+  void seed_actor_inventory(Actor& actor, const Character& character);
+  void maybe_drop_loot(Actor& target);
+  bool inventory_intent_allowed(const Actor& actor, IntentType type) const;
   void determine_surprise();
   void end_concentration(Actor& actor, const std::string& reason);
   void check_concentration_after_damage(Actor& target, int applied);
@@ -277,6 +305,11 @@ class Encounter {
   std::unordered_map<std::string, Spell> spells_;
   std::unordered_map<std::string, ClassDef> classes_;
   std::unordered_map<std::string, RaceDef> races_;
+  ItemCatalog items_;
+  std::vector<ContainerState> containers_;
+  std::vector<WorldDrop> drops_;
+  std::unordered_map<std::string, std::string> creature_loot_;
+  int next_drop_ = 1;
   void apply_visuals(Actor& actor);
   RulesConfig rules_;
   bool prompt_reactions_ = false;

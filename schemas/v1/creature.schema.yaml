@@ -21,3 +21,4 @@ optional:
   model_width: float
   model_tint: string
   model_keep: seq
+  loot_table: string

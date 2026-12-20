@@ -29,6 +29,7 @@ languages:
   - Goblin
 challenge: "1/4"
 xp: 50
+loot_table: srd51/loot/goblin.yaml
 model: res://assets/kaykit/adventurers/Rogue_Hooded.glb
 model_scale: 0.42
 model_width: 0.92

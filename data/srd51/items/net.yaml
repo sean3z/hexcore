@@ -1,0 +1,11 @@
+schema_version: 1
+id: net
+name: Net
+kind: weapon
+category: martial
+weapon_kind: ranged
+damage: 0
+damage_type: bludgeoning
+properties: [special, thrown]
+range_normal: 5
+range_long: 15

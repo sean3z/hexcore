@@ -1,0 +1,5 @@
+schema_version: 1
+id: incense
+name: Incense
+kind: gear
+quantity: 1

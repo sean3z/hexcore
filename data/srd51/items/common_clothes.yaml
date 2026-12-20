@@ -1,0 +1,5 @@
+schema_version: 1
+id: common_clothes
+name: Common Clothes
+kind: gear
+quantity: 1

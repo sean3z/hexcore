@@ -1,0 +1,107 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/inventory.gd" id="1"]
+[ext_resource type="Theme" path="res://ui/hexcore_theme.tres" id="2"]
+
+[node name="InventoryScreen" type="PanelContainer"]
+theme = ExtResource("2")
+theme_type_variation = &"OpaquePanel"
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -420.0
+offset_top = -280.0
+offset_right = 420.0
+offset_bottom = 280.0
+grow_horizontal = 2
+grow_vertical = 2
+custom_minimum_size = Vector2(840, 560)
+script = ExtResource("1")
+
+[node name="Root" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="Root"]
+unique_name_in_owner = true
+theme_type_variation = &"TitleLabel"
+layout_mode = 2
+text = "Inventory"
+horizontal_alignment = 1
+
+[node name="HintLabel" type="Label" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+text = "Click or drag to equip."
+
+[node name="MemberRow" type="HBoxContainer" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Body" type="HBoxContainer" parent="Root"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Slots" type="VBoxContainer" parent="Root/Body"]
+layout_mode = 2
+custom_minimum_size = Vector2(260, 0)
+
+[node name="ArmorSlot" type="Button" parent="Root/Body/Slots"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Armor: empty"
+
+[node name="MainSlot" type="Button" parent="Root/Body/Slots"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Main hand: empty"
+
+[node name="OffSlot" type="Button" parent="Root/Body/Slots"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Off hand: empty"
+
+[node name="PackList" type="ItemList" parent="Root/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="DetailLabel" type="Label" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Actions" type="HBoxContainer" parent="Root"]
+layout_mode = 2
+
+[node name="EquipButton" type="Button" parent="Root/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Equip"
+
+[node name="UnequipButton" type="Button" parent="Root/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Unequip"
+
+[node name="UseButton" type="Button" parent="Root/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Use"
+
+[node name="TransferTarget" type="OptionButton" parent="Root/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TransferButton" type="Button" parent="Root/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Transfer"
+
+[node name="CloseButton" type="Button" parent="Root/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Close"

@@ -1,0 +1,10 @@
+schema_version: 1
+id: whip
+name: Whip
+kind: weapon
+category: martial
+weapon_kind: melee
+damage: 1d4
+damage_type: slashing
+properties: [finesse, reach]
+reach: 10

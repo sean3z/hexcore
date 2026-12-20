@@ -63,6 +63,7 @@ struct Creature {
   std::string alignment;
   int armor_class = 0;
   std::string armor_note;
+  std::string loot_table;
   int hit_points = 0;
   std::string hit_dice;
   int speed_walk = 0;
@@ -108,6 +109,13 @@ struct Character {
   int speed_walk = 30;
   AbilityScores abilities;
   std::vector<WeaponAttack> attacks;
+  std::vector<std::string> equipment;
+  std::string equipped_main_hand;
+  std::string equipped_off_hand;
+  std::string equipped_armor;
+  std::vector<std::string> armor_proficiencies;
+  std::vector<std::string> weapon_proficiencies;
+  std::string fighting_style;
   Defenses defenses;
   std::vector<Ability> save_proficiencies;
   Spellcasting spellcasting;
@@ -280,6 +288,15 @@ struct EncounterTrigger {
   int height = 0;
 };
 
+struct EncounterContainer {
+  std::string id;
+  std::string name;
+  std::string loot_table;
+  std::string scene_node;
+  int x = 0;
+  int y = 0;
+};
+
 struct EncounterDef {
   int schema_version = 0;
   std::string id;
@@ -295,6 +312,7 @@ struct EncounterDef {
   std::vector<EncounterSpawn> enemies;
   std::vector<EncounterLight> lights;
   std::vector<EncounterTrigger> triggers;
+  std::vector<EncounterContainer> containers;
 };
 
 inline constexpr const char* kDefaultSampleEncounter =

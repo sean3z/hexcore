@@ -1,0 +1,8 @@
+schema_version: 1
+id: mace
+name: Mace
+kind: weapon
+category: simple
+weapon_kind: melee
+damage: 1d6
+damage_type: bludgeoning

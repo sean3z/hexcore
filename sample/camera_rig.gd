@@ -149,7 +149,7 @@ func frame_combatants(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2
 		_center_bounds_in_safe(points, safe)
 		var fill := _screen_fill_smaller(points, safe)
 		var inside := _points_inside_safe(points, safe)
-		if inside and fill >= combat_fill * 0.92 and fill <= combat_fill * 1.08:
+		if inside and fill >= maxf(combat_fill, 0.55) * 0.92 and fill <= maxf(combat_fill, 0.55) * 1.12:
 			break
 		if not inside or fill > combat_fill:
 			distance = minf(combat_max_distance, distance + maxf(combat_distance_step * 0.5, 0.4))
@@ -175,7 +175,7 @@ func frame_combatants(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2
 		distance = maxf(combat_min_distance, distance - maxf(combat_distance_step * 0.35, 0.3))
 		_apply_camera()
 		_center_bounds_in_safe(points, safe)
-		if not _points_inside_safe(points, safe) or _screen_fill_smaller(points, safe) > 0.70:
+		if not _points_inside_safe(points, safe) or _screen_fill_smaller(points, safe) > 0.78:
 			distance = previous
 			_apply_camera()
 			_center_bounds_in_safe(points, safe)
@@ -244,14 +244,17 @@ func combatants_framed(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect
 		return false
 	return _points_inside_safe(points, safe_rect(view_size, hud_safe))
 
-func combatants_fill_safe(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2(), minimum: float = 0.40) -> bool:
+func combatants_fill_safe(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2(), minimum: float = 0.55) -> bool:
 	if camera == null or points.is_empty():
 		return false
 	var safe := safe_rect(view_size, hud_safe)
 	if safe.size.x <= 1.0 or safe.size.y <= 1.0:
 		return false
 	var screen := _screen_bounds(points)
-	return screen.size.x / safe.size.x >= minimum or screen.size.y / safe.size.y >= minimum
+	var smaller := minf(safe.size.x, safe.size.y)
+	if smaller <= 1.0:
+		return false
+	return maxf(screen.size.x, screen.size.y) / smaller >= minimum
 
 func _points_inside_safe(points: Array, safe: Rect2) -> bool:
 	for point in points:

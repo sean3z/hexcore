@@ -21,6 +21,7 @@ add_library(hexcore STATIC
   src/creation.cpp
   src/xp.cpp
   src/campaign.cpp
+  src/inventory.cpp
 )
 
 add_library(hexcore::core ALIAS hexcore)

@@ -10,9 +10,10 @@ SRD 5.1 attribution
 
 This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
-The creatures, characters, spells, class tables, races, backgrounds, and
-encounters in data/srd51/ are derived from SRD 5.1, except for original-
-setting backgrounds that are not Wizards of the Coast product identity.
+The creatures, characters, spells, class tables, races, backgrounds,
+equipment, loot tables, and encounters in data/srd51/ are derived from SRD
+5.1, except for original-setting backgrounds that are not Wizards of the
+Coast product identity.
 Player-character sheets use SRD classes, subclasses, equipment, and spells
 only. Optional rules such as flanking come from the 2014 DMG and default
 off.

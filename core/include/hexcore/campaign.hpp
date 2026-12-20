@@ -5,6 +5,7 @@
 #include "hexcore/combat.hpp"
 #include "hexcore/creation.hpp"
 #include "hexcore/dice.hpp"
+#include "hexcore/inventory.hpp"
 
 #include <string>
 #include <unordered_map>
@@ -14,7 +15,8 @@
 
 namespace hexcore {
 
-inline constexpr int kCampaignSaveVersion = 1;
+inline constexpr int kCampaignSaveVersion = 2;
+inline constexpr int kCampaignSaveVersionMin = 1;
 
 struct CampaignEntry {
   std::string id;
@@ -67,6 +69,7 @@ struct PartySaveRecord {
   int channel_divinity_remaining = 0;
   int hit_dice_remaining = 1;
   std::string sheet_json;
+  std::string inventory_json;
 };
 
 struct CampaignSave {
@@ -77,6 +80,8 @@ struct CampaignSave {
   std::unordered_map<std::string, DoorState> doors;
   std::vector<PartySaveRecord> party;
   std::unordered_map<std::string, std::unordered_map<std::string, int>> room_enemy_hp;
+  std::unordered_map<std::string, std::vector<ContainerState>> room_containers;
+  std::unordered_map<std::string, std::vector<WorldDrop>> room_drops;
 };
 
 CampaignDef load_campaign_file(const std::string& path, const std::string& schema_path);
@@ -129,12 +134,13 @@ class CampaignSession {
   void carry_party_to_entry(const std::vector<Actor>& party, GridPos anchor);
   void snapshot_current_room();
   void restore_room_enemies();
+  void restore_room_loot();
   void mark_cleared_if_needed();
   bool try_door_transition();
   bool in_initiative() const;
   std::vector<Actor> copy_party() const;
   PartySaveRecord record_from_actor(const Actor& actor) const;
-  void apply_record_to_actor(Actor& actor, const PartySaveRecord& record) const;
+  void apply_record_to_actor(Actor& actor, const PartySaveRecord& record);
   void apply_party_records(const std::vector<PartySaveRecord>& party);
 
   DiceEngine& dice_;
@@ -146,6 +152,8 @@ class CampaignSession {
   std::unordered_map<std::string, DoorState> doors_;
   std::unordered_set<std::string> cleared_;
   std::unordered_map<std::string, std::unordered_map<std::string, int>> room_enemy_hp_;
+  std::unordered_map<std::string, std::vector<ContainerState>> room_containers_;
+  std::unordered_map<std::string, std::vector<WorldDrop>> room_drops_;
   std::unordered_map<std::string, std::string> party_sheets_;
   std::string player_id_ = "player-1";
   std::string leader_id_ = "fighter";

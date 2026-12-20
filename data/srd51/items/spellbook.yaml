@@ -1,0 +1,5 @@
+schema_version: 1
+id: spellbook
+name: Spellbook
+kind: gear
+quantity: 1

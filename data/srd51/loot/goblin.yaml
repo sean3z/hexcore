@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.loot.goblin
+fixed:
+  - item: arrows
+    quantity: 4
+rolls:
+  - count: 1
+    entries:
+      - item: scimitar
+        weight: 2
+      - item: shortbow
+        weight: 2
+      - item: shield
+        weight: 1

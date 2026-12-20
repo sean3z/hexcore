@@ -233,6 +233,9 @@ IntentResult Encounter::resolve_hide(Actor& actor, bool hide) {
   expr.count = 1;
   expr.sides = 20;
   expr.modifier = actor.stealth_bonus;
+  if (actor.stealth_disadvantage || !actor.armor_proficient) {
+    expr.mode = RollMode::Disadvantage;
+  }
   const RollResult rolled = dice_.roll(expr);
   bool hidden_from_all = true;
   bool any_observer = false;

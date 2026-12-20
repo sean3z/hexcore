@@ -286,6 +286,7 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
   creature.alignment = yaml_io::require_string(root, "alignment");
   creature.armor_class = yaml_io::require_int(root, "armor_class");
   creature.armor_note = yaml_io::optional_string(root, "armor_note");
+  creature.loot_table = yaml_io::optional_string(root, "loot_table");
   creature.hit_points = yaml_io::require_int(root, "hit_points");
   creature.hit_dice = yaml_io::require_string(root, "hit_dice");
   const auto speed = yaml_io::require_child(root, "speed");
@@ -573,6 +574,16 @@ Character character_from_tree(ryml::ConstNodeRef root) {
   character.alignment = yaml_io::optional_string(root, "alignment");
   character.armor_class = yaml_io::require_int(root, "armor_class");
   character.armor_note = yaml_io::optional_string(root, "armor_note");
+  character.equipment = optional_string_seq(root, "equipment");
+  character.armor_proficiencies = optional_string_seq(root, "armor_proficiencies");
+  character.weapon_proficiencies = optional_string_seq(root, "weapon_proficiencies");
+  character.fighting_style = yaml_io::optional_string(root, "fighting_style");
+  if (yaml_io::has_child(root, "equipped")) {
+    const auto equipped = root["equipped"];
+    character.equipped_main_hand = yaml_io::optional_string(equipped, "main_hand");
+    character.equipped_off_hand = yaml_io::optional_string(equipped, "off_hand");
+    character.equipped_armor = yaml_io::optional_string(equipped, "armor");
+  }
   character.hit_points = yaml_io::require_int(root, "hit_points");
   character.hit_dice = yaml_io::require_string(root, "hit_dice");
   const auto speed = yaml_io::require_child(root, "speed");
@@ -761,6 +772,23 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
         in_bounds(trigger.x + trigger.width - 1, trigger.y + trigger.height - 1, "region trigger");
       }
       encounter.triggers.push_back(std::move(trigger));
+    }
+  }
+  if (yaml_io::has_child(root, "containers")) {
+    const auto containers = root["containers"];
+    if (!containers.is_seq()) {
+      throw Error("containers must be a sequence");
+    }
+    for (ryml::ConstNodeRef child : containers.children()) {
+      EncounterContainer container;
+      container.id = yaml_io::require_string(child, "id");
+      container.name = yaml_io::optional_string(child, "name", container.id);
+      container.loot_table = yaml_io::require_string(child, "loot_table");
+      container.scene_node = yaml_io::optional_string(child, "scene_node");
+      container.x = yaml_io::require_int(child, "x");
+      container.y = yaml_io::require_int(child, "y");
+      in_bounds(container.x, container.y, "container");
+      encounter.containers.push_back(std::move(container));
     }
   }
   return encounter;

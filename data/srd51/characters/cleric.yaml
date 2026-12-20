@@ -50,3 +50,13 @@ spellcasting:
 features:
   - disciple_of_life
   - channel_divinity
+equipment:
+  - chain_mail
+  - shield
+  - mace
+equipped:
+  armor: chain_mail
+  off_hand: shield
+  main_hand: mace
+armor_proficiencies: [light, medium, heavy, shields]
+weapon_proficiencies: [simple]

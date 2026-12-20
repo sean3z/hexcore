@@ -6,6 +6,7 @@
 #include "hexcore/content.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/cover.hpp"
+#include "hexcore/inventory.hpp"
 #include "hexcore/vision.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
@@ -57,6 +58,8 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::submit_cast_slot);
   ClassDB::bind_method(D_METHOD("submit_simple", "actor_id", "action"),
                        &HexcoreEncounter::submit_simple);
+  ClassDB::bind_method(D_METHOD("submit_intent_dict", "intent"),
+                       &HexcoreEncounter::submit_intent_dict);
   ClassDB::bind_method(D_METHOD("submit_reaction", "actor_id", "accept"),
                        &HexcoreEncounter::submit_reaction);
   ClassDB::bind_method(D_METHOD("get_cover", "attacker_id", "target_id"),
@@ -415,6 +418,28 @@ Dictionary HexcoreEncounter::get_state() const {
     }
     entry["attacks"] = attack_names;
     entry["attack_info"] = attacks;
+    entry["armor_note"] = String(actor.armor_note.c_str());
+    entry["armor_proficient"] = actor.armor_proficient;
+    entry["stealth_disadvantage"] = actor.stealth_disadvantage;
+    Dictionary inventory;
+    Dictionary equipped;
+    equipped["main_hand"] = String(actor.inventory.equipped.main_hand.c_str());
+    equipped["off_hand"] = String(actor.inventory.equipped.off_hand.c_str());
+    equipped["armor"] = String(actor.inventory.equipped.armor.c_str());
+    inventory["equipped"] = equipped;
+    Array pack;
+    for (const hexcore::ItemStack& stack : actor.inventory.items) {
+      Dictionary item;
+      item["instance_id"] = String(stack.instance_id.c_str());
+      item["item_id"] = String(stack.item_id.c_str());
+      item["quantity"] = stack.quantity;
+      const hexcore::ItemDef* def = hexcore::find_item(encounter_->items(), stack.item_id);
+      item["name"] = def == nullptr ? String(stack.item_id.c_str()) : String(def->name.c_str());
+      item["kind"] = def == nullptr ? String("gear") : String(hexcore::item_kind_name(def->kind));
+      pack.push_back(item);
+    }
+    inventory["items"] = pack;
+    entry["inventory"] = inventory;
     Array spells;
     for (const std::string& spell : actor.spellcasting.spells) {
       spells.push_back(String(spell.c_str()));
@@ -453,6 +478,39 @@ Dictionary HexcoreEncounter::get_state() const {
     actors.push_back(entry);
   }
   state["actors"] = actors;
+  Array containers;
+  for (const hexcore::ContainerState& container : encounter_->containers()) {
+    Dictionary entry;
+    entry["id"] = String(container.id.c_str());
+    entry["name"] = String(container.name.c_str());
+    entry["scene_node"] = String(container.scene_node.c_str());
+    entry["x"] = container.x;
+    entry["y"] = container.y;
+    entry["opened"] = container.opened;
+    Array contents;
+    for (const hexcore::ItemStack& stack : container.contents) {
+      Dictionary item;
+      item["instance_id"] = String(stack.instance_id.c_str());
+      item["item_id"] = String(stack.item_id.c_str());
+      item["quantity"] = stack.quantity;
+      const hexcore::ItemDef* def = hexcore::find_item(encounter_->items(), stack.item_id);
+      item["name"] = def == nullptr ? String(stack.item_id.c_str()) : String(def->name.c_str());
+      contents.push_back(item);
+    }
+    entry["contents"] = contents;
+    containers.push_back(entry);
+  }
+  state["containers"] = containers;
+  Array drops;
+  for (const hexcore::WorldDrop& drop : encounter_->drops()) {
+    Dictionary entry;
+    entry["id"] = String(drop.id.c_str());
+    entry["source_id"] = String(drop.source_id.c_str());
+    entry["x"] = drop.x;
+    entry["y"] = drop.y;
+    drops.push_back(entry);
+  }
+  state["drops"] = drops;
   Dictionary pending;
   pending["active"] = encounter_->pending_reaction().active;
   pending["reactor"] = String(encounter_->pending_reaction().reactor_id.c_str());
@@ -628,7 +686,32 @@ Dictionary HexcoreEncounter::submit_simple(const String& actor_id, const String&
     hexcore::Intent intent;
     intent.type = hexcore::parse_intent_type(std::string(action.utf8().get_data()));
     intent.actor_id = std::string(actor_id.utf8().get_data());
-    return result_dict(encounter_->submit(intent));
+    Dictionary result = result_dict(campaign_ ? campaign_->submit(intent) : encounter_->submit(intent));
+    result["state"] = get_state();
+    return result;
+  } catch (const std::exception& ex) {
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcoreEncounter::submit_intent_dict(const Dictionary& intent_dict) {
+  if (!encounter_) {
+    return fail("encounter not started");
+  }
+  try {
+    hexcore::Intent intent;
+    const String type = intent_dict.get("type", "end_turn");
+    intent.type = hexcore::parse_intent_type(std::string(type.utf8().get_data()));
+    intent.actor_id = std::string(String(intent_dict.get("actor_id", "")).utf8().get_data());
+    intent.target_id = std::string(String(intent_dict.get("target_id", "")).utf8().get_data());
+    intent.action_id = std::string(String(intent_dict.get("action_id", "")).utf8().get_data());
+    intent.player_id = std::string(String(intent_dict.get("player_id", "")).utf8().get_data());
+    intent.item_instance =
+        std::string(String(intent_dict.get("item_instance", "")).utf8().get_data());
+    intent.slot = std::string(String(intent_dict.get("slot", "")).utf8().get_data());
+    Dictionary result = result_dict(campaign_ ? campaign_->submit(intent) : encounter_->submit(intent));
+    result["state"] = get_state();
+    return result;
   } catch (const std::exception& ex) {
     return fail(String(ex.what()));
   }

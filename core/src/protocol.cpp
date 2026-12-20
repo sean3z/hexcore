@@ -120,6 +120,8 @@ void write_intent(Writer& out, const Intent& intent) {
   out.i32(intent.slot_level);
   out.boolean(intent.ritual);
   out.i32(intent.hit_dice);
+  out.str(intent.item_instance);
+  out.str(intent.slot);
 }
 
 Intent read_intent(Reader& in) {
@@ -145,6 +147,8 @@ Intent read_intent(Reader& in) {
   intent.slot_level = in.i32();
   intent.ritual = in.boolean();
   intent.hit_dice = in.i32();
+  intent.item_instance = in.str();
+  intent.slot = in.str();
   return intent;
 }
 

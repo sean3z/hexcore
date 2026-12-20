@@ -64,6 +64,13 @@ lights:
     y: 6
     bright_feet: 20
     dim_feet: 20
+containers:
+  - id: dining-chest
+    name: Dining Chest
+    loot_table: srd51/loot/dining_hall_chest.yaml
+    scene_node: DiningChest
+    x: 14
+    y: 2
 triggers:
   - id: dining-notice
     kind: notice

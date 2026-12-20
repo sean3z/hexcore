@@ -15,3 +15,8 @@ optional:
   model: string
   race: string
   class: string
+  equipment: seq
+  equipped: map
+  armor_proficiencies: seq
+  weapon_proficiencies: seq
+  fighting_style: string

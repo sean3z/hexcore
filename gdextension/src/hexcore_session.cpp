@@ -202,6 +202,8 @@ hexcore::Intent HexcoreSession::intent_from_dict(const Dictionary& intent) const
   out.dest_y_feet = float(intent.get("dest_y_feet", 0.0));
   out.world_destination = bool(intent.get("world_destination", false));
   out.slot_level = int(intent.get("slot_level", 0));
+  out.item_instance = std::string(String(intent.get("item_instance", "")).utf8().get_data());
+  out.slot = std::string(String(intent.get("slot", "")).utf8().get_data());
   return out;
 }
 

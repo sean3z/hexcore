@@ -71,6 +71,13 @@ lights:
     y: 5
     bright_feet: 30
     dim_feet: 30
+containers:
+  - id: entry-chest
+    name: Entry Chest
+    loot_table: srd51/loot/entry_hall_chest.yaml
+    scene_node: EntryChest
+    x: 2
+    y: 10
 triggers:
   - id: hall-notice
     kind: notice

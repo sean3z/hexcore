@@ -1,0 +1,5 @@
+schema_version: 1
+id: scholars_pack
+name: Scholar's Pack
+kind: gear
+quantity: 1

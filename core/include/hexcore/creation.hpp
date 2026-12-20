@@ -4,6 +4,7 @@
 #include "hexcore/ability.hpp"
 #include "hexcore/content.hpp"
 #include "hexcore/dice.hpp"
+#include "hexcore/inventory.hpp"
 #include "hexcore/rules.hpp"
 
 #include <string>
@@ -24,6 +25,7 @@ struct CreationCatalog {
   std::unordered_map<std::string, BackgroundDef> backgrounds;
   std::unordered_map<std::string, ClassDef> classes;
   std::unordered_map<std::string, Spell> spells;
+  ItemCatalog items;
 };
 
 struct CreationDraft {
@@ -72,6 +74,7 @@ struct CharacterSheet {
   std::vector<std::string> tool_proficiencies;
   std::vector<std::string> languages;
   std::vector<std::string> equipment;
+  Inventory inventory;
   std::string fighting_style;
   std::vector<std::string> features;
   std::vector<std::string> traits;

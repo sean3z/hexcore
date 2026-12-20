@@ -112,9 +112,10 @@ initiative.
 ## Campaign saves
 
 The C++ core writes a versioned JSON save to a host path (the sample uses
-`user://briarwatch_manor.save.json`). The save stores party HP, XP, level,
-spent resources, cleared encounters, door states, and the current room.
-Co-op writes that file on the host.
+`user://saves/briarwatch_manor.json`). Save version 2 stores party HP, XP,
+level, spent resources, inventory and equipment, opened containers, loot
+drops, cleared encounters, door states, and the current room. Version 1
+saves migrate on load. Co-op writes that file on the host.
 
 ## Reference room
 

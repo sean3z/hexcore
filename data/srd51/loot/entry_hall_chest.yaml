@@ -1,0 +1,16 @@
+schema_version: 1
+id: srd51.loot.entry_hall_chest
+fixed:
+  - item: shield
+    quantity: 1
+  - item: potion_of_healing
+    quantity: 1
+rolls:
+  - count: 1
+    entries:
+      - item: dagger
+        weight: 3
+      - item: handaxe
+        weight: 2
+      - item: holy_water
+        weight: 1

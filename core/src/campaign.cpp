@@ -4,6 +4,7 @@
 #include "hexcore/content.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/grid.hpp"
+#include "hexcore/inventory.hpp"
 #include "hexcore/save.hpp"
 #include "hexcore/vision.hpp"
 #include "yaml_io.hpp"
@@ -231,9 +232,60 @@ std::string campaign_save_to_json(const CampaignSave& save) {
     if (!member.sheet_json.empty()) {
       out += ",\"sheet\":" + member.sheet_json;
     }
+    if (!member.inventory_json.empty()) {
+      out += ",\"inventory\":" + member.inventory_json;
+    }
     out += "}";
   }
-  out += "],\"room_enemy_hp\":{";
+  out += "],\"room_containers\":{";
+  bool first_container_room = true;
+  for (const auto& room : save.room_containers) {
+    if (!first_container_room) {
+      out += ",";
+    }
+    first_container_room = false;
+    out += json_escape(room.first) + ":[";
+    for (std::size_t i = 0; i < room.second.size(); ++i) {
+      if (i != 0) {
+        out += ",";
+      }
+      const ContainerState& container = room.second[i];
+      out += "{\"id\":" + json_escape(container.id);
+      out += ",\"name\":" + json_escape(container.name);
+      out += ",\"loot_table\":" + json_escape(container.loot_table);
+      out += ",\"scene_node\":" + json_escape(container.scene_node);
+      out += ",\"x\":" + std::to_string(container.x);
+      out += ",\"y\":" + std::to_string(container.y);
+      out += ",\"opened\":";
+      out += container.opened ? "true" : "false";
+      out += ",\"contents\":" + inventory_to_json(Inventory{container.contents, {}, 1});
+      out += "}";
+    }
+    out += "]";
+  }
+  out += "},\"room_drops\":{";
+  bool first_drop_room = true;
+  for (const auto& room : save.room_drops) {
+    if (!first_drop_room) {
+      out += ",";
+    }
+    first_drop_room = false;
+    out += json_escape(room.first) + ":[";
+    for (std::size_t i = 0; i < room.second.size(); ++i) {
+      if (i != 0) {
+        out += ",";
+      }
+      const WorldDrop& drop = room.second[i];
+      out += "{\"id\":" + json_escape(drop.id);
+      out += ",\"source_id\":" + json_escape(drop.source_id);
+      out += ",\"x\":" + std::to_string(drop.x);
+      out += ",\"y\":" + std::to_string(drop.y);
+      out += ",\"items\":" + inventory_to_json(Inventory{drop.items, {}, 1});
+      out += "}";
+    }
+    out += "]";
+  }
+  out += "},\"room_enemy_hp\":{";
   bool first_room = true;
   for (const auto& room : save.room_enemy_hp) {
     if (!first_room) {
@@ -260,7 +312,7 @@ CampaignSave campaign_save_from_json(const std::string& json) {
   const auto root = document.tree.rootref();
   CampaignSave save;
   save.version = yaml_io::require_int(root, "version");
-  if (save.version != kCampaignSaveVersion) {
+  if (save.version < kCampaignSaveVersionMin || save.version > kCampaignSaveVersion) {
     throw Error("unsupported campaign save version");
   }
   save.campaign_id = yaml_io::optional_string(root, "campaign_id");
@@ -309,6 +361,31 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       member.channel_divinity_remaining =
           yaml_io::optional_int(child, "channel_divinity_remaining", 0);
       member.hit_dice_remaining = yaml_io::optional_int(child, "hit_dice_remaining", 1);
+      if (yaml_io::has_child(child, "inventory")) {
+        std::string dumped;
+        // Inventory is stored as a nested JSON object.
+        const auto inv = child["inventory"];
+        if (inv.is_map()) {
+          Inventory parsed;
+          parsed.next_instance = yaml_io::optional_int(inv, "next_instance", 1);
+          if (yaml_io::has_child(inv, "equipped")) {
+            parsed.equipped.main_hand = yaml_io::optional_string(inv["equipped"], "main_hand");
+            parsed.equipped.off_hand = yaml_io::optional_string(inv["equipped"], "off_hand");
+            parsed.equipped.armor = yaml_io::optional_string(inv["equipped"], "armor");
+          }
+          if (yaml_io::has_child(inv, "items") && inv["items"].is_seq()) {
+            for (ryml::ConstNodeRef item : inv["items"].children()) {
+              ItemStack stack;
+              stack.instance_id = yaml_io::require_string(item, "instance_id");
+              stack.item_id = yaml_io::require_string(item, "item_id");
+              stack.quantity = yaml_io::optional_int(item, "quantity", 1);
+              parsed.items.push_back(std::move(stack));
+            }
+          }
+          member.inventory_json = inventory_to_json(parsed);
+        }
+        (void)dumped;
+      }
       save.party.push_back(std::move(member));
     }
   }
@@ -323,6 +400,64 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       }
       save.room_enemy_hp[yaml_io::as_string(room.key())] = std::move(hp);
     }
+  }
+  auto read_contents = [](ryml::ConstNodeRef node) {
+    Inventory parsed;
+    if (node.readable() && node.is_map() && yaml_io::has_child(node, "items") &&
+        node["items"].is_seq()) {
+      for (ryml::ConstNodeRef item : node["items"].children()) {
+        ItemStack stack;
+        stack.instance_id = yaml_io::optional_string(item, "instance_id");
+        stack.item_id = yaml_io::require_string(item, "item_id");
+        stack.quantity = yaml_io::optional_int(item, "quantity", 1);
+        parsed.items.push_back(std::move(stack));
+      }
+    }
+    return parsed.items;
+  };
+  if (yaml_io::has_child(root, "room_containers") && root["room_containers"].is_map()) {
+    for (ryml::ConstNodeRef room : root["room_containers"].children()) {
+      std::vector<ContainerState> containers;
+      if (room.is_seq()) {
+        for (ryml::ConstNodeRef child : room.children()) {
+          ContainerState container;
+          container.id = yaml_io::require_string(child, "id");
+          container.name = yaml_io::optional_string(child, "name", container.id);
+          container.loot_table = yaml_io::optional_string(child, "loot_table");
+          container.scene_node = yaml_io::optional_string(child, "scene_node");
+          container.x = yaml_io::optional_int(child, "x", 0);
+          container.y = yaml_io::optional_int(child, "y", 0);
+          container.opened = yaml_io::optional_bool(child, "opened", false);
+          if (yaml_io::has_child(child, "contents")) {
+            container.contents = read_contents(child["contents"]);
+          }
+          containers.push_back(std::move(container));
+        }
+      }
+      save.room_containers[yaml_io::as_string(room.key())] = std::move(containers);
+    }
+  }
+  if (yaml_io::has_child(root, "room_drops") && root["room_drops"].is_map()) {
+    for (ryml::ConstNodeRef room : root["room_drops"].children()) {
+      std::vector<WorldDrop> drops;
+      if (room.is_seq()) {
+        for (ryml::ConstNodeRef child : room.children()) {
+          WorldDrop drop;
+          drop.id = yaml_io::require_string(child, "id");
+          drop.source_id = yaml_io::optional_string(child, "source_id");
+          drop.x = yaml_io::optional_int(child, "x", 0);
+          drop.y = yaml_io::optional_int(child, "y", 0);
+          if (yaml_io::has_child(child, "items")) {
+            drop.items = read_contents(child["items"]);
+          }
+          drops.push_back(std::move(drop));
+        }
+      }
+      save.room_drops[yaml_io::as_string(room.key())] = std::move(drops);
+    }
+  }
+  if (save.version < kCampaignSaveVersion) {
+    save.version = kCampaignSaveVersion;
   }
   return save;
 }
@@ -404,6 +539,7 @@ PartySaveRecord CampaignSession::record_from_actor(const Actor& actor) const {
   record.arcane_recovery_available = actor.arcane_recovery_available;
   record.channel_divinity_remaining = actor.channel_divinity_remaining;
   record.hit_dice_remaining = actor.hit_dice_remaining;
+  record.inventory_json = inventory_to_json(actor.inventory);
   auto sheet = party_sheets_.find(actor.id);
   if (sheet != party_sheets_.end()) {
     record.sheet_json = sheet->second;
@@ -418,7 +554,7 @@ PartySaveRecord CampaignSession::record_from_actor(const Actor& actor) const {
   return record;
 }
 
-void CampaignSession::apply_record_to_actor(Actor& actor, const PartySaveRecord& record) const {
+void CampaignSession::apply_record_to_actor(Actor& actor, const PartySaveRecord& record) {
   actor.hp = record.hp;
   actor.max_hp = record.max_hp > 0 ? record.max_hp : actor.max_hp;
   actor.xp = record.xp;
@@ -431,6 +567,9 @@ void CampaignSession::apply_record_to_actor(Actor& actor, const PartySaveRecord&
   actor.arcane_recovery_available = record.arcane_recovery_available;
   actor.channel_divinity_remaining = record.channel_divinity_remaining;
   actor.hit_dice_remaining = record.hit_dice_remaining;
+  if (!record.inventory_json.empty()) {
+    encounter_.apply_inventory(actor, inventory_from_json(record.inventory_json));
+  }
 }
 
 void CampaignSession::apply_party_records(const std::vector<PartySaveRecord>& party) {
@@ -465,7 +604,20 @@ void CampaignSession::snapshot_current_room() {
     }
   }
   room_enemy_hp_[current_room_] = std::move(hp);
+  room_containers_[current_room_] = encounter_.containers();
+  room_drops_[current_room_] = encounter_.drops();
   mark_cleared_if_needed();
+}
+
+void CampaignSession::restore_room_loot() {
+  auto containers = room_containers_.find(current_room_);
+  if (containers != room_containers_.end()) {
+    encounter_.restore_containers(containers->second);
+  }
+  auto drops = room_drops_.find(current_room_);
+  if (drops != room_drops_.end()) {
+    encounter_.restore_drops(drops->second);
+  }
 }
 
 void CampaignSession::mark_cleared_if_needed() {
@@ -519,6 +671,7 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
     carry_party_to_entry(carried_party, anchor);
   }
   restore_room_enemies();
+  restore_room_loot();
   encounter_.start_exploration();
   encounter_.setup_single_player(player_id_, leader_id_);
   encounter_.set_prompt_reactions(true);
@@ -540,6 +693,8 @@ void CampaignSession::continue_from_save(const std::string& data_root,
   }
   cleared_.clear();
   room_enemy_hp_.clear();
+  room_containers_.clear();
+  room_drops_.clear();
   apply_save(save);
 }
 
@@ -556,6 +711,8 @@ void CampaignSession::start(const std::string& data_root, const std::string& cam
   }
   cleared_.clear();
   room_enemy_hp_.clear();
+  room_containers_.clear();
+  room_drops_.clear();
   load_room(campaign_.start_room, {}, {});
 }
 
@@ -629,6 +786,8 @@ CampaignSave CampaignSession::capture_save() const {
     }
   }
   save.room_enemy_hp = room_enemy_hp_;
+  save.room_containers = room_containers_;
+  save.room_drops = room_drops_;
   if (!current_room_.empty()) {
     std::unordered_map<std::string, int> hp;
     for (const Actor& actor : encounter_.actors()) {
@@ -637,15 +796,19 @@ CampaignSave CampaignSession::capture_save() const {
       }
     }
     save.room_enemy_hp[current_room_] = std::move(hp);
+    save.room_containers[current_room_] = encounter_.containers();
+    save.room_drops[current_room_] = encounter_.drops();
   }
   return save;
 }
 
 void CampaignSession::apply_save(const CampaignSave& save) {
-  if (save.version != kCampaignSaveVersion) {
+  if (save.version < kCampaignSaveVersionMin || save.version > kCampaignSaveVersion) {
     throw Error("unsupported campaign save version");
   }
   doors_ = save.doors;
+  room_containers_ = save.room_containers;
+  room_drops_ = save.room_drops;
   cleared_.clear();
   for (const std::string& id : save.cleared_encounters) {
     cleared_.insert(id);
@@ -698,6 +861,7 @@ CampaignSave capture_encounter_save(const Encounter& encounter, const std::strin
     record.arcane_recovery_available = actor.arcane_recovery_available;
     record.channel_divinity_remaining = actor.channel_divinity_remaining;
     record.hit_dice_remaining = actor.hit_dice_remaining;
+    record.inventory_json = inventory_to_json(actor.inventory);
     save.party.push_back(std::move(record));
   }
   return save;
@@ -721,6 +885,9 @@ void apply_encounter_save(Encounter& encounter, const CampaignSave& save) {
     actor->arcane_recovery_available = record.arcane_recovery_available;
     actor->channel_divinity_remaining = record.channel_divinity_remaining;
     actor->hit_dice_remaining = record.hit_dice_remaining;
+    if (!record.inventory_json.empty()) {
+      encounter.apply_inventory(*actor, inventory_from_json(record.inventory_json));
+    }
   }
   if (!save.cleared_encounters.empty()) {
     for (const Actor& actor : encounter.actors()) {

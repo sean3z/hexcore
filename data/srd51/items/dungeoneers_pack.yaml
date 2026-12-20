@@ -1,0 +1,5 @@
+schema_version: 1
+id: dungeoneers_pack
+name: Dungeoneer's Pack
+kind: gear
+quantity: 1

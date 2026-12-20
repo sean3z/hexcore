@@ -30,6 +30,7 @@ class HexcoreCreator : public RefCounted {
   Dictionary get_class(const String& class_id) const;
   Dictionary get_background(const String& background_id) const;
   Array list_spells(const String& class_id, int spell_level) const;
+  Dictionary get_spell(const String& spell_id) const;
   Dictionary roll_ability_scores();
   Dictionary validate_draft(const Dictionary& draft) const;
   Dictionary build_character(const Dictionary& draft);

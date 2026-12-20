@@ -7,6 +7,7 @@ const EDGE := 18.0
 var yaw := 18.0
 var pitch := -40.0
 var distance := 15.5
+var follow_offset := Vector3.ZERO
 @export var camera_config := "res://ui/combat_camera.yaml"
 var follow_point := Vector3.ZERO
 var follow_enabled := true
@@ -40,9 +41,13 @@ func _load_camera_config() -> void:
 			pitch = float(value)
 		elif key == "distance":
 			distance = float(value)
+		elif key == "follow_offset_x":
+			follow_offset.x = float(value)
+		elif key == "follow_offset_z":
+			follow_offset.z = float(value)
 
 func set_follow(point: Vector3) -> void:
-	follow_point = point
+	follow_point = point + follow_offset
 
 func snap_to_follow() -> void:
 	global_position = follow_point
@@ -82,6 +87,9 @@ func _process(delta: float) -> void:
 	_apply_camera()
 
 func _unhandled_input(event: InputEvent) -> void:
+	var hovered := get_viewport().gui_get_hovered_control()
+	if hovered != null:
+		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_MIDDLE:
 			orbiting = event.pressed

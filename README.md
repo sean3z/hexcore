@@ -125,13 +125,15 @@ from 1 to 5 for Fighter, Wizard, Cleric, and Rogue. Feats stay behind the
 ```bash
 godot --path sample -- --create
 godot --headless --path sample -- --creation-smoke
+godot --path sample -- --party=user://hero.json
+godot --path sample -- --demo-party
 ```
 
 ## UI
 
-Creation and level-up screens are themed and replaceable. See
-[docs/ui-theming.md](docs/ui-theming.md) and the standing rules in
-[docs/framework-principles.md](docs/framework-principles.md).
+Creation, level-up, and the combat/exploration HUD are themed and
+replaceable. See [docs/ui-theming.md](docs/ui-theming.md) and the standing
+rules in [docs/framework-principles.md](docs/framework-principles.md).
 
 ## License
 

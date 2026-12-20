@@ -1,0 +1,22 @@
+# Campaigns can replace these HUD scenes without changing the flow controller.
+theme: res://ui/hexcore_theme.tres
+palette: res://ui/hud_palette.yaml
+slots:
+  - id: status
+    scene: res://ui/hud/status_bar.tscn
+  - id: initiative
+    scene: res://ui/hud/initiative_bar.tscn
+  - id: hotbar
+    scene: res://ui/hud/action_hotbar.tscn
+  - id: log
+    scene: res://ui/hud/combat_log.tscn
+  - id: reaction
+    scene: res://ui/hud/reaction_prompt.tscn
+  - id: lobby
+    scene: res://ui/hud/lobby_panel.tscn
+  - id: party_select
+    scene: res://ui/hud/party_select.tscn
+  - id: nameplate
+    scene: res://ui/hud/nameplate.tscn
+  - id: floater
+    scene: res://ui/hud/damage_floater.tscn

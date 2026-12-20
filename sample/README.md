@@ -42,9 +42,17 @@ per player unless `shared_party_vision` is enabled in `examples/rules.yaml`.
 After claiming, each player builds that character on the 3D creation screen.
 The host validates the draft before ready-up.
 
-Creation and level-up use `sample/ui/hexcore_theme.tres` and the step scenes
-listed in `sample/ui/creation_steps.yaml`. Restyle and replacement notes are
-in `docs/ui-theming.md`. Party and monster figures load optional YAML `model`
+Creation, level-up, and the combat HUD use `sample/ui/hexcore_theme.tres`.
+Creation steps are listed in `sample/ui/creation_steps.yaml`. HUD slots are
+listed in `sample/ui/hud_layout.yaml`. Restyle and replacement notes are in
+`docs/ui-theming.md`.
+
+Load saved characters as the party:
+
+```bash
+godot --path sample -- --party=user://hero.json
+godot --headless --path sample -- --party-smoke
+``` Party and monster figures load optional YAML `model`
 paths from `assets/`. Missing models keep the capsule fallback.
 
 Character creation:

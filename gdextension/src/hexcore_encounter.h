@@ -8,6 +8,7 @@
 #include <godot_cpp/variant/vector2i.hpp>
 
 #include "hexcore/combat.hpp"
+#include "hexcore/creation.hpp"
 #include "hexcore/dice.hpp"
 
 #include <memory>
@@ -25,6 +26,7 @@ class HexcoreEncounter : public RefCounted {
 
   Dictionary start_sample(const String& data_root, int64_t seed);
   Dictionary start_combat_sample(const String& data_root, int64_t seed);
+  Dictionary apply_party_sheets(const Array& paths);
   Dictionary get_state() const;
   Array get_reachable(const String& actor_id) const;
   Dictionary submit_move(const String& actor_id, int x, int y);
@@ -52,6 +54,9 @@ class HexcoreEncounter : public RefCounted {
 
   std::unique_ptr<hexcore::DiceEngine> dice_;
   std::unique_ptr<hexcore::Encounter> encounter_;
+  hexcore::CreationCatalog catalog_;
+  std::string data_root_;
+  bool catalog_loaded_ = false;
 };
 
 }  // namespace godot

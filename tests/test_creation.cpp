@@ -397,4 +397,18 @@ void test_creation() {
   CHECK(session.submit_character("player-2", "wizard", draft_to_json(wizard_draft())).ok);
   CHECK_EQ(session.encounter().find_actor("wizard")->name, "Iri");
   CHECK(client.ok);
+
+  HostSession sheet_session;
+  sheet_session.start_exploration(data_root(), 13, 2);
+  CHECK(sheet_session.claim("player-1", "fighter").ok);
+  CreationResult built = build_character(fighter_draft(), catalog(), nullptr);
+  CHECK(built.ok);
+  CHECK(json_looks_like_sheet(sheet_to_json(built.sheet)));
+  CHECK(validate_sheet(built.sheet, catalog()).ok);
+  CHECK(sheet_session.submit_character("player-1", "fighter", sheet_to_json(built.sheet)).ok);
+  CHECK_EQ(sheet_session.encounter().find_actor("fighter")->name, "Ryn");
+  CHECK(!sheet_session.encounter().find_actor("fighter")->model.empty());
+  CharacterSheet broken = built.sheet;
+  broken.race = "not-a-race";
+  CHECK(!sheet_session.submit_character("player-1", "fighter", sheet_to_json(broken)).ok);
 }

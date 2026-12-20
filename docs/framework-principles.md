@@ -1,7 +1,7 @@
 # Hexcore UI principles
 
-These rules apply to every Hexcore screen, including later combat and
-exploration work.
+These rules apply to every Hexcore screen, including combat and
+exploration.
 
 1. **Logic stays in the C++ core.** The core has no UI assumptions. Godot
    screens submit drafts, choices, and intents, then display host results.
@@ -12,28 +12,12 @@ exploration work.
    without rewriting the flow controller. Controllers stay thin.
 4. **Content and art are data-driven.** Rules content comes from YAML.
    Optional art paths, such as a race or class `model`, live in that YAML
-   and fall back when the asset is missing.
+   and fall back when the asset is missing. Combat palette colors live in
+   `sample/ui/hud_palette.yaml`.
 5. **Campaigns extend through signals and hooks.** Screens emit events such
-   as `step_changed` and `character_created`. Campaigns can add, skip, or
-   reorder steps from config.
+   as `step_changed`, `character_created`, `turn_started`, and
+   `combat_ended`. Campaigns can add, skip, or reorder steps and HUD slots
+   from config.
 
-The sample creation flow follows these rules. The combat and exploration HUD
-does not yet; see the audit below.
-
-## Combat and exploration HUD audit
-
-The current `sample/main.gd` HUD violates the principles above. This list is
-the gap, not a fix in this change.
-
-- The HUD is built entirely in GDScript (`_build_hud`), not as editor scenes.
-- Fonts, colors, and spacing use hardcoded `add_theme_*_override` calls and
-  `Color(...)` values.
-- There is no Theme resource on the combat or exploration HUD.
-- Unit figures, overlays, floaters, fog, and lights use hardcoded colors
-  instead of data-driven art paths.
-- The window title is overwritten for co-op, and the project name was
-  previously sample-specific.
-- Campaign hooks are limited. The HUD does not expose replaceable scene
-  slots or a documented signal set for restyling.
-- Lobby, reaction, and log panels are constructed in code, so a campaign
-  cannot swap them by replacing a scene.
+The sample creation flow and the combat/exploration HUD follow these rules.
+See [ui-theming.md](ui-theming.md) for the Theme, scene slots, and signals.

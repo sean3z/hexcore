@@ -131,6 +131,8 @@ const char* skill_ability(const std::string& skill);
 CreationResult validate_draft(const CreationDraft& draft, const CreationCatalog& catalog);
 CreationResult build_character(const CreationDraft& draft, const CreationCatalog& catalog,
                                DiceEngine* dice = nullptr);
+CreationResult validate_sheet(CharacterSheet sheet, const CreationCatalog& catalog);
+bool json_looks_like_sheet(const std::string& json);
 
 CreationResult validate_level_up(const CharacterSheet& sheet, const LevelUpChoice& choice,
                                  const CreationCatalog& catalog);

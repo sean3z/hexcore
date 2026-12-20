@@ -1131,6 +1131,46 @@ CreationResult apply_level_up(CharacterSheet sheet, const LevelUpChoice& choice,
   return result;
 }
 
+bool json_looks_like_sheet(const std::string& json) {
+  return json.find("\"max_hp\"") != std::string::npos &&
+         json.find("\"level\"") != std::string::npos;
+}
+
+CreationResult validate_sheet(CharacterSheet sheet, const CreationCatalog& catalog) {
+  CreationResult result;
+  if (sheet.name.empty()) {
+    result.errors.push_back("name is required");
+  }
+  if (find_race(catalog, sheet.race) == nullptr) {
+    result.errors.push_back("unknown race");
+  }
+  if (find_class(catalog, sheet.class_id) == nullptr) {
+    result.errors.push_back("unknown class");
+  }
+  if (!sheet.background.empty() && find_background(catalog, sheet.background) == nullptr) {
+    result.errors.push_back("unknown background");
+  }
+  if (sheet.level < 1 || sheet.level > kCreationMaxLevel) {
+    result.errors.push_back("level must be between 1 and 5");
+  }
+  if (sheet.max_hp < 1) {
+    result.errors.push_back("max_hp must be positive");
+  }
+  if (sheet.hp < 0) {
+    result.errors.push_back("hp must be non-negative");
+  }
+  if (!result.errors.empty()) {
+    return result;
+  }
+  if (sheet.hp > sheet.max_hp) {
+    sheet.hp = sheet.max_hp;
+  }
+  refresh_derived(sheet, catalog);
+  result.ok = true;
+  result.sheet = std::move(sheet);
+  return result;
+}
+
 CreationResult award_xp(CharacterSheet sheet, int xp) {
   CreationResult result;
   if (xp < 0) {

@@ -106,6 +106,8 @@ struct ViewActor {
   std::vector<std::string> conditions;
   std::vector<std::string> attacks;
   std::vector<std::string> spells;
+  std::vector<std::string> features;
+  std::string class_name;
   int darkvision = 0;
   std::string model;
   float model_scale = 1.0f;

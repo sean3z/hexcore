@@ -1,0 +1,67 @@
+extends PanelContainer
+
+signal action_pressed(action_id: String)
+
+@onready var resource_label: Label = %ResourceLabel
+@onready var action_row: HBoxContainer = %ActionRow
+@onready var spell_row_a: HBoxContainer = %SpellRowA
+@onready var spell_row_b: HBoxContainer = %SpellRowB
+@onready var common_row: HBoxContainer = %CommonRow
+@onready var end_turn_button: Button = %EndTurnButton
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	end_turn_button.pressed.connect(func(): action_pressed.emit("end_turn"))
+	end_turn_button.visible = false
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		accept_event()
+
+func set_resources(text: String) -> void:
+	resource_label.text = text
+
+func set_actions(actions: Array) -> void:
+	set_groups({"actions": actions, "spells": [], "common": []}, false)
+
+func set_groups(groups: Dictionary, show_end_turn: bool) -> void:
+	_fill_row(action_row, groups.get("actions", []))
+	var spells: Array = groups.get("spells", [])
+	var mid := int(ceil(float(spells.size()) / 2.0))
+	_fill_row(spell_row_a, spells.slice(0, mid))
+	_fill_row(spell_row_b, spells.slice(mid, spells.size()))
+	_fill_row(common_row, groups.get("common", []))
+	end_turn_button.visible = show_end_turn
+
+func end_turn_visible() -> bool:
+	return end_turn_button.visible and end_turn_button.is_visible_in_tree()
+
+func has_horizontal_overflow() -> bool:
+	var limit := get_global_rect().end.x + 0.5
+	for button in _all_buttons():
+		if button.visible and button.get_global_rect().end.x > limit:
+			return true
+	return false
+
+func _all_buttons() -> Array:
+	var buttons: Array = []
+	for row in [action_row, spell_row_a, spell_row_b, common_row]:
+		for child in row.get_children():
+			buttons.append(child)
+	if end_turn_button.visible:
+		buttons.append(end_turn_button)
+	return buttons
+
+func _fill_row(row: HBoxContainer, actions: Array) -> void:
+	for child in row.get_children():
+		row.remove_child(child)
+		child.queue_free()
+	for action in actions:
+		var button := Button.new()
+		button.text = str(action.get("label", action.get("id", "")))
+		button.tooltip_text = str(action.get("tooltip", button.text))
+		button.custom_minimum_size = Vector2(0, 28)
+		button.mouse_filter = Control.MOUSE_FILTER_STOP
+		var captured := str(action.get("id", ""))
+		button.pressed.connect(func(): action_pressed.emit(captured))
+		row.add_child(button)

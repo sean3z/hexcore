@@ -74,6 +74,7 @@ void HexcoreCreator::_bind_methods() {
   ClassDB::bind_method(D_METHOD("get_background", "background_id"), &HexcoreCreator::get_background);
   ClassDB::bind_method(D_METHOD("list_spells", "class_id", "spell_level"),
                        &HexcoreCreator::list_spells);
+  ClassDB::bind_method(D_METHOD("get_spell", "spell_id"), &HexcoreCreator::get_spell);
   ClassDB::bind_method(D_METHOD("roll_ability_scores"), &HexcoreCreator::roll_ability_scores);
   ClassDB::bind_method(D_METHOD("validate_draft", "draft"), &HexcoreCreator::validate_draft);
   ClassDB::bind_method(D_METHOD("build_character", "draft"), &HexcoreCreator::build_character);
@@ -177,7 +178,16 @@ Dictionary HexcoreCreator::get_race(const String& race_id) const {
   out["size"] = String(it->second.size.c_str());
   out["darkvision"] = it->second.darkvision_feet;
   out["skill_choice_count"] = it->second.skill_choice_count;
+  out["skill_proficiencies"] = string_array(it->second.skill_proficiencies);
   out["flexible_ability_count"] = it->second.flexible_ability_count;
+  Dictionary race_bonuses;
+  race_bonuses["str"] = it->second.ability_bonuses.strength;
+  race_bonuses["dex"] = it->second.ability_bonuses.dexterity;
+  race_bonuses["con"] = it->second.ability_bonuses.constitution;
+  race_bonuses["int"] = it->second.ability_bonuses.intelligence;
+  race_bonuses["wis"] = it->second.ability_bonuses.wisdom;
+  race_bonuses["cha"] = it->second.ability_bonuses.charisma;
+  out["ability_bonuses"] = race_bonuses;
   out["model"] = String(it->second.model.c_str());
   out["model_scale"] = it->second.model_scale;
   out["model_width"] = it->second.model_width;
@@ -188,6 +198,14 @@ Dictionary HexcoreCreator::get_race(const String& race_id) const {
     row["id"] = String(subrace.id.c_str());
     row["name"] = String(subrace.name.c_str());
     row["cantrip"] = !subrace.cantrip_ability.empty();
+    Dictionary sub_bonuses;
+    sub_bonuses["str"] = subrace.ability_bonuses.strength;
+    sub_bonuses["dex"] = subrace.ability_bonuses.dexterity;
+    sub_bonuses["con"] = subrace.ability_bonuses.constitution;
+    sub_bonuses["int"] = subrace.ability_bonuses.intelligence;
+    sub_bonuses["wis"] = subrace.ability_bonuses.wisdom;
+    sub_bonuses["cha"] = subrace.ability_bonuses.charisma;
+    row["ability_bonuses"] = sub_bonuses;
     subraces.push_back(row);
   }
   out["subraces"] = subraces;
@@ -212,6 +230,8 @@ Dictionary HexcoreCreator::get_class(const String& class_id) const {
   out["subclass_level"] = it->second.subclass_level;
   out["subclasses"] = string_array(it->second.subclasses);
   out["spellcasting"] = String(it->second.spellcasting.c_str());
+  out["spellcasting_ability"] = String(it->second.spellcasting_ability.c_str());
+  out["spells_prepared_formula"] = String(it->second.spells_prepared_formula.c_str());
   out["model"] = String(it->second.model.c_str());
   out["model_tint"] = String(it->second.model_tint.c_str());
   Array keep;
@@ -281,6 +301,19 @@ Array HexcoreCreator::list_spells(const String& class_id, int spell_level) const
       out.push_back(item);
     }
   }
+  return out;
+}
+
+Dictionary HexcoreCreator::get_spell(const String& spell_id) const {
+  auto it = catalog_.spells.find(utf8(spell_id));
+  if (it == catalog_.spells.end()) {
+    return fail("unknown spell");
+  }
+  Dictionary out;
+  out["ok"] = true;
+  out["id"] = String(it->second.id.c_str());
+  out["name"] = String(it->second.name.c_str());
+  out["level"] = it->second.level;
   return out;
 }
 
@@ -502,6 +535,7 @@ Dictionary HexcoreCreator::save_sheet(const Dictionary& sheet, const String& pat
     Dictionary result;
     result["ok"] = true;
     result["path"] = path;
+    result["resolved"] = resolved;
     return result;
   } catch (const std::exception& ex) {
     return fail(String(ex.what()));

@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <limits>
+#include <unordered_set>
 #include <utility>
 
 namespace hexcore {
@@ -208,6 +210,9 @@ WeaponAttack read_attack(ryml::ConstNodeRef node) {
     }
     attack.on_hit_save = yaml_io::optional_string(rider, "save");
     attack.on_hit_dc = yaml_io::optional_int(rider, "dc", 0);
+    if (yaml_io::has_child(rider, "dc")) {
+      yaml_io::require_range(rider, "dc", attack.on_hit_dc, 1, yaml_io::kMaxDc);
+    }
     attack.on_hit_condition = yaml_io::optional_string(rider, "condition");
   }
   return attack;
@@ -285,12 +290,22 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
   creature.subtype = yaml_io::optional_string(root, "subtype");
   creature.alignment = yaml_io::require_string(root, "alignment");
   creature.armor_class = yaml_io::require_int(root, "armor_class");
+  yaml_io::require_range(root, "armor_class", creature.armor_class, 1, 40);
   creature.armor_note = yaml_io::optional_string(root, "armor_note");
   creature.loot_table = yaml_io::optional_string(root, "loot_table");
   creature.hit_points = yaml_io::require_int(root, "hit_points");
+  yaml_io::require_range(root, "hit_points", creature.hit_points, 1, 100000);
   creature.hit_dice = yaml_io::require_string(root, "hit_dice");
+  try {
+    parse_hit_die_count(creature.hit_dice);
+  } catch (const Error& ex) {
+    yaml_io::fail(root["hit_dice"], "hit_dice", ex.detail().empty() ? ex.what() : ex.detail());
+  }
   const auto speed = yaml_io::require_child(root, "speed");
   creature.speed_walk = yaml_io::require_int(speed, "walk");
+  if (creature.speed_walk < 0) {
+    yaml_io::fail(speed["walk"], "speed.walk", "speed must be non-negative");
+  }
   creature.abilities = read_abilities(yaml_io::require_child(root, "abilities"));
   creature.passive_perception = yaml_io::require_int(root, "passive_perception");
   read_senses(root, creature.darkvision_feet, creature.view_distance_feet);
@@ -305,6 +320,9 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
   }
   creature.challenge = yaml_io::require_string(root, "challenge");
   creature.xp = yaml_io::require_int(root, "xp");
+  if (creature.xp < 0) {
+    yaml_io::fail(root["xp"], "xp", "xp must be non-negative");
+  }
   if (yaml_io::has_child(root, "languages")) {
     creature.languages = read_string_seq(root["languages"]);
   }
@@ -352,7 +370,9 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
   }
   creature.model = yaml_io::optional_string(root, "model");
   creature.model_scale = yaml_io::optional_float(root, "model_scale", 1.0f);
+  yaml_io::require_finite_positive(root, "model_scale", creature.model_scale);
   creature.model_width = yaml_io::optional_float(root, "model_width", 1.0f);
+  yaml_io::require_finite_positive(root, "model_width", creature.model_width);
   creature.model_tint = yaml_io::optional_string(root, "model_tint");
   creature.model_keep = optional_string_seq(root, "model_keep");
   return creature;
@@ -554,7 +574,9 @@ RaceDef race_from_tree(ryml::ConstNodeRef root) {
   race.hp_per_level = yaml_io::optional_int(root, "hp_per_level", 0);
   race.model = yaml_io::optional_string(root, "model");
   race.model_scale = yaml_io::optional_float(root, "model_scale", 1.0f);
+  yaml_io::require_finite_positive(root, "model_scale", race.model_scale);
   race.model_width = yaml_io::optional_float(root, "model_width", 1.0f);
+  yaml_io::require_finite_positive(root, "model_width", race.model_width);
   race.model_tint = yaml_io::optional_string(root, "model_tint");
   if (yaml_io::has_child(root, "subraces")) {
     const auto node = root["subraces"];
@@ -591,9 +613,11 @@ Character character_from_tree(ryml::ConstNodeRef root) {
   character.model = yaml_io::optional_string(root, "model");
   character.subclass = yaml_io::optional_string(root, "subclass");
   character.level = yaml_io::require_int(root, "level");
+  yaml_io::require_range(root, "level", character.level, 1, 20);
   character.size = yaml_io::optional_string(root, "size", "Medium");
   character.alignment = yaml_io::optional_string(root, "alignment");
   character.armor_class = yaml_io::require_int(root, "armor_class");
+  yaml_io::require_range(root, "armor_class", character.armor_class, 1, 40);
   character.armor_note = yaml_io::optional_string(root, "armor_note");
   character.equipment = optional_string_seq(root, "equipment");
   character.armor_proficiencies = optional_string_seq(root, "armor_proficiencies");
@@ -606,9 +630,19 @@ Character character_from_tree(ryml::ConstNodeRef root) {
     character.equipped_armor = yaml_io::optional_string(equipped, "armor");
   }
   character.hit_points = yaml_io::require_int(root, "hit_points");
+  yaml_io::require_range(root, "hit_points", character.hit_points, 1, 100000);
   character.hit_dice = yaml_io::require_string(root, "hit_dice");
+  try {
+    parse_hit_die_count(character.hit_dice);
+  } catch (const Error& ex) {
+    yaml_io::fail(root["hit_dice"], "hit_dice", ex.detail().empty() ? ex.what() : ex.detail());
+  }
+  parse_hit_die_count(character.hit_dice);
   const auto speed = yaml_io::require_child(root, "speed");
   character.speed_walk = yaml_io::require_int(speed, "walk");
+  if (character.speed_walk < 0) {
+    yaml_io::fail(speed["walk"], "speed.walk", "speed must be non-negative");
+  }
   character.abilities = read_abilities(yaml_io::require_child(root, "abilities"));
   character.attacks = read_attacks(root);
   for (const WeaponAttack& attack : character.attacks) {
@@ -710,7 +744,11 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
   encounter.width = yaml_io::require_int(map, "width");
   encounter.height = yaml_io::require_int(map, "height");
   if (encounter.width <= 0 || encounter.height <= 0) {
-    throw Error("map width and height must be positive");
+    yaml_io::fail(map, "map", "map width and height must be positive");
+  }
+  if (encounter.width > yaml_io::kMaxMapDimension || encounter.height > yaml_io::kMaxMapDimension) {
+    yaml_io::fail(map, "map", "map width and height must be at most " +
+                                  std::to_string(yaml_io::kMaxMapDimension));
   }
   if (yaml_io::has_child(map, "ambient")) {
     encounter.ambient = parse_ambient_light(yaml_io::require_string(map, "ambient"));
@@ -744,22 +782,46 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
   } else {
     throw Error("encounter needs enemies or monsters");
   }
-  auto in_bounds = [&](int x, int y, const char* what) {
+  auto in_bounds = [&](ryml::ConstNodeRef node, int x, int y, const char* what) {
     if (x < 0 || y < 0 || x >= encounter.width || y >= encounter.height) {
-      throw Error(std::string(what) + " is outside the map");
+      yaml_io::fail(node, what, std::string(what) + " is outside the map");
     }
   };
-  for (const auto& cell : encounter.blocked) {
-    in_bounds(cell.first, cell.second, "blocked cell");
+  if (yaml_io::has_child(map, "blocked")) {
+    for (ryml::ConstNodeRef cell : map["blocked"].children()) {
+      const int x = yaml_io::parse_int_text(yaml_io::as_string(cell[0].val()), "cell");
+      const int y = yaml_io::parse_int_text(yaml_io::as_string(cell[1].val()), "cell");
+      in_bounds(cell, x, y, "blocked cell");
+    }
   }
-  for (const auto& cell : encounter.difficult) {
-    in_bounds(cell.first, cell.second, "difficult cell");
+  if (yaml_io::has_child(map, "difficult")) {
+    for (ryml::ConstNodeRef cell : map["difficult"].children()) {
+      const int x = yaml_io::parse_int_text(yaml_io::as_string(cell[0].val()), "cell");
+      const int y = yaml_io::parse_int_text(yaml_io::as_string(cell[1].val()), "cell");
+      in_bounds(cell, x, y, "difficult cell");
+    }
   }
-  for (const EncounterSpawn& spawn : encounter.party) {
-    in_bounds(spawn.x, spawn.y, "party spawn");
+  auto check_spawn_seq = [&](ryml::ConstNodeRef seq, const char* what) {
+    if (!seq.readable() || !seq.is_seq()) {
+      return;
+    }
+    for (ryml::ConstNodeRef child : seq.children()) {
+      const int x = yaml_io::require_int(child, "x");
+      const int y = yaml_io::require_int(child, "y");
+      if (x < 0 || y < 0 || x >= encounter.width || y >= encounter.height) {
+        yaml_io::fail(child["x"], what, std::string(what) + " is outside the map");
+      }
+    }
+  };
+  if (yaml_io::has_child(root, "party")) {
+    check_spawn_seq(root["party"], "party spawn");
+  } else if (yaml_io::has_child(root, "spawn_points")) {
+    check_spawn_seq(root["spawn_points"], "party spawn");
   }
-  for (const EncounterSpawn& spawn : encounter.enemies) {
-    in_bounds(spawn.x, spawn.y, "enemy spawn");
+  if (yaml_io::has_child(root, "enemies")) {
+    check_spawn_seq(root["enemies"], "enemy spawn");
+  } else if (yaml_io::has_child(root, "monsters")) {
+    check_spawn_seq(root["monsters"], "enemy spawn");
   }
   if (yaml_io::has_child(root, "lights")) {
     const auto lights = root["lights"];
@@ -775,7 +837,7 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       light.y = yaml_io::require_int(child, "y");
       light.bright_feet = yaml_io::optional_int(child, "bright_feet", 0);
       light.dim_feet = yaml_io::optional_int(child, "dim_feet", 0);
-      in_bounds(light.x, light.y, "light");
+      in_bounds(child, light.x, light.y, "light");
       if (light.bright_feet < 0 || light.dim_feet < 0) {
         throw Error("light ranges must be non-negative");
       }
@@ -802,8 +864,9 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
         if (trigger.width <= 0 || trigger.height <= 0) {
           throw Error("region trigger needs positive width and height");
         }
-        in_bounds(trigger.x, trigger.y, "region trigger");
-        in_bounds(trigger.x + trigger.width - 1, trigger.y + trigger.height - 1, "region trigger");
+        in_bounds(child, trigger.x, trigger.y, "region trigger");
+        in_bounds(child, trigger.x + trigger.width - 1, trigger.y + trigger.height - 1,
+                  "region trigger");
       }
       encounter.triggers.push_back(std::move(trigger));
     }
@@ -821,7 +884,7 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       container.scene_node = yaml_io::optional_string(child, "scene_node");
       container.x = yaml_io::require_int(child, "x");
       container.y = yaml_io::require_int(child, "y");
-      in_bounds(container.x, container.y, "container");
+      in_bounds(child, container.x, container.y, "container");
       encounter.containers.push_back(std::move(container));
     }
   }
@@ -836,9 +899,39 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       npc.instance_id = yaml_io::optional_string(child, "id");
       npc.x = yaml_io::require_int(child, "x");
       npc.y = yaml_io::require_int(child, "y");
-      in_bounds(npc.x, npc.y, "npc spawn");
+      if (npc.x < 0 || npc.y < 0 || npc.x >= encounter.width || npc.y >= encounter.height) {
+        yaml_io::fail(child["x"], "npc spawn", "npc spawn is outside the map");
+      }
       encounter.npcs.push_back(std::move(npc));
     }
+  }
+  std::unordered_set<std::string> spawn_ids;
+  auto remember_spawn_seq = [&](ryml::ConstNodeRef seq) {
+    if (!seq.readable() || !seq.is_seq()) {
+      return;
+    }
+    for (ryml::ConstNodeRef child : seq.children()) {
+      const std::string id = yaml_io::optional_string(child, "id");
+      if (id.empty()) {
+        continue;
+      }
+      if (!spawn_ids.insert(id).second) {
+        yaml_io::fail(child["id"], "id", "duplicate spawn id: " + id);
+      }
+    }
+  };
+  if (yaml_io::has_child(root, "party")) {
+    remember_spawn_seq(root["party"]);
+  } else if (yaml_io::has_child(root, "spawn_points")) {
+    remember_spawn_seq(root["spawn_points"]);
+  }
+  if (yaml_io::has_child(root, "enemies")) {
+    remember_spawn_seq(root["enemies"]);
+  } else if (yaml_io::has_child(root, "monsters")) {
+    remember_spawn_seq(root["monsters"]);
+  }
+  if (yaml_io::has_child(root, "npcs")) {
+    remember_spawn_seq(root["npcs"]);
   }
   return encounter;
 }
@@ -902,34 +995,42 @@ LightDef load_light_yaml(const std::string& yaml, const std::string& schema_yaml
 }
 
 Creature load_creature_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_creature_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 Spell load_spell_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_spell_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 Character load_character_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_character_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 EncounterDef load_encounter_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_encounter_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 LightDef load_light_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_light_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 ClassDef load_class_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_class_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 RaceDef load_race_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_race_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 BackgroundDef load_background_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_background_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
@@ -1001,14 +1102,26 @@ int parse_hit_die_sides(const std::string& hit_dice) {
 }
 
 int parse_hit_die_count(const std::string& hit_dice) {
-  int count = 0;
+  long long count = 0;
+  bool saw_digit = false;
   for (char ch : hit_dice) {
     if (!std::isdigit(static_cast<unsigned char>(ch))) {
       break;
     }
-    count = count * 10 + (ch - '0');
+    saw_digit = true;
+    const int digit = ch - '0';
+    if (count > (std::numeric_limits<long long>::max() - digit) / 10) {
+      throw Error("hit die count overflow");
+    }
+    count = count * 10 + digit;
   }
-  return count > 0 ? count : 1;
+  if (!saw_digit) {
+    return 1;
+  }
+  if (count < 1 || count > yaml_io::kMaxHitDieCount) {
+    throw Error("hit die count must be between 1 and " + std::to_string(yaml_io::kMaxHitDieCount));
+  }
+  return static_cast<int>(count);
 }
 
 }  // namespace hexcore

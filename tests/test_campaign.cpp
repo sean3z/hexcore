@@ -3,7 +3,9 @@
 
 #include "hexcore/campaign.hpp"
 #include "hexcore/combat.hpp"
+#include "hexcore/creation.hpp"
 #include "hexcore/dice.hpp"
+#include "hexcore/error.hpp"
 #include "hexcore/initiative.hpp"
 #include "hexcore/vision.hpp"
 
@@ -31,6 +33,55 @@ void test_campaign() {
   CHECK(!manor.doors[0].locked);
   CHECK(!manor.doors[0].closed);
   CHECK(!manor.rooms[1].entries.empty());
+
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":3,\"level\":3}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":21}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3},{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"inventory\":{\"items\":[{\"instance_id\":\"item-1\",\"item_id\":\"longsword\",\"quantity\":-1}]}}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"npcs\":[{\"id\":\"pell\",\"hp\":-3,\"disposition\":\"friendly\"}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"room_enemy_hp\":{\"entry_hall\":{\"skeleton\":-22}}}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"quests\":[{\"id\":\"briarwatch.quest.west_gallery\",\"status\":\"banana\"}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"npcs\":[{\"id\":\"pell\",\"hp\":4,\"disposition\":\"banana\"}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"slots_remaining\":[-1]}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"inventory\":{\"items\":[{\"instance_id\":\"item-1\",\"item_id\":\"longsword\",\"quantity\":1}],\"equipped\":{\"main_hand\":\"item-999\"}}}]}"));
+  CHECK_THROWS(campaign_save_from_json(std::string(20000, '[') + std::string(20000, ']')));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"slots_remaining\":[0,0,0,0,0,0,0,0,0,0,0,0]}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"inventory\":{\"next_instance\":2000000000,\"items\":[]}}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"sheet\":{\"name\":\"broken\"}}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"sheet\":[]}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"sheet\":\"banana\"}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"sheet\":3}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"sheet\":{}}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"sheet\":{\"name\":1,\"race\":\"human\",\"class\":\"fighter\",\"level\":1,\"base_abilities\":{\"str\":15,\"dex\":14,\"con\":13,\"int\":8,\"wis\":12,\"cha\":10},\"abilities\":{\"str\":16,\"dex\":14,\"con\":13,\"int\":8,\"wis\":12,\"cha\":10}}}]}"));
+  {
+    const std::string nested_ok =
+        std::string("{\"version\":3,\"current_room\":\"entry_hall\",\"nested\":") + std::string(256, '[') +
+        "0" + std::string(256, ']') + "}";
+    try {
+      (void)campaign_save_from_json(nested_ok);
+    } catch (const hexcore::Error& ex) {
+      CHECK(std::string(ex.what()).find("nesting exceeds") == std::string::npos);
+    } catch (...) {
+    }
+  }
 
   CHECK_THROWS(load_campaign_yaml(
       "schema_version: 1\nid: broken\nname: Broken\nstart_room: hall\nrooms: []\n",
@@ -68,6 +119,16 @@ void test_campaign() {
     }
   }
   CHECK(wizard_has_shield);
+
+  {
+    CampaignSave bad_slots = session.capture_save();
+    for (PartySaveRecord& member : bad_slots.party) {
+      if (member.id == "wizard") {
+        member.slots_remaining.assign(12, 0);
+      }
+    }
+    CHECK_THROWS(session.apply_save(bad_slots));
+  }
 
   encounter.set_hp_for_test("fighter", 17);
   encounter.find_actor("wizard")->slots_remaining = {1, 0};
@@ -147,4 +208,60 @@ void test_campaign() {
   sample.natural = 11;
   sample.total = 11;
   CHECK_EQ(format_initiative_log("Human Fighter", sample), "Human Fighter initiative 11+0=11");
+
+  CreationCatalog catalog =
+      load_creation_catalog(root + "/data", root + "/schemas/v1", root + "/examples/rules.yaml");
+  CreationDraft draft;
+  draft.name = "Smoke Fighter";
+  draft.race = "human";
+  draft.class_id = "fighter";
+  draft.background = "acolyte";
+  draft.ability_method = AbilityMethod::StandardArray;
+  draft.abilities.strength = 15;
+  draft.abilities.dexterity = 14;
+  draft.abilities.constitution = 13;
+  draft.abilities.intelligence = 8;
+  draft.abilities.wisdom = 12;
+  draft.abilities.charisma = 10;
+  draft.skills = {"athletics", "perception"};
+  draft.fighting_style = "defense";
+  draft.equipment_choices = {0, 0, 1, 0};
+  CreationResult built = build_character(draft, catalog);
+  CHECK(built.ok);
+  const std::string sheet_json = sheet_to_json(built.sheet);
+  CHECK_EQ(sheet_from_json(sheet_json).name, "Smoke Fighter");
+
+  DiceEngine dice_sheet(11);
+  Encounter encounter_sheet(dice_sheet);
+  CampaignSession sheet_session(dice_sheet, encounter_sheet);
+  sheet_session.start(root + "/data", "srd51/campaigns/briarwatch_manor.yaml");
+  encounter_sheet.replace_party_character("fighter", character_from_sheet(built.sheet, catalog));
+  if (Actor* actor = encounter_sheet.find_actor("fighter"); actor != nullptr) {
+    actor->hp = built.sheet.hp;
+    actor->max_hp = built.sheet.max_hp;
+    actor->xp = built.sheet.xp;
+    actor->level = built.sheet.level;
+  }
+  sheet_session.remember_party_sheet("fighter", sheet_json);
+  const std::string sheet_save_path =
+      (std::filesystem::temp_directory_path() / "hexcore_created_party_save.json").string();
+  sheet_session.save_to_file(sheet_save_path);
+  const CampaignSave sheet_save = load_campaign_save_file(sheet_save_path);
+  bool found_sheet = false;
+  for (const PartySaveRecord& member : sheet_save.party) {
+    if (member.id == "fighter") {
+      found_sheet = true;
+      CHECK(!member.sheet_json.empty());
+      CHECK_EQ(sheet_from_json(member.sheet_json).name, "Smoke Fighter");
+    }
+  }
+  CHECK(found_sheet);
+
+  DiceEngine dice_sheet_b(11);
+  Encounter encounter_sheet_b(dice_sheet_b);
+  CampaignSession loaded_sheet(dice_sheet_b, encounter_sheet_b);
+  loaded_sheet.continue_from_save(root + "/data", "srd51/campaigns/briarwatch_manor.yaml",
+                                  sheet_save_path);
+  CHECK_EQ(loaded_sheet.current_room(), "entry_hall");
+  CHECK(encounter_sheet_b.find_actor("fighter") != nullptr);
 }

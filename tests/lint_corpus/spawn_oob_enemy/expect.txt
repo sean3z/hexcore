@@ -1,0 +1,1 @@
+encounters/manor_entry_hall.yaml:41:5: error: enemy spawn is outside the map [enemy spawn]

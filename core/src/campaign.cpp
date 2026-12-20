@@ -5,6 +5,7 @@
 #include "hexcore/error.hpp"
 #include "hexcore/grid.hpp"
 #include "hexcore/inventory.hpp"
+#include "hexcore/lint.hpp"
 #include "hexcore/save.hpp"
 #include "hexcore/vision.hpp"
 #include "yaml_io.hpp"
@@ -12,6 +13,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <unordered_set>
 
 namespace hexcore {
 namespace {
@@ -69,9 +71,13 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
   if (!rooms.is_seq() || rooms.num_children() == 0) {
     throw Error("campaign needs at least one room");
   }
+  std::unordered_set<std::string> room_ids;
   for (ryml::ConstNodeRef child : rooms.children()) {
     CampaignRoom room;
     room.id = yaml_io::require_string(child, "id");
+    if (!room_ids.insert(room.id).second) {
+      yaml_io::fail(child, "rooms.id", "duplicate room id: " + room.id);
+    }
     room.name = yaml_io::optional_string(child, "name", room.id);
     room.encounter = yaml_io::require_string(child, "encounter");
     if (yaml_io::has_child(child, "entries")) {
@@ -79,9 +85,13 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
       if (!entries.is_seq()) {
         throw Error("room entries must be a sequence");
       }
+      std::unordered_set<std::string> entry_ids;
       for (ryml::ConstNodeRef entry_node : entries.children()) {
         CampaignEntry entry;
         entry.id = yaml_io::require_string(entry_node, "id");
+        if (!entry_ids.insert(entry.id).second) {
+          yaml_io::fail(entry_node, "entries.id", "duplicate entry id: " + entry.id);
+        }
         entry.x = yaml_io::require_int(entry_node, "x");
         entry.y = yaml_io::require_int(entry_node, "y");
         room.entries.push_back(std::move(entry));
@@ -94,9 +104,13 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
   if (!doors.is_seq()) {
     throw Error("campaign doors must be a sequence");
   }
+  std::unordered_set<std::string> door_ids;
   for (ryml::ConstNodeRef child : doors.children()) {
     CampaignDoor door;
     door.id = yaml_io::require_string(child, "id");
+    if (!door_ids.insert(door.id).second) {
+      yaml_io::fail(child["id"], "doors.id", "duplicate door id: " + door.id);
+    }
     door.from_room = yaml_io::require_string(child, "from_room");
     door.to_room = yaml_io::require_string(child, "to_room");
     door.to_entry = yaml_io::require_string(child, "to_entry");
@@ -175,6 +189,7 @@ CampaignDef load_campaign_yaml(const std::string& yaml, const std::string& schem
 }
 
 CampaignDef load_campaign_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_campaign_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
@@ -393,6 +408,14 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       member.level = yaml_io::optional_int(child, "level", 1);
       if (yaml_io::has_child(child, "slots_remaining")) {
         member.slots_remaining = read_int_seq(child["slots_remaining"]);
+        if (member.slots_remaining.size() > 10) {
+          throw Error("save slots_remaining length does not match the character");
+        }
+        for (int slot : member.slots_remaining) {
+          if (slot < 0) {
+            throw Error("save slots_remaining values must be >= 0");
+          }
+        }
       }
       member.second_wind_available = yaml_io::optional_bool(child, "second_wind_available", false);
       member.action_surge_available = yaml_io::optional_bool(child, "action_surge_available", false);
@@ -408,6 +431,9 @@ CampaignSave campaign_save_from_json(const std::string& json) {
         if (inv.is_map()) {
           Inventory parsed;
           parsed.next_instance = yaml_io::optional_int(inv, "next_instance", 1);
+          if (parsed.next_instance < 1 || parsed.next_instance > kMaxInventoryInstance) {
+            throw Error("save inventory next_instance is out of range");
+          }
           if (yaml_io::has_child(inv, "equipped")) {
             parsed.equipped.main_hand = yaml_io::optional_string(inv["equipped"], "main_hand");
             parsed.equipped.off_hand = yaml_io::optional_string(inv["equipped"], "off_hand");
@@ -419,14 +445,59 @@ CampaignSave campaign_save_from_json(const std::string& json) {
               stack.instance_id = yaml_io::require_string(item, "instance_id");
               stack.item_id = yaml_io::require_string(item, "item_id");
               stack.quantity = yaml_io::optional_int(item, "quantity", 1);
+              if (stack.quantity < 0) {
+                throw Error("save item quantity must be >= 0");
+              }
               parsed.items.push_back(std::move(stack));
             }
           }
+          auto require_equipped = [&](const std::string& instance) {
+            if (instance.empty()) {
+              return;
+            }
+            for (const ItemStack& stack : parsed.items) {
+              if (stack.instance_id == instance) {
+                return;
+              }
+            }
+            throw Error("save equipped slot points at missing instance: " + instance);
+          };
+          require_equipped(parsed.equipped.main_hand);
+          require_equipped(parsed.equipped.off_hand);
+          require_equipped(parsed.equipped.armor);
           member.inventory_json = inventory_to_json(parsed);
         }
         (void)dumped;
       }
+      if (yaml_io::has_child(child, "sheet")) {
+        const auto sheet_node = child["sheet"];
+        if (!sheet_node.is_map()) {
+          throw Error("save party sheet is malformed");
+        }
+        try {
+          member.sheet_json = sheet_to_json(sheet_from_tree(sheet_node));
+        } catch (const std::exception&) {
+          throw Error("save party sheet is malformed");
+        }
+      }
+      if (member.max_hp < 1) {
+        throw Error("save max_hp must be >= 1");
+      }
+      if (member.hp < 0 || member.hp > member.max_hp) {
+        throw Error("save hp must be between 0 and max_hp");
+      }
+      if (member.level < 1 || member.level > 20) {
+        throw Error("save level must be between 1 and 20");
+      }
       save.party.push_back(std::move(member));
+    }
+  }
+  {
+    std::unordered_set<std::string> party_ids;
+    for (const PartySaveRecord& member : save.party) {
+      if (!party_ids.insert(member.id).second) {
+        throw Error("duplicate party id in save: " + member.id);
+      }
     }
   }
   if (yaml_io::has_child(root, "room_enemy_hp") && root["room_enemy_hp"].is_map()) {
@@ -434,8 +505,11 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       std::unordered_map<std::string, int> hp;
       if (room.is_map()) {
         for (ryml::ConstNodeRef enemy : room.children()) {
-          hp[yaml_io::as_string(enemy.key())] =
-              yaml_io::parse_int_text(yaml_io::as_string(enemy.val()), "hp");
+          const int value = yaml_io::parse_int_text(yaml_io::as_string(enemy.val()), "hp");
+          if (value < 0) {
+            throw Error("save enemy hp must be >= 0");
+          }
+          hp[yaml_io::as_string(enemy.key())] = value;
         }
       }
       save.room_enemy_hp[yaml_io::as_string(room.key())] = std::move(hp);
@@ -450,6 +524,9 @@ CampaignSave campaign_save_from_json(const std::string& json) {
         stack.instance_id = yaml_io::optional_string(item, "instance_id");
         stack.item_id = yaml_io::require_string(item, "item_id");
         stack.quantity = yaml_io::optional_int(item, "quantity", 1);
+        if (stack.quantity < 0) {
+          throw Error("save item quantity must be >= 0");
+        }
         parsed.items.push_back(std::move(stack));
       }
     }
@@ -506,6 +583,9 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       QuestProgress quest;
       quest.quest_id = yaml_io::require_string(child, "id");
       quest.status = yaml_io::optional_string(child, "status", "inactive");
+      if (quest.status != "inactive" && quest.status != "active" && quest.status != "complete") {
+        throw Error("save quest status must be inactive, active, or complete");
+      }
       quest.stage_id = yaml_io::optional_string(child, "stage");
       if (yaml_io::has_child(child, "objectives") && child["objectives"].is_map()) {
         for (ryml::ConstNodeRef objective : child["objectives"].children()) {
@@ -522,6 +602,13 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       npc.id = yaml_io::require_string(child, "id");
       npc.disposition = yaml_io::optional_string(child, "disposition", "neutral");
       npc.hp = yaml_io::optional_int(child, "hp", 1);
+      if (npc.hp < 0) {
+        throw Error("save NPC hp must be >= 0");
+      }
+      if (npc.disposition != "friendly" && npc.disposition != "neutral" &&
+          npc.disposition != "hostile") {
+        throw Error("save NPC disposition must be friendly, neutral, or hostile");
+      }
       npc.talked = yaml_io::optional_bool(child, "talked", false);
       npc.alive = yaml_io::optional_bool(child, "alive", true);
       save.npcs.push_back(std::move(npc));
@@ -542,6 +629,7 @@ void save_campaign_file(const CampaignSave& save, const std::string& path) {
 }
 
 CampaignSave load_campaign_save_file(const std::string& path) {
+  yaml_io::SourceScope scope(path, {});
   return campaign_save_from_json(yaml_io::read_file(path));
 }
 
@@ -754,6 +842,10 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
 void CampaignSession::continue_from_save(const std::string& data_root,
                                          const std::string& campaign_relative,
                                          const std::string& save_path) {
+  const DiagnosticBag lint = validate_campaign_pack(data_root, campaign_relative);
+  if (lint.has_errors()) {
+    throw Error(lint.format_all());
+  }
   const CampaignSave save = load_campaign_save_file(save_path);
   data_root_ = data_root;
   const std::string schema_root =
@@ -774,6 +866,10 @@ void CampaignSession::continue_from_save(const std::string& data_root,
 }
 
 void CampaignSession::start(const std::string& data_root, const std::string& campaign_relative) {
+  const DiagnosticBag lint = validate_campaign_pack(data_root, campaign_relative);
+  if (lint.has_errors()) {
+    throw Error(lint.format_all());
+  }
   data_root_ = data_root;
   const std::string schema_root =
       (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
@@ -794,6 +890,10 @@ void CampaignSession::start(const std::string& data_root, const std::string& cam
 
 void CampaignSession::start_single_encounter(const std::string& data_root,
                                              const std::string& encounter_relative) {
+  const DiagnosticBag lint = validate_campaign_pack(data_root, encounter_relative);
+  if (lint.has_errors()) {
+    throw Error(lint.format_all());
+  }
   data_root_ = data_root;
   campaign_ = CampaignDef{};
   campaign_active_ = false;
@@ -918,6 +1018,52 @@ void CampaignSession::apply_save(const CampaignSave& save) {
   if (save.version < kCampaignSaveVersionMin || save.version > kCampaignSaveVersion) {
     throw Error("unsupported campaign save version");
   }
+  std::unordered_set<std::string> party_ids;
+  for (const PartySaveRecord& member : save.party) {
+    if (!party_ids.insert(member.id).second) {
+      throw Error("duplicate party id in save: " + member.id);
+    }
+    if (member.max_hp < 1 || member.hp < 0 || member.hp > member.max_hp) {
+      throw Error("save hp must be between 0 and max_hp");
+    }
+    if (member.level < 1 || member.level > 20) {
+      throw Error("save level must be between 1 and 20");
+    }
+    if (!member.inventory_json.empty()) {
+      const Inventory inventory = inventory_from_json(member.inventory_json);
+      if (inventory.next_instance < 1 || inventory.next_instance > kMaxInventoryInstance) {
+        throw Error("save inventory next_instance is out of range");
+      }
+      for (const ItemStack& stack : inventory.items) {
+        if (stack.quantity < 0) {
+          throw Error("save item quantity must be >= 0");
+        }
+      }
+    }
+    if (!member.sheet_json.empty()) {
+      try {
+        (void)sheet_from_json(member.sheet_json);
+      } catch (const std::exception&) {
+        throw Error("save party sheet is malformed");
+      }
+    }
+    if (member.slots_remaining.size() > 10) {
+      throw Error("save slots_remaining length does not match the character");
+    }
+  }
+  if (campaign_active_) {
+    if (!save.campaign_id.empty() && save.campaign_id != campaign_.id) {
+      throw Error("save campaign_id is unknown: " + save.campaign_id);
+    }
+    if (find_room(save.current_room) == nullptr) {
+      throw Error("save current_room is unknown: " + save.current_room);
+    }
+    for (const auto& door : save.doors) {
+      if (find_door_mut(door.first) == nullptr) {
+        throw Error("save door id is unknown: " + door.first);
+      }
+    }
+  }
   doors_ = save.doors;
   room_containers_ = save.room_containers;
   room_drops_ = save.room_drops;
@@ -942,10 +1088,89 @@ void CampaignSession::apply_save(const CampaignSave& save) {
   }
   if (campaign_active_) {
     load_room(save.current_room, {}, {});
+  }
+  for (const PartySaveRecord& member : save.party) {
+    const Actor* actor = encounter_.find_actor(member.id);
+    if (actor == nullptr || actor->side != Side::Party) {
+      throw Error("save party id is unknown: " + member.id);
+    }
+    if (!member.slots_remaining.empty()) {
+      const std::size_t n = member.slots_remaining.size();
+      const std::size_t current = actor->slots_remaining.size();
+      const std::size_t maximum = actor->slots_max.size();
+      const bool caster = current > 1 || maximum > 1;
+      const bool length_ok =
+          n <= 10 && (n == current || n == maximum || (caster && n >= 1 && n <= 10) ||
+                      (!caster && n <= 1));
+      if (!length_ok) {
+        throw Error("save slots_remaining length does not match the character");
+      }
+    }
+  }
+  if (campaign_active_) {
     apply_party_records(save.party);
   } else {
     apply_party_records(save.party);
     restore_room_enemies();
+  }
+  for (const auto& room : save.room_enemy_hp) {
+    for (const auto& enemy : room.second) {
+      if (enemy.second < 0) {
+        throw Error("save enemy hp must be >= 0");
+      }
+    }
+  }
+  if (campaign_active_ || true) {
+    for (const auto& room : save.room_enemy_hp) {
+      if (room.first != current_room_ && room.first != encounter_.encounter_id()) {
+        continue;
+      }
+      for (const auto& enemy : room.second) {
+        const Actor* actor = encounter_.find_actor(enemy.first);
+        if (actor == nullptr || actor->side != Side::Enemy) {
+          throw Error("save enemy id is unknown: " + enemy.first);
+        }
+      }
+    }
+  }
+  for (const NpcRuntime& npc : save.npcs) {
+    if (npc.hp < 0) {
+      throw Error("save NPC hp must be >= 0");
+    }
+    if (npc.disposition != "friendly" && npc.disposition != "neutral" &&
+        npc.disposition != "hostile") {
+      throw Error("save NPC disposition must be friendly, neutral, or hostile");
+    }
+  }
+  for (const PartySaveRecord& member : save.party) {
+    if (member.inventory_json.empty()) {
+      continue;
+    }
+    const Inventory inventory = inventory_from_json(member.inventory_json);
+    for (const ItemStack& stack : inventory.items) {
+      if (find_item(encounter_.items(), stack.item_id) == nullptr) {
+        throw Error("save item id is unknown: " + stack.item_id);
+      }
+    }
+  }
+  for (const QuestProgress& quest : save.quests) {
+    const auto& quests = encounter_.quests();
+    auto found = quests.find(quest.quest_id);
+    if (found == quests.end()) {
+      throw Error("save quest id is unknown: " + quest.quest_id);
+    }
+    if (!quest.stage_id.empty()) {
+      bool stage_ok = false;
+      for (const QuestStage& stage : found->second.stages) {
+        if (stage.id == quest.stage_id) {
+          stage_ok = true;
+          break;
+        }
+      }
+      if (!stage_ok) {
+        throw Error("save stage id is unknown: " + quest.stage_id);
+      }
+    }
   }
 }
 

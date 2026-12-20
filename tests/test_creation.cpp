@@ -160,7 +160,7 @@ void test_creation() {
   CHECK_EQ(pack.classes.at("rogue").model, "res://assets/kaykit/adventurers/Rogue_Hooded.glb");
   const RaceDef modeled = load_race_yaml(
       "schema_version: 1\nid: srd51.race.human\nname: Human\nsize: Medium\nspeed: 30\nmodel: res://models/human.glb\n",
-      "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  name: string\n  size: string\n  speed: int\n");
+      "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  name: string\n  size: string\n  speed: int\noptional:\n  model: string\n");
   CHECK_EQ(modeled.model, "res://models/human.glb");
   CHECK_EQ(pack.classes.at("wizard").subclass_level, 2);
   CHECK_EQ(pack.classes.at("cleric").subclass_level, 1);

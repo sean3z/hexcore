@@ -7,6 +7,8 @@
 #include "hexcore/inventory.hpp"
 #include "hexcore/rules.hpp"
 
+#include <ryml.hpp>
+
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -144,6 +146,7 @@ CreationResult apply_level_up(CharacterSheet sheet, const LevelUpChoice& choice,
 CreationResult award_xp(CharacterSheet sheet, int xp);
 
 std::string sheet_to_json(const CharacterSheet& sheet);
+CharacterSheet sheet_from_tree(ryml::ConstNodeRef root);
 CharacterSheet sheet_from_json(const std::string& json);
 void save_sheet_file(const CharacterSheet& sheet, const std::string& path);
 CharacterSheet load_sheet_file(const std::string& path);

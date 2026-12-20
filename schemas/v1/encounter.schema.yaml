@@ -4,7 +4,17 @@ required:
   schema_version: int
   id: string
   name: string
-  map: map
+  map:
+    type: map
+    required:
+      width: int
+      height: int
+    optional:
+      scene: string
+      ambient: string
+      join_radius_feet: int
+      blocked: seq
+      difficult: seq
   party: seq
   enemies: seq
 optional:

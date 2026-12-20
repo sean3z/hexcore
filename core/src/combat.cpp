@@ -494,8 +494,10 @@ void Encounter::load_from_data_root(const std::string& data_root,
   map_ = GridMap{};
   map_.width = def.width;
   map_.height = def.height;
-  map_.blocked.assign(static_cast<std::size_t>(def.width * def.height), 0);
-  map_.difficult.assign(static_cast<std::size_t>(def.width * def.height), 0);
+  const std::size_t cell_count =
+      static_cast<std::size_t>(def.width) * static_cast<std::size_t>(def.height);
+  map_.blocked.assign(cell_count, 0);
+  map_.difficult.assign(cell_count, 0);
   for (const auto& cell : def.blocked) {
     map_.set_blocked(GridPos{cell.first, cell.second}, true);
   }

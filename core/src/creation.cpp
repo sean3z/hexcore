@@ -1241,21 +1241,79 @@ std::string sheet_to_json(const CharacterSheet& sheet) {
   return out;
 }
 
-CharacterSheet sheet_from_json(const std::string& json) {
-  auto document = yaml_io::parse_yaml(json);
-  const auto root = document.tree.rootref();
+bool sheet_scalar_is_string(ryml::ConstNodeRef node) {
+  if (!node.has_val()) {
+    return false;
+  }
+  if (node.is_val_dquo() || node.is_val_squo()) {
+    return true;
+  }
+  const std::string text = yaml_io::as_string(node.val());
+  if (text == "true" || text == "false" || text == "True" || text == "False" || text == "null" ||
+      text == "~" || text == "Null" || text == "NULL") {
+    return false;
+  }
+  if (text.empty()) {
+    return true;
+  }
+  std::size_t index = 0;
+  if (text[0] == '-' || text[0] == '+') {
+    index = 1;
+  }
+  bool digits = false;
+  bool dot = false;
+  for (; index < text.size(); ++index) {
+    const char ch = text[index];
+    if (ch >= '0' && ch <= '9') {
+      digits = true;
+      continue;
+    }
+    if (ch == '.' && !dot) {
+      dot = true;
+      continue;
+    }
+    return true;
+  }
+  return !digits;
+}
+
+std::string require_sheet_string(ryml::ConstNodeRef root, const char* key) {
+  const auto child = yaml_io::require_child(root, key);
+  if (!sheet_scalar_is_string(child)) {
+    throw Error(std::string("character sheet field must be a string: ") + key);
+  }
+  return yaml_io::as_string(child.val());
+}
+
+std::string optional_sheet_string(ryml::ConstNodeRef root, const char* key) {
+  if (!yaml_io::has_child(root, key)) {
+    return {};
+  }
+  const auto child = root[ryml::to_csubstr(key)];
+  if (!sheet_scalar_is_string(child)) {
+    throw Error(std::string("character sheet field must be a string: ") + key);
+  }
+  return yaml_io::as_string(child.val());
+}
+
+CharacterSheet sheet_from_tree(ryml::ConstNodeRef root) {
+  if (!root.readable() || !root.is_map()) {
+    throw Error("character sheet must be a map");
+  }
   CharacterSheet sheet;
   sheet.schema_version = yaml_io::optional_int(root, "schema_version", 1);
-  sheet.id = yaml_io::optional_string(root, "id");
-  sheet.name = yaml_io::require_string(root, "name");
-  sheet.race = yaml_io::require_string(root, "race");
-  sheet.subrace = yaml_io::optional_string(root, "subrace");
-  sheet.class_id = yaml_io::require_string(root, "class");
-  sheet.subclass = yaml_io::optional_string(root, "subclass");
-  sheet.background = yaml_io::optional_string(root, "background");
+  sheet.id = optional_sheet_string(root, "id");
+  sheet.name = require_sheet_string(root, "name");
+  sheet.race = require_sheet_string(root, "race");
+  sheet.subrace = optional_sheet_string(root, "subrace");
+  sheet.class_id = require_sheet_string(root, "class");
+  sheet.subclass = optional_sheet_string(root, "subclass");
+  sheet.background = optional_sheet_string(root, "background");
   sheet.level = yaml_io::require_int(root, "level");
   sheet.xp = yaml_io::optional_int(root, "xp", 0);
-  sheet.ability_method = parse_method(yaml_io::optional_string(root, "ability_method", "standard_array"));
+  sheet.ability_method = parse_method(
+      yaml_io::has_child(root, "ability_method") ? optional_sheet_string(root, "ability_method")
+                                                : "standard_array");
   sheet.base_abilities = read_json_abilities(yaml_io::require_child(root, "base_abilities"));
   sheet.abilities = read_json_abilities(yaml_io::require_child(root, "abilities"));
   if (yaml_io::has_child(root, "skills")) {
@@ -1275,7 +1333,7 @@ CharacterSheet sheet_from_json(const std::string& json) {
     inventory_json << root["inventory"];
     sheet.inventory = inventory_from_json(inventory_json.str());
   }
-  sheet.fighting_style = yaml_io::optional_string(root, "fighting_style");
+  sheet.fighting_style = optional_sheet_string(root, "fighting_style");
   if (yaml_io::has_child(root, "features")) {
     sheet.features = read_json_strings(root["features"]);
   }
@@ -1298,23 +1356,28 @@ CharacterSheet sheet_from_json(const std::string& json) {
   sheet.max_hp = yaml_io::optional_int(root, "max_hp", 1);
   sheet.hp = yaml_io::optional_int(root, "hp", sheet.max_hp);
   sheet.armor_class = yaml_io::optional_int(root, "armor_class", 10);
-  sheet.armor_note = yaml_io::optional_string(root, "armor_note");
+  sheet.armor_note = optional_sheet_string(root, "armor_note");
   sheet.speed = yaml_io::optional_int(root, "speed", 30);
   sheet.darkvision_feet = yaml_io::optional_int(root, "darkvision_feet", 0);
-  sheet.size = yaml_io::optional_string(root, "size", "Medium");
+  sheet.size = yaml_io::has_child(root, "size") ? optional_sheet_string(root, "size") : "Medium";
   sheet.proficiency_bonus = yaml_io::optional_int(root, "proficiency_bonus", 2);
   if (yaml_io::has_child(root, "spell_slots")) {
     sheet.spell_slots = read_json_ints(root["spell_slots"]);
   }
-  sheet.spellcasting_ability = yaml_io::optional_string(root, "spellcasting_ability");
+  sheet.spellcasting_ability = optional_sheet_string(root, "spellcasting_ability");
   sheet.spell_save_dc = yaml_io::optional_int(root, "spell_save_dc", 0);
   sheet.spell_attack_bonus = yaml_io::optional_int(root, "spell_attack_bonus", 0);
   sheet.sneak_attack_dice = yaml_io::optional_int(root, "sneak_attack_dice", 0);
   if (yaml_io::has_child(root, "hp_rolls")) {
     sheet.hp_rolls = read_json_ints(root["hp_rolls"]);
   }
-  sheet.feat = yaml_io::optional_string(root, "feat");
+  sheet.feat = optional_sheet_string(root, "feat");
   return sheet;
+}
+
+CharacterSheet sheet_from_json(const std::string& json) {
+  auto document = yaml_io::parse_yaml(json);
+  return sheet_from_tree(document.tree.rootref());
 }
 
 void save_sheet_file(const CharacterSheet& sheet, const std::string& path) {

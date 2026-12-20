@@ -6,3 +6,5 @@ required:
   name: string
   bright_feet: int
   dim_feet: int
+optional:
+  kind: string

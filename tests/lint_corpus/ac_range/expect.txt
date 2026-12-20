@@ -1,0 +1,1 @@
+creatures/skeleton.yaml:7:1: error: armor_class must be between 1 and 40 [armor_class]

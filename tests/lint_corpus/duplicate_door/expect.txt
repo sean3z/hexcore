@@ -1,0 +1,3 @@
+campaigns/briarwatch_manor.yaml:40:5: error: duplicate door id: hall_to_dining [doors.id]
+quests/west_gallery.yaml:22:14: note: door id not checked because campaign failed to load: dining_to_gallery [open_door.key]
+quests/west_gallery.yaml:24:14: note: door id not checked because campaign failed to load: gallery_to_dining [open_door.key]

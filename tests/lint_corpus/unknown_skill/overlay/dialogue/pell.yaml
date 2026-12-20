@@ -1,0 +1,85 @@
+schema_version: 1
+id: briarwatch.dialogue.pell
+start: greet
+nodes:
+  - id: greet
+    speaker: Pell
+    text: "Keep your voices down. I tended these grounds before the house went quiet. The west gallery door is locked, and I still carry the iron key."
+    effects:
+      - type: start_quest
+        key: briarwatch.quest.west_gallery
+    responses:
+      - id: ask_work
+        text: "What happened to the manor?"
+        next: story
+      - id: persuade_key
+        text: "We mean the house no harm. May we have the key?"
+        check:
+          skill: juggling
+          dc: 11
+        success: trusted
+        failure: refused
+      - id: insight_fear
+        text: "You look more frightened than angry."
+        conditions:
+          - kind: skill
+            key: insight
+        next: story
+      - id: threaten
+        text: "Hand over the key, or we will take it."
+        next: angered
+        effects:
+          - type: set_flag
+            key: pell_angered
+            value: "true"
+          - type: set_hostile
+            key: pell
+      - id: leave
+        text: "We will leave you be."
+        next: end
+  - id: story
+    speaker: Pell
+    text: "Something in the dining hall woke the dead. If you mean to go farther west, you will need my key. Speak gently and I may part with it."
+    responses:
+      - id: persuade_after_story
+        text: "Help us finish what you started."
+        check:
+          skill: persuasion
+          dc: 11
+        success: trusted
+        failure: refused
+      - id: back
+        text: "Let me think."
+        next: greet
+  - id: trusted
+    speaker: Pell
+    text: "Then take it. Unlock the west gallery and do not linger. I will stay with the hedges."
+    effects:
+      - type: give_item
+        key: manor_key
+      - type: set_flag
+        key: pell_trusted
+        value: "true"
+      - type: award_xp
+        amount: 50
+    responses:
+      - id: thanks
+        text: "Thank you, Pell."
+        next: end
+  - id: refused
+    speaker: Pell
+    text: "No. Come back when you can speak without grabbing."
+    responses:
+      - id: retry
+        text: "Hear us out once more."
+        next: greet
+      - id: leave_refused
+        text: "Very well."
+        next: end
+  - id: angered
+    speaker: Pell
+    text: "Then you are no better than the things in the hall."
+    responses:
+      - id: fight
+        text: "So be it."
+        next: end

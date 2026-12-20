@@ -1,0 +1,66 @@
+# Content lint
+
+Hexcore keeps rules in the C++ core. Campaign YAML is validated by the same
+loaders the game uses. `hexcore-lint` is a small CLI around that pass. There
+is no campaign editor.
+
+## Run the linter
+
+Build the core, then point the tool at a pack or campaign directory:
+
+```bash
+cmake -S . -B build-core -G Ninja -DHEXCORE_BUILD_GDEXTENSION=OFF
+cmake --build build-core
+./build-core/hexcore-lint data/srd51
+./build-core/hexcore-lint data/srd51/campaigns/briarwatch_manor.yaml
+```
+
+The tool loads the pack as a whole: items, loot tables, monsters, characters,
+NPCs, dialogue, quests, encounters, and campaigns. Every problem is printed as:
+
+```text
+file:line:col: error|warning: message [key.path]
+```
+
+The process exits non-zero when any error is present. Warnings, such as a
+flag that is read but never set, do not fail the lint by themselves.
+
+## What is checked
+
+- Schema validity, including `optional:` fields, nested keys, unknown keys,
+  and duplicate mapping keys
+- Cross-references for items, loot tables, monsters, NPCs, dialogue ids and
+  nodes, quests, stages, objectives, doors, rooms, maps, and encounters
+- Duplicate ids across files and within spawns, rooms, doors, stages,
+  objectives, and responses
+- Unreachable dialogue nodes
+- Quests whose objective target does not exist or can never be produced
+- Flags that conditions read but no effect sets
+- Referenced assets that are missing
+
+The shipped Briarwatch pack is lint-clean.
+
+## Game load
+
+The sample runs the same validation pass when a campaign or encounter starts.
+A broken pack does not enter play. The sample shows the errors on a themed
+error screen. A headless run prints the errors and quits with a non-zero
+code.
+
+Saves are checked on load. Hit points must sit between 0 and max HP, level
+must be 1-20, quantities must be non-negative, and item, quest, stage, and
+door ids must be known. Duplicate party ids are rejected. `slots_remaining`
+must match the character, inventory `next_instance` must stay in range, and a
+party `sheet` must parse as a character sheet. YAML and save JSON share the
+same 256-level nesting cap.
+
+## Authoring loop
+
+1. Edit YAML under `data/<pack>/`.
+2. Run `hexcore-lint data/<pack>`.
+3. Fix every `error` line. Treat `warning` lines as unfinished wiring.
+4. Start the sample only after the pack is clean.
+
+See [npcs-dialogue-quests.md](npcs-dialogue-quests.md) for NPC, dialogue, and
+quest fields, and [maps-and-encounters.md](maps-and-encounters.md) for rooms
+and doors.

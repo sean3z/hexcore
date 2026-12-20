@@ -1,0 +1,1 @@
+quests/west_gallery.yaml:11:9: error: quest objective target does not exist: nobody [objectives.target]

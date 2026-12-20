@@ -30,6 +30,13 @@ FetchContent_MakeAvailable(ryml)
 
 add_subdirectory(core)
 
+add_executable(hexcore-lint tools/hexcore_lint.cpp)
+target_link_libraries(hexcore-lint PRIVATE hexcore::core)
+if(NOT MSVC)
+  target_compile_options(hexcore-lint PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_definitions(hexcore-lint PRIVATE _GLIBCXX_ASSERTIONS)
+endif()
+
 if(HEXCORE_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)

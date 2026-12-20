@@ -60,6 +60,7 @@ RulesConfig load_rules_yaml(const std::string& yaml, const std::string& schema_y
 }
 
 RulesConfig load_rules_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_rules_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 

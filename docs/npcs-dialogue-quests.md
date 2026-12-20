@@ -144,3 +144,8 @@ Briarwatch Manor places Pell, the manor groundskeeper, in the entry hall.
 His dialogue includes a Persuasion check, the iron key, a hostile branch,
 and a quest that unlocks the dining hall's west door into the gallery.
 Those gallery rooms are left empty for the campaign that comes next.
+
+Run `hexcore-lint data/srd51` after editing NPC, dialogue, or quest YAML.
+The linter uses the same C++ loaders as the game and reports schema errors,
+broken cross-references, unreachable nodes, and unfinished quests. See
+[content-lint.md](content-lint.md).

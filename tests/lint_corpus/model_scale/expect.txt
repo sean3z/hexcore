@@ -1,0 +1,1 @@
+creatures/skeleton.yaml:36:1: error: model_scale must be a finite positive number [model_scale]

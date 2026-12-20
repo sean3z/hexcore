@@ -1,0 +1,1 @@
+creatures/skeleton.yaml:9:1: error: integer overflow: hit_points [hit_points]

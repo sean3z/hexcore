@@ -37,9 +37,10 @@ cmake -S "$ROOT" -B "$BUILD" -G Ninja \
   -DCMAKE_C_COMPILER="${CMAKE_C_COMPILER:-gcc-16}" \
   -DCMAKE_CXX_FLAGS="$INCLUDE_FLAGS" \
   -DCMAKE_C_FLAGS="--sysroot=${SYSROOT} -isystem /usr/lib/gcc/x86_64-linux-gnu/16/include" \
-  -DCMAKE_EXE_LINKER_FLAGS="$SYSROOT_FLAGS" \
-  -DCMAKE_SHARED_LINKER_FLAGS="$SYSROOT_FLAGS" \
+  -DCMAKE_EXE_LINKER_FLAGS="$SYSROOT_FLAGS -static-libstdc++ -static-libgcc" \
+  -DCMAKE_SHARED_LINKER_FLAGS="$SYSROOT_FLAGS -static-libstdc++ -static-libgcc" \
   -DHEXCORE_BUILD_TESTS=OFF \
+  -DHEXCORE_GLIBC_COMPAT=ON \
   -DGODOTCPP_TARGET=template_release
 cmake --build "$BUILD"
 echo "LINUX_BUILD_OK $BUILD"

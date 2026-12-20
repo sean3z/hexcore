@@ -15,8 +15,10 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr std::uint64_t kMaxZipEntryBytes = 64ull * 1024ull * 1024ull;
-constexpr std::uint64_t kMaxZipTotalBytes = 256ull * 1024ull * 1024ull;
+// The example pack is under 20 MiB uncompressed. 32 MiB per entry and 64 MiB
+// total leave room for models and screens without allowing a zip bomb to fill the cache.
+constexpr std::uint64_t kMaxZipEntryBytes = 32ull * 1024ull * 1024ull;
+constexpr std::uint64_t kMaxZipTotalBytes = 64ull * 1024ull * 1024ull;
 constexpr std::uint64_t kMaxZipRatio = 100;
 constexpr std::uint64_t kZipRatioFloor = 1024ull * 1024ull;
 
@@ -79,7 +81,7 @@ void extract_zip_archive(const std::string& zip_path, const std::string& dest_di
         continue;
       }
       if (stat.m_uncomp_size > kMaxZipEntryBytes) {
-        throw Error("zip pack entry is larger than the 64 MiB limit: " + name);
+        throw Error("zip pack entry is larger than the 32 MiB limit: " + name);
       }
       if (stat.m_comp_size > 0 && stat.m_uncomp_size > kZipRatioFloor &&
           stat.m_uncomp_size / stat.m_comp_size > kMaxZipRatio) {
@@ -87,7 +89,7 @@ void extract_zip_archive(const std::string& zip_path, const std::string& dest_di
       }
       total_uncompressed += stat.m_uncomp_size;
       if (total_uncompressed > kMaxZipTotalBytes) {
-        throw Error("zip pack uncompressed size exceeds the 256 MiB limit");
+        throw Error("zip pack uncompressed size exceeds the 64 MiB limit");
       }
       std::size_t size = 0;
       void* data = mz_zip_reader_extract_to_heap(&zip, i, &size, 0);
@@ -96,7 +98,7 @@ void extract_zip_archive(const std::string& zip_path, const std::string& dest_di
       }
       if (size > kMaxZipEntryBytes) {
         mz_free(data);
-        throw Error("zip pack entry is larger than the 64 MiB limit: " + name);
+        throw Error("zip pack entry is larger than the 32 MiB limit: " + name);
       }
       try {
         write_file(out_path, data, size);

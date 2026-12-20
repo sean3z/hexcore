@@ -10,5 +10,5 @@ First playable Hexcore slice.
 - `hexcore-lint` runs on every pack before play
 - Briarwatch Manor ships as the example pack
 - Title screen campaign picker, host, and join
-- Player-facing co-op errors for refused connections, timeouts, and version mismatch
+- Player-facing co-op errors when no host answers, and for version mismatch
 - Linux and Windows player builds, author SDK zip, and SRD / KayKit credits

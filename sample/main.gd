@@ -2956,18 +2956,41 @@ func _hide_party_select() -> void:
 	if panel != null:
 		panel.visible = false
 
+func _strip_root_prefix(text: String, root: String, replacement: String) -> String:
+	if root == "":
+		return text
+	var needle := root.rstrip("/")
+	var out := ""
+	var cursor := 0
+	while true:
+		var at := text.find(needle, cursor)
+		if at < 0:
+			out += text.substr(cursor)
+			break
+		var after := at + needle.length()
+		var before_ok := at == 0 or text.substr(at - 1, 1) in [" ", "\t", "\n", ":", "\"", "'", "("]
+		var after_ok := after >= text.length() or text.substr(after, 1) in ["/", " ", "\t", "\n", ":", "\"", "'", ")"]
+		out += text.substr(cursor, at - cursor)
+		if before_ok and after_ok:
+			out += replacement
+			if after < text.length() and text.substr(after, 1) == "/":
+				after += 1
+		else:
+			out += needle
+		cursor = after
+	return out
+
 func _player_pack_error(message: String) -> String:
 	var text := message
-	var roots: PackedStringArray = PackedStringArray([
-		campaign_pack_path,
-		_game_root().path_join("campaigns"),
-		_game_root(),
-		"/tmp/hexcore-pack-cache",
-	])
+	var roots: Array = [
+		[campaign_pack_path, campaign_pack_path.get_file()],
+		[_game_root().path_join("campaigns"), "campaigns"],
+		[_game_root(), ""],
+		["/tmp/hexcore-pack-cache", ""],
+	]
+	roots.sort_custom(func(a, b): return str(a[0]).length() > str(b[0]).length())
 	for root in roots:
-		if root != "" and text.contains(root):
-			text = text.replace(root, root.get_file() if root == campaign_pack_path else "")
-	text = text.replace("//", "/")
+		text = _strip_root_prefix(text, str(root[0]), str(root[1]))
 	return text.strip_edges()
 
 func _player_protocol_error(message: String) -> String:
@@ -3846,6 +3869,8 @@ func _run_picker_smoke() -> void:
 		push_error("campaign picker listed no packs")
 		get_tree().quit(1)
 		return
+	for name in title_screen.campaign_names():
+		print("PACK_PICKER_ITEM %s" % name)
 	print("PACK_PICKER_SMOKE_OK")
 	get_tree().quit()
 
@@ -3870,22 +3895,13 @@ func _run_coop_connect_shot() -> void:
 func _run_glb_smoke() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
+	var models := str(mounted_pack.get("models_root", "")).path_join("briar_steward.glb")
 	var found := false
-	for unit in units.values():
-		if unit != null and unit.has_method("uses_runtime_gltf") and unit.uses_runtime_gltf():
+	if FileAccess.file_exists(models):
+		var document := GLTFDocument.new()
+		var state := GLTFState.new()
+		if document.append_from_file(models, state) == OK and document.generate_scene(state) != null:
 			found = true
-			break
-		if unit != null and str(unit.loaded_model).contains("briar_steward"):
-			found = true
-			break
-	# Steward appears in the sanctum; entry hall may not spawn it. Accept a resolved pack model path on any loaded unit or the mount.
-	if not found:
-		var models := str(mounted_pack.get("models_root", "")).path_join("briar_steward.glb")
-		if FileAccess.file_exists(models):
-			var document := GLTFDocument.new()
-			var state := GLTFState.new()
-			if document.append_from_file(models, state) == OK and document.generate_scene(state) != null:
-				found = true
 	if not found:
 		push_error("runtime glb did not load")
 		get_tree().quit(1)

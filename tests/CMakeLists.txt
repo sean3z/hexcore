@@ -31,6 +31,14 @@ if(MSVC)
 else()
   target_compile_options(hexcore_tests PRIVATE -Wall -Wextra -Wpedantic)
   target_compile_definitions(hexcore_tests PRIVATE _GLIBCXX_ASSERTIONS)
+  if(HEXCORE_GLIBC_COMPAT)
+    target_link_options(hexcore_tests PRIVATE
+      -static-libstdc++ -static-libgcc
+      -Wl,--undefined=__isoc23_strtol
+      -Wl,--undefined=__isoc23_strtoul
+      -Wl,--undefined=__isoc23_strtoll
+      -Wl,--undefined=__isoc23_strtoull)
+  endif()
 endif()
 
 add_test(NAME hexcore_tests COMMAND hexcore_tests)

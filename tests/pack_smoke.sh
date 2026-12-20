@@ -116,50 +116,24 @@ PY
 OVERRIDE_LOG="$TMP/override.log"
 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$OVERRIDE" --demo-party --manor-smoke >"$OVERRIDE_LOG" 2>&1
 grep -Eq "HEXCORE_SAMPLE_READY|MANOR_SMOKE_OK" "$OVERRIDE_LOG"
+MERGED="/tmp/hexcore-pack-cache/mount/override_pack/data/srd51/creatures/goblin.yaml"
+grep -q "hit_points: 9" "$MERGED"
+if grep -q "hit_points: 7" "$MERGED"; then
+  echo "id override did not replace goblin hit points" >&2
+  exit 1
+fi
 
 echo "== script pck refused headless =="
-python3 - <<PY
-import struct, pathlib
-# Minimal Godot 4 PCK with one .gd path. Version 2 directory.
-path = b"res://campaign_script.gd"
-body = b"extends Node\n"
-# Build a tiny pack: magic, version 2, godot 4.5.0, flags 0, file_base, count 1
-out = bytearray()
-out += b"GDPC"
-out += struct.pack("<I", 2)
-out += struct.pack("<III", 4, 5, 0)
-out += struct.pack("<I", 0)
-file_base_pos = len(out)
-out += struct.pack("<Q", 0)
-out += struct.pack("<I", 1)
-out += struct.pack("<I", len(path))
-out += path
-# offsets filled after header size known
-header_end = len(out) + 8 + 8 + 16 + 4
-# placeholder, rewrite file_base and entry after
-pck = pathlib.Path("$TMP/screens.pck")
-# simpler: write header with file_base = header size
-# recompute
-out = bytearray()
-out += b"GDPC"
-out += struct.pack("<I", 2)
-out += struct.pack("<III", 4, 5, 0)
-out += struct.pack("<I", 0)
-entry_table = bytearray()
-entry_table += struct.pack("<I", 1)
-entry_table += struct.pack("<I", len(path))
-entry_table += path
-file_base = 4+4+12+4+8 + len(entry_table) + 8+8+16+4
-entry_table += struct.pack("<Q", file_base)
-entry_table += struct.pack("<Q", len(body))
-entry_table += b"\0"*16
-entry_table += struct.pack("<I", 0)
-out += struct.pack("<Q", file_base)
-out += entry_table
-out += body
-pck.write_bytes(out)
-print(pck, len(out))
-PY
+PCK_PROJ="$TMP/pckproj"
+mkdir -p "$PCK_PROJ"
+cat >"$PCK_PROJ/project.godot" <<'EOF'
+config_version=5
+[application]
+config/name="pckprobe"
+EOF
+cp "$ROOT/sample/export_presets.cfg" "$PCK_PROJ/export_presets.cfg"
+echo 'extends Node' >"$PCK_PROJ/campaign_script.gd"
+"$GODOT_BIN" --headless --path "$PCK_PROJ" --export-pack "Linux" "$TMP/screens.pck"
 SCRIPT_PACK="$TMP/script_pack"
 cp -a "$ROOT/examples/briarwatch_manor" "$SCRIPT_PACK"
 cp "$TMP/screens.pck" "$SCRIPT_PACK/screens.pck"
@@ -180,6 +154,21 @@ CORRUPT_LOG="$TMP/corrupt_glb.log"
 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --corrupt-glb-smoke >"$CORRUPT_LOG" 2>&1
 cat "$CORRUPT_LOG"
 grep -q "CORRUPT_GLB_SMOKE_OK" "$CORRUPT_LOG"
+
+echo "== corrupt steward glb fails smoke =="
+CORRUPT_PACK="$TMP/corrupt_glb_pack"
+cp -a "$ROOT/examples/briarwatch_manor" "$CORRUPT_PACK"
+printf 'not a glb' >"$CORRUPT_PACK/models/briar_steward.glb"
+CORRUPT_STEWARD_LOG="$TMP/corrupt_steward.log"
+set +e
+timeout 20 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$CORRUPT_PACK" --glb-smoke --demo-party >"$CORRUPT_STEWARD_LOG" 2>&1
+CORRUPT_STEWARD_STATUS=$?
+set -e
+cat "$CORRUPT_STEWARD_LOG"
+if grep -q "RUNTIME_GLB_SMOKE_OK" "$CORRUPT_STEWARD_LOG" || [[ "$CORRUPT_STEWARD_STATUS" -eq 0 ]]; then
+  echo "corrupt steward glb unexpectedly passed" >&2
+  exit 1
+fi
 
 echo "== runtime glb =="
 GLB_LOG="$TMP/glb.log"

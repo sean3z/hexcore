@@ -32,7 +32,7 @@ target_link_libraries(hexcore_gdextension PRIVATE
 # extension so windowed runs do not crash in locale/codecvt facets.
 if(NOT MSVC)
   target_link_options(hexcore_gdextension PRIVATE -static-libstdc++ -static-libgcc)
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  if(HEXCORE_GLIBC_COMPAT)
     target_link_options(hexcore_gdextension PRIVATE
       -Wl,--undefined=__isoc23_strtol
       -Wl,--undefined=__isoc23_strtoul

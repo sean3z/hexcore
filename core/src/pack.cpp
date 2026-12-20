@@ -327,12 +327,33 @@ std::vector<PackInfo> discover_packs(const std::vector<std::string>& search_dirs
         continue;
       }
       PackInfo info = read_pack_info(entry.string());
-      const std::string key = lower_copy(info.id.empty() ? entry.filename().string() : info.id);
-      if (!seen.insert(key).second) {
-        info.duplicate = true;
-        info.warning = "duplicate pack id: " + info.id + " (the first discovered pack is used)";
+      if (info.ok) {
+        const DiagnosticBag bag = lint_campaign_pack(resolve_game_root(dir), entry.string());
+        if (bag.has_errors()) {
+          info.ok = false;
+          info.error = bag.format_all();
+        }
       }
       packs.push_back(std::move(info));
+    }
+  }
+  std::unordered_map<std::string, std::size_t> winner;
+  for (std::size_t i = 0; i < packs.size(); ++i) {
+    const std::string key = lower_copy(packs[i].id.empty() ? fs::path(packs[i].path).filename().string() : packs[i].id);
+    const bool shipped = packs[i].path.find("/examples/") != std::string::npos;
+    const auto found = winner.find(key);
+    if (found == winner.end()) {
+      winner.emplace(key, i);
+      continue;
+    }
+    const bool current_shipped = packs[found->second].path.find("/examples/") != std::string::npos;
+    if (shipped && !current_shipped) {
+      packs[found->second].duplicate = true;
+      packs[found->second].warning = "duplicate pack id: " + packs[found->second].id + " (the shipped pack is used)";
+      winner[key] = i;
+    } else {
+      packs[i].duplicate = true;
+      packs[i].warning = "duplicate pack id: " + packs[i].id + " (the shipped pack is used)";
     }
   }
   return packs;
@@ -520,15 +541,27 @@ bool pck_contains_scripts(const std::string& pck_path) {
   read_u32();
   read_u32();
   read_u32();
+  std::uint32_t pack_flags = 0;
   if (version >= 2) {
-    read_u32();  // pack flags
+    pack_flags = read_u32();
     unsigned char skip[8] = {};
     in.read(reinterpret_cast<char*>(skip), 8);  // file base
   }
+  if ((pack_flags & 1u) != 0) {
+    // Encrypted directory: the file list cannot be inspected, so treat the pack as code.
+    return true;
+  }
   if (version >= 3) {
-    for (int i = 0; i < 16; ++i) {
-      read_u32();
+    unsigned char offset_bytes[8] = {};
+    in.read(reinterpret_cast<char*>(offset_bytes), 8);
+    std::uint64_t dir_offset = 0;
+    for (int i = 0; i < 8; ++i) {
+      dir_offset |= static_cast<std::uint64_t>(offset_bytes[i]) << (8 * i);
     }
+    if (!in) {
+      return true;
+    }
+    in.seekg(static_cast<std::streamoff>(dir_offset), std::ios::beg);
   }
   const std::uint32_t file_count = read_u32();
   if (!in || file_count > 100000) {
@@ -554,10 +587,8 @@ bool pck_contains_scripts(const std::string& pck_path) {
       path.pop_back();
     }
     const auto lower = lower_copy(path);
-    if (lower.size() >= 3 && (lower.ends_with(".gd") || lower.ends_with(".cs"))) {
-      return true;
-    }
-    if (lower.size() >= 4 && lower.ends_with(".gdc")) {
+    if (lower.ends_with(".gd") || lower.ends_with(".gdc") || lower.ends_with(".cs") ||
+        lower.ends_with(".gd.remap") || lower.ends_with(".gdc.remap")) {
       return true;
     }
   }

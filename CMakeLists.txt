@@ -16,6 +16,7 @@ endif()
 
 option(HEXCORE_BUILD_TESTS "Build Hexcore unit tests" ON)
 option(HEXCORE_BUILD_GDEXTENSION "Build the Godot 4.5 GDExtension" ON)
+option(HEXCORE_GLIBC_COMPAT "Provide C23 glibc symbols for the Debian 12 sysroot" OFF)
 
 include(FetchContent)
 
@@ -40,7 +41,7 @@ if(NOT MSVC)
   target_compile_definitions(hexcore-lint PRIVATE _GLIBCXX_ASSERTIONS)
   # Ship a lint binary that runs on a stock distro without gcc-16 libstdc++.
   target_link_options(hexcore-lint PRIVATE -static-libstdc++ -static-libgcc)
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  if(HEXCORE_GLIBC_COMPAT)
     target_link_options(hexcore-lint PRIVATE
       -Wl,--undefined=__isoc23_strtol
       -Wl,--undefined=__isoc23_strtoul

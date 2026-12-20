@@ -7,7 +7,7 @@ PLATFORM="${1:-linux}"
 
 copy_linux_lib() {
   local dest="$1"
-  mkdir -p "$dest/bin" "$ROOT/sample/bin"
+  mkdir -p "$ROOT/sample/bin"
   local built
   built="$(ls "$ROOT/gdextension/bin"/libhexcore.linux.template_release.x86_64.so 2>/dev/null || true)"
   if [[ -z "$built" ]]; then
@@ -24,7 +24,7 @@ copy_linux_lib() {
 
 copy_windows_lib() {
   local dest="$1"
-  mkdir -p "$dest/bin" "$ROOT/sample/bin"
+  mkdir -p "$ROOT/sample/bin"
   local built
   built="$(ls "$ROOT/gdextension/bin"/libhexcore.windows.template_release*.dll 2>/dev/null | head -1 || true)"
   if [[ -z "$built" ]]; then
@@ -55,6 +55,7 @@ reloadable = false
 [libraries]
 linux.release.x86_64 = "res://libhexcore.linux.template_release.x86_64.so"
 EOF
+  rmdir "$DEST/bin" 2>/dev/null || true
   echo "LINUX_EXPORT_OK $DEST"
 elif [[ "$PLATFORM" == "windows" ]]; then
   DEST="$ROOT/dist/windows"
@@ -72,6 +73,7 @@ reloadable = false
 [libraries]
 windows.release.x86_64 = "res://libhexcore.windows.template_release.x86_64.dll"
 EOF
+  rmdir "$DEST/bin" 2>/dev/null || true
   echo "WINDOWS_EXPORT_OK $DEST"
 else
   echo "usage: tools/export_game.sh linux|windows" >&2

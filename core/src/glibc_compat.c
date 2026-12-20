@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Ubuntu's static libstdc++ references C23 glibc entry points. Debian 12
- * glibc does not export them, so provide the same behavior via strtol. */
+/* Built only for the Debian 12 sysroot release. Ubuntu's static libstdc++
+ * references C23 glibc entry points that Debian 12 does not export.
+ * Compile this file as gnu17 so glibc headers do not redirect strtol back
+ * to __isoc23_strtol. */
 #include <stdlib.h>
 
 long __isoc23_strtol(const char* nptr, char** endptr, int base) {

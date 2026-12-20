@@ -35,6 +35,10 @@ my_campaign/
 Every campaign pack must include `pack.yaml`. A folder or zip without that
 manifest is rejected by both the game and `hexcore-lint`.
 
+Zip packs are limited to 32 MiB per entry and 64 MiB uncompressed in total.
+The example pack is under 20 MiB, so those caps leave room for models and
+screens while rejecting zip bombs.
+
 `pack.yaml`:
 
 ```yaml

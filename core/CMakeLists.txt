@@ -13,8 +13,10 @@ set_target_properties(hexcore_miniz PROPERTIES
 if(NOT MSVC)
   target_compile_options(hexcore_miniz PRIVATE -w)
 endif()
-if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(NOT HEXCORE_GLIBC_COMPAT)
   set_source_files_properties(src/glibc_compat.c PROPERTIES HEADER_FILE_ONLY TRUE)
+else()
+  set_source_files_properties(src/glibc_compat.c PROPERTIES COMPILE_FLAGS "-std=gnu17")
 endif()
 
 add_library(hexcore STATIC

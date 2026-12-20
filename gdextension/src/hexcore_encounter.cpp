@@ -488,6 +488,8 @@ Dictionary HexcoreEncounter::get_state() const {
       keep.push_back(String(piece.c_str()));
     }
     entry["model_keep"] = keep;
+    entry["legendary_remaining"] = actor.legendary_remaining;
+    entry["legendary_max"] = actor.legendary_max;
     actors.push_back(entry);
   }
   state["actors"] = actors;
@@ -599,6 +601,33 @@ Dictionary HexcoreEncounter::get_state() const {
     flags[String(flag.first.c_str())] = String(flag.second.c_str());
   }
   state["flags"] = flags;
+  Array traps;
+  for (const hexcore::TrapRuntime& trap : encounter_->traps()) {
+    Dictionary entry;
+    entry["id"] = String(trap.def.id.c_str());
+    entry["name"] = String(trap.def.name.c_str());
+    entry["detected"] = trap.detected;
+    entry["disarmed"] = trap.disarmed;
+    entry["triggered"] = trap.triggered;
+    entry["scene_node"] = String(trap.def.scene_node.c_str());
+    if (!trap.def.cells.empty()) {
+      entry["x"] = trap.def.cells.front().first;
+      entry["y"] = trap.def.cells.front().second;
+    }
+    traps.push_back(entry);
+  }
+  state["traps"] = traps;
+  state["ending_complete"] = campaign_ ? campaign_->ending_complete() : false;
+  state["ending_title"] = campaign_ ? String(campaign_->ending().title.c_str()) : String();
+  state["ending_epilogue"] = campaign_ ? String(campaign_->ending().epilogue.c_str()) : String();
+  state["ending_outcome"] = campaign_ ? String(campaign_->ending_outcome().c_str()) : String();
+  Array revealed;
+  if (campaign_) {
+    for (const std::string& id : campaign_->revealed_hidden_doors()) {
+      revealed.push_back(String(id.c_str()));
+    }
+  }
+  state["revealed_doors"] = revealed;
   return state;
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
@@ -727,7 +756,7 @@ Dictionary HexcoreEncounter::submit_attack(const String& actor_id, const String&
     intent.actor_id = std::string(actor_id.utf8().get_data());
     intent.target_id = std::string(target_id.utf8().get_data());
     intent.action_id = std::string(attack_name.utf8().get_data());
-    return result_dict(encounter_->submit(intent));
+    return result_dict(campaign_ ? campaign_->submit(intent) : encounter_->submit(intent));
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return fail(String(ex.what()));
@@ -746,7 +775,7 @@ Dictionary HexcoreEncounter::submit_cast(const String& actor_id, const String& s
     intent.action_id = std::string(spell_id.utf8().get_data());
     intent.target_id = std::string(target_id.utf8().get_data());
     intent.aim = hexcore::GridPos{aim_x, aim_y};
-    return result_dict(encounter_->submit(intent));
+    return result_dict(campaign_ ? campaign_->submit(intent) : encounter_->submit(intent));
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return fail(String(ex.what()));
@@ -855,7 +884,7 @@ Dictionary HexcoreEncounter::run_ai() {
   }
   try {
     Dictionary result;
-    result["ok"] = encounter_->run_ai_if_needed();
+    result["ok"] = campaign_ ? campaign_->run_ai_if_needed() : encounter_->run_ai_if_needed();
     result["state"] = get_state();
     return result;
   } catch (const std::exception& ex) {

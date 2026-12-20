@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/campaign.hpp"
 
+#include "hexcore/check.hpp"
 #include "hexcore/content.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/grid.hpp"
@@ -10,7 +11,9 @@
 #include "hexcore/vision.hpp"
 #include "yaml_io.hpp"
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <unordered_set>
@@ -116,6 +119,15 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
     door.to_entry = yaml_io::require_string(child, "to_entry");
     door.closed = yaml_io::optional_bool(child, "closed", false);
     door.locked = yaml_io::optional_bool(child, "locked", false);
+    door.hidden = yaml_io::optional_bool(child, "hidden", false);
+    door.name = yaml_io::optional_string(child, "name", door.id);
+    if (door.hidden && !yaml_io::has_child(child, "perception_dc")) {
+      yaml_io::fail(child, "doors.perception_dc", "hidden doors require perception_dc");
+    }
+    door.perception_dc = yaml_io::optional_int(child, "perception_dc", 15);
+    if (door.perception_dc < 1 || door.perception_dc > 40) {
+      yaml_io::fail(child, "doors.perception_dc", "perception_dc must be between 1 and 40");
+    }
     if (!yaml_io::has_child(child, "cells")) {
       throw Error("door needs cells");
     }
@@ -135,6 +147,28 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
   }
   if (!start_found) {
     throw Error("start_room is not in rooms");
+  }
+  if (yaml_io::has_child(root, "ending")) {
+    const auto ending = root["ending"];
+    if (!ending.is_map()) {
+      throw Error("ending must be a map");
+    }
+    campaign.ending.room = yaml_io::require_string(ending, "room");
+    campaign.ending.boss = yaml_io::require_string(ending, "boss");
+    campaign.ending.title = yaml_io::optional_string(ending, "title", "Victory");
+    campaign.ending.epilogue = yaml_io::optional_string(ending, "epilogue");
+    campaign.ending.victory_flag =
+        yaml_io::optional_string(ending, "victory_flag", "manor_cleansed");
+    bool ending_room = false;
+    for (const CampaignRoom& room : campaign.rooms) {
+      if (room.id == campaign.ending.room) {
+        ending_room = true;
+        break;
+      }
+    }
+    if (!ending_room) {
+      throw Error("ending room is not in rooms");
+    }
   }
   for (const CampaignDoor& door : campaign.doors) {
     bool from_ok = false;
@@ -216,6 +250,8 @@ std::string campaign_save_to_json(const CampaignSave& save) {
     out += door.second.closed ? "true" : "false";
     out += ",\"locked\":";
     out += door.second.locked ? "true" : "false";
+    out += ",\"revealed\":";
+    out += door.second.revealed ? "true" : "false";
     out += "}";
   }
   out += "],\"party\":[";
@@ -358,7 +394,34 @@ std::string campaign_save_to_json(const CampaignSave& save) {
     }
     out += "}";
   }
-  out += "}}";
+  out += "},\"room_traps\":{";
+  bool first_trap_room = true;
+  for (const auto& room : save.room_traps) {
+    if (!first_trap_room) {
+      out += ",";
+    }
+    first_trap_room = false;
+    out += json_escape(room.first) + ":[";
+    for (std::size_t i = 0; i < room.second.size(); ++i) {
+      if (i != 0) {
+        out += ",";
+      }
+      const TrapSaveState& trap = room.second[i];
+      out += "{\"id\":" + json_escape(trap.id);
+      out += ",\"detected\":";
+      out += trap.detected ? "true" : "false";
+      out += ",\"disarmed\":";
+      out += trap.disarmed ? "true" : "false";
+      out += ",\"triggered\":";
+      out += trap.triggered ? "true" : "false";
+      out += "}";
+    }
+    out += "]";
+  }
+  out += "},\"ending_complete\":";
+  out += save.ending_complete ? "true" : "false";
+  out += ",\"ending_outcome\":" + json_escape(save.ending_outcome);
+  out += "}";
   return out;
 }
 
@@ -390,6 +453,7 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       DoorState state;
       state.closed = yaml_io::optional_bool(child, "closed", false);
       state.locked = yaml_io::optional_bool(child, "locked", false);
+      state.revealed = yaml_io::optional_bool(child, "revealed", true);
       save.doors[yaml_io::require_string(child, "id")] = state;
     }
   }
@@ -601,6 +665,9 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       NpcRuntime npc;
       npc.id = yaml_io::require_string(child, "id");
       npc.disposition = yaml_io::optional_string(child, "disposition", "neutral");
+      if (npc.disposition.empty()) {
+        npc.disposition = "neutral";
+      }
       npc.hp = yaml_io::optional_int(child, "hp", 1);
       if (npc.hp < 0) {
         throw Error("save NPC hp must be >= 0");
@@ -614,6 +681,28 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       save.npcs.push_back(std::move(npc));
     }
   }
+  if (yaml_io::has_child(root, "room_traps")) {
+    const auto rooms = root["room_traps"];
+    if (!rooms.is_map()) {
+      throw Error("room_traps must be a map");
+    }
+    for (ryml::ConstNodeRef room : rooms.children()) {
+      const std::string room_id = yaml_io::as_string(room.key());
+      if (!room.is_seq()) {
+        throw Error("room_traps entries must be sequences");
+      }
+      for (ryml::ConstNodeRef child : room.children()) {
+        TrapSaveState trap;
+        trap.id = yaml_io::require_string(child, "id");
+        trap.detected = yaml_io::optional_bool(child, "detected", false);
+        trap.disarmed = yaml_io::optional_bool(child, "disarmed", false);
+        trap.triggered = yaml_io::optional_bool(child, "triggered", false);
+        save.room_traps[room_id].push_back(std::move(trap));
+      }
+    }
+  }
+  save.ending_complete = yaml_io::optional_bool(root, "ending_complete", false);
+  save.ending_outcome = yaml_io::optional_string(root, "ending_outcome");
   if (save.version < kCampaignSaveVersion) {
     save.version = kCampaignSaveVersion;
   }
@@ -765,6 +854,7 @@ void CampaignSession::snapshot_current_room() {
   room_enemy_hp_[current_room_] = std::move(hp);
   room_containers_[current_room_] = encounter_.containers();
   room_drops_[current_room_] = encounter_.drops();
+  snapshot_room_traps();
   mark_cleared_if_needed();
 }
 
@@ -831,6 +921,7 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
   }
   restore_room_enemies();
   restore_room_loot();
+  restore_room_traps();
   encounter_.restore_npc_runtime();
   encounter_.refresh_npc_hostility();
   encounter_.start_exploration();
@@ -855,12 +946,15 @@ void CampaignSession::continue_from_save(const std::string& data_root,
   campaign_active_ = true;
   doors_.clear();
   for (const CampaignDoor& door : campaign_.doors) {
-    doors_[door.id] = DoorState{door.closed, door.locked};
+    doors_[door.id] = DoorState{door.closed, door.locked, !door.hidden};
   }
   cleared_.clear();
   room_enemy_hp_.clear();
   room_containers_.clear();
   room_drops_.clear();
+  room_traps_.clear();
+  ending_complete_ = false;
+  ending_outcome_.clear();
   encounter_.narrative() = NarrativeState{};
   apply_save(save);
 }
@@ -878,12 +972,15 @@ void CampaignSession::start(const std::string& data_root, const std::string& cam
   campaign_active_ = true;
   doors_.clear();
   for (const CampaignDoor& door : campaign_.doors) {
-    doors_[door.id] = DoorState{door.closed, door.locked};
+    doors_[door.id] = DoorState{door.closed, door.locked, !door.hidden};
   }
   cleared_.clear();
   room_enemy_hp_.clear();
   room_containers_.clear();
   room_drops_.clear();
+  room_traps_.clear();
+  ending_complete_ = false;
+  ending_outcome_.clear();
   encounter_.narrative() = NarrativeState{};
   load_room(campaign_.start_room, {}, {});
 }
@@ -916,20 +1013,25 @@ void CampaignSession::setup_single_player(const std::string& player_id,
 
 IntentResult CampaignSession::submit(const Intent& intent) {
   IntentResult result = encounter_.submit(intent);
+  if (result.ok && intent.type == IntentType::Search) {
+    Actor* searcher = encounter_.find_actor(intent.actor_id);
+    reveal_hidden_doors(true, searcher);
+  }
   for (const std::string& door_id : encounter_.take_pending_door_unlocks()) {
-    doors_[door_id] = DoorState{false, false};
+    doors_[door_id] = DoorState{false, false, true};
     for (const CampaignDoor& door : campaign_.doors) {
       if (door.id != door_id) {
         continue;
       }
       for (const CampaignDoor& other : campaign_.doors) {
         if (other.from_room == door.to_room && other.to_room == door.from_room) {
-          doors_[other.id] = DoorState{false, false};
+          doors_[other.id] = DoorState{false, false, true};
         }
       }
     }
   }
   encounter_.refresh_npc_hostility();
+  maybe_complete_ending();
   return result;
 }
 
@@ -947,6 +1049,9 @@ bool CampaignSession::try_door_transition() {
     return false;
   }
   const DoorState state = doors_[door->id];
+  if (!state.revealed) {
+    return false;
+  }
   if (state.locked) {
     return false;
   }
@@ -961,10 +1066,159 @@ bool CampaignSession::try_door_transition() {
 
 void CampaignSession::advance_exploration(float seconds) {
   encounter_.advance_exploration(seconds);
+  reveal_hidden_doors(false, nullptr);
+  maybe_complete_ending();
   try_door_transition();
 }
 
-bool CampaignSession::run_ai_if_needed() { return encounter_.run_ai_if_needed(); }
+void CampaignSession::reveal_hidden_doors(bool active_search, Actor* searcher) {
+  if (!campaign_active_) {
+    return;
+  }
+  for (const CampaignDoor& door : campaign_.doors) {
+    if (door.from_room != current_room_ || !door.hidden) {
+      continue;
+    }
+    DoorState& state = doors_[door.id];
+    if (state.revealed) {
+      continue;
+    }
+    std::vector<Actor*> searchers;
+    if (searcher != nullptr) {
+      searchers.push_back(searcher);
+    } else {
+      for (const Actor& member : encounter_.party_members()) {
+        Actor* actor = encounter_.find_actor(member.id);
+        if (actor != nullptr) {
+          searchers.push_back(actor);
+        }
+      }
+    }
+    for (Actor* actor : searchers) {
+      if (actor == nullptr || !actor->conscious()) {
+        continue;
+      }
+      bool near = false;
+      for (const auto& cell : door.cells) {
+        const int dx = std::abs(actor->position.x - cell.first);
+        const int dy = std::abs(actor->position.y - cell.second);
+        if (std::max(dx, dy) * 5 <= 15) {
+          near = true;
+        }
+      }
+      if (!near) {
+        continue;
+      }
+      if (!active_search && actor->passive_perception >= door.perception_dc) {
+        state.revealed = true;
+        state.closed = false;
+        state.locked = false;
+        break;
+      }
+      if (active_search) {
+        CheckRequest request;
+        request.scores = actor->abilities;
+        request.ability = Ability::Wisdom;
+        request.dc = door.perception_dc;
+        request.level = actor->level;
+        request.proficient = actor->perception_bonus > actor->abilities.modifier(Ability::Wisdom);
+        request.source_id = actor->id;
+        CheckResult rolled = ability_check(dice_, request, nullptr);
+        rolled.total = rolled.natural + actor->perception_bonus;
+        rolled.success = rolled.total >= door.perception_dc;
+        encounter_.note(actor->name + " Perception check: d20=" + std::to_string(rolled.natural) +
+                        " total=" + std::to_string(rolled.total) + " vs DC " +
+                        std::to_string(door.perception_dc));
+        if (rolled.success) {
+          state.revealed = true;
+          state.closed = false;
+          state.locked = false;
+          break;
+        }
+      }
+    }
+    if (state.revealed) {
+      const std::string door_name = door.name.empty() ? door.id : door.name;
+      encounter_.note("Hidden door found: " + door_name);
+      for (const CampaignDoor& other : campaign_.doors) {
+        if (other.from_room == door.to_room && other.to_room == door.from_room) {
+          doors_[other.id].revealed = true;
+          doors_[other.id].closed = false;
+          doors_[other.id].locked = false;
+        }
+      }
+    }
+  }
+}
+
+void CampaignSession::maybe_complete_ending() {
+  if (!campaign_active_ || ending_complete_ || campaign_.ending.boss.empty()) {
+    return;
+  }
+  if (current_room_ != campaign_.ending.room) {
+    return;
+  }
+  const Actor* boss = encounter_.find_actor(campaign_.ending.boss);
+  if (boss == nullptr || (boss->hp > 0 && boss->alive())) {
+    return;
+  }
+  ending_complete_ = true;
+  ending_outcome_ = "victory";
+  encounter_.narrative().flags[campaign_.ending.victory_flag] = "true";
+}
+
+std::vector<std::string> CampaignSession::revealed_hidden_doors() const {
+  std::vector<std::string> ids;
+  for (const CampaignDoor& door : campaign_.doors) {
+    if (!door.hidden) {
+      continue;
+    }
+    auto found = doors_.find(door.id);
+    if (found != doors_.end() && found->second.revealed) {
+      ids.push_back(door.id);
+    }
+  }
+  return ids;
+}
+
+void CampaignSession::snapshot_room_traps() const {
+  if (current_room_.empty()) {
+    return;
+  }
+  std::vector<TrapSaveState> saved;
+  for (const TrapRuntime& trap : encounter_.traps()) {
+    TrapSaveState state;
+    state.id = trap.def.id;
+    state.detected = trap.detected;
+    state.disarmed = trap.disarmed;
+    state.triggered = trap.triggered;
+    saved.push_back(std::move(state));
+  }
+  room_traps_[current_room_] = std::move(saved);
+}
+
+void CampaignSession::restore_room_traps() {
+  auto found = room_traps_.find(current_room_);
+  if (found == room_traps_.end()) {
+    return;
+  }
+  std::vector<TrapRuntime> restored;
+  for (const TrapSaveState& saved : found->second) {
+    TrapRuntime runtime;
+    runtime.def.id = saved.id;
+    runtime.detected = saved.detected;
+    runtime.disarmed = saved.disarmed;
+    runtime.triggered = saved.triggered;
+    restored.push_back(std::move(runtime));
+  }
+  encounter_.restore_traps(restored);
+}
+
+bool CampaignSession::run_ai_if_needed() {
+  const bool ran = encounter_.run_ai_if_needed();
+  maybe_complete_ending();
+  return ran;
+}
 
 CampaignSave CampaignSession::capture_save() const {
   CampaignSave save;
@@ -992,12 +1246,19 @@ CampaignSave CampaignSession::capture_save() const {
     }
     NpcRuntime runtime = npc_state[actor.id];
     runtime.id = actor.id;
-    runtime.disposition = actor.disposition;
+    if (!actor.disposition.empty()) {
+      runtime.disposition = actor.disposition;
+    } else if (runtime.disposition.empty()) {
+      runtime.disposition = "neutral";
+    }
     runtime.hp = actor.hp;
     runtime.alive = actor.alive() && actor.hp > 0;
     npc_state[actor.id] = runtime;
   }
-  for (const auto& npc : npc_state) {
+  for (auto& npc : npc_state) {
+    if (npc.second.disposition.empty()) {
+      npc.second.disposition = "neutral";
+    }
     save.npcs.push_back(npc.second);
   }
   if (!current_room_.empty()) {
@@ -1010,7 +1271,11 @@ CampaignSave CampaignSession::capture_save() const {
     save.room_enemy_hp[current_room_] = std::move(hp);
     save.room_containers[current_room_] = encounter_.containers();
     save.room_drops[current_room_] = encounter_.drops();
+    snapshot_room_traps();
   }
+  save.room_traps = room_traps_;
+  save.ending_complete = ending_complete_;
+  save.ending_outcome = ending_outcome_;
   return save;
 }
 
@@ -1065,8 +1330,18 @@ void CampaignSession::apply_save(const CampaignSave& save) {
     }
   }
   doors_ = save.doors;
+  if (campaign_active_) {
+    for (const CampaignDoor& door : campaign_.doors) {
+      if (doors_.count(door.id) == 0) {
+        doors_[door.id] = DoorState{door.closed, door.locked, !door.hidden};
+      }
+    }
+  }
   room_containers_ = save.room_containers;
   room_drops_ = save.room_drops;
+  room_traps_ = save.room_traps;
+  ending_complete_ = save.ending_complete;
+  ending_outcome_ = save.ending_outcome;
   cleared_.clear();
   for (const std::string& id : save.cleared_encounters) {
     cleared_.insert(id);
@@ -1136,6 +1411,9 @@ void CampaignSession::apply_save(const CampaignSave& save) {
   for (const NpcRuntime& npc : save.npcs) {
     if (npc.hp < 0) {
       throw Error("save NPC hp must be >= 0");
+    }
+    if (npc.disposition.empty()) {
+      continue;
     }
     if (npc.disposition != "friendly" && npc.disposition != "neutral" &&
         npc.disposition != "hostile") {

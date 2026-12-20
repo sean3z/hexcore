@@ -48,8 +48,29 @@ void HostSession::start_exploration(const std::string& data_root,
   const std::string rules_path =
       (std::filesystem::path(data_root).parent_path() / "examples" / "rules.yaml").string();
   catalog_ = load_creation_catalog(data_root, schema_root, rules_path);
+  campaign_.reset();
   encounter_->start_exploration();
   encounter_->set_prompt_reactions(true);
+  finish_lobby_setup(max_players);
+}
+
+void HostSession::start_campaign(const std::string& data_root, const std::string& campaign_relative,
+                                 std::uint64_t seed, int max_players) {
+  seed_ = seed;
+  data_root_ = data_root;
+  dice_ = std::make_unique<DiceEngine>(seed);
+  encounter_ = std::make_unique<Encounter>(*dice_);
+  campaign_ = std::make_unique<CampaignSession>(*dice_, *encounter_);
+  campaign_->start(data_root, campaign_relative);
+  const std::string schema_root =
+      (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
+  const std::string rules_path =
+      (std::filesystem::path(data_root).parent_path() / "examples" / "rules.yaml").string();
+  catalog_ = load_creation_catalog(data_root, schema_root, rules_path);
+  finish_lobby_setup(max_players);
+}
+
+void HostSession::finish_lobby_setup(int max_players) {
   max_players_ = max_players > 0 ? max_players : encounter_->rules().max_players;
   if (max_players_ < 1) {
     max_players_ = 1;
@@ -82,12 +103,20 @@ void HostSession::save_game(const std::string& path) const {
   if (!encounter_) {
     throw Error("session has not started");
   }
+  if (campaign_) {
+    campaign_->save_to_file(path);
+    return;
+  }
   save_campaign_file(capture_encounter_save(*encounter_, encounter_->encounter_id()), path);
 }
 
 void HostSession::load_game(const std::string& path) {
   if (!encounter_) {
     throw Error("session has not started");
+  }
+  if (campaign_) {
+    campaign_->load_from_file(path);
+    return;
   }
   apply_encounter_save(*encounter_, load_campaign_save_file(path));
 }
@@ -287,6 +316,9 @@ IntentResult HostSession::submit_intent(const std::string& player_id, Intent int
   if (!allowed.ok) {
     return allowed;
   }
+  if (campaign_) {
+    return campaign_->submit(intent);
+  }
   return encounter_->submit(intent);
 }
 
@@ -321,7 +353,11 @@ void HostSession::tick(float seconds) {
     return;
   }
   if (encounter_->mode() == PlayMode::Exploration || encounter_->combat_active()) {
-    encounter_->advance_exploration(seconds);
+    if (campaign_) {
+      campaign_->advance_exploration(seconds);
+    } else {
+      encounter_->advance_exploration(seconds);
+    }
   }
   run_host_ai();
   queue_views();
@@ -472,6 +508,31 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
       }
     }
     view.quests.push_back(std::move(quest));
+  }
+  for (const TrapRuntime& trap : encounter_->traps()) {
+    if (!trap.detected && !trap.triggered) {
+      continue;
+    }
+    ViewTrap shown;
+    shown.id = trap.def.id;
+    shown.name = trap.def.name;
+    if (!trap.def.cells.empty()) {
+      shown.x = trap.def.cells.front().first;
+      shown.y = trap.def.cells.front().second;
+    }
+    shown.detected = trap.detected;
+    shown.disarmed = trap.disarmed;
+    shown.triggered = trap.triggered;
+    shown.scene_node = trap.def.scene_node;
+    view.traps.push_back(std::move(shown));
+  }
+  if (campaign_) {
+    view.current_room = campaign_->current_room();
+    view.ending_complete = campaign_->ending_complete();
+    view.ending_title = campaign_->ending().title;
+    view.ending_epilogue = campaign_->ending().epilogue;
+    view.ending_outcome = campaign_->ending_outcome();
+    view.revealed_doors = campaign_->revealed_hidden_doors();
   }
   return view;
 }
@@ -644,6 +705,20 @@ IntentResult HostSession::validate_intent(const std::string& player_id,
       return reject("only the initiating player can choose");
     }
   }
+  if (intent.type == IntentType::LegendaryAction) {
+    if (!encounter_->legendary_window_open()) {
+      return reject("legendary actions can only be used at the end of another creature's turn");
+    }
+    if (actor->id == encounter_->legendary_window_ended_id()) {
+      return reject("a creature cannot take a legendary action at the end of its own turn");
+    }
+    IntentResult ok;
+    ok.ok = true;
+    return ok;
+  }
+  if (encounter_->legendary_window_open()) {
+    return reject("legendary actions resolve at the end of another creature's turn");
+  }
   if (encounter_->mode() == PlayMode::Combat && actor->in_combat &&
       intent.type != IntentType::ExploreMove) {
     const Actor* current = encounter_->current_actor();
@@ -686,7 +761,8 @@ void HostSession::run_host_ai() {
       break;
     }
     if (current->side == Side::Enemy) {
-      if (!encounter_->run_ai_if_needed()) {
+      const bool ran = campaign_ ? campaign_->run_ai_if_needed() : encounter_->run_ai_if_needed();
+      if (!ran) {
         break;
       }
       ++guard;
@@ -696,7 +772,11 @@ void HostSession::run_host_ai() {
       Intent end;
       end.type = IntentType::EndTurn;
       end.actor_id = current->id;
-      encounter_->submit(end);
+      if (campaign_) {
+        campaign_->submit(end);
+      } else {
+        encounter_->submit(end);
+      }
       ++guard;
       continue;
     }
@@ -810,6 +890,8 @@ ViewActor HostSession::view_actor(const Actor& actor, const std::string& player_
   view.model_width = actor.model_width;
   view.model_tint = actor.model_tint;
   view.model_keep = actor.model_keep;
+  view.legendary_remaining = actor.legendary_remaining;
+  view.legendary_max = actor.legendary_max;
   return view;
 }
 

@@ -1,0 +1,91 @@
+schema_version: 1
+id: briarwatch.briar_steward
+name: Briar Steward
+size: Medium
+type: undead
+alignment: lawful evil
+armor_class: 12
+armor_note: rusted mail
+hit_points: 18
+hit_dice: 4d8+4
+speed:
+  walk: 30
+abilities:
+  str: 16
+  dex: 14
+  con: 15
+  int: 12
+  wis: 13
+  cha: 14
+damage_resistances:
+  - necrotic
+damage_immunities:
+  - poison
+condition_immunities:
+  - poisoned
+  - frightened
+senses:
+  darkvision: 60
+  view_distance: 120
+passive_perception: 13
+saving_throws:
+  str: 5
+  con: 4
+  wis: 3
+challenge: "4"
+xp: 1100
+loot_table: srd51/loot/skeleton.yaml
+model: res://assets/kaykit/skeletons/Skeleton_Warrior.glb
+model_scale: 0.72
+model_width: 1.1
+model_tint: "#6a4a3a"
+legendary_resistance: 3
+traits:
+  - name: Legendary Resistance
+    text: If the steward fails a saving throw, it can choose to succeed instead. It can do this 3 times per day.
+actions:
+  - name: Graveblade
+    text: "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 8 (1d10 + 3) slashing damage."
+    attack_bonus: "+5"
+    damage: 1d10+3
+  - name: Thorn Bolt
+    text: "Ranged Weapon Attack: +4 to hit, range 60 ft., one target. Hit: 7 (1d8 + 3) piercing damage."
+    attack_bonus: "+4"
+    damage: 1d8+3
+attacks:
+  - name: Graveblade
+    kind: melee
+    bonus: 5
+    reach: 5
+    damage: 1d10+3
+    damage_type: slashing
+  - name: Thorn Bolt
+    kind: ranged
+    bonus: 4
+    range_normal: 60
+    range_long: 60
+    damage: 1d8+3
+    damage_type: piercing
+legendary_actions:
+  count: 2
+  options:
+    - name: Grave Strike
+      text: The steward makes one Graveblade attack.
+      cost: 1
+      kind: attack
+      attack: Graveblade
+    - name: Briar Step
+      text: The steward moves up to half its speed.
+      cost: 1
+      kind: move
+      feet: 15
+    - name: Withering Gaze
+      text: One creature within 30 feet must succeed on a DC 13 Wisdom save or take necrotic damage.
+      cost: 2
+      kind: save
+      save: wis
+      dc: 13
+      damage: 2d6
+      damage_type: necrotic
+      half_on_save: true
+      range_feet: 30

@@ -774,16 +774,16 @@ metadata/occluder = true
 transform = Transform3D(0.0000, 0.0000, 0.5000, 0.0000, 0.5000, 0.0000, -0.5000, 0.0000, 0.0000, 32.0000, 0.0000, 9.0000)
 metadata/occluder = true
 
-[node name="WallW_5" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.0000, 0.0000, -0.5000, 0.0000, 0.5000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.0000, 11.0000)
+[node name="WallW_5" parent="Walls" instance=ExtResource("4")]
+transform = Transform3D(0.0000, 0.0000, -1.0000, 0.0000, 1.0000, 0.0000, 1.0000, 0.0000, 0.0000, 0.0000, 0.0000, 11.0000)
 metadata/occluder = true
 
 [node name="WallE_5" parent="Walls" instance=ExtResource("2")]
 transform = Transform3D(0.0000, 0.0000, 0.5000, 0.0000, 0.5000, 0.0000, -0.5000, 0.0000, 0.0000, 32.0000, 0.0000, 11.0000)
 metadata/occluder = true
 
-[node name="WallW_6" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.0000, 0.0000, -0.5000, 0.0000, 0.5000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.0000, 13.0000)
+[node name="WallW_6" parent="Walls" instance=ExtResource("4")]
+transform = Transform3D(0.0000, 0.0000, -1.0000, 0.0000, 1.0000, 0.0000, 1.0000, 0.0000, 0.0000, 0.0000, 0.0000, 13.0000)
 metadata/occluder = true
 
 [node name="WallE_6" parent="Walls" instance=ExtResource("3")]
@@ -846,14 +846,6 @@ metadata/occluder = true
 
 [node name="Block_8_4" parent="Props" instance=ExtResource("11")]
 transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 9.0000)
-metadata/occluder = true
-
-[node name="Block_8_5" parent="Props" instance=ExtResource("11")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 11.0000)
-metadata/occluder = true
-
-[node name="Block_8_6" parent="Props" instance=ExtResource("11")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 13.0000)
 metadata/occluder = true
 
 [node name="Block_8_7" parent="Props" instance=ExtResource("11")]

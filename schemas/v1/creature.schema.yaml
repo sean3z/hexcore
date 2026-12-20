@@ -46,3 +46,5 @@ optional:
   model_width: float
   model_tint: string
   model_keep: seq
+  legendary_actions: map
+  legendary_resistance: int

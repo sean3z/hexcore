@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/floor_wood_large_dark.gltf.glb" id="1"]
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/wall.gltf.glb" id="2"]
@@ -6,18 +6,36 @@
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/wall_doorway.glb" id="4"]
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/pillar.gltf.glb" id="5"]
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/torch_lit.gltf.glb" id="6"]
-[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/table_long.gltf.glb" id="7"]
-[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/chest.glb" id="8"]
-[ext_resource type="PackedScene" path="res://assets/kaykit/halloween/coffin.glb" id="9"]
-[ext_resource type="PackedScene" path="res://assets/kaykit/halloween/skull.glb" id="10"]
-[ext_resource type="PackedScene" path="res://assets/kaykit/halloween/candle_triple.glb" id="11"]
-[ext_resource type="PackedScene" path="res://assets/kaykit/halloween/crypt.glb" id="12"]
-[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/banner_brown.gltf.glb" id="13"]
-[ext_resource type="PackedScene" path="res://assets/kaykit/halloween/lantern_standing.glb" id="14"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/chest.glb" id="7"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/halloween/coffin.glb" id="8"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/halloween/candle_triple.glb" id="9"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/halloween/candle_triple.glb" id="10"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/halloween/crypt.glb" id="11"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/banner_brown.gltf.glb" id="12"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/halloween/lantern_standing.glb" id="13"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/wall_broken.gltf.glb" id="14"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(36.0, 0.3, 28.0)
 
+[sub_resource type="StandardMaterial3D" id="PitMaterial"]
+albedo_color = Color(0.01, 0.01, 0.01, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="PitRimMaterial"]
+albedo_color = Color(0.62, 0.52, 0.36, 1)
+roughness = 0.7
+
+[sub_resource type="CylinderMesh" id="PitMesh"]
+material = SubResource("PitMaterial")
+top_radius = 1.05
+bottom_radius = 0.85
+height = 0.55
+
+[sub_resource type="TorusMesh" id="PitRimMesh"]
+material = SubResource("PitRimMaterial")
+inner_radius = 1.02
+outer_radius = 1.55
 
 [node name="ManorWestGallery" type="Node3D"]
 
@@ -609,134 +627,6 @@ transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 
 
 [node name="Walls" type="Node3D" parent="."]
 
-[node name="WallN_0" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_0" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 1.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_1" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_1" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 3.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_2" parent="Walls" instance=ExtResource("3")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_2" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 5.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_3" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_3" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 7.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_4" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_4" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 9.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_5" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_5" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 11.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_6" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_6" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 13.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_7" parent="Walls" instance=ExtResource("3")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_7" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 15.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_8" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_8" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 17.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_9" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_9" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 19.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_10" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_10" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 21.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_11" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_11" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 23.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_12" parent="Walls" instance=ExtResource("3")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_12" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 25.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_13" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_13" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 27.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_14" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_14" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 29.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
-[node name="WallN_15" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_15" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 31.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
 [node name="WallW_0" parent="Walls" instance=ExtResource("2")]
 transform = Transform3D(0.0000, 0.0000, -0.5000, 0.0000, 0.5000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.0000, 1.0000)
 metadata/occluder = true
@@ -778,10 +668,10 @@ transform = Transform3D(0.0000, 0.0000, 0.5000, 0.0000, 0.5000, 0.0000, -0.5000,
 metadata/occluder = true
 
 [node name="WallW_5" parent="Walls" instance=ExtResource("4")]
-transform = Transform3D(0.0000, 0.0000, -0.5000, 0.0000, 0.5000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.0000, 11.0000)
+transform = Transform3D(0.0000, 0.0000, -1.0000, 0.0000, 1.0000, 0.0000, 1.0000, 0.0000, 0.0000, 0.0000, 0.0000, 11.0000)
 metadata/occluder = true
 
-[node name="WallE_5" parent="Walls" instance=ExtResource("2")]
+[node name="WallE_5" parent="Walls" instance=ExtResource("4")]
 transform = Transform3D(0.0000, 0.0000, 0.5000, 0.0000, 0.5000, 0.0000, -0.5000, 0.0000, 0.0000, 32.0000, 0.0000, 11.0000)
 metadata/occluder = true
 
@@ -789,7 +679,7 @@ metadata/occluder = true
 transform = Transform3D(0.0000, 0.0000, -1.0000, 0.0000, 1.0000, 0.0000, 1.0000, 0.0000, 0.0000, 0.0000, 0.0000, 13.0000)
 metadata/occluder = true
 
-[node name="WallE_6" parent="Walls" instance=ExtResource("2")]
+[node name="WallE_6" parent="Walls" instance=ExtResource("4")]
 transform = Transform3D(0.0000, 0.0000, 0.5000, 0.0000, 0.5000, 0.0000, -0.5000, 0.0000, 0.0000, 32.0000, 0.0000, 13.0000)
 metadata/occluder = true
 
@@ -833,15 +723,135 @@ metadata/occluder = true
 transform = Transform3D(0.0000, 0.0000, 0.5000, 0.0000, 0.5000, 0.0000, -0.5000, 0.0000, 0.0000, 32.0000, 0.0000, 23.0000)
 metadata/occluder = true
 
+[node name="WallN_0" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_0" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 1.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_1" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_1" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 3.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_2" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_2" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 5.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_3" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_3" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 7.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_4" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_4" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 9.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_5" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_5" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 11.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_6" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_6" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 13.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_7" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_7" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 15.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_8" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_8" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 17.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_9" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_9" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 19.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_10" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_10" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 21.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_11" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_11" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 23.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_12" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_12" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 25.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_13" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_13" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 27.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_14" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_14" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 29.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
+[node name="WallN_15" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 0.0000)
+metadata/occluder = true
+
+[node name="WallS_15" parent="Walls" instance=ExtResource("2")]
+transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 31.0000, 0.0000, 24.0000)
+metadata/occluder = true
+
 [node name="Props" type="Node3D" parent="."]
-
-[node name="Block_5_3" parent="Props" instance=ExtResource("5")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 7.0000)
-metadata/occluder = true
-
-[node name="Block_5_8" parent="Props" instance=ExtResource("5")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 17.0000)
-metadata/occluder = true
 
 [node name="Block_8_0" parent="Props" instance=ExtResource("5")]
 transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 1.0000)
@@ -849,26 +859,6 @@ metadata/occluder = true
 
 [node name="Block_8_1" parent="Props" instance=ExtResource("5")]
 transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 3.0000)
-metadata/occluder = true
-
-[node name="Block_8_2" parent="Props" instance=ExtResource("5")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 5.0000)
-metadata/occluder = true
-
-[node name="Block_8_3" parent="Props" instance=ExtResource("5")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 7.0000)
-metadata/occluder = true
-
-[node name="Block_8_4" parent="Props" instance=ExtResource("5")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 9.0000)
-metadata/occluder = true
-
-[node name="Block_8_8" parent="Props" instance=ExtResource("5")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 17.0000)
-metadata/occluder = true
-
-[node name="Block_8_9" parent="Props" instance=ExtResource("5")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 19.0000)
 metadata/occluder = true
 
 [node name="Block_8_10" parent="Props" instance=ExtResource("5")]
@@ -879,46 +869,27 @@ metadata/occluder = true
 transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 23.0000)
 metadata/occluder = true
 
-[node name="Block_10_3" parent="Props" instance=ExtResource("5")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 7.0000)
-metadata/occluder = true
-
-[node name="Block_10_8" parent="Props" instance=ExtResource("5")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 17.0000)
-metadata/occluder = true
-
-[node name="HallTable" parent="Props" instance=ExtResource("7")]
-transform = Transform3D(0.0000, 0.0000, -0.5500, 0.0000, 0.5500, 0.0000, 0.5500, 0.0000, 0.0000, 16.0000, 0.0000, 12.0000)
-
-[node name="EntryChest" parent="Props" instance=ExtResource("8")]
-transform = Transform3D(0.5500, 0.0000, 0.0000, 0.0000, 0.5500, 0.0000, 0.0000, 0.0000, 0.5500, 4.0000, 0.0000, 20.0000)
-
-[node name="Coffin" parent="Props" instance=ExtResource("9")]
-transform = Transform3D(0.0000, 0.0000, -1.6000, 0.0000, 1.6000, 0.0000, 1.6000, 0.0000, 0.0000, 26.0000, 0.0000, 8.0000)
-
-[node name="Skull" parent="Props" instance=ExtResource("10")]
-transform = Transform3D(1.8000, 0.0000, 0.0000, 0.0000, 1.8000, 0.0000, 0.0000, 0.0000, 1.8000, 25.2000, 0.0000, 10.4000)
-
-[node name="Candles" parent="Props" instance=ExtResource("11")]
-transform = Transform3D(1.8000, 0.0000, 0.0000, 0.0000, 1.8000, 0.0000, 0.0000, 0.0000, 1.8000, 26.4000, 0.0000, 11.2000)
-
-[node name="Crypt" parent="Props" instance=ExtResource("12")]
-transform = Transform3D(0.0000, 0.0000, 1.4000, 0.0000, 1.4000, 0.0000, -1.4000, 0.0000, 0.0000, 28.5000, 0.0000, 18.5000)
-
-[node name="Banner" parent="Props" instance=ExtResource("13")]
+[node name="GalleryBanner" parent="Props" instance=ExtResource("12")]
 transform = Transform3D(0.6000, 0.0000, 0.0000, 0.0000, 0.6000, 0.0000, 0.0000, 0.0000, 0.6000, 16.0000, 0.0000, 1.2000)
+
+[node name="GalleryCandles" parent="Props" instance=ExtResource("9")]
+transform = Transform3D(1.2000, 0.0000, 0.0000, 0.0000, 1.2000, 0.0000, 0.0000, 0.0000, 1.2000, 10.0000, 0.0000, 18.0000)
+
+[node name="PitMarker" type="Node3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.0000, 0.0000, 9.0000)
+
+[node name="PitHole" type="MeshInstance3D" parent="Props/PitMarker"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, -0.22, 0.0000)
+mesh = SubResource("PitMesh")
+
+[node name="PitRim" type="MeshInstance3D" parent="Props/PitMarker"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, 0.06, 0.0000)
+mesh = SubResource("PitRimMesh")
 
 [node name="LightProps" type="Node3D" parent="."]
 
-[node name="lantern_west" parent="LightProps" instance=ExtResource("14")]
-transform = Transform3D(1.8000, 0.0000, 0.0000, 0.0000, 1.8000, 0.0000, 0.0000, 0.0000, 1.8000, 5.0000, 0.0000, 11.0000)
+[node name="gallery_lantern" parent="LightProps" instance=ExtResource("13")]
+transform = Transform3D(1.8000, 0.0000, 0.0000, 0.0000, 1.8000, 0.0000, 0.0000, 0.0000, 1.8000, 27.0000, 0.0000, 13.0000)
 
-[node name="torch_hall" parent="LightProps" instance=ExtResource("6")]
-transform = Transform3D(1.2000, 0.0000, 0.0000, 0.0000, 1.2000, 0.0000, 0.0000, 0.0000, 1.2000, 15.0000, 0.0000, 5.0000)
-
-[node name="torch_east" parent="LightProps" instance=ExtResource("6")]
-transform = Transform3D(1.2000, 0.0000, 0.0000, 0.0000, 1.2000, 0.0000, 0.0000, 0.0000, 1.2000, 25.0000, 0.0000, 19.0000)
-
-[node name="candle_shrine" parent="LightProps" instance=ExtResource("14")]
-transform = Transform3D(1.8000, 0.0000, 0.0000, 0.0000, 1.8000, 0.0000, 0.0000, 0.0000, 1.8000, 27.0000, 0.0000, 11.0000)
-
+[node name="gallery_torch" parent="LightProps" instance=ExtResource("6")]
+transform = Transform3D(1.2000, 0.0000, 0.0000, 0.0000, 1.2000, 0.0000, 0.0000, 0.0000, 1.2000, 9.0000, 0.0000, 5.0000)

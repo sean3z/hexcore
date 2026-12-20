@@ -138,6 +138,12 @@ const char* intent_type_name(IntentType type) {
       return "choose_dialogue";
     case IntentType::EndDialogue:
       return "end_dialogue";
+    case IntentType::Search:
+      return "search";
+    case IntentType::DisarmTrap:
+      return "disarm_trap";
+    case IntentType::LegendaryAction:
+      return "legendary_action";
   }
   throw Error("unknown intent type");
 }
@@ -243,10 +249,21 @@ IntentType parse_intent_type(std::string_view text) {
   if (key == "end_dialogue") {
     return IntentType::EndDialogue;
   }
+  if (key == "search") {
+    return IntentType::Search;
+  }
+  if (key == "disarm_trap" || key == "disarm") {
+    return IntentType::DisarmTrap;
+  }
+  if (key == "legendary_action" || key == "legendary") {
+    return IntentType::LegendaryAction;
+  }
   throw Error("unknown intent type");
 }
 
 Encounter::Encounter(DiceEngine& dice, EventBus* bus) : dice_(dice), bus_(bus) {}
+
+void Encounter::note(const std::string& text) { log_line(text); }
 
 void Encounter::log_line(const std::string& text) {
   CombatLogLine line;
@@ -668,6 +685,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
   if (def.join_radius_feet >= 0) {
     join_radius_feet_ = def.join_radius_feet;
   }
+  load_hazards(def);
 
   lights_.clear();
   const std::string light_schema = join_path(schema_root, "light.schema.yaml");
@@ -745,6 +763,12 @@ void Encounter::start() {
   refresh_zone_center();
   update_party_fog();
   determine_surprise();
+  for (Actor& actor : actors_) {
+    actor.legendary_remaining = actor.legendary_max;
+  }
+  lair_used_this_round_ = false;
+  legendary_window_open_ = false;
+  legendary_window_ended_id_.clear();
   begin_turn();
 }
 
@@ -780,6 +804,15 @@ void Encounter::begin_turn() {
   actor->bonus_available = true;
   actor->movement_remaining = actor->speed;
   actor->shield_bonus = 0;
+  actor->legendary_remaining = actor->legendary_max;
+  legendary_window_open_ = false;
+  legendary_window_ended_id_.clear();
+  if (turn_index_ == 0) {
+    maybe_lair_at_round_start();
+    if (finished_) {
+      return;
+    }
+  }
 
   if (!actor->alive()) {
     log_line(actor->name + " is dead and skips the turn");
@@ -844,12 +877,20 @@ void Encounter::end_turn() {
   if (finished_ || turn_order_.empty()) {
     return;
   }
-  turn_index_ += 1;
-  if (turn_index_ >= static_cast<int>(turn_order_.size())) {
-    turn_index_ = 0;
-    round_ += 1;
+  const Actor* ended = current_actor();
+  legendary_window_open_ = true;
+  legendary_window_ended_id_ = ended == nullptr ? std::string() : ended->id;
+  maybe_legendary_actions(ended);
+  maybe_lair_action(ended);
+  if (finished_) {
+    legendary_window_open_ = false;
+    legendary_window_ended_id_.clear();
+    return;
   }
-  begin_turn();
+  if (player_legendary_pending(ended)) {
+    return;
+  }
+  close_legendary_window_and_advance();
 }
 
 void Encounter::check_finished() {
@@ -1091,6 +1132,10 @@ IntentResult Encounter::submit(const Intent& intent) {
         return resolve_choose_dialogue(*actor, intent);
       case IntentType::EndDialogue:
         return resolve_end_dialogue(*actor, intent);
+      case IntentType::Search:
+        return resolve_search(*actor, intent);
+      case IntentType::DisarmTrap:
+        return resolve_disarm_trap(*actor, intent);
       case IntentType::Attack:
       case IntentType::CastSpell: {
         if (mode_ != PlayMode::Combat) {
@@ -1123,6 +1168,19 @@ IntentResult Encounter::submit(const Intent& intent) {
 
   if (mode_ != PlayMode::Combat) {
     return reject("combat is not active");
+  }
+  if (intent.type == IntentType::LegendaryAction) {
+    return resolve_legendary_action(*actor, intent);
+  }
+  if (legendary_window_open_) {
+    if (intent.type == IntentType::EndTurn && actor->legendary_max > 0 &&
+        actor->control.is_player()) {
+      close_legendary_window_and_advance();
+      IntentResult result;
+      result.ok = true;
+      return result;
+    }
+    return reject("legendary actions resolve at the end of another creature's turn");
   }
   const Actor* current = current_actor();
   if (current == nullptr || current->id != actor->id) {
@@ -1170,6 +1228,12 @@ IntentResult Encounter::submit(const Intent& intent) {
     case IntentType::ChooseDialogue:
     case IntentType::EndDialogue:
       return reject("dialogue is only available outside initiative");
+    case IntentType::Search:
+      return resolve_search(*actor, intent);
+    case IntentType::DisarmTrap:
+      return resolve_disarm_trap(*actor, intent);
+    case IntentType::LegendaryAction:
+      return resolve_legendary_action(*actor, intent);
     case IntentType::EndTurn: {
       log_line(actor->name + " ends the turn");
       end_turn();
@@ -1771,6 +1835,7 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
             cover_from_obstacles(map_, actor.position, victim->position));
         save.success = save.total >= save.dc;
       }
+      apply_legendary_resistance(*victim, save);
       log_line(victim->name + " " + ability_abbrev(save_ability) + " save vs " +
                spell->name + ": " + std::to_string(save.total) + " vs DC " +
                std::to_string(save.dc) + (save.success ? " SUCCESS" : " FAIL"));
@@ -1866,7 +1931,7 @@ Actor* Encounter::nearest_hostile(const Actor& actor) {
 
 bool Encounter::run_ai_if_needed() {
   if (!started_ || finished_ || pending_.active || mode_ != PlayMode::Combat ||
-      turn_order_.empty()) {
+      turn_order_.empty() || legendary_window_open_) {
     return false;
   }
   if (turn_index_ < 0 || turn_index_ >= static_cast<int>(turn_order_.size())) {

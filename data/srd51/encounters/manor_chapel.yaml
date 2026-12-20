@@ -1,0 +1,46 @@
+schema_version: 1
+id: hexcore.encounter.manor_chapel
+name: Briarwatch Chapel
+ambient: dim
+join_radius_feet: 25
+map:
+  scene: res://maps/manor_chapel.tscn
+  width: 16
+  height: 12
+  ambient: dim
+  blocked:
+    - [3, 3]
+    - [12, 3]
+    - [3, 8]
+    - [12, 8]
+party:
+  - file: characters/fighter.yaml
+    id: fighter
+    x: 14
+    y: 6
+  - file: characters/wizard.yaml
+    id: wizard
+    x: 13
+    y: 6
+  - file: characters/cleric.yaml
+    id: cleric
+    x: 14
+    y: 5
+enemies: []
+lights:
+  - id: chapel-lantern
+    kind: lantern
+    file: srd51/lights/lantern.yaml
+    x: 8
+    y: 5
+    bright_feet: 30
+    dim_feet: 30
+  - id: chapel-torch
+    kind: torch
+    x: 13
+    y: 6
+    bright_feet: 20
+    dim_feet: 20
+triggers:
+  - id: chapel-notice
+    kind: notice

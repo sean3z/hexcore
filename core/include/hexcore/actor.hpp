@@ -127,6 +127,11 @@ struct Actor {
   std::string disposition;
   std::string dialogue_id;
   std::string hostile_flag;
+  int legendary_max = 0;
+  int legendary_remaining = 0;
+  std::vector<LegendaryOption> legendary_options;
+  int legendary_resistance_max = 0;
+  int legendary_resistance_remaining = 0;
 
   bool has_feature(const std::string& feature) const;
   bool has_trait(const std::string& trait) const;

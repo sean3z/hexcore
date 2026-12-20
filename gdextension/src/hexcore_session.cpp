@@ -17,6 +17,9 @@ void HexcoreSession::_bind_methods() {
   ClassDB::bind_method(D_METHOD("start_host_encounter", "data_root", "encounter_path", "seed",
                                 "max_players"),
                        &HexcoreSession::start_host_encounter);
+  ClassDB::bind_method(D_METHOD("start_host_campaign", "data_root", "campaign_path", "seed",
+                                "max_players"),
+                       &HexcoreSession::start_host_campaign);
   ClassDB::bind_method(D_METHOD("save_game", "path"), &HexcoreSession::save_game);
   ClassDB::bind_method(D_METHOD("load_game", "path"), &HexcoreSession::load_game);
   ClassDB::bind_method(D_METHOD("join_player", "display_name", "rejoin_token"),
@@ -94,6 +97,26 @@ Dictionary HexcoreSession::start_host_encounter(const String& data_root, const S
     session_->start_exploration(std::string(data_root.utf8().get_data()),
                                 std::string(encounter_path.utf8().get_data()),
                                 static_cast<std::uint64_t>(seed), max_players);
+    Dictionary result = ok_result();
+    result["player_id"] = String(session_->host_player_id().c_str());
+    result["lobby"] = get_lobby();
+    result["state"] = get_view_state(session_->host_player_id().c_str());
+    return result;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreSession: ") + ex.what());
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcoreSession::start_host_campaign(const String& data_root, const String& campaign_path,
+                                              int64_t seed, int max_players) {
+  try {
+    session_ = std::make_unique<hexcore::HostSession>();
+    const String path =
+        campaign_path.is_empty() ? String(hexcore::kDefaultSampleCampaign) : campaign_path;
+    session_->start_campaign(std::string(data_root.utf8().get_data()),
+                             std::string(path.utf8().get_data()), static_cast<std::uint64_t>(seed),
+                             max_players);
     Dictionary result = ok_result();
     result["player_id"] = String(session_->host_player_id().c_str());
     result["lobby"] = get_lobby();
@@ -384,6 +407,29 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
     quests.push_back(entry);
   }
   state["quests"] = quests;
+  Array traps;
+  for (const hexcore::ViewTrap& trap : view.traps) {
+    Dictionary entry;
+    entry["id"] = String(trap.id.c_str());
+    entry["name"] = String(trap.name.c_str());
+    entry["x"] = trap.x;
+    entry["y"] = trap.y;
+    entry["detected"] = trap.detected;
+    entry["disarmed"] = trap.disarmed;
+    entry["triggered"] = trap.triggered;
+    traps.push_back(entry);
+  }
+  state["traps"] = traps;
+  state["current_room"] = String(view.current_room.c_str());
+  state["ending_complete"] = view.ending_complete;
+  state["ending_title"] = String(view.ending_title.c_str());
+  state["ending_epilogue"] = String(view.ending_epilogue.c_str());
+  state["ending_outcome"] = String(view.ending_outcome.c_str());
+  Array revealed;
+  for (const std::string& id : view.revealed_doors) {
+    revealed.push_back(String(id.c_str()));
+  }
+  state["revealed_doors"] = revealed;
 
   Array blocked;
   for (const hexcore::ViewCell& cell : view.blocked) {

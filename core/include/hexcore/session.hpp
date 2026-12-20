@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#include "hexcore/campaign.hpp"
 #include "hexcore/combat.hpp"
 #include "hexcore/creation.hpp"
 #include "hexcore/dice.hpp"
@@ -36,6 +37,8 @@ class HostSession {
                          int max_players = 0);
   void start_exploration(const std::string& data_root, const std::string& encounter_relative,
                          std::uint64_t seed, int max_players = 0);
+  void start_campaign(const std::string& data_root, const std::string& campaign_relative,
+                      std::uint64_t seed, int max_players = 0);
   void save_game(const std::string& path) const;
   void load_game(const std::string& path);
   JoinResult join(const std::string& display_name, const std::string& rejoin_token = {});
@@ -97,6 +100,8 @@ class HostSession {
 
   std::unique_ptr<DiceEngine> dice_;
   std::unique_ptr<Encounter> encounter_;
+  std::unique_ptr<CampaignSession> campaign_;
+  void finish_lobby_setup(int max_players);
   CreationCatalog catalog_;
   std::string data_root_;
   std::vector<Slot> slots_;

@@ -104,26 +104,28 @@ Room links live in a campaign YAML file validated against
 `schemas/v1/campaign.schema.yaml`. Each room names an encounter, entry
 spawn points, and doors with cells plus closed or locked state.
 
-`data/srd51/campaigns/briarwatch_manor.yaml` connects the entry hall to
-the dining hall. Walking onto an open door cell out of initiative loads
-the next map and carries the party over. Transitions are refused during
-initiative. The dining hall west door starts locked; Pell's quest unlocks
-it into the west gallery.
+`data/srd51/campaigns/briarwatch_manor.yaml` connects the entry hall,
+dining hall, west gallery, servants hall, chapel, crypt, and sanctum.
+Walking onto an open door cell out of initiative loads the next map and
+carries the party over. Transitions are refused during initiative. The
+dining hall west door starts locked; Pell's quest unlocks it into the west
+gallery. The chapel north door is hidden until a Perception check finds it.
 
 ## Campaign saves
 
 The C++ core writes a versioned JSON save to a host path (the sample uses
-`user://saves/briarwatch_manor.json`). Save version 3 stores party HP, XP,
+`user://saves/briarwatch_manor.json`). Save version 4 stores party HP, XP,
 level, spent resources, inventory and equipment, opened containers, loot
-drops, cleared encounters, door states, flags, quests, NPC state, and the
-current room. Version 1 and 2 saves migrate on load. Co-op writes that
-file on the host.
+drops, cleared encounters, door states, flags, quests, NPC state, trap
+state, hidden-door reveals, the ending outcome, and the current room.
+Version 1-3 saves migrate on load. Co-op writes that file on the host.
 
 ## Reference room
 
 `data/srd51/encounters/manor_entry_hall.yaml` and
 `sample/maps/manor_entry_hall.tscn` are the first room of the original
 Briarwatch Manor setting. The hall is dim, lit by a hooded lantern and
-torches, and held by a skeleton and a zombie. The dining hall is
-`manor_dining_hall`. No Wizards of the Coast product-identity names or
-places are used.
+torches, and held by a skeleton and a zombie. Later rooms add traps, a
+hidden crypt door, and the Briar Steward. No Wizards of the Coast
+product-identity names or places are used. See
+[traps-legendary-ending.md](traps-legendary-ending.md).

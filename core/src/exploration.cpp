@@ -92,6 +92,7 @@ void Encounter::start_exploration() {
   }
   refresh_follow_targets();
   update_party_fog();
+  detect_traps_passive();
   log_line("Exploration begins");
 }
 
@@ -412,6 +413,12 @@ void Encounter::advance_exploration(float seconds) {
     move_along_path(actor, speed_fps * seconds);
   }
   update_party_fog();
+  for (Actor& actor : actors_) {
+    if (actor.side == Side::Party && actor.conscious()) {
+      trigger_traps_at(actor);
+    }
+  }
+  detect_traps_passive();
   evaluate_region_triggers();
   evaluate_notice();
   try_join_from_roam();
@@ -863,6 +870,12 @@ void Encounter::enter_combat(const std::string& reason) {
   }
   mode_ = PlayMode::Combat;
   combat_from_exploration_ = true;
+  for (Actor& actor : actors_) {
+    actor.legendary_remaining = actor.legendary_max;
+  }
+  lair_used_this_round_ = false;
+  legendary_window_open_ = false;
+  legendary_window_ended_id_.clear();
   log_line("Combat starts (" + reason + ")");
 
   std::vector<Actor*> seeds;

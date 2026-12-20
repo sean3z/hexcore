@@ -1,0 +1,1 @@
+encounters/manor_west_gallery.yaml:56:5: error: unknown skill: juggling [disarm_skill]

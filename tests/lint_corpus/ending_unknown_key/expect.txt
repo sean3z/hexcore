@@ -1,0 +1,1 @@
+campaigns/briarwatch_manor.yaml:194:3: error: unknown key: sparkle [ending.sparkle]

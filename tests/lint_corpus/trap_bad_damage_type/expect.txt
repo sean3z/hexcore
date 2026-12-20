@@ -1,0 +1,1 @@
+encounters/manor_west_gallery.yaml:61:5: error: unknown damage_type: holy [damage_type]

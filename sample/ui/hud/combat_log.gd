@@ -53,6 +53,6 @@ func _scroll_now() -> void:
 	if log_scroll:
 		var bar := log_scroll.get_v_scroll_bar()
 		var max_scroll := maxi(0, int(bar.max_value - bar.page))
-		log_scroll.scroll_vertical = maxi(0, max_scroll - 24)
+		log_scroll.scroll_vertical = max_scroll
 	if dice_scroll:
 		dice_scroll.scroll_vertical = int(dice_scroll.get_v_scroll_bar().max_value)

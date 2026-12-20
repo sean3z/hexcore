@@ -1,0 +1,107 @@
+# Maps and encounters
+
+Hexcore keeps rules in the C++ core and presentation in Godot. A campaign
+adds a playable room by authoring two files: an editor-built map scene and
+a YAML encounter that the core validates against
+`schemas/v1/encounter.schema.yaml`.
+
+The sample's default encounter is the Briarwatch Manor entry hall. The
+older test rooms remain loadable:
+
+```bash
+godot --path sample -- --encounter=srd51/encounters/sample_exploration.yaml
+godot --path sample -- --encounter=srd51/encounters/sample_skirmish.yaml
+```
+
+## Add a map scene
+
+1. Create a Godot 4.5 scene under `sample/maps/`, for example
+   `sample/maps/west_gallery.tscn`.
+2. Set the root node to `Node3D`.
+3. Place floor, wall, and prop pieces from `assets/` (KayKit CC0 packs in
+   this repository). GridMap is also fine if the campaign supplies a
+   MeshLibrary.
+4. Keep one grid square equal to 5 feet. The sample uses 2 Godot units per
+   square, so cell `(x, y)` is centered at
+   `((x + 0.5) * 2, 0, (y + 0.5) * 2)`.
+5. Add a `StaticBody3D` ground collider on layer 1 so click-to-move still
+   hits the floor.
+6. Name blocking pieces `Wall…` or `Block_…`, or set `metadata/occluder`
+   on them, so the camera can fade walls that hide a unit.
+
+The map scene is presentation only. Walkability, cover, and difficult
+terrain still come from the encounter YAML.
+
+## Add an encounter
+
+Create `data/<pack>/encounters/<id>.yaml`:
+
+```yaml
+schema_version: 1
+id: campaign.encounter.west_gallery
+name: West Gallery
+ambient: dim
+join_radius_feet: 30
+map:
+  scene: res://maps/west_gallery.tscn
+  width: 16
+  height: 12
+  blocked:
+    - [5, 3]
+  difficult:
+    - [6, 4]
+party:
+  - file: characters/fighter.yaml
+    id: fighter
+    x: 1
+    y: 5
+enemies:
+  - file: creatures/skeleton.yaml
+    id: skeleton
+    x: 13
+    y: 4
+lights:
+  - id: gallery-torch
+    kind: torch
+    x: 7
+    y: 2
+    bright_feet: 20
+    dim_feet: 20
+triggers:
+  - id: gallery-notice
+    kind: notice
+  - id: gallery-threshold
+    kind: region
+    x: 8
+    y: 3
+    width: 4
+    height: 6
+```
+
+Required fields are `schema_version`, `id`, `name`, `map`, `party`, and
+`enemies`. `spawn_points` and `monsters` are accepted aliases. Each light
+should name an SRD light kind (`torch`, `brazier`, `lantern`) and the
+bright/dim radii in feet. `join_radius_feet` overrides the campaign
+initiative join radius.
+
+Trigger kinds:
+
+- `notice` — combat starts when the party and a monster notice each other
+- `region` — combat starts when a party member enters the listed cells
+- `attack` — reserved for author documentation; attacking already starts
+  combat
+
+If `triggers` is omitted, the core keeps the default notice-and-attack
+behavior.
+
+Load the new file with `--encounter=` or point a campaign host at that
+relative path under `data/`. The C++ loader rejects files that fail the
+schema, leave the map, or use an unknown trigger kind.
+
+## Reference room
+
+`data/srd51/encounters/manor_entry_hall.yaml` and
+`sample/maps/manor_entry_hall.tscn` are the first room of the original
+Briarwatch Manor setting. The hall is dim, lit by a hooded lantern and
+torches, and held by a skeleton and a zombie. No Wizards of the Coast
+product-identity names or places are used.

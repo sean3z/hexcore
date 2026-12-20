@@ -3,6 +3,7 @@
 
 #include "hexcore/content.hpp"
 #include "hexcore/error.hpp"
+#include "hexcore/xp.hpp"
 #include "hexcore/initiative.hpp"
 #include "hexcore/rules.hpp"
 #include "hexcore/world.hpp"
@@ -324,6 +325,13 @@ void Encounter::load_from_data_root(const std::string& data_root,
       join_path(data_root, encounter_relative),
       join_path(schema_root, "encounter.schema.yaml"));
 
+  encounter_id_ = def.id;
+  encounter_name_ = def.name;
+  map_scene_ = def.map_scene;
+  triggers_ = def.triggers;
+  pending_xp_share_ = 0;
+  xp_ready_ = false;
+
   map_ = GridMap{};
   map_.width = def.width;
   map_.height = def.height;
@@ -528,7 +536,13 @@ void Encounter::refresh_death_state(Actor& actor) {
 
 void Encounter::begin_turn() {
   check_finished();
-  if (finished_) {
+  if (finished_ || mode_ != PlayMode::Combat || turn_order_.empty()) {
+    return;
+  }
+  if (turn_index_ < 0 || turn_index_ >= static_cast<int>(turn_order_.size())) {
+    turn_index_ = 0;
+  }
+  if (turn_order_.empty()) {
     return;
   }
   Actor* actor = find_actor(turn_order_[static_cast<std::size_t>(turn_index_)]);
@@ -668,6 +682,7 @@ void Encounter::check_finished() {
     }
     if (!enemy_alive) {
       log_line("No hostiles remain in the combat zone");
+      award_pending_xp();
       enter_exploration_after_combat();
       return;
     }
@@ -682,7 +697,51 @@ void Encounter::check_finished() {
   } else if (!enemy_alive) {
     finished_ = true;
     winner_ = "party";
+    award_pending_xp();
     log_line("The party is victorious");
+  }
+}
+
+bool Encounter::trigger_enabled(const std::string& kind) const {
+  if (triggers_.empty()) {
+    return kind == "notice" || kind == "attack";
+  }
+  for (const EncounterTrigger& trigger : triggers_) {
+    if (trigger.kind == kind) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void Encounter::evaluate_region_triggers() {
+  if (mode_ == PlayMode::Combat || triggers_.empty()) {
+    return;
+  }
+  for (const EncounterTrigger& trigger : triggers_) {
+    if (trigger.kind != "region") {
+      continue;
+    }
+    for (const Actor& actor : actors_) {
+      if (actor.side != Side::Party || !actor.conscious()) {
+        continue;
+      }
+      const GridPos cell = actor.in_combat ? actor.position : feet_to_cell(actor.world);
+      if (cell.x >= trigger.x && cell.y >= trigger.y && cell.x < trigger.x + trigger.width &&
+          cell.y < trigger.y + trigger.height) {
+        log_line("A party member crosses " + (trigger.id.empty() ? trigger.kind : trigger.id));
+        enter_combat("region");
+        return;
+      }
+    }
+  }
+}
+
+void Encounter::award_pending_xp() {
+  pending_xp_share_ = party_xp_share(actors_);
+  xp_ready_ = pending_xp_share_ > 0;
+  if (xp_ready_) {
+    log_line("Each party member gains " + std::to_string(pending_xp_share_) + " XP");
   }
 }
 
@@ -1538,7 +1597,11 @@ Actor* Encounter::nearest_hostile(const Actor& actor) {
 }
 
 bool Encounter::run_ai_if_needed() {
-  if (!started_ || finished_ || pending_.active) {
+  if (!started_ || finished_ || pending_.active || mode_ != PlayMode::Combat ||
+      turn_order_.empty()) {
+    return false;
+  }
+  if (turn_index_ < 0 || turn_index_ >= static_cast<int>(turn_order_.size())) {
     return false;
   }
   Actor* actor = find_actor(turn_order_[static_cast<std::size_t>(turn_index_)]);

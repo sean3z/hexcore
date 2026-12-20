@@ -55,3 +55,5 @@ void test_rules_depth();
 void test_protocol();
 void test_session();
 void test_creation();
+void test_encounter();
+void test_encounter();

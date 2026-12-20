@@ -111,6 +111,8 @@ struct Actor {
   float model_width = 1.0f;
   std::string model_tint;
   std::vector<std::string> model_keep;
+  std::string challenge;
+  int xp = 0;
 
   bool has_feature(const std::string& feature) const;
   bool has_trait(const std::string& trait) const;

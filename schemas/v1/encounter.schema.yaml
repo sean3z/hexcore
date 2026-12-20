@@ -7,3 +7,10 @@ required:
   map: map
   party: seq
   enemies: seq
+optional:
+  ambient: string
+  join_radius_feet: int
+  lights: seq
+  triggers: seq
+  spawn_points: seq
+  monsters: seq

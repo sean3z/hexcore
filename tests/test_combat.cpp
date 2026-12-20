@@ -132,7 +132,7 @@ void test_combat() {
   CHECK(encounter_a.find_actor("cleric")->model_scale < 0.6f);
   CHECK_EQ(encounter_a.find_actor("skeleton")->model,
            "res://assets/kaykit/skeletons/Skeleton_Minion.glb");
-  CHECK(encounter_a.find_actor("wolf")->model.empty());
+  CHECK_EQ(encounter_a.find_actor("wolf")->model, "res://assets/quaternius/Wolf.glb");
 
   DiceEngine dice_b(42);
   Encounter encounter_b(dice_b);

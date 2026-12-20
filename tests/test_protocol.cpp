@@ -75,6 +75,9 @@ void test_protocol() {
   light.id = "torch-west-1";
   light.kind = "torch";
   snap.snapshot.lights.push_back(light);
+  snap.snapshot.map_scene = "res://maps/sample_exploration.tscn";
+  snap.snapshot.xp_share = 16;
+  snap.snapshot.xp_ready = true;
   snap.snapshot.log.push_back("Exploration begins");
   ViewDice dice;
   dice.sequence = 1;
@@ -99,6 +102,9 @@ void test_protocol() {
   CHECK_EQ(snap_back.snapshot.fog[0].state, "visible");
   CHECK_EQ(snap_back.snapshot.blocked[0].x, 6);
   CHECK_EQ(snap_back.snapshot.lights[0].id, "torch-west-1");
+  CHECK_EQ(snap_back.snapshot.map_scene, "res://maps/sample_exploration.tscn");
+  CHECK_EQ(snap_back.snapshot.xp_share, 16);
+  CHECK(snap_back.snapshot.xp_ready);
   CHECK_EQ(snap_back.snapshot.log[0], "Exploration begins");
   CHECK_EQ(snap_back.snapshot.dice[0].total, 18);
   CHECK_EQ(snap_back.snapshot.lobby.slots[0].claimed[0], "fighter");

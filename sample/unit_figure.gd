@@ -96,10 +96,10 @@ func current_animation_clip() -> String:
 func is_standing_idle_clip(clip_name: String = "") -> bool:
 	var name := clip_name if clip_name != "" else current_clip
 	var leaf := name.get_file() if name.contains("/") else name
-	return leaf == "Idle" or leaf == "Idle_Combat" or leaf == "Unarmed_Idle"
+	return leaf == "Idle" or leaf == "Idle_Combat" or leaf == "Unarmed_Idle" or leaf == "Idle_A"
 
 func play_move() -> void:
-	_play_clip(["Walking_A", "Walking_B", "Running_A"], true)
+	_play_clip(["Walking_A", "Walking_B", "Running_A", "Walking", "Walk"], true)
 
 func play_attack() -> void:
 	_play_clip(["1H_Melee_Attack_Chop", "1H_Melee_Attack_Stab", "Unarmed_Melee_Attack_Punch_A"], false)

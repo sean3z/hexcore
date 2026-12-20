@@ -3,6 +3,7 @@
 
 #include "hexcore/actor.hpp"
 #include "hexcore/condition.hpp"
+#include "hexcore/content.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/cover.hpp"
 #include "hexcore/vision.hpp"
@@ -18,8 +19,11 @@ using namespace godot;
 void HexcoreEncounter::_bind_methods() {
   ClassDB::bind_method(D_METHOD("start_sample", "data_root", "seed"),
                        &HexcoreEncounter::start_sample);
+  ClassDB::bind_method(D_METHOD("start_encounter", "data_root", "encounter_path", "seed"),
+                       &HexcoreEncounter::start_encounter);
   ClassDB::bind_method(D_METHOD("start_combat_sample", "data_root", "seed"),
                        &HexcoreEncounter::start_combat_sample);
+  ClassDB::bind_method(D_METHOD("claim_xp"), &HexcoreEncounter::claim_xp);
   ClassDB::bind_method(D_METHOD("apply_party_sheets", "paths"),
                        &HexcoreEncounter::apply_party_sheets);
   ClassDB::bind_method(D_METHOD("get_state"), &HexcoreEncounter::get_state);
@@ -71,12 +75,16 @@ Dictionary HexcoreEncounter::result_dict(const hexcore::IntentResult& result) co
   return out;
 }
 
-Dictionary HexcoreEncounter::start_sample(const String& data_root, int64_t seed) {
+Dictionary HexcoreEncounter::start_encounter(const String& data_root, const String& encounter_path,
+                                            int64_t seed) {
   try {
     data_root_ = std::string(data_root.utf8().get_data());
     dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
     encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
-    encounter_->load_from_data_root(data_root_, "srd51/encounters/sample_exploration.yaml");
+    const std::string relative = encounter_path.is_empty()
+                                     ? std::string(hexcore::kDefaultSampleEncounter)
+                                     : std::string(encounter_path.utf8().get_data());
+    encounter_->load_from_data_root(data_root_, relative);
     encounter_->start_exploration();
     encounter_->setup_single_player("player-1", "fighter");
     encounter_->set_prompt_reactions(true);
@@ -93,6 +101,22 @@ Dictionary HexcoreEncounter::start_sample(const String& data_root, int64_t seed)
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return fail(String(ex.what()));
   }
+}
+
+Dictionary HexcoreEncounter::start_sample(const String& data_root, int64_t seed) {
+  return start_encounter(data_root, String(hexcore::kDefaultSampleEncounter), seed);
+}
+
+Dictionary HexcoreEncounter::claim_xp() {
+  if (!encounter_) {
+    return fail("encounter has not started");
+  }
+  Dictionary result;
+  result["ok"] = true;
+  result["xp_share"] = encounter_->pending_xp_share();
+  result["xp_ready"] = encounter_->xp_ready();
+  encounter_->mark_xp_claimed();
+  return result;
 }
 
 Dictionary HexcoreEncounter::apply_party_sheets(const Array& paths) {
@@ -139,9 +163,15 @@ Dictionary HexcoreEncounter::start_combat_sample(const String& data_root, int64_
   try {
     dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
     encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
-    encounter_->load_from_data_root(std::string(data_root.utf8().get_data()));
+    data_root_ = std::string(data_root.utf8().get_data());
+    encounter_->load_from_data_root(data_root_);
     encounter_->start();
     encounter_->set_prompt_reactions(true);
+    const std::filesystem::path root(data_root_);
+    const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
+    const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
+    catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
+    catalog_loaded_ = true;
     Dictionary result;
     result["ok"] = true;
     result["state"] = get_state();
@@ -169,6 +199,11 @@ Dictionary HexcoreEncounter::get_state() const {
   state["ambient"] = String(hexcore::ambient_light_name(encounter_->ambient()));
   state["join_radius_feet"] = encounter_->join_radius_feet();
   state["combat_active"] = encounter_->combat_active();
+  state["encounter_id"] = String(encounter_->encounter_id().c_str());
+  state["encounter_name"] = String(encounter_->encounter_name().c_str());
+  state["map_scene"] = String(encounter_->map_scene().c_str());
+  state["xp_share"] = encounter_->pending_xp_share();
+  state["xp_ready"] = encounter_->xp_ready();
   const hexcore::WorldPos zone = encounter_->combat_zone_center();
   state["zone_x_feet"] = zone.x;
   state["zone_y_feet"] = zone.y;

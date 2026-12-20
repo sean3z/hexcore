@@ -33,8 +33,7 @@ func refresh_summary() -> void:
 	var spell_max := int(flow.prepared_spell_max())
 	if spell_max > 0:
 		spell_line = "\nSpells: %s / %s" % [flow.draft.get("spells", []).size(), spell_max]
-	summary.text = "%s\n%s\nSkills: %s%s" % [
-		flow.draft.get("name", ""),
+	summary.text = "%s\nSkills: %s%s" % [
 		str(flow.draft.get("class", "")).capitalize(),
 		flow.readable_skills(flow.draft.get("skills", [])),
 		spell_line,

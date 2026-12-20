@@ -2,6 +2,7 @@ schema_version: 1
 id: srd51.encounter.sample_skirmish
 name: Sample Skirmish
 map:
+  scene: res://maps/sample_skirmish.tscn
   width: 16
   height: 12
   difficult:

@@ -13,6 +13,17 @@ var follow_point := Vector3.ZERO
 var follow_enabled := true
 var orbiting := false
 var camera: Camera3D
+var combat_frame := true
+var combat_min_distance := 12.0
+var combat_max_distance := 42.0
+var combat_distance_step := 1.4
+var safe_padding := 14.0
+var safe_top := 156.0
+var safe_bottom := 184.0
+var safe_left := 16.0
+var safe_right := 438.0
+var nameplate_height := 2.2
+var framing_combat := false
 
 func _ready() -> void:
 	camera = get_node_or_null("Camera3D") as Camera3D
@@ -45,9 +56,85 @@ func _load_camera_config() -> void:
 			follow_offset.x = float(value)
 		elif key == "follow_offset_z":
 			follow_offset.z = float(value)
+		elif key == "combat_frame":
+			combat_frame = value == "true" or value == "1"
+		elif key == "combat_min_distance":
+			combat_min_distance = float(value)
+		elif key == "combat_max_distance":
+			combat_max_distance = float(value)
+		elif key == "combat_distance_step":
+			combat_distance_step = float(value)
+		elif key == "safe_padding":
+			safe_padding = float(value)
+		elif key == "safe_top":
+			safe_top = float(value)
+		elif key == "safe_bottom":
+			safe_bottom = float(value)
+		elif key == "safe_left":
+			safe_left = float(value)
+		elif key == "safe_right":
+			safe_right = float(value)
+		elif key == "nameplate_height":
+			nameplate_height = float(value)
 
 func set_follow(point: Vector3) -> void:
+	framing_combat = false
 	follow_point = point + follow_offset
+
+func safe_rect(view_size: Vector2, hud_safe: Rect2 = Rect2()) -> Rect2:
+	if hud_safe.size.x > 1.0 and hud_safe.size.y > 1.0:
+		if hud_safe.size.x > safe_padding * 4.0 and hud_safe.size.y > safe_padding * 4.0:
+			var padded := hud_safe.grow(-safe_padding)
+			if padded.size.x > 1.0 and padded.size.y > 1.0:
+				return padded
+		return hud_safe
+	var left := minf(safe_left, view_size.x * 0.08)
+	var top := minf(safe_top, view_size.y * 0.18)
+	var right := minf(safe_right, view_size.x * 0.30)
+	var bottom := minf(safe_bottom, view_size.y * 0.22)
+	return Rect2(
+		left,
+		top,
+		maxf(view_size.x - left - right, 1.0),
+		maxf(view_size.y - top - bottom, 1.0)
+	)
+
+func frame_combatants(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2()) -> void:
+	if not combat_frame or points.is_empty() or camera == null:
+		return
+	var centroid := Vector3.ZERO
+	for point in points:
+		centroid += point
+	centroid /= float(points.size())
+	framing_combat = true
+	follow_enabled = true
+	follow_point = centroid
+	global_position = centroid
+	distance = combat_min_distance
+	var safe := safe_rect(view_size, hud_safe)
+	for _i in 28:
+		_apply_camera()
+		if _points_inside_safe(points, safe):
+			return
+		if distance >= combat_max_distance:
+			return
+		distance = minf(combat_max_distance, distance + combat_distance_step)
+	_apply_camera()
+
+func combatants_framed(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2()) -> bool:
+	if camera == null or points.is_empty():
+		return false
+	return _points_inside_safe(points, safe_rect(view_size, hud_safe))
+
+func _points_inside_safe(points: Array, safe: Rect2) -> bool:
+	for point in points:
+		var feet: Vector3 = point
+		var head := feet + Vector3(0.0, nameplate_height, 0.0)
+		if not safe.has_point(camera.unproject_position(feet)):
+			return false
+		if not safe.has_point(camera.unproject_position(head)):
+			return false
+	return true
 
 func snap_to_follow() -> void:
 	global_position = follow_point
@@ -95,8 +182,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			orbiting = event.pressed
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			distance = maxf(MIN_DISTANCE, distance - 1.6)
+			framing_combat = false
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			distance = minf(MAX_DISTANCE, distance + 1.6)
+			distance = minf(maxf(MAX_DISTANCE, combat_max_distance), distance + 1.6)
+			framing_combat = false
 	elif event is InputEventMouseMotion and orbiting:
 		yaw -= event.relative.x * 0.25
 		pitch = clampf(pitch - event.relative.y * 0.2, -75.0, -28.0)

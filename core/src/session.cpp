@@ -326,6 +326,10 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
   view.leader = encounter_->leader_id();
   view.join_radius_feet = encounter_->join_radius_feet();
   view.combat_active = encounter_->combat_active();
+  view.encounter_id = encounter_->encounter_id();
+  view.map_scene = encounter_->map_scene();
+  view.xp_share = encounter_->pending_xp_share();
+  view.xp_ready = encounter_->xp_ready();
   const WorldPos zone = encounter_->combat_zone_center();
   view.zone_x_feet = zone.x;
   view.zone_y_feet = zone.y;

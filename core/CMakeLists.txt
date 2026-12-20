@@ -19,6 +19,7 @@ add_library(hexcore STATIC
   src/protocol.cpp
   src/session.cpp
   src/creation.cpp
+  src/xp.cpp
 )
 
 add_library(hexcore::core ALIAS hexcore)
@@ -39,4 +40,5 @@ if(MSVC)
   target_compile_options(hexcore PRIVATE /W4 /EHsc)
 else()
   target_compile_options(hexcore PRIVATE -Wall -Wextra -Wpedantic -fexceptions)
+  target_compile_definitions(hexcore PRIVATE _GLIBCXX_ASSERTIONS)
 endif()

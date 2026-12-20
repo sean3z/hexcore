@@ -12,6 +12,7 @@ add_executable(hexcore_tests
   test_protocol.cpp
   test_session.cpp
   test_creation.cpp
+  test_encounter.cpp
 )
 
 target_link_libraries(hexcore_tests PRIVATE hexcore::core)
@@ -24,6 +25,7 @@ if(MSVC)
   target_compile_options(hexcore_tests PRIVATE /W4)
 else()
   target_compile_options(hexcore_tests PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_definitions(hexcore_tests PRIVATE _GLIBCXX_ASSERTIONS)
 endif()
 
 add_test(NAME hexcore_tests COMMAND hexcore_tests)

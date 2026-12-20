@@ -409,6 +409,7 @@ void Encounter::advance_exploration(float seconds) {
     move_along_path(actor, speed_fps * seconds);
   }
   update_party_fog();
+  evaluate_region_triggers();
   evaluate_notice();
   try_join_from_roam();
 }
@@ -677,6 +678,9 @@ bool Encounter::evaluate_notice() {
       if (enemy_sees.noticed || party_sees.noticed) {
         any = true;
         if (mode_ != PlayMode::Combat) {
+          if (!trigger_enabled("notice")) {
+            continue;
+          }
           log_line(enemy.name + " and the party notice each other");
           enter_combat("notice");
           return true;

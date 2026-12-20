@@ -25,6 +25,9 @@ senses:
 passive_perception: 13
 challenge: "1/4"
 xp: 50
+model: res://assets/quaternius/Wolf.glb
+model_scale: 0.22
+model_width: 1.0
 traits:
   - name: Keen Hearing and Smell
     text: The wolf has advantage on Wisdom (Perception) checks that rely on hearing or smell.

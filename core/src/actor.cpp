@@ -159,6 +159,8 @@ Actor actor_from_creature(const Creature& creature, const std::string& instance_
   actor.hit_die_sides = parse_hit_die_sides(creature.hit_dice);
   actor.hit_dice_remaining = parse_hit_die_count(creature.hit_dice);
   actor.creature_type = creature.type;
+  actor.challenge = creature.challenge;
+  actor.xp = creature.xp;
   sync_world_from_grid(actor);
   for (const NamedText& trait : creature.traits) {
     actor.traits.push_back(trait.name);

@@ -84,6 +84,11 @@ var creator
 var status_hold := ""
 var status_hold_until_ms := 0
 var hud_layout_smoke := false
+var manor_smoke := false
+var reaction_smoke := false
+var encounter_path := ""
+var host_sheet_paths: Dictionary = {}
+var shot_hold := false
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -106,6 +111,12 @@ func _ready() -> void:
 		return
 	if hud_layout_smoke:
 		_run_hud_layout_smoke()
+		return
+	if manor_smoke:
+		_start_solo_encounter()
+		return
+	if reaction_smoke:
+		_run_reaction_smoke()
 		return
 	if not headless and party_paths.is_empty() and not _wants_demo_party():
 		_show_party_select()
@@ -171,6 +182,18 @@ func _build_world() -> void:
 func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dictionary) -> void:
 	if has_node("Board"):
 		return
+	var scene_path := str(state.get("map_scene", ""))
+	if scene_path != "" and ResourceLoader.exists(scene_path):
+		var packed: PackedScene = load(scene_path)
+		if packed != null:
+			var instanced := packed.instantiate()
+			instanced.name = "Board"
+			add_child(instanced)
+			occluders.clear()
+			_collect_occluders(instanced)
+			_build_navmesh(width, height, blocked)
+			_spawn_lights()
+			return
 	var board := Node3D.new()
 	board.name = "Board"
 	add_child(board)
@@ -263,6 +286,28 @@ func _rubble(pos: Vector3, seed: int) -> Node3D:
 		root.add_child(rock)
 	return root
 
+func _is_occluder_node(node: Node) -> bool:
+	var current := node
+	while current != null:
+		if current.has_meta("occluder") and bool(current.get_meta("occluder")):
+			return true
+		var node_name := str(current.name)
+		if node_name.begins_with("Wall") or node_name.begins_with("Block_"):
+			return true
+		current = current.get_parent()
+	return false
+
+func _collect_occluders(node: Node) -> void:
+	if node is MeshInstance3D and _is_occluder_node(node):
+		var mesh := node as MeshInstance3D
+		if mesh.material_override == null and mesh.mesh != null and mesh.mesh.get_surface_count() > 0:
+			var source := mesh.get_active_material(0)
+			if source != null:
+				mesh.material_override = source.duplicate()
+		occluders.append(mesh)
+	for child in node.get_children():
+		_collect_occluders(child)
+
 func _add_wall(board: Node3D, pos: Vector3, size: Vector3) -> void:
 	var wall := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -295,6 +340,8 @@ func _build_hud() -> void:
 		lobby_panel.claim_pressed.connect(_lobby_claim)
 		lobby_panel.build_pressed.connect(_lobby_build)
 		lobby_panel.load_pressed.connect(_lobby_load_saved)
+		if lobby_panel.has_signal("saved_chosen"):
+			lobby_panel.saved_chosen.connect(_lobby_load_saved)
 		lobby_panel.ready_pressed.connect(_lobby_ready)
 		lobby_panel.set_claim_ids(["fighter", "wizard", "cleric"])
 	var party_select: Node = hud_root.slot("party_select")
@@ -326,7 +373,10 @@ func _pal(key: String) -> Color:
 
 func _headless_smoke() -> void:
 	if str(state.get("mode", "")) == "exploration":
-		encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 22.0, 12.5)
+		var dest := Vector2(22.0, 12.5)
+		if str(state.get("encounter_id", "")).contains("manor"):
+			dest = Vector2(42.5, 27.5)
+		encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, dest.x, dest.y)
 		encounter.advance_exploration(0.4)
 		_refresh(false)
 	var current := str(state.get("current", ""))
@@ -376,6 +426,9 @@ func _refresh(animate: bool) -> void:
 	last_mode = play_mode
 	if bool(state.get("finished", false)) and str(state.get("winner", "")) != "" and not combat_xp_awarded:
 		combat_ended.emit(str(state.get("winner", "")))
+		_persist_combat_xp()
+	elif bool(state.get("xp_ready", false)) and not combat_xp_awarded:
+		combat_ended.emit("party")
 		_persist_combat_xp()
 	reachable = []
 	if not coop and encounter != null and current != "":
@@ -920,27 +973,39 @@ func _set_mode(next: String) -> void:
 	_rebuild_hud()
 	_update_overlays()
 
+func _reaction_prompt_text(pending: Dictionary) -> String:
+	var kind := str(pending.get("kind", "reaction"))
+	var reactor := str(pending.get("reactor", ""))
+	var trigger := str(pending.get("trigger", ""))
+	var reactor_name := _actor_display_name(reactor)
+	var trigger_name := _actor_display_name(trigger)
+	var text := "%s can react" % reactor_name
+	if kind == "opportunity_attack":
+		text = "%s can make an opportunity attack against %s" % [reactor_name, trigger_name]
+	elif kind == "shield":
+		text = "%s can cast Shield" % reactor_name
+	return text
+
 func _update_reaction_prompt() -> void:
 	if reaction_panel == null:
 		return
 	var pending: Dictionary = state.get("pending_reaction", {})
 	var active := bool(pending.get("active", false))
-	if not active or headless:
+	var text := _reaction_prompt_text(pending)
+	if not active:
 		if reaction_panel.has_method("hide_prompt"):
 			reaction_panel.hide_prompt()
 		last_reaction_key = ""
 		return
-	var kind := str(pending.get("kind", "reaction"))
-	var reactor := str(pending.get("reactor", ""))
-	var trigger := str(pending.get("trigger", ""))
-	var text := "%s can react" % reactor
-	if kind == "opportunity_attack":
-		text = "%s can make an opportunity attack against %s" % [reactor, trigger]
-	elif kind == "shield":
-		text = "%s can cast Shield" % reactor
+	if reaction_panel.has_method("set_prompt_text"):
+		reaction_panel.set_prompt_text(text)
+	if headless:
+		if reaction_panel.has_method("hide_prompt"):
+			reaction_panel.hide_prompt()
+		return
 	if reaction_panel.has_method("show_prompt"):
 		reaction_panel.show_prompt(text)
-	var key := "%s:%s:%s" % [kind, reactor, trigger]
+	var key := "%s:%s:%s" % [str(pending.get("kind", "")), str(pending.get("reactor", "")), str(pending.get("trigger", ""))]
 	if key != last_reaction_key:
 		last_reaction_key = key
 		reaction_offered.emit(pending)
@@ -1011,6 +1076,9 @@ func _process(delta: float) -> void:
 	if status_hold != "" and Time.get_ticks_msec() >= status_hold_until_ms:
 		_clear_status_hold()
 		_rebuild_hud()
+	if shot_hold:
+		_fade_occluders()
+		return
 	if str(state.get("mode", "")) == "exploration" or _has_roamer():
 		encounter.advance_exploration(delta)
 		_refresh(false)
@@ -1390,11 +1458,53 @@ func _fade_occluders() -> void:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			mat.albedo_color.a = 1.0
 
+func _hud_safe_rect() -> Rect2:
+	var view := get_viewport().get_visible_rect()
+	if view.size.x < 320.0 or view.size.y < 240.0:
+		return Rect2(view.size * 0.08, view.size * 0.84)
+	var top := 156.0
+	var bottom := view.size.y - 184.0
+	var left := 16.0
+	var right := view.size.x - 438.0
+	if turn_bar is Control:
+		top = maxf(top, (turn_bar as Control).get_global_rect().end.y)
+	if hotbar_panel is Control and (hotbar_panel as Control).visible:
+		bottom = minf(bottom, (hotbar_panel as Control).get_global_rect().position.y)
+	if log_panel is Control and (log_panel as Control).visible:
+		right = minf(right, (log_panel as Control).get_global_rect().position.x)
+	top = clampf(top, 0.0, view.size.y - 8.0)
+	bottom = clampf(bottom, top + 8.0, view.size.y)
+	left = clampf(left, 0.0, view.size.x - 8.0)
+	right = clampf(right, left + 8.0, view.size.x)
+	return Rect2(left, top, maxf(right - left, 1.0), maxf(bottom - top, 1.0))
+
+func _combatant_frame_points() -> Array:
+	var points: Array = []
+	for actor in state.get("actors", []):
+		if int(actor.get("hp", 0)) <= 0:
+			continue
+		if bool(state.get("combat_active", false)) and not bool(actor.get("in_combat", true)):
+			continue
+		if str(actor.get("side", "")) == "enemy" and not bool(actor.get("visible", true)):
+			continue
+		points.append(_actor_world_pos(actor))
+	return points
+
 func _follow_active() -> void:
+	if camera_rig == null:
+		return
+	if bool(state.get("combat_active", false)) and camera_rig.has_method("frame_combatants"):
+		if bool(camera_rig.get("follow_enabled")) or bool(camera_rig.get("framing_combat")):
+			camera_rig.frame_combatants(
+				_combatant_frame_points(),
+				get_viewport().get_visible_rect().size,
+				_hud_safe_rect()
+			)
+			return
 	var current := _current_actor()
 	if current.is_empty():
 		current = _actor_in(state, str(state.get("leader", "")))
-	if current.is_empty() or camera_rig == null:
+	if current.is_empty():
 		return
 	camera_rig.set_follow(_actor_world_pos(current))
 	if camera_rig.global_position == Vector3.ZERO:
@@ -1712,8 +1822,25 @@ func _lobby_build() -> void:
 	)
 	add_child(creator_view)
 
+func _remember_host_sheet(actor_id: String, sheet_json: String, path: String = "") -> void:
+	if coop_role != "host":
+		return
+	_ensure_creator()
+	var loaded: Dictionary = creator.sheet_from_json(sheet_json)
+	if not loaded.get("ok", true) and not loaded.has("name"):
+		loaded = creator.load_sheet(path) if path != "" else {}
+	var sheet: Dictionary = loaded
+	if loaded.has("sheet") and typeof(loaded.get("sheet")) == TYPE_DICTIONARY:
+		sheet = loaded.get("sheet")
+	if sheet.is_empty() or not sheet.has("name"):
+		return
+	var save_path := path if path != "" else "user://%s.json" % str(sheet.get("name", actor_id))
+	host_sheet_paths[actor_id] = {"path": save_path, "sheet": sheet}
+	creator.save_sheet(sheet, save_path)
+
 func _submit_built_character(actor_id: String, draft_json: String) -> void:
 	if coop_role == "host":
+		_remember_host_sheet(actor_id, draft_json)
 		var result: Dictionary = session.submit_character(player_id, actor_id, draft_json)
 		if not result.get("ok", false):
 			_set_status("Host rejected character: %s" % result.get("error", ""))
@@ -1762,8 +1889,17 @@ func _on_client_bytes(peer_id: int, bytes: PackedByteArray) -> void:
 	if player == "":
 		return
 	var handled: Dictionary = session.handle_client_bytes(player, bytes)
-	if kind == "submit_character" and not handled.get("accepted", handled.get("ok", true)):
-		_set_status("Host rejected character: %s" % handled.get("error", ""))
+	if kind == "submit_character":
+		if not handled.get("accepted", handled.get("ok", true)):
+			_set_status("Host rejected character: %s" % handled.get("error", ""))
+		else:
+			var claimed := ""
+			var lobby: Dictionary = session.get_lobby()
+			for slot in lobby.get("slots", []):
+				if str(slot.get("player_id", "")) == player and slot.get("claimed", []).size() > 0:
+					claimed = str(slot.get("claimed", [])[0])
+			if claimed != "":
+				_remember_host_sheet(claimed, str(message.get("draft_json", message.get("json", ""))))
 	_broadcast_views()
 	_refresh(false)
 
@@ -2018,6 +2154,12 @@ func _parse_party_args() -> void:
 			party_smoke = true
 		elif arg == "--hud-layout-smoke":
 			hud_layout_smoke = true
+		elif arg == "--manor-smoke":
+			manor_smoke = true
+		elif arg == "--reaction-smoke":
+			reaction_smoke = true
+		elif arg.begins_with("--encounter="):
+			encounter_path = arg.get_slice("=", 1)
 		elif arg.begins_with("--party="):
 			party_paths = PackedStringArray()
 			for path in arg.get_slice("=", 1).split(","):
@@ -2070,7 +2212,11 @@ func _hide_party_select() -> void:
 
 func _start_solo_encounter() -> void:
 	encounter = HexcoreEncounter.new()
-	var started: Dictionary = encounter.start_sample(_data_root(), seed_value)
+	var started: Dictionary
+	if encounter_path != "":
+		started = encounter.start_encounter(_data_root(), encounter_path, seed_value)
+	else:
+		started = encounter.start_sample(_data_root(), seed_value)
 	if not started.get("ok", false):
 		_set_status("Failed to start: %s" % started.get("error", "unknown"))
 		push_error("Failed to start: %s" % started.get("error", "unknown"))
@@ -2089,6 +2235,12 @@ func _start_solo_encounter() -> void:
 	_refresh(false)
 	combat_events_seen = encounter.get_combat_log().size()
 	print("HEXCORE_SAMPLE_READY")
+	if manor_smoke:
+		_run_manor_smoke()
+		return
+	if _wants_manor_shot():
+		_run_manor_shot()
+		return
 	if headless and not hud_layout_smoke:
 		_headless_smoke()
 		get_tree().quit()
@@ -2111,20 +2263,36 @@ func _persist_combat_xp() -> void:
 	if combat_xp_awarded:
 		return
 	combat_xp_awarded = true
-	if party_sheets.is_empty() or str(state.get("winner", "")) != "party":
+	var party_won := str(state.get("winner", "")) == "party" or bool(state.get("xp_ready", false))
+	if not party_won:
+		return
+	if (not coop and party_sheets.is_empty()) or (coop and coop_role == "host" and host_sheet_paths.is_empty()):
 		return
 	_ensure_creator()
-	for actor_id in party_sheets.keys():
-		var entry: Dictionary = party_sheets[actor_id]
-		var awarded: Dictionary = creator.award_xp(entry.get("sheet", {}), 50)
+	var share := int(state.get("xp_share", 0))
+	if share <= 0 and encounter != null and encounter.has_method("claim_xp"):
+		var claimed: Dictionary = encounter.claim_xp()
+		share = int(claimed.get("xp_share", 0))
+	if share <= 0:
+		return
+	var sheets: Dictionary = party_sheets
+	if coop and coop_role == "host":
+		sheets = host_sheet_paths
+	for actor_id in sheets.keys():
+		var entry: Dictionary = sheets[actor_id]
+		var awarded: Dictionary = creator.award_xp(entry.get("sheet", {}), share)
 		if not awarded.get("ok", false):
 			continue
 		var sheet: Dictionary = awarded.get("sheet", awarded)
 		creator.save_sheet(sheet, str(entry.get("path", "")))
-		party_sheets[actor_id] = {"path": entry.get("path", ""), "sheet": sheet}
+		sheets[actor_id] = {"path": entry.get("path", ""), "sheet": sheet}
 		print("HEXCORE_XP_PERSISTED %s" % entry.get("path", ""))
+	if coop and coop_role == "host":
+		host_sheet_paths = sheets
+	else:
+		party_sheets = sheets
 
-func _lobby_load_saved() -> void:
+func _lobby_load_saved(path: String = "") -> void:
 	var actor_id := _claimed_actor()
 	if actor_id == "":
 		_set_status("Claim a character before loading")
@@ -2134,10 +2302,17 @@ func _lobby_load_saved() -> void:
 	if paths.is_empty():
 		_set_status("No saved characters in user://")
 		return
-	var loaded: Dictionary = creator.load_sheet(paths[0])
-	if not loaded.get("ok", false):
-		_set_status("Could not load %s" % paths[0])
+	if path == "":
+		if lobby_panel != null and lobby_panel.has_method("show_saved_characters"):
+			lobby_panel.show_saved_characters(paths)
+		_set_status("Choose a saved character")
 		return
+	var loaded: Dictionary = creator.load_sheet(path)
+	if not loaded.get("ok", false):
+		_set_status("Could not load %s" % path)
+		return
+	if coop_role == "host":
+		host_sheet_paths[actor_id] = {"path": path, "sheet": loaded}
 	_submit_built_character(actor_id, creator.sheet_to_json(loaded))
 
 func _actor_id_named(actor_name: String) -> String:
@@ -2246,6 +2421,195 @@ func _run_party_smoke() -> void:
 	print("HEXCORE_PARTY_FEATURES_OK")
 	_headless_smoke()
 	print("HEXCORE_PARTY_SMOKE_OK")
+	get_tree().quit()
+
+func _wants_manor_shot() -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--manor-shot":
+			return true
+	return false
+
+func _save_manor_shot(label: String) -> void:
+	shot_hold = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var image := get_viewport().get_texture().get_image()
+	shot_hold = false
+	if image == null:
+		return
+	var path := "/opt/cursor/artifacts/manor_%s.png" % label
+	image.save_png(path)
+	print("MANOR_SHOT %s" % path)
+
+func _run_manor_shot() -> void:
+	await _save_manor_shot("exploration")
+	if encounter != null:
+		encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 67.5, 27.5)
+		for _i in 16:
+			encounter.advance_exploration(0.25)
+			_refresh(false)
+			await get_tree().process_frame
+		var guard := 0
+		while str(encounter.get_state().get("mode", "")) != "combat" and guard < 20:
+			encounter.advance_exploration(0.25)
+			_refresh(false)
+			await get_tree().process_frame
+			guard += 1
+	await _save_manor_shot("combat")
+	get_tree().quit()
+
+func _run_manor_smoke() -> void:
+	if str(state.get("encounter_id", "")) != "hexcore.encounter.manor_entry_hall":
+		push_error("manor smoke loaded %s" % state.get("encounter_id", ""))
+		print("MANOR_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if str(state.get("map_scene", "")) != "res://maps/manor_entry_hall.tscn":
+		push_error("manor smoke missing map scene")
+		print("MANOR_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if str(state.get("ambient", "")) != "dim":
+		push_error("manor smoke ambient is %s" % state.get("ambient", ""))
+		print("MANOR_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if not has_node("Board"):
+		push_error("manor smoke did not instance the map scene")
+		print("MANOR_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var undead := 0
+	for actor in state.get("actors", []):
+		var actor_name := str(actor.get("name", "")).to_lower()
+		if actor_name.contains("skeleton") or actor_name.contains("zombie"):
+			undead += 1
+	if undead < 2:
+		push_error("manor smoke expected two undead, found %s" % undead)
+		print("MANOR_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if state.get("lights", []).size() < 2:
+		push_error("manor smoke missing light sources")
+		print("MANOR_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 42.5, 27.5)
+	var guard := 0
+	while str(state.get("mode", "")) != "combat" and guard < 24:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		guard += 1
+	if str(state.get("mode", "")) == "combat" and camera_rig != null and camera_rig.has_method("combatants_framed"):
+		_follow_active()
+		if not camera_rig.combatants_framed(_combatant_frame_points(), get_viewport().get_visible_rect().size, _hud_safe_rect()):
+			push_error("manor combat camera did not frame every combatant in the HUD safe area")
+			print("MANOR_SMOKE_FAILED")
+			get_tree().quit()
+			return
+		print("HEXCORE_COMBAT_FRAME_OK")
+	print("MANOR_SMOKE_OK")
+	get_tree().quit()
+
+func _run_reaction_smoke() -> void:
+	_ensure_creator()
+	var draft := {
+		"name": "Bram",
+		"race": "dwarf",
+		"subrace": "hill_dwarf",
+		"class": "cleric",
+		"background": "acolyte",
+		"subclass": "life",
+		"ability_method": "point_buy",
+		"abilities": {"str": 15, "dex": 8, "con": 14, "int": 10, "wis": 15, "cha": 8},
+		"skills": ["medicine", "persuasion"],
+		"equipment_choices": [0, 0, 1, 0, 0],
+		"cantrips": ["srd51.sacred_flame", "srd51.guidance", "srd51.spare_the_dying"],
+		"spells": ["srd51.guiding_bolt", "srd51.healing_word", "srd51.bless", "srd51.cure_wounds"],
+		"tool_choice": "smiths_tools",
+	}
+	var built: Dictionary = creator.build_character(draft)
+	if not built.get("ok", false):
+		push_error("reaction smoke could not build Bram")
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var sheet: Dictionary = built.get("sheet", built)
+	var path := "user://Bram.json"
+	creator.save_sheet(sheet, path)
+	encounter = HexcoreEncounter.new()
+	var started: Dictionary = encounter.start_combat_sample(_data_root(), seed_value)
+	if not started.get("ok", false):
+		push_error("reaction smoke failed to start combat")
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var applied: Dictionary = encounter.apply_party_sheets([path])
+	if not applied.get("ok", false):
+		push_error("reaction smoke failed to load Bram: %s" % applied.get("error", ""))
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_refresh(false)
+	var guard := 0
+	while guard < 48:
+		var bram_now := _actor_in(state, "fighter")
+		var goblin_now := _actor_in(state, "goblin-1")
+		var adjacent: bool = max(abs(int(goblin_now.get("x", 0)) - int(bram_now.get("x", 0))), abs(int(goblin_now.get("y", 0)) - int(bram_now.get("y", 0)))) <= 1
+		if adjacent and str(state.get("current", "")) == "goblin-1":
+			break
+		var current := str(state.get("current", ""))
+		if current == "":
+			break
+		if current == "goblin-1" and not adjacent:
+			var gx := int(goblin_now.get("x", 0))
+			var gy := int(goblin_now.get("y", 0))
+			var bx := int(bram_now.get("x", 0))
+			var by := int(bram_now.get("y", 0))
+			var nx := gx + (1 if bx > gx else (-1 if bx < gx else 0))
+			var ny := gy + (1 if by > gy else (-1 if by < gy else 0))
+			var moved: Dictionary = encounter.submit_move("goblin-1", nx, ny)
+			if not moved.get("ok", false):
+				encounter.submit_simple("goblin-1", "end_turn")
+		else:
+			encounter.submit_simple(current, "end_turn")
+		_refresh(false)
+		guard += 1
+	var goblin := _actor_in(state, "goblin-1")
+	var bram := _actor_in(state, "fighter")
+	if max(abs(int(goblin.get("x", 0)) - int(bram.get("x", 0))), abs(int(goblin.get("y", 0)) - int(bram.get("y", 0)))) > 1:
+		push_error("reaction smoke could not bring the goblin adjacent to Bram")
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var leave_x := int(goblin.get("x", 0)) + 1
+	var leave_y := int(goblin.get("y", 0))
+	var left: Dictionary = encounter.submit_move("goblin-1", leave_x, leave_y)
+	_refresh(false)
+	var pending: Dictionary = state.get("pending_reaction", {})
+	if not bool(pending.get("active", false)) or str(pending.get("kind", "")) != "opportunity_attack":
+		push_error("reaction smoke did not open an opportunity attack: %s / %s" % [left.get("error", ""), pending])
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var text := _reaction_prompt_text(pending)
+	if reaction_panel != null and reaction_panel.has_method("prompt_text"):
+		var shown := str(reaction_panel.prompt_text())
+		if shown != "":
+			text = shown
+	if text.find("Bram") < 0 or text.find("Goblin") < 0:
+		push_error("reaction prompt missing display names: %s" % text)
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if text.find("fighter") >= 0 or text.begins_with("fighter"):
+		push_error("reaction prompt still uses the slot id: %s" % text)
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("HEXCORE_REACTION_PROMPT_OK ", text)
+	print("REACTION_SMOKE_OK")
 	get_tree().quit()
 
 func _hud_size_from_args() -> Vector2i:

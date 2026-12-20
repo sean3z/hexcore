@@ -105,6 +105,10 @@ var inventory_smoke := false
 var inventory_shot := false
 var inventory_screen: Node
 var chest_panel: Node
+var dialogue_screen: Node
+var quest_log: Node
+var dialogue_smoke := false
+var dialogue_shot := false
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -144,6 +148,9 @@ func _ready() -> void:
 		_start_solo_encounter()
 		return
 	if inventory_shot:
+		_start_solo_encounter()
+		return
+	if dialogue_smoke or dialogue_shot:
 		_start_solo_encounter()
 		return
 	if reaction_smoke:
@@ -438,6 +445,18 @@ func _build_hud() -> void:
 		_set_modal_hud(false)
 	)
 	chest_panel.take_all_requested.connect(_on_chest_take_all)
+	dialogue_screen = load("res://ui/dialogue.tscn").instantiate()
+	hud.add_child(dialogue_screen)
+	dialogue_screen.visible = false
+	dialogue_screen.response_chosen.connect(_on_dialogue_response)
+	dialogue_screen.closed.connect(_on_dialogue_closed)
+	quest_log = load("res://ui/quest_log.tscn").instantiate()
+	hud.add_child(quest_log)
+	quest_log.visible = false
+	quest_log.closed.connect(func():
+		quest_log.visible = false
+		_set_modal_hud(false)
+	)
 	_set_hud_visible(false)
 	get_viewport().size_changed.connect(_scroll_logs_to_end)
 
@@ -529,6 +548,7 @@ func _refresh(animate: bool) -> void:
 	_separate_nameplates()
 	_update_fog()
 	_update_zone_ring()
+	_sync_dialogue()
 	_rebuild_hud()
 	_update_reaction_prompt()
 	last_overlay_key = ""
@@ -872,7 +892,7 @@ func _cone_burst() -> void:
 func _rebuild_hud() -> void:
 	var current := str(state.get("current", ""))
 	var play_mode := str(state.get("mode", "combat"))
-	var modal_open: bool = (inventory_screen != null and inventory_screen.visible) or (chest_panel != null and chest_panel.visible)
+	var modal_open: bool = (inventory_screen != null and inventory_screen.visible) or (chest_panel != null and chest_panel.visible) or (dialogue_screen != null and dialogue_screen.visible) or (quest_log != null and quest_log.visible)
 	if status_hold != "" and Time.get_ticks_msec() < status_hold_until_ms:
 		_set_status(status_hold)
 	elif play_mode == "exploration":
@@ -943,6 +963,7 @@ func _rebuild_hotbar() -> void:
 		actions.append({"id": "spend_hit_die", "label": "Hit Die"})
 		actions.append({"id": "hide", "label": "Hide"})
 		actions.append({"id": "inventory", "label": "Inventory"})
+		actions.append({"id": "quest_log", "label": "Quest Log"})
 		actions.append({"id": "recenter", "label": "Recenter"})
 		var leads: Array = []
 		for actor in state.get("actors", []):
@@ -1003,6 +1024,7 @@ func _hotbar_groups_for(actor: Dictionary) -> Dictionary:
 	for action_id in ["dash", "disengage", "dodge", "hide", "stand"]:
 		common.append({"id": action_id, "label": action_id.capitalize()})
 	common.append({"id": "inventory", "label": "Inventory"})
+	common.append({"id": "quest_log", "label": "Quest Log"})
 	common.append({"id": "recenter", "label": "Recenter"})
 	return {"actions": actions, "spells": spells, "common": common}
 
@@ -1070,6 +1092,9 @@ func _on_hotbar_action(action_id: String) -> void:
 		return
 	if action_id == "inventory":
 		_open_inventory()
+		return
+	if action_id == "quest_log":
+		_open_quest_log()
 		return
 	if action_id == "recenter":
 		if camera_rig != null and camera_rig.has_method("recenter_combat"):
@@ -1247,6 +1272,9 @@ func _handle_explore_click() -> void:
 		if str(actor.get("side", "")) == "party":
 			_submit_select_leader(actor_id)
 			_refresh(false)
+			return
+		if str(actor.get("side", "")) == "npc" and bool(actor.get("visible", false)):
+			_start_dialogue(actor_id)
 			return
 		if str(actor.get("side", "")) == "enemy" and bool(actor.get("visible", false)):
 			var leader := _explore_actor_id()
@@ -2378,6 +2406,10 @@ func _parse_party_args() -> void:
 			inventory_smoke = true
 		elif arg == "--inventory-shot":
 			inventory_shot = true
+		elif arg == "--dialogue-smoke":
+			dialogue_smoke = true
+		elif arg == "--dialogue-shot":
+			dialogue_shot = true
 		elif arg.begins_with("--encounter="):
 			encounter_path = arg.get_slice("=", 1)
 		elif arg.begins_with("--party="):
@@ -2478,6 +2510,12 @@ func _start_solo_encounter() -> void:
 		return
 	if inventory_shot:
 		_run_inventory_shot()
+		return
+	if dialogue_smoke:
+		_run_dialogue_smoke()
+		return
+	if dialogue_shot:
+		_run_dialogue_shot()
 		return
 	if manor_rooms_smoke:
 		_run_manor_rooms_smoke()
@@ -3388,6 +3426,68 @@ func _set_modal_hud(hidden: bool) -> void:
 	if hotbar_panel is CanvasItem:
 		(hotbar_panel as CanvasItem).visible = not hidden
 
+func _sync_dialogue() -> void:
+	if dialogue_screen == null:
+		return
+	var talk: Dictionary = state.get("dialogue", {})
+	if bool(talk.get("active", false)):
+		dialogue_screen.show_dialogue(talk, player_id)
+		_set_modal_hud(true)
+	elif dialogue_screen.visible:
+		dialogue_screen.visible = false
+		_set_modal_hud(false)
+
+func _start_dialogue(npc_id: String) -> void:
+	var talker := _explore_actor_id()
+	if coop:
+		for actor in state.get("actors", []):
+			if str(actor.get("side", "")) == "party" and str(actor.get("player_id", "")) == player_id:
+				talker = str(actor.get("id", talker))
+				break
+	var result := _submit_inventory_intent({
+		"type": "start_dialogue",
+		"actor_id": talker,
+		"target_id": npc_id,
+		"player_id": player_id,
+	})
+	if not result.get("ok", false):
+		_set_error_status(str(result.get("error", "failed")))
+		return
+	_refresh(false)
+
+func _on_dialogue_response(response_id: String) -> void:
+	var talk: Dictionary = state.get("dialogue", {})
+	var talker := str(talk.get("initiator_actor_id", _explore_actor_id()))
+	var result := _submit_inventory_intent({
+		"type": "choose_dialogue",
+		"actor_id": talker,
+		"action_id": response_id,
+		"player_id": player_id,
+	})
+	if not result.get("ok", false):
+		_set_error_status(str(result.get("error", "failed")))
+		return
+	_refresh(false)
+
+func _on_dialogue_closed() -> void:
+	var talk: Dictionary = state.get("dialogue", {})
+	_submit_inventory_intent({
+		"type": "end_dialogue",
+		"actor_id": str(talk.get("initiator_actor_id", _explore_actor_id())),
+		"player_id": player_id,
+	})
+	if dialogue_screen != null:
+		dialogue_screen.visible = false
+	_set_modal_hud(false)
+	_refresh(false)
+
+func _open_quest_log() -> void:
+	if quest_log == null:
+		return
+	quest_log.show_quests(state.get("quests", []))
+	quest_log.visible = true
+	_set_modal_hud(true)
+
 func _open_inventory() -> void:
 	if inventory_screen == null:
 		return
@@ -3652,6 +3752,165 @@ func _run_inventory_shot() -> void:
 	await get_tree().process_frame
 	_follow_active()
 	await _save_manor_shot("combat_framing")
+	get_tree().quit()
+
+func _door_locked(door_id: String) -> bool:
+	for door in state.get("doors", []):
+		if str(door.get("id", "")) == door_id:
+			return bool(door.get("locked", false))
+	return true
+
+func _party_has_item(item_id: String) -> bool:
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) != "party":
+			continue
+		for item in actor.get("inventory", {}).get("items", []):
+			if str(item.get("item_id", "")) == item_id:
+				return true
+	return false
+
+func _quest_status(quest_id: String) -> String:
+	for quest in state.get("quests", []):
+		if str(quest.get("id", "")) == quest_id:
+			return str(quest.get("status", ""))
+	return ""
+
+func _run_dialogue_smoke() -> void:
+	encounter.submit_select_leader("cleric", player_id)
+	_refresh(false)
+	var started: Dictionary = encounter.submit_intent_dict({
+		"type": "start_dialogue",
+		"actor_id": "cleric",
+		"target_id": "pell",
+		"player_id": player_id,
+	})
+	if not started.get("ok", false):
+		push_error("dialogue smoke could not talk to Pell: %s" % started.get("error", ""))
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_refresh(false)
+	var passed := false
+	for _attempt in 6:
+		var chosen: Dictionary = encounter.submit_intent_dict({
+			"type": "choose_dialogue",
+			"actor_id": "cleric",
+			"action_id": "persuade_key",
+			"player_id": player_id,
+		})
+		_refresh(false)
+		if not chosen.get("ok", false):
+			break
+		if _party_has_item("manor_key"):
+			passed = true
+			break
+		if str(state.get("dialogue", {}).get("node_id", "")) == "refused":
+			encounter.submit_intent_dict({
+				"type": "choose_dialogue",
+				"actor_id": "cleric",
+				"action_id": "retry",
+				"player_id": player_id,
+			})
+			_refresh(false)
+	if not passed:
+		push_error("dialogue smoke did not pass the persuasion check")
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if _quest_status("briarwatch.quest.west_gallery") != "complete":
+		push_error("dialogue smoke quest status is %s" % _quest_status("briarwatch.quest.west_gallery"))
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if _door_locked("dining_to_gallery"):
+		push_error("dialogue smoke west gallery door is still locked")
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_ensure_save_dir()
+	var saved: Dictionary = encounter.save_game(campaign_save_path)
+	if not saved.get("ok", false):
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	encounter = HexcoreEncounter.new()
+	var continued: Dictionary = encounter.continue_game(_data_root(), campaign_save_path, seed_value)
+	if not continued.get("ok", false):
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_refresh(false)
+	if not _party_has_item("manor_key") or _quest_status("briarwatch.quest.west_gallery") != "complete" or _door_locked("dining_to_gallery"):
+		push_error("dialogue smoke progress did not survive Continue")
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var pell := _actor_in(state, "pell")
+	if pell.is_empty() or str(pell.get("disposition", "")) != "friendly":
+		push_error("dialogue smoke NPC state did not survive Continue")
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("DIALOGUE_SMOKE_OK")
+	get_tree().quit()
+
+func _run_dialogue_shot() -> void:
+	DisplayServer.window_set_size(Vector2i(1440, 900))
+	if get_window() != null:
+		get_window().size = Vector2i(1440, 900)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_refresh(false)
+	shot_hold = true
+	var pell := _actor_in(state, "pell")
+	if camera_rig != null and not pell.is_empty():
+		camera_rig.set_follow(_actor_world_pos(pell))
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
+	await get_tree().process_frame
+	await _save_manor_shot("npc_in_room")
+	encounter.submit_select_leader("cleric", player_id)
+	encounter.submit_intent_dict({
+		"type": "start_dialogue",
+		"actor_id": "cleric",
+		"target_id": "pell",
+		"player_id": player_id,
+	})
+	_refresh(false)
+	await get_tree().process_frame
+	await _save_manor_shot("dialogue_skill_check")
+	encounter.submit_intent_dict({
+		"type": "choose_dialogue",
+		"actor_id": "cleric",
+		"action_id": "persuade_key",
+		"player_id": player_id,
+	})
+	_refresh(false)
+	if str(state.get("dialogue", {}).get("node_id", "")) == "refused":
+		encounter.submit_intent_dict({
+			"type": "choose_dialogue",
+			"actor_id": "cleric",
+			"action_id": "retry",
+			"player_id": player_id,
+		})
+		encounter.submit_intent_dict({
+			"type": "choose_dialogue",
+			"actor_id": "cleric",
+			"action_id": "persuade_key",
+			"player_id": player_id,
+		})
+		_refresh(false)
+	encounter.submit_intent_dict({
+		"type": "end_dialogue",
+		"actor_id": "cleric",
+		"player_id": player_id,
+	})
+	_refresh(false)
+	if dialogue_screen != null:
+		dialogue_screen.visible = false
+	_open_quest_log()
+	await get_tree().process_frame
+	await _save_manor_shot("quest_log")
 	get_tree().quit()
 
 

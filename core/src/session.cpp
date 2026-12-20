@@ -334,7 +334,9 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
   const Actor* current = encounter_->current_actor();
   view.current = current ? current->id : std::string();
   view.current_side =
-      current ? (current->side == Side::Party ? "party" : "enemy") : std::string();
+      current ? (current->side == Side::Party ? "party"
+                                              : (current->side == Side::Neutral ? "npc" : "enemy"))
+              : std::string();
   view.finished = encounter_->finished();
   view.winner = encounter_->winner();
   view.width = encounter_->map().width;
@@ -364,7 +366,7 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
   }
   view.turn_order = encounter_->turn_order();
   for (const Actor& actor : encounter_->actors()) {
-    if (actor.side == Side::Enemy &&
+    if ((actor.side == Side::Enemy || actor.side == Side::Neutral) &&
         !encounter_->player_can_see_actor(player_id, actor)) {
       continue;
     }
@@ -415,6 +417,45 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
     view.dice.push_back(std::move(roll));
   }
   view.lobby = lobby();
+  const DialogueView& dialogue = encounter_->dialogue();
+  view.dialogue.active = dialogue.active;
+  view.dialogue.npc_id = dialogue.npc_id;
+  view.dialogue.npc_name = dialogue.npc_name;
+  view.dialogue.speaker = dialogue.speaker;
+  view.dialogue.text = dialogue.text;
+  view.dialogue.node_id = dialogue.node_id;
+  view.dialogue.initiator_player_id = dialogue.initiator_player_id;
+  view.dialogue.initiator_actor_id = dialogue.initiator_actor_id;
+  view.dialogue.last_check = dialogue.last_check;
+  view.dialogue.can_choose =
+      dialogue.active && (dialogue.initiator_player_id.empty() ||
+                          dialogue.initiator_player_id == player_id);
+  for (const DialogueViewResponse& response : dialogue.responses) {
+    ViewDialogueResponse shown;
+    shown.id = response.id;
+    shown.text = response.text;
+    shown.has_check = response.has_check;
+    shown.skill = response.skill;
+    shown.dc = response.dc;
+    view.dialogue.responses.push_back(std::move(shown));
+  }
+  for (const auto& entry : encounter_->narrative().quests) {
+    ViewQuest quest;
+    quest.id = entry.second.quest_id;
+    quest.status = entry.second.status;
+    quest.stage = entry.second.stage_id;
+    const auto defs = encounter_->quests();
+    auto found = defs.find(entry.second.quest_id);
+    if (found != defs.end()) {
+      quest.name = found->second.name;
+      for (const QuestStage& stage : found->second.stages) {
+        if (stage.id == entry.second.stage_id) {
+          quest.description = stage.description;
+        }
+      }
+    }
+    view.quests.push_back(std::move(quest));
+  }
   return view;
 }
 
@@ -577,6 +618,15 @@ IntentResult HostSession::validate_intent(const std::string& player_id,
   if (actor->control.kind != ControlKind::Player || actor->control.player_id != player_id) {
     return reject("player does not control that character");
   }
+  if (intent.type == IntentType::ChooseDialogue || intent.type == IntentType::EndDialogue) {
+    const DialogueView& dialogue = encounter_->dialogue();
+    if (!dialogue.active) {
+      return reject("no conversation is open");
+    }
+    if (!dialogue.initiator_player_id.empty() && dialogue.initiator_player_id != player_id) {
+      return reject("only the initiating player can choose");
+    }
+  }
   if (encounter_->mode() == PlayMode::Combat && actor->in_combat &&
       intent.type != IntentType::ExploreMove) {
     const Actor* current = encounter_->current_actor();
@@ -703,7 +753,7 @@ ViewActor HostSession::view_actor(const Actor& actor, const std::string& player_
   ViewActor view;
   view.id = actor.id;
   view.name = actor.name;
-  view.side = actor.side == Side::Party ? "party" : "enemy";
+  view.side = actor.side == Side::Party ? "party" : (actor.side == Side::Neutral ? "npc" : "enemy");
   view.hp = actor.hp;
   view.max_hp = actor.max_hp;
   view.ac = actor.armor_class;

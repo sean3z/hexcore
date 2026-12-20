@@ -20,3 +20,4 @@ optional:
   armor_proficiencies: seq
   weapon_proficiencies: seq
   fighting_style: string
+  skill_proficiencies: seq

@@ -58,3 +58,4 @@ void test_creation();
 void test_encounter();
 void test_campaign();
 void test_inventory();
+void test_dialogue();

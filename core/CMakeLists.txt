@@ -22,6 +22,8 @@ add_library(hexcore STATIC
   src/xp.cpp
   src/campaign.cpp
   src/inventory.cpp
+  src/narrative.cpp
+  src/narrative_play.cpp
 )
 
 add_library(hexcore::core ALIAS hexcore)

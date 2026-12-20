@@ -7,6 +7,7 @@
 #include "hexcore/error.hpp"
 #include "hexcore/cover.hpp"
 #include "hexcore/inventory.hpp"
+#include "hexcore/narrative.hpp"
 #include "hexcore/vision.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
@@ -370,7 +371,10 @@ Dictionary HexcoreEncounter::get_state() const {
     Dictionary entry;
     entry["id"] = String(actor.id.c_str());
     entry["name"] = String(actor.name.c_str());
-    entry["side"] = actor.side == hexcore::Side::Party ? "party" : "enemy";
+    entry["side"] = hexcore::side_name_for(actor);
+    entry["is_npc"] = actor.is_npc;
+    entry["disposition"] = String(actor.disposition.c_str());
+    entry["dialogue"] = String(actor.dialogue_id.c_str());
     entry["hp"] = actor.hp;
     entry["max_hp"] = actor.max_hp;
     entry["xp"] = actor.xp;
@@ -526,8 +530,66 @@ Dictionary HexcoreEncounter::get_state() const {
   state["turn_order"] = order;
   const hexcore::Actor* current = encounter_->current_actor();
   state["current"] = current ? String(current->id.c_str()) : String();
-  state["current_side"] =
-      current ? (current->side == hexcore::Side::Party ? "party" : "enemy") : "";
+  state["current_side"] = current ? hexcore::side_name_for(*current) : "";
+  Dictionary dialogue;
+  const hexcore::DialogueView& talk = encounter_->dialogue();
+  dialogue["active"] = talk.active;
+  dialogue["npc_id"] = String(talk.npc_id.c_str());
+  dialogue["npc_name"] = String(talk.npc_name.c_str());
+  dialogue["speaker"] = String(talk.speaker.c_str());
+  dialogue["text"] = String(talk.text.c_str());
+  dialogue["node_id"] = String(talk.node_id.c_str());
+  dialogue["initiator_player_id"] = String(talk.initiator_player_id.c_str());
+  dialogue["initiator_actor_id"] = String(talk.initiator_actor_id.c_str());
+  dialogue["last_check"] = String(talk.last_check.c_str());
+  Array responses;
+  for (const hexcore::DialogueViewResponse& response : talk.responses) {
+    Dictionary entry;
+    entry["id"] = String(response.id.c_str());
+    entry["text"] = String(response.text.c_str());
+    entry["has_check"] = response.has_check;
+    entry["skill"] = String(response.skill.c_str());
+    entry["dc"] = response.dc;
+    responses.push_back(entry);
+  }
+  dialogue["responses"] = responses;
+  state["dialogue"] = dialogue;
+  Array quests;
+  for (const auto& quest_entry : encounter_->narrative().quests) {
+    Dictionary entry;
+    entry["id"] = String(quest_entry.second.quest_id.c_str());
+    entry["status"] = String(quest_entry.second.status.c_str());
+    entry["stage"] = String(quest_entry.second.stage_id.c_str());
+    auto found = encounter_->quests().find(quest_entry.second.quest_id);
+    if (found != encounter_->quests().end()) {
+      entry["name"] = String(found->second.name.c_str());
+      entry["summary"] = String(found->second.summary.c_str());
+      for (const hexcore::QuestStage& stage : found->second.stages) {
+        if (stage.id == quest_entry.second.stage_id) {
+          entry["description"] = String(stage.description.c_str());
+          Array objectives;
+          for (const hexcore::QuestObjective& objective : stage.objectives) {
+            Dictionary obj;
+            obj["id"] = String(objective.id.c_str());
+            obj["kind"] = String(objective.kind.c_str());
+            obj["text"] = String(objective.text.c_str());
+            obj["count"] = objective.count;
+            auto have = quest_entry.second.objectives.find(objective.id);
+            obj["have"] = have == quest_entry.second.objectives.end() ? 0 : have->second;
+            objectives.push_back(obj);
+          }
+          entry["objectives"] = objectives;
+        }
+      }
+    }
+    quests.push_back(entry);
+  }
+  state["quests"] = quests;
+  Dictionary flags;
+  for (const auto& flag : encounter_->narrative().flags) {
+    flags[String(flag.first.c_str())] = String(flag.second.c_str());
+  }
+  state["flags"] = flags;
   return state;
 }
 

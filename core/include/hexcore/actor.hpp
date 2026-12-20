@@ -14,7 +14,7 @@
 
 namespace hexcore {
 
-enum class Side { Party, Enemy };
+enum class Side { Party, Enemy, Neutral };
 
 // Who issues intents for this character. Networking is deferred; the host
 // still validates that a submitted player_id matches this owner.
@@ -122,6 +122,11 @@ struct Actor {
   std::vector<std::string> model_keep;
   std::string challenge;
   int xp = 0;
+  std::vector<std::string> skills;
+  bool is_npc = false;
+  std::string disposition;
+  std::string dialogue_id;
+  std::string hostile_flag;
 
   bool has_feature(const std::string& feature) const;
   bool has_trait(const std::string& trait) const;

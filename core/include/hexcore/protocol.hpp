@@ -143,6 +143,36 @@ struct ViewDice {
   std::vector<int> faces;
 };
 
+struct ViewDialogueResponse {
+  std::string id;
+  std::string text;
+  bool has_check = false;
+  std::string skill;
+  int dc = 0;
+};
+
+struct ViewDialogue {
+  bool active = false;
+  std::string npc_id;
+  std::string npc_name;
+  std::string speaker;
+  std::string text;
+  std::string node_id;
+  std::string initiator_player_id;
+  std::string initiator_actor_id;
+  std::string last_check;
+  bool can_choose = false;
+  std::vector<ViewDialogueResponse> responses;
+};
+
+struct ViewQuest {
+  std::string id;
+  std::string name;
+  std::string status;
+  std::string stage;
+  std::string description;
+};
+
 struct ViewState {
   std::uint64_t tick = 0;
   bool playing = false;
@@ -180,6 +210,8 @@ struct ViewState {
   std::vector<std::string> log;
   std::vector<ViewDice> dice;
   LobbyMsg lobby;
+  ViewDialogue dialogue;
+  std::vector<ViewQuest> quests;
 };
 
 struct ReactionPromptMsg {

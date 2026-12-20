@@ -100,6 +100,13 @@ Actor actor_from_character(const Character& character, const std::string& instan
   actor.hit_die_sides = parse_hit_die_sides(character.hit_dice);
   actor.hit_dice_remaining = parse_hit_die_count(character.hit_dice);
   actor.creature_type = "humanoid";
+  actor.skills = character.skills;
+  if (character.perception_proficient) {
+    actor.skills.push_back("perception");
+  }
+  if (character.stealth_proficient) {
+    actor.skills.push_back("stealth");
+  }
   actor.darkvision_feet = character.darkvision_feet;
   actor.view_distance_feet = character.view_distance_feet;
   actor.perception_bonus = character.perception_bonus;

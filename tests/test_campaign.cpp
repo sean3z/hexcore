@@ -24,8 +24,8 @@ void test_campaign() {
       root + "/data/srd51/campaigns/briarwatch_manor.yaml", schema);
   CHECK_EQ(manor.id, "hexcore.campaign.briarwatch_manor");
   CHECK_EQ(manor.start_room, "entry_hall");
-  CHECK_EQ(manor.rooms.size(), 2u);
-  CHECK_EQ(manor.doors.size(), 2u);
+  CHECK_EQ(manor.rooms.size(), 3u);
+  CHECK_EQ(manor.doors.size(), 4u);
   CHECK_EQ(manor.doors[0].from_room, "entry_hall");
   CHECK_EQ(manor.doors[0].to_room, "dining_hall");
   CHECK(!manor.doors[0].locked);
@@ -93,7 +93,7 @@ void test_campaign() {
       (std::filesystem::temp_directory_path() / "hexcore_campaign_roundtrip.json").string();
   session.save_to_file(save_path);
   const CampaignSave saved = load_campaign_save_file(save_path);
-  CHECK_EQ(saved.version, 2);
+  CHECK_EQ(saved.version, 3);
   CHECK_EQ(saved.current_room, "dining_hall");
   CHECK(!saved.party.empty());
   bool found_fighter = false;

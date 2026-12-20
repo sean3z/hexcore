@@ -54,6 +54,11 @@ The combat and exploration HUD is assembled from editor scenes listed in
 - `sample/ui/hud/nameplate.tscn`
 - `sample/ui/hud/damage_floater.tscn`
 
+Dialogue and the quest log are editor-built screens:
+
+- `sample/ui/dialogue.tscn`
+- `sample/ui/quest_log.tscn`
+
 Inventory is `sample/ui/inventory.tscn`. Opened chests use
 `sample/ui/chest_panel.tscn`. Both read the same Theme resource.
 

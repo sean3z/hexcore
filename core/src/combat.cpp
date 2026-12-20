@@ -132,6 +132,12 @@ const char* intent_type_name(IntentType type) {
       return "transfer_item";
     case IntentType::PickupDrop:
       return "pickup_drop";
+    case IntentType::StartDialogue:
+      return "start_dialogue";
+    case IntentType::ChooseDialogue:
+      return "choose_dialogue";
+    case IntentType::EndDialogue:
+      return "end_dialogue";
   }
   throw Error("unknown intent type");
 }
@@ -228,6 +234,15 @@ IntentType parse_intent_type(std::string_view text) {
   if (key == "pickup_drop") {
     return IntentType::PickupDrop;
   }
+  if (key == "start_dialogue") {
+    return IntentType::StartDialogue;
+  }
+  if (key == "choose_dialogue") {
+    return IntentType::ChooseDialogue;
+  }
+  if (key == "end_dialogue") {
+    return IntentType::EndDialogue;
+  }
   throw Error("unknown intent type");
 }
 
@@ -291,7 +306,7 @@ std::vector<Actor> Encounter::party_members() const {
 void Encounter::install_carried_party(const std::vector<Actor>& party, GridPos anchor) {
   std::vector<Actor> enemies;
   for (const Actor& actor : actors_) {
-    if (actor.side == Side::Enemy) {
+    if (actor.side != Side::Party) {
       enemies.push_back(actor);
     }
   }
@@ -425,6 +440,9 @@ const Actor* Encounter::current_actor() const {
 }
 
 bool Encounter::hostile(const Actor& a, const Actor& b) const {
+  if (a.side == Side::Neutral || b.side == Side::Neutral) {
+    return false;
+  }
   return a.side != b.side;
 }
 
@@ -487,6 +505,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
 
   actors_.clear();
   creature_loot_.clear();
+  npc_defs_.clear();
   const std::string character_schema = join_path(schema_root, "character.schema.yaml");
   const std::string creature_schema = join_path(schema_root, "creature.schema.yaml");
   for (const EncounterSpawn& spawn : def.party) {
@@ -507,6 +526,18 @@ void Encounter::load_from_data_root(const std::string& data_root,
       creature_loot_[spawn.instance_id] = creature.id;
     }
   }
+  const std::string npc_schema = join_path(schema_root, "npc.schema.yaml");
+  for (const EncounterNpc& spawn : def.npcs) {
+    const NpcDef npc =
+        load_npc_file(join_path(data_root, "srd51/" + spawn.file), npc_schema, creature_schema,
+                      data_root);
+    actors_.push_back(actor_from_npc(npc, spawn.instance_id, GridPos{spawn.x, spawn.y}));
+    npc_defs_[spawn.instance_id] = npc;
+  }
+  data_root_ = data_root;
+  load_narrative_content(data_root, schema_root);
+  restore_npc_runtime();
+  refresh_npc_hostility();
 
   spells_.clear();
   const std::string spell_schema = join_path(schema_root, "spell.schema.yaml");
@@ -682,11 +713,14 @@ void Encounter::start() {
   mode_ = PlayMode::Combat;
   combat_from_exploration_ = false;
   for (Actor& actor : actors_) {
-    actor.in_combat = true;
+    actor.in_combat = actor.side != Side::Neutral;
     sync_world_from_grid(actor);
   }
   std::vector<Combatant> combatants;
   for (const Actor& actor : actors_) {
+    if (actor.side == Side::Neutral) {
+      continue;
+    }
     combatants.push_back(Combatant{actor.id, actor.abilities.dexterity});
   }
   const auto order = roll_initiative(dice_, combatants, bus_);
@@ -844,7 +878,7 @@ void Encounter::check_finished() {
                                              !has_condition(actor.conditions, Condition::Dead)))) {
         party_alive = true;
       }
-    } else if (actor.hp > 0 && actor.alive()) {
+    } else if (actor.side == Side::Enemy && actor.hp > 0 && actor.alive()) {
       enemy_alive = true;
     }
   }
@@ -1049,6 +1083,12 @@ IntentResult Encounter::submit(const Intent& intent) {
         return resolve_transfer_item(*actor, intent);
       case IntentType::PickupDrop:
         return resolve_pickup_drop(*actor, intent);
+      case IntentType::StartDialogue:
+        return resolve_start_dialogue(*actor, intent);
+      case IntentType::ChooseDialogue:
+        return resolve_choose_dialogue(*actor, intent);
+      case IntentType::EndDialogue:
+        return resolve_end_dialogue(*actor, intent);
       case IntentType::Attack:
       case IntentType::CastSpell: {
         if (mode_ != PlayMode::Combat) {
@@ -1124,6 +1164,10 @@ IntentResult Encounter::submit(const Intent& intent) {
     case IntentType::TransferItem:
     case IntentType::PickupDrop:
       return reject("inventory management is blocked during combat");
+    case IntentType::StartDialogue:
+    case IntentType::ChooseDialogue:
+    case IntentType::EndDialogue:
+      return reject("dialogue is only available outside initiative");
     case IntentType::EndTurn: {
       log_line(actor->name + " ends the turn");
       end_turn();
@@ -1316,6 +1360,8 @@ void Encounter::drop_to_zero(Actor& target, int leftover, bool critical) {
     end_concentration(target, "died");
     log_line(target.name + " dies from massive damage");
     maybe_drop_loot(target);
+    note_kill(target.id);
+    capture_npc_runtime();
     return;
   }
   target.hp = 0;
@@ -1324,6 +1370,8 @@ void Encounter::drop_to_zero(Actor& target, int leftover, bool critical) {
     end_concentration(target, "died");
     log_line(target.name + " drops to 0 HP and dies");
     maybe_drop_loot(target);
+    note_kill(target.id);
+    capture_npc_runtime();
     return;
   }
   add_condition(target.conditions, Condition::Unconscious);

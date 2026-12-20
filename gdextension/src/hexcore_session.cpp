@@ -288,6 +288,40 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
   state["zone_y_feet"] = view.zone_y_feet;
   state["current"] = String(view.current.c_str());
   state["current_side"] = String(view.current_side.c_str());
+  Dictionary dialogue;
+  dialogue["active"] = view.dialogue.active;
+  dialogue["npc_id"] = String(view.dialogue.npc_id.c_str());
+  dialogue["npc_name"] = String(view.dialogue.npc_name.c_str());
+  dialogue["speaker"] = String(view.dialogue.speaker.c_str());
+  dialogue["text"] = String(view.dialogue.text.c_str());
+  dialogue["node_id"] = String(view.dialogue.node_id.c_str());
+  dialogue["initiator_player_id"] = String(view.dialogue.initiator_player_id.c_str());
+  dialogue["initiator_actor_id"] = String(view.dialogue.initiator_actor_id.c_str());
+  dialogue["last_check"] = String(view.dialogue.last_check.c_str());
+  dialogue["can_choose"] = view.dialogue.can_choose;
+  Array responses;
+  for (const hexcore::ViewDialogueResponse& response : view.dialogue.responses) {
+    Dictionary entry;
+    entry["id"] = String(response.id.c_str());
+    entry["text"] = String(response.text.c_str());
+    entry["has_check"] = response.has_check;
+    entry["skill"] = String(response.skill.c_str());
+    entry["dc"] = response.dc;
+    responses.push_back(entry);
+  }
+  dialogue["responses"] = responses;
+  state["dialogue"] = dialogue;
+  Array quests;
+  for (const hexcore::ViewQuest& quest : view.quests) {
+    Dictionary entry;
+    entry["id"] = String(quest.id.c_str());
+    entry["name"] = String(quest.name.c_str());
+    entry["status"] = String(quest.status.c_str());
+    entry["stage"] = String(quest.stage.c_str());
+    entry["description"] = String(quest.description.c_str());
+    quests.push_back(entry);
+  }
+  state["quests"] = quests;
 
   Array blocked;
   for (const hexcore::ViewCell& cell : view.blocked) {

@@ -9,6 +9,7 @@
 #include "hexcore/grid.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/modifier.hpp"
+#include "hexcore/narrative.hpp"
 #include "hexcore/rules.hpp"
 #include "hexcore/vision.hpp"
 
@@ -53,7 +54,10 @@ enum class IntentType {
   UnequipItem,
   UseItem,
   TransferItem,
-  PickupDrop
+  PickupDrop,
+  StartDialogue,
+  ChooseDialogue,
+  EndDialogue
 };
 
 // Client-submitted intent. The host validates and resolves it.
@@ -204,9 +208,18 @@ class Encounter {
   RollMode attack_mode_for_test(const std::string& attacker_id,
                                 const std::string& target_id,
                                 const std::string& attack_name) const;
+  const NarrativeState& narrative() const { return narrative_; }
+  NarrativeState& narrative() { return narrative_; }
+  const DialogueView& dialogue() const { return narrative_.dialogue; }
+  std::vector<std::string> take_pending_door_unlocks();
+  void note_room_entered(const std::string& room_id);
+  void refresh_npc_hostility();
+  void restore_npc_runtime();
+  void capture_npc_runtime();
+  void apply_narrative_state(const NarrativeState& state);
+  const std::unordered_map<std::string, QuestDef>& quests() const { return quest_defs_; }
 
  private:
-  void log_line(const std::string& text);
   void begin_turn();
   void end_turn();
   void check_finished();
@@ -238,6 +251,23 @@ class Encounter {
   IntentResult resolve_use_item(Actor& actor, const Intent& intent);
   IntentResult resolve_transfer_item(Actor& actor, const Intent& intent);
   IntentResult resolve_pickup_drop(Actor& actor, const Intent& intent);
+  IntentResult resolve_start_dialogue(Actor& actor, const Intent& intent);
+  IntentResult resolve_choose_dialogue(Actor& actor, const Intent& intent);
+  IntentResult resolve_end_dialogue(Actor& actor, const Intent& intent);
+  void load_narrative_content(const std::string& data_root, const std::string& schema_root);
+  void apply_dialogue_effects(Actor& actor, const std::vector<DialogueEffect>& effects);
+  void enter_dialogue_node(Actor& actor, const std::string& node_id);
+  void refresh_dialogue_view(const Actor& actor);
+  void refresh_collect_objectives();
+  void refresh_flag_objectives();
+  void maybe_advance_quests(Actor* actor);
+  void start_quest(const std::string& quest_id);
+  void advance_quest(const std::string& quest_id);
+  void bump_objective(const std::string& kind, const std::string& target);
+  void make_npc_hostile(Actor& npc, const std::string& reason);
+  const DialogueDef* find_dialogue(const std::string& id) const;
+  const QuestDef* find_quest(const std::string& id) const;
+  const QuestStage* current_stage(const QuestDef& quest, const QuestProgress& progress) const;
   void seed_actor_inventory(Actor& actor, const Character& character);
   void maybe_drop_loot(Actor& target);
   bool inventory_intent_allowed(const Actor& actor, IntentType type) const;
@@ -274,6 +304,8 @@ class Encounter {
   const WeaponAttack* find_attack(const Actor& actor, const std::string& name) const;
   const Spell* find_spell(const std::string& id) const;
   bool hostile(const Actor& a, const Actor& b) const;
+  void log_line(const std::string& text);
+  void note_kill(const std::string& actor_id);
   bool adjacent_hostile(const Actor& actor) const;
   Actor* nearest_hostile(const Actor& actor);
   void refresh_death_state(Actor& actor);
@@ -349,6 +381,12 @@ class Encounter {
   std::string encounter_id_;
   std::string encounter_name_;
   std::string map_scene_;
+  std::string data_root_;
+  NarrativeState narrative_;
+  std::unordered_map<std::string, DialogueDef> dialogues_;
+  std::unordered_map<std::string, QuestDef> quest_defs_;
+  std::unordered_map<std::string, NpcDef> npc_defs_;
+  bool advancing_quests_ = false;
   std::vector<EncounterTrigger> triggers_;
   int pending_xp_share_ = 0;
   bool xp_ready_ = false;

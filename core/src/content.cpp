@@ -602,6 +602,16 @@ Character character_from_tree(ryml::ConstNodeRef root) {
   read_skill_bonus(root, "perception", character.perception_bonus,
                    character.perception_proficient);
   read_skill_bonus(root, "stealth", character.stealth_bonus, character.stealth_proficient);
+  character.skills = optional_string_seq(root, "skill_proficiencies");
+  if (yaml_io::has_child(root, "skills") && root["skills"].is_map()) {
+    for (ryml::ConstNodeRef skill : root["skills"].children()) {
+      const std::string name = yaml_io::as_string(skill.key());
+      if (std::find(character.skills.begin(), character.skills.end(), name) ==
+          character.skills.end()) {
+        character.skills.push_back(name);
+      }
+    }
+  }
   if (!character.perception_proficient) {
     character.perception_bonus = character.abilities.modifier(Ability::Wisdom);
   }
@@ -789,6 +799,21 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       container.y = yaml_io::require_int(child, "y");
       in_bounds(container.x, container.y, "container");
       encounter.containers.push_back(std::move(container));
+    }
+  }
+  if (yaml_io::has_child(root, "npcs")) {
+    const auto npcs = root["npcs"];
+    if (!npcs.is_seq()) {
+      throw Error("npcs must be a sequence");
+    }
+    for (ryml::ConstNodeRef child : npcs.children()) {
+      EncounterNpc npc;
+      npc.file = yaml_io::require_string(child, "file");
+      npc.instance_id = yaml_io::optional_string(child, "id");
+      npc.x = yaml_io::require_int(child, "x");
+      npc.y = yaml_io::require_int(child, "y");
+      in_bounds(npc.x, npc.y, "npc spawn");
+      encounter.npcs.push_back(std::move(npc));
     }
   }
   return encounter;

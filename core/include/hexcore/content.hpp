@@ -127,6 +127,7 @@ struct Character {
   int stealth_bonus = 0;
   bool perception_proficient = false;
   bool stealth_proficient = false;
+  std::vector<std::string> skills;
 };
 
 struct Spell {
@@ -297,6 +298,13 @@ struct EncounterContainer {
   int y = 0;
 };
 
+struct EncounterNpc {
+  std::string file;
+  std::string instance_id;
+  int x = 0;
+  int y = 0;
+};
+
 struct EncounterDef {
   int schema_version = 0;
   std::string id;
@@ -313,6 +321,7 @@ struct EncounterDef {
   std::vector<EncounterLight> lights;
   std::vector<EncounterTrigger> triggers;
   std::vector<EncounterContainer> containers;
+  std::vector<EncounterNpc> npcs;
 };
 
 inline constexpr const char* kDefaultSampleEncounter =

@@ -130,6 +130,10 @@ func _ensure_model(actor: Dictionary) -> void:
 	if path != "" and not path.begins_with("res://"):
 		var pack = HexcorePack.new()
 		resolved = pack.resolve_model(path)
+	if resolved != "" and not ResourceLoader.exists(resolved):
+		var filesystem := _filesystem_model_path(resolved)
+		if filesystem != "":
+			resolved = filesystem
 	if resolved != "" and resolved.begins_with("res://") and ResourceLoader.exists(resolved):
 		var packed: PackedScene = load(resolved)
 		if packed != null:
@@ -160,6 +164,21 @@ func _ensure_model(actor: Dictionary) -> void:
 			play_idle()
 			return
 	_build_capsule(actor)
+
+func _filesystem_model_path(resolved: String) -> String:
+	var rest := resolved
+	if rest.begins_with("res://"):
+		rest = rest.substr(6)
+	var candidates: PackedStringArray = PackedStringArray()
+	if resolved.begins_with("res://"):
+		candidates.append(ProjectSettings.globalize_path(resolved))
+	candidates.append(OS.get_executable_path().get_base_dir().path_join(rest))
+	candidates.append(ProjectSettings.globalize_path("res://").path_join(rest).simplify_path())
+	candidates.append(ProjectSettings.globalize_path("res://").path_join("..").path_join(rest).simplify_path())
+	for candidate in candidates:
+		if candidate != "" and FileAccess.file_exists(candidate):
+			return candidate
+	return ""
 
 func loaded_model_path() -> String:
 	return loaded_model

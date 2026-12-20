@@ -5,7 +5,7 @@ hit_die: 8
 spellcasting: full
 spellcasting_ability: wis
 spell_prepare: prepared
-model: mage
+model: druid
 model_tint: "#4f7a3a"
 model_keep: [2H_Staff]
 primary_abilities: [wis]

@@ -1,5 +1,9 @@
 # Hexcore
 
+<p align="center">
+  <img src="assets/branding/hexcore-logo.png" alt="Hexcore" width="160">
+</p>
+
 Hexcore is an open-source, 5E-compatible rules framework for Godot 4.5. It
 implements the 2014 rules published in SRD 5.1 so developers can build
 turn-based party campaigns, including paid campaigns.

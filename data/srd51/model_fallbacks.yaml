@@ -117,3 +117,14 @@ entries:
   - type: "*"
     size: "*"
     base: bandit
+models:
+  - id: druid
+    base: mage
+  - id: engineer
+    base: rogue_hooded
+  - id: barbarian_large
+    base: barbarian
+  - id: dungeon_stool
+    base: dungeon_chair
+  - id: dungeon_bar
+    base: dungeon_table

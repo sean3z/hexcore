@@ -36,8 +36,9 @@ The compatibility renderer ignores volumetric fog even when a room asks for
 it.
 
 Read-aloud text appears on first entry to a room. Skip it with the Skip
-button, Escape, or Enter. Camera pans are also skippable with a click or
-key.
+button, Escape, or Enter. Dialogue waits until that box is dismissed, so
+the two panels never cover each other. Camera pans are also skippable
+with a click or key.
 
 Press F8 in play to open volume sliders for master, ambient, and music.
 The sample stores those values in `user://hexcore_audio.cfg`.

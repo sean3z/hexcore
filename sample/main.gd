@@ -147,6 +147,7 @@ var immersion_audio: Node
 var read_aloud_screen: Node
 var dice_tray: Node
 var visited_read_aloud: Dictionary = {}
+var pending_dialogue_npc := ""
 var last_immersion_key := ""
 var last_dice_sequence := 0
 var volume_panel: PanelContainer
@@ -4526,13 +4527,22 @@ func _sync_dialogue() -> void:
 		if not npc.is_empty():
 			talk["portrait"] = str(npc.get("portrait", ""))
 	if bool(talk.get("active", false)):
+		if _read_aloud_blocking():
+			dialogue_screen.visible = false
+			return
 		dialogue_screen.show_dialogue(talk, player_id)
 		_set_modal_hud(true)
 	elif dialogue_screen.visible:
 		dialogue_screen.visible = false
 		_set_modal_hud(false)
 
+func _read_aloud_blocking() -> bool:
+	return read_aloud_screen != null and read_aloud_screen.visible
+
 func _start_dialogue(npc_id: String) -> void:
+	if _read_aloud_blocking():
+		pending_dialogue_npc = npc_id
+		return
 	var talker := _explore_actor_id()
 	if coop:
 		for actor in state.get("actors", []):
@@ -5767,6 +5777,12 @@ func _volume_slider(caption: String, key: String) -> HBoxContainer:
 func _on_read_aloud_skipped() -> void:
 	if camera_rig != null and camera_rig.has_method("skip_entry_pan"):
 		camera_rig.skip_entry_pan()
+	var npc_id := pending_dialogue_npc
+	pending_dialogue_npc = ""
+	if npc_id != "":
+		_start_dialogue(npc_id)
+	elif bool(state.get("dialogue", {}).get("active", false)):
+		_sync_dialogue()
 
 func _immersion_block() -> Dictionary:
 	return state.get("immersion", {})
@@ -5778,6 +5794,7 @@ func _sync_immersion() -> void:
 	if room_key == "" or room_key == last_immersion_key:
 		return
 	last_immersion_key = room_key
+	pending_dialogue_npc = ""
 	var block: Dictionary = _immersion_block()
 	_apply_room_lighting(block.get("lighting", {}))
 	if immersion_audio != null and immersion_audio.has_method("play_room") and not headless:
@@ -5957,11 +5974,12 @@ func _run_immersion_shot() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_refresh(false)
-	_start_dialogue("pell")
-	_refresh(false)
 	if read_aloud_screen != null and read_aloud_screen.has_method("show_text"):
 		var block: Dictionary = state.get("immersion", {})
-		read_aloud_screen.show_text(str(state.get("encounter_name", "Entry Hall")), str(block.get("read_aloud", "")))
+		if not read_aloud_screen.visible:
+			read_aloud_screen.show_text(str(state.get("encounter_name", "Entry Hall")), str(block.get("read_aloud", "")))
+	_start_dialogue("pell")
+	_refresh(false)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().create_timer(0.35).timeout

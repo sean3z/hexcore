@@ -142,6 +142,8 @@ var picker_broken_shot := false
 var corrupt_glb_smoke := false
 var immersion_smoke := false
 var immersion_shot := false
+var vision_smoke := false
+var entry_hall_shot := false
 var world_env: WorldEnvironment
 var immersion_audio: Node
 var read_aloud_screen: Node
@@ -196,7 +198,7 @@ func _ready() -> void:
 	if manor_smoke:
 		_start_solo_encounter()
 		return
-	if immersion_smoke or immersion_shot:
+	if immersion_smoke or immersion_shot or vision_smoke or entry_hall_shot:
 		_start_solo_encounter()
 		return
 	if goblin_den_smoke or goblin_den_shot:
@@ -828,11 +830,14 @@ func _sync_units(previous: Dictionary, animate: bool) -> void:
 			figure.position = dest
 			if figure.has_method("set_moving"):
 				figure.set_moving(false)
+		figure.apply_state(actor, id == str(state.get("current", "")) or id == str(state.get("leader", "")))
 		var visible := bool(actor.get("visible", true)) or str(actor.get("side", "")) == "party"
 		figure.visible = visible or int(actor.get("hp", 0)) <= 0 and str(actor.get("side", "")) == "party"
 		if str(actor.get("side", "")) == "enemy":
 			figure.visible = visible
-		figure.apply_state(actor, id == str(state.get("current", "")) or id == str(state.get("leader", "")))
+		var plate: Node = figure.get("nameplate")
+		if plate != null:
+			plate.visible = figure.visible
 	for id in units.keys():
 		if not seen.has(id):
 			units[id].queue_free()
@@ -1430,6 +1435,7 @@ func _process(delta: float) -> void:
 		_update_floaters(delta)
 		if not state.is_empty() and not busy:
 			_update_hover()
+			_separate_nameplates()
 		_fade_occluders()
 		return
 	if headless:
@@ -1448,6 +1454,7 @@ func _process(delta: float) -> void:
 		encounter.advance_exploration(delta)
 		_refresh(false)
 	_update_hover()
+	_separate_nameplates()
 	_fade_occluders()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1875,80 +1882,96 @@ func _hud_safe_rect() -> Rect2:
 func _separate_nameplates() -> void:
 	var ids: Array = units.keys()
 	ids.sort()
-	var assigned: Dictionary = {}
-	for i in ids.size():
-		var a_id := str(ids[i])
-		var a: Node3D = units[a_id]
-		if a == null or not a.visible or not a.has_method("set_nameplate_offset"):
+	for unit_id in ids:
+		var unit: Node3D = units[str(unit_id)]
+		if unit == null or not unit.has_method("set_nameplate_offset"):
 			continue
-		var cluster: Array = [a_id]
-		for other_id in ids:
-			var other_key := str(other_id)
-			if other_key == a_id:
-				continue
-			var other: Node3D = units[other_key]
-			if other == null or not other.visible:
-				continue
-			if a.position.distance_to(other.position) < 4.4:
-				cluster.append(other_key)
-		cluster.sort()
-		var slot := cluster.find(a_id)
-		var count := cluster.size()
-		var x_off := (float(slot) - float(count - 1) * 0.5) * 1.55
-		var y_off := float(slot) * 0.72
-		a.set_nameplate_offset(Vector3(x_off, y_off, 0.0))
-		assigned[a_id] = true
-	_keep_nameplates_clear_of_log()
+		unit.set_nameplate_offset(Vector3.ZERO)
 	_separate_overlapping_nameplates()
 
+func _nameplate_screen_rect(unit: Node3D, camera: Camera3D) -> Rect2:
+	var anchor := Vector3.ZERO
+	if unit.has_method("nameplate_anchor"):
+		anchor = unit.nameplate_anchor()
+	else:
+		var plate: Node3D = unit.get("nameplate")
+		anchor = plate.global_position if plate != null else unit.global_position
+	var screen := camera.unproject_position(anchor)
+	var width := 128.0
+	var height := 52.0
+	return Rect2(screen.x - width * 0.5, screen.y - height * 0.5, width, height)
+
 func _separate_overlapping_nameplates() -> void:
-	if camera_rig == null:
-		return
-	var camera: Camera3D = camera_rig.get("camera")
+	var camera := _active_camera()
 	if camera == null:
 		return
 	var ids: Array = units.keys()
 	ids.sort()
-	for _pass in 4:
+	for _pass in 8:
+		var moved := false
 		for i in ids.size():
 			var a: Node3D = units[str(ids[i])]
 			if a == null or not a.visible or a.get("nameplate") == null:
 				continue
-			var a_plate: Node3D = a.get("nameplate")
-			var a_screen := camera.unproject_position(a_plate.global_position + Vector3(0.0, 2.1, 0.0))
+			var a_rect := _nameplate_screen_rect(a, camera)
 			for j in range(i + 1, ids.size()):
 				var b: Node3D = units[str(ids[j])]
 				if b == null or not b.visible or b.get("nameplate") == null:
 					continue
-				var b_plate: Node3D = b.get("nameplate")
-				var b_screen := camera.unproject_position(b_plate.global_position + Vector3(0.0, 2.1, 0.0))
-				if a_screen.distance_to(b_screen) >= 78.0:
+				var b_rect := _nameplate_screen_rect(b, camera)
+				if not a_rect.intersects(b_rect):
 					continue
-				var a_off: Vector3 = a.get("nameplate_offset")
-				var b_off: Vector3 = b.get("nameplate_offset")
-				a.set_nameplate_offset(a_off + Vector3(-0.55, 0.28, 0.0))
-				b.set_nameplate_offset(b_off + Vector3(0.55, 0.56, 0.0))
-				a_screen = camera.unproject_position(a_plate.global_position + Vector3(0.0, 2.1, 0.0))
+				var raise_unit: Node3D = b
+				if a_rect.position.y < b_rect.position.y:
+					raise_unit = a
+				var current: Vector3 = raise_unit.get("nameplate_offset")
+				raise_unit.set_nameplate_offset(Vector3(0.0, current.y + 0.42, 0.0))
+				moved = true
+				a_rect = _nameplate_screen_rect(a, camera)
+		if not moved:
+			break
 
 func _keep_nameplates_clear_of_log() -> void:
-	if camera_rig == null:
-		return
-	var camera: Camera3D = camera_rig.get("camera")
+	_separate_overlapping_nameplates()
+
+func _assert_nameplates_centered(max_px: float = 8.0) -> bool:
+	var camera := _active_camera()
 	if camera == null:
-		return
-	var safe := _hud_safe_rect()
-	for unit_id in units.keys():
-		var unit: Node3D = units[unit_id]
-		if unit == null or not unit.visible or not unit.has_method("set_nameplate_offset"):
+		push_error("nameplate alignment missing camera")
+		return false
+	var checked := 0
+	for actor in state.get("actors", []):
+		var id := str(actor.get("id", ""))
+		if not units.has(id):
 			continue
-		var plate: Node3D = unit.get("nameplate")
-		if plate == null:
+		var figure: Node3D = units[id]
+		if figure == null or not figure.visible:
 			continue
-		var screen := camera.unproject_position(plate.global_position + Vector3(0.0, 2.2, 0.0))
-		var overflow := screen.x - (safe.end.x - 24.0)
-		if overflow > 0.0:
-			var current: Vector3 = unit.get("nameplate_offset")
-			unit.set_nameplate_offset(current + Vector3(-0.18 * overflow, 0.35, 0.0))
+		var plate: Node = figure.get("nameplate")
+		if plate == null or not plate.visible:
+			continue
+		var unit_world: Vector3 = figure.label_anchor() if figure.has_method("label_anchor") else figure.global_position
+		var label_world: Vector3 = figure.nameplate_anchor() if figure.has_method("nameplate_anchor") else plate.global_position
+		if camera.is_position_behind(unit_world) or camera.is_position_behind(label_world):
+			continue
+		var unit_screen := camera.unproject_position(unit_world)
+		var view := get_viewport().get_visible_rect()
+		if unit_screen.x < -40.0 or unit_screen.y < -40.0 or unit_screen.x > view.size.x + 40.0 or unit_screen.y > view.size.y + 40.0:
+			continue
+		var unit_at_label := Vector3(unit_world.x, label_world.y, unit_world.z)
+		var unit_label_screen := camera.unproject_position(unit_at_label)
+		var label_screen := camera.unproject_position(label_world)
+		var dx := absf(label_screen.x - unit_label_screen.x)
+		print("NAMEPLATE_ALIGN %s dx=%.2f unit=%.1f label=%.1f" % [id, dx, unit_label_screen.x, label_screen.x])
+		if dx > max_px:
+			push_error("nameplate for %s is %.1f px off the unit x" % [id, dx])
+			return false
+		checked += 1
+	if checked == 0:
+		push_error("nameplate alignment found no visible labels")
+		return false
+	print("NAMEPLATE_ALIGN_OK")
+	return true
 
 func _combat_focus_actors() -> Array:
 	var focus: Array = []
@@ -2968,6 +2991,10 @@ func _parse_party_args() -> void:
 			immersion_smoke = true
 		elif arg == "--immersion-shot":
 			immersion_shot = true
+		elif arg == "--vision-smoke":
+			vision_smoke = true
+		elif arg == "--entry-hall-shot":
+			entry_hall_shot = true
 		elif arg.begins_with("--encounter="):
 			encounter_path = arg.get_slice("=", 1)
 		elif arg.begins_with("--party="):
@@ -3191,6 +3218,12 @@ func _start_solo_encounter() -> void:
 		return
 	if immersion_shot:
 		_run_immersion_shot()
+		return
+	if vision_smoke:
+		_run_vision_smoke()
+		return
+	if entry_hall_shot:
+		_run_entry_hall_shot()
 		return
 	if goblin_den_smoke:
 		_run_goblin_den_smoke()
@@ -3648,14 +3681,41 @@ func _run_goblin_den_shot() -> void:
 		_refresh(false)
 		await get_tree().process_frame
 		guard += 1
-	_follow_active()
+	if camera_rig != null and camera_rig.has_method("skip_entry_pan"):
+		camera_rig.skip_entry_pan()
+	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+		read_aloud_screen.hide_text()
+	shot_camera_lock = true
+	var shot_points: Array = []
+	var shot_aabbs: Array = []
+	for actor in state.get("actors", []):
+		if int(actor.get("hp", 0)) <= 0:
+			continue
+		if str(actor.get("side", "")) != "party" and not bool(actor.get("visible", true)):
+			continue
+		shot_points.append(_actor_world_pos(actor))
+		var shot_id := str(actor.get("id", ""))
+		if units.has(shot_id) and units[shot_id].has_method("unit_aabb"):
+			shot_aabbs.append(units[shot_id].unit_aabb())
+	if camera_rig != null and camera_rig.has_method("frame_combatants") and not shot_points.is_empty():
+		camera_rig.frame_combatants(shot_points, get_viewport().get_visible_rect().size, _hud_safe_rect(), shot_aabbs)
+	else:
+		_follow_active()
+	_separate_nameplates()
 	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().create_timer(0.4).timeout
+	if camera_rig != null and camera_rig.has_method("frame_combatants") and not shot_points.is_empty():
+		camera_rig.frame_combatants(shot_points, get_viewport().get_visible_rect().size, _hud_safe_rect(), shot_aabbs)
+	_separate_nameplates()
+	_assert_nameplates_centered()
 	await get_tree().process_frame
 	var image := get_viewport().get_texture().get_image()
 	if image != null:
 		DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
 		image.save_png("/opt/cursor/artifacts/goblin_den_combat.png")
-		print("GOBLIN_DEN_SHOT /opt/cursor/artifacts/goblin_den_combat.png")
+		print("GOBLIN_DEN_SHOT /opt/cursor/artifacts/goblin_den_combat.png %sx%s" % [image.get_width(), image.get_height()])
+	shot_camera_lock = false
 	get_tree().quit()
 
 func _save_guide_shot(name: String) -> void:
@@ -5941,6 +6001,8 @@ func _run_immersion_smoke() -> void:
 		return
 	var saw_portrait := false
 	var saw_bar := false
+	var overlay_ok := true
+	var saw_plate := false
 	for actor in state.get("actors", []):
 		if str(actor.get("portrait", "")) != "":
 			saw_portrait = true
@@ -5950,6 +6012,18 @@ func _run_immersion_smoke() -> void:
 			var plate: Node = figure.get("nameplate")
 			if plate != null and plate.get_node_or_null("HpBillboard") != null:
 				saw_bar = true
+			if plate != null:
+				saw_plate = true
+				var on_top := false
+				if plate.has_method("draws_on_top"):
+					on_top = bool(plate.draws_on_top())
+				else:
+					var caption := plate.get_node_or_null("Caption") as Label3D
+					var bar := plate.get_node_or_null("HpBillboard") as Sprite3D
+					on_top = caption != null and caption.no_depth_test and bar != null and bar.no_depth_test
+				if not on_top:
+					overlay_ok = false
+					push_error("immersion smoke label for %s is depth-occluded" % id)
 	if not saw_portrait:
 		push_error("immersion smoke missing portraits")
 		print("IMMERSION_SMOKE_FAILED")
@@ -5957,6 +6031,16 @@ func _run_immersion_smoke() -> void:
 		return
 	if not saw_bar:
 		push_error("immersion smoke missing billboard health bars")
+		print("IMMERSION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if not saw_plate or not overlay_ok:
+		push_error("immersion smoke unit labels are still depth-tested")
+		print("IMMERSION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if not _assert_nameplates_centered():
+		push_error("immersion smoke nameplates are not centered on their units")
 		print("IMMERSION_SMOKE_FAILED")
 		get_tree().quit()
 		return
@@ -5987,6 +6071,106 @@ func _run_immersion_shot() -> void:
 	if image != null:
 		image.save_png("/opt/cursor/artifacts/immersion_room_entry.png")
 		print("IMMERSION_SHOT /opt/cursor/artifacts/immersion_room_entry.png")
+	get_tree().quit()
+
+func _nameplate_draws_on_top(plate: Node) -> bool:
+	if plate == null:
+		return false
+	if plate.has_method("draws_on_top"):
+		return bool(plate.draws_on_top())
+	var caption := plate.get_node_or_null("Caption") as Label3D
+	var bar := plate.get_node_or_null("HpBillboard") as Sprite3D
+	return caption != null and caption.no_depth_test and bar != null and bar.no_depth_test
+
+func _run_vision_smoke() -> void:
+	_refresh(false)
+	var saw_party := false
+	var saw_hidden := false
+	var saw_cleric := false
+	for actor in state.get("actors", []):
+		var id := str(actor.get("id", ""))
+		if not units.has(id):
+			continue
+		var figure: Node3D = units[id]
+		var plate: Node = figure.get("nameplate")
+		var side := str(actor.get("side", ""))
+		var seen := bool(actor.get("visible", true)) or side == "party"
+		if side == "party":
+			saw_party = true
+			if not figure.visible or plate == null or not plate.visible:
+				push_error("vision smoke hid party label for %s" % id)
+				print("VISION_SMOKE_FAILED")
+				get_tree().quit()
+				return
+			if not _nameplate_draws_on_top(plate):
+				push_error("vision smoke party label for %s is depth-occluded" % id)
+				print("VISION_SMOKE_FAILED")
+				get_tree().quit()
+				return
+			if id == "cleric" or str(actor.get("name", "")).contains("Dwarf Cleric"):
+				saw_cleric = true
+				var caption := plate.get_node_or_null("Caption") as Label3D
+				if caption == null or not caption.no_depth_test or not str(caption.text).contains("Dwarf Cleric"):
+					push_error("vision smoke cleric label is missing or depth-tested")
+					print("VISION_SMOKE_FAILED")
+					get_tree().quit()
+					return
+		elif not seen:
+			saw_hidden = true
+			if figure.visible or (plate != null and plate.visible):
+				push_error("vision smoke showed unseen unit %s" % id)
+				print("VISION_SMOKE_FAILED")
+				get_tree().quit()
+				return
+		elif plate != null and (not plate.visible or not _nameplate_draws_on_top(plate)):
+			push_error("vision smoke visible unit %s label is hidden or depth-occluded" % id)
+			print("VISION_SMOKE_FAILED")
+			get_tree().quit()
+			return
+	if not saw_party or not saw_cleric:
+		push_error("vision smoke missing party or cleric labels")
+		print("VISION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if not _assert_nameplates_centered():
+		push_error("vision smoke nameplates are not centered on their units")
+		print("VISION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if not saw_hidden:
+		print("VISION_SMOKE_NO_HIDDEN_UNITS")
+	print("VISION_SMOKE_OK")
+	get_tree().quit()
+
+func _run_entry_hall_shot() -> void:
+	DisplayServer.window_set_size(Vector2i(1440, 900))
+	if get_window() != null:
+		get_window().size = Vector2i(1440, 900)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_refresh(false)
+	if camera_rig != null and camera_rig.has_method("skip_entry_pan"):
+		camera_rig.skip_entry_pan()
+	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+		read_aloud_screen.hide_text()
+	shot_camera_lock = true
+	_frame_party_entry()
+	_separate_nameplates()
+	_keep_nameplates_clear_of_log()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().create_timer(0.45).timeout
+	_refresh(false)
+	_frame_party_entry()
+	_separate_nameplates()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var image := get_viewport().get_texture().get_image()
+	if image != null:
+		DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
+		image.save_png("/opt/cursor/artifacts/entry_hall_labels.png")
+		print("ENTRY_HALL_SHOT /opt/cursor/artifacts/entry_hall_labels.png %sx%s" % [image.get_width(), image.get_height()])
+	shot_camera_lock = false
 	get_tree().quit()
 
 

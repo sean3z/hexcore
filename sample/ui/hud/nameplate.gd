@@ -4,6 +4,7 @@ const BAR_WIDTH := 1.12
 const BAR_HEIGHT := 0.14
 const TEX_W := 112
 const TEX_H := 14
+const OVERLAY_PRIORITY := 16
 
 var caption: Label3D
 var hp_bar: MeshInstance3D
@@ -19,6 +20,8 @@ func _ready() -> void:
 	_bind()
 	_ensure_theme()
 	_ensure_sprite()
+	_draw_on_top()
+	_apply_theme_caption()
 
 func _bind() -> void:
 	if caption == null:
@@ -32,6 +35,38 @@ func _bind() -> void:
 
 func _ensure_theme() -> void:
 	theme_res = load("res://ui/theme_select.gd").load_active_theme()
+
+func _draw_on_top() -> void:
+	_bind()
+	_ensure_sprite()
+	if caption != null:
+		caption.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		caption.shaded = false
+		caption.double_sided = true
+		caption.no_depth_test = true
+		caption.render_priority = OVERLAY_PRIORITY + 1
+		caption.sorting_offset = 8.0
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		caption.autowrap_mode = TextServer.AUTOWRAP_OFF
+		caption.width = 2048.0
+	if bar_sprite != null:
+		bar_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		bar_sprite.shaded = false
+		bar_sprite.double_sided = true
+		bar_sprite.no_depth_test = true
+		bar_sprite.render_priority = OVERLAY_PRIORITY
+		bar_sprite.sorting_offset = 8.0
+
+func draws_on_top() -> bool:
+	_bind()
+	_ensure_sprite()
+	_draw_on_top()
+	if caption == null or not caption.no_depth_test:
+		return false
+	if bar_sprite == null or not bar_sprite.no_depth_test:
+		return false
+	return caption.render_priority >= OVERLAY_PRIORITY and bar_sprite.render_priority >= OVERLAY_PRIORITY
 
 func _ensure_sprite() -> void:
 	_bind()
@@ -47,11 +82,35 @@ func _ensure_sprite() -> void:
 	bar_sprite.shaded = false
 	bar_sprite.double_sided = true
 	bar_sprite.no_depth_test = true
+	bar_sprite.render_priority = OVERLAY_PRIORITY
+	bar_sprite.sorting_offset = 8.0
 	bar_sprite.pixel_size = BAR_WIDTH / float(TEX_W)
 	bar_sprite.centered = true
 
+func _theme_label_color(name: String, fallback: Color) -> Color:
+	_ensure_theme()
+	if theme_res != null and theme_res.has_color(name, "Nameplate"):
+		return theme_res.get_color(name, "Nameplate")
+	return fallback
+
+func _apply_theme_caption() -> void:
+	_bind()
+	_ensure_theme()
+	if caption == null:
+		return
+	if theme_res != null and theme_res.has_font("font", "Nameplate"):
+		caption.font = theme_res.get_font("font", "Nameplate")
+	if theme_res != null and theme_res.has_font_size("font_size", "Nameplate"):
+		caption.font_size = theme_res.get_font_size("font_size", "Nameplate")
+	if theme_res != null and theme_res.has_constant("outline_size", "Nameplate"):
+		caption.outline_size = theme_res.get_constant("outline_size", "Nameplate")
+	caption.modulate = _theme_label_color("font_color", Color(0.95, 0.93, 0.86, 1))
+	caption.outline_modulate = _theme_label_color("font_outline_color", Color(0.04, 0.03, 0.05, 1))
+
 func apply_caption(text: String) -> void:
 	_bind()
+	_draw_on_top()
+	_apply_theme_caption()
 	if caption != null:
 		caption.text = text
 
@@ -62,6 +121,7 @@ func apply_vitals(hp: int, max_hp: int, temp_hp: int = 0) -> void:
 	_bind()
 	_ensure_theme()
 	_ensure_sprite()
+	_draw_on_top()
 	last_hp = hp
 	last_max_hp = max(1, max_hp)
 	last_temp_hp = max(0, temp_hp)
@@ -76,6 +136,7 @@ func set_footprint(width: float) -> void:
 func place(height: float) -> void:
 	_bind()
 	_ensure_sprite()
+	_draw_on_top()
 	if caption != null:
 		caption.position = Vector3(0.0, height + 0.34, 0.0)
 	if bar_sprite != null:
@@ -87,7 +148,8 @@ func place(height: float) -> void:
 
 func apply_colors(label_color: Color, _bar_color: Color, _fill_color: Color) -> void:
 	_bind()
-	if caption != null:
+	_apply_theme_caption()
+	if caption != null and (theme_res == null or not theme_res.has_color("font_color", "Nameplate")):
 		caption.modulate = label_color
 	_paint_bar()
 
@@ -95,6 +157,13 @@ func set_bar_visible(shown: bool) -> void:
 	_ensure_sprite()
 	if bar_sprite != null:
 		bar_sprite.visible = shown
+
+func set_shown(shown: bool) -> void:
+	visible = shown
+	_bind()
+	if caption != null:
+		caption.visible = shown
+	set_bar_visible(shown)
 
 func _theme_color(name: String, fallback: Color) -> Color:
 	_ensure_theme()

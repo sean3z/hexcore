@@ -13,6 +13,7 @@ First playable Hexcore slice.
 - Room immersion: ambient audio, music, read-aloud text, camera entry, lighting
 - Portraits on dialogue and the initiative bar
 - Billboarded unit health bars with Theme colors
+- Unit name labels and health bars draw on top of level geometry
 - Title screen campaign picker, host, and join
 - Player-facing co-op errors when no host answers, and for version mismatch
 - Linux and Windows player builds, author SDK zip, and SRD / KayKit credits

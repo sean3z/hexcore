@@ -9,6 +9,20 @@ var showing := false
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	place_above_controls(null)
+
+func place_above_controls(hotbar: Control) -> void:
+	var view := get_viewport().get_visible_rect().size
+	var bar_top := view.y - 176.0
+	if hotbar != null and hotbar.visible:
+		bar_top = hotbar.get_global_rect().position.y
+	var tray_height := maxf(size.y, 88.0)
+	var gap := 10.0
+	var bottom := bar_top - gap
+	offset_left = -180.0
+	offset_right = 180.0
+	offset_bottom = bottom - view.y
+	offset_top = offset_bottom - tray_height
 
 func present_host_rolls(entries: Array) -> void:
 	if entries.is_empty():

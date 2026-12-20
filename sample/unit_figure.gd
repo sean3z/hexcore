@@ -51,7 +51,7 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 	_ensure_model(actor)
 	var hp := int(actor.get("hp", 0))
 	var max_hp: int = max(1, int(actor.get("max_hp", 1)))
-	var caption := "%s\n%d/%d" % [str(actor.get("name", actor_id)), hp, max_hp]
+	var caption := str(actor.get("name", actor_id))
 	if str(actor.get("concentrating", "")) != "":
 		caption += "\nConcentrating"
 	if bool(actor.get("surprised", false)):
@@ -72,15 +72,19 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 		hp_fill.position.x = -0.43 * (1.0 - ratio)
 	if nameplate != null and nameplate.has_method("set_footprint"):
 		nameplate.set_footprint(float(actor.get("model_width", 1.0)))
-	if nameplate != null and nameplate.has_method("set_bar_visible"):
-		nameplate.set_bar_visible(bool(actor.get("visible", true)) or side == "party")
+	var shown := bool(actor.get("visible", true)) or side == "party"
+	if nameplate != null:
+		if nameplate.has_method("set_shown"):
+			nameplate.set_shown(shown)
+		elif nameplate.has_method("set_bar_visible"):
+			nameplate.set_bar_visible(shown)
+			nameplate.visible = shown
 	if hp <= 0 and not dying:
 		play_death()
 	elif hp > 0:
 		dying = false
 		if model_root == null:
 			rotation_degrees = Vector3.ZERO
-		visible = true
 		_set_alpha(1.0)
 		if not moving:
 			play_idle()
@@ -226,14 +230,17 @@ func _apply_visuals(actor: Dictionary) -> void:
 
 func _place_overlays() -> void:
 	var height := 1.7
+	var local_center := Vector3.ZERO
 	if model_root != null:
 		var aabb := _world_aabb(model_root)
 		if aabb.size.y > 0.05:
 			height = aabb.position.y + aabb.size.y - global_position.y
+			var world_center := aabb.get_center()
+			local_center = to_local(Vector3(world_center.x, global_position.y, world_center.z))
 	elif body != null:
 		height = body.position.y + 0.7 * body.scale.y
 	if nameplate != null:
-		nameplate.position = nameplate_offset
+		nameplate.position = Vector3(local_center.x, nameplate_offset.y, local_center.z)
 	if nameplate != null and nameplate.has_method("place"):
 		nameplate.place(height)
 	else:
@@ -295,8 +302,20 @@ func _ground_model(node: Node3D) -> void:
 var nameplate_offset := Vector3.ZERO
 
 func set_nameplate_offset(offset: Vector3) -> void:
-	nameplate_offset = offset
+	nameplate_offset = Vector3(0.0, offset.y, 0.0)
 	_place_overlays()
+
+func label_anchor() -> Vector3:
+	var aabb := unit_aabb()
+	return Vector3(aabb.get_center().x, aabb.position.y + aabb.size.y, aabb.get_center().z)
+
+func nameplate_anchor() -> Vector3:
+	if nameplate != null:
+		var caption_node: Node = nameplate.get_node_or_null("Caption")
+		if caption_node is Node3D:
+			return (caption_node as Node3D).global_position
+		return nameplate.global_position
+	return label_anchor()
 
 func unit_aabb() -> AABB:
 	if model_root != null:

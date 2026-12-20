@@ -18,6 +18,9 @@ The catalog is `sample/ui/themes.yaml`. Both Themes keep the same type
 names, including `TitleLabel`, `OpaquePanel`, and the HUD variations
 listed in [ui-theming.md](ui-theming.md). The top-left Round/Mode HUD
 uses the `StatusHud` panel so parchment ink stays readable on the 3D scene.
+Unit name labels read `Nameplate` colors and fonts from the active Theme.
+HP numbers read `NameplateHp`. Both use light text and a dark outline so
+they stay readable on the 3D scene in either Theme.
 Health bars read `HealthBar` colors and StyleBox from the active Theme.
 
 World colors for figures, fog, and overlays stay in

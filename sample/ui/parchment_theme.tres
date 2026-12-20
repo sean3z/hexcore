@@ -2,6 +2,7 @@
 
 [ext_resource type="FontFile" path="res://ui/fonts/EBGaramond-Variable.ttf" id="1"]
 [ext_resource type="FontFile" path="res://ui/fonts/Cinzel-Variable.ttf" id="2"]
+[ext_resource type="FontFile" path="res://ui/fonts/SourceSans3-Variable.ttf" id="3"]
 
 [sub_resource type="StyleBoxFlat" id="panel"]
 content_margin_left = 14.0
@@ -229,6 +230,18 @@ HudDice/fonts/bold_font = ExtResource("1")
 ReadAloudLabel/base_type = &"Label"
 ReadAloudLabel/colors/font_color = Color(0.22, 0.14, 0.08, 1)
 ReadAloudLabel/font_sizes/font_size = 18
+Nameplate/base_type = &"Label"
+Nameplate/colors/font_color = Color(0.98, 0.97, 0.93, 1)
+Nameplate/colors/font_outline_color = Color(0.02, 0.02, 0.03, 1)
+Nameplate/constants/outline_size = 4
+Nameplate/font_sizes/font_size = 17
+Nameplate/fonts/font = ExtResource("3")
+NameplateHp/base_type = &"Label"
+NameplateHp/colors/font_color = Color(0.98, 0.97, 0.93, 1)
+NameplateHp/colors/font_outline_color = Color(0.02, 0.02, 0.03, 1)
+NameplateHp/constants/outline_size = 3
+NameplateHp/font_sizes/font_size = 13
+NameplateHp/fonts/font = ExtResource("3")
 HealthBar/base_type = &"Control"
 HealthBar/colors/backing_color = Color(0.18, 0.12, 0.07, 0.92)
 HealthBar/colors/border_color = Color(0.42, 0.28, 0.12, 1)

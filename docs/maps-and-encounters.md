@@ -107,15 +107,17 @@ spawn points, and doors with cells plus closed or locked state.
 `data/srd51/campaigns/briarwatch_manor.yaml` connects the entry hall to
 the dining hall. Walking onto an open door cell out of initiative loads
 the next map and carries the party over. Transitions are refused during
-initiative.
+initiative. The dining hall west door starts locked; Pell's quest unlocks
+it into the west gallery.
 
 ## Campaign saves
 
 The C++ core writes a versioned JSON save to a host path (the sample uses
-`user://saves/briarwatch_manor.json`). Save version 2 stores party HP, XP,
+`user://saves/briarwatch_manor.json`). Save version 3 stores party HP, XP,
 level, spent resources, inventory and equipment, opened containers, loot
-drops, cleared encounters, door states, and the current room. Version 1
-saves migrate on load. Co-op writes that file on the host.
+drops, cleared encounters, door states, flags, quests, NPC state, and the
+current room. Version 1 and 2 saves migrate on load. Co-op writes that
+file on the host.
 
 ## Reference room
 

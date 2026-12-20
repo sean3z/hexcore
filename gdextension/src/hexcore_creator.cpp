@@ -123,6 +123,7 @@ Dictionary HexcoreCreator::load_catalog(const String& data_root, int64_t seed) {
 
 Array HexcoreCreator::list_races() const {
   Array out;
+  try {
   for (const auto& entry : catalog_.races) {
     Dictionary item;
     item["id"] = String(entry.first.c_str());
@@ -138,10 +139,15 @@ Array HexcoreCreator::list_races() const {
     out.push_back(item);
   }
   return out;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return out;
+  }
 }
 
 Array HexcoreCreator::list_classes() const {
   Array out;
+  try {
   for (const auto& entry : catalog_.classes) {
     Dictionary item;
     item["id"] = String(entry.first.c_str());
@@ -151,10 +157,15 @@ Array HexcoreCreator::list_classes() const {
     out.push_back(item);
   }
   return out;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return out;
+  }
 }
 
 Array HexcoreCreator::list_backgrounds() const {
   Array out;
+  try {
   for (const auto& entry : catalog_.backgrounds) {
     Dictionary item;
     item["id"] = String(entry.first.c_str());
@@ -162,9 +173,14 @@ Array HexcoreCreator::list_backgrounds() const {
     out.push_back(item);
   }
   return out;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return out;
+  }
 }
 
 Dictionary HexcoreCreator::get_race(const String& race_id) const {
+  try {
   const std::string key = utf8(race_id);
   auto it = catalog_.races.find(key);
   if (it == catalog_.races.end()) {
@@ -210,9 +226,14 @@ Dictionary HexcoreCreator::get_race(const String& race_id) const {
   }
   out["subraces"] = subraces;
   return out;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreCreator::get_class(const String& class_id) const {
+  try {
   const std::string key = utf8(class_id);
   auto it = catalog_.classes.find(key);
   if (it == catalog_.classes.end()) {
@@ -264,73 +285,97 @@ Dictionary HexcoreCreator::get_class(const String& class_id) const {
   }
   out["starting_equipment"] = bundles;
   return out;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreCreator::get_background(const String& background_id) const {
-  const std::string key = utf8(background_id);
-  auto it = catalog_.backgrounds.find(key);
-  if (it == catalog_.backgrounds.end()) {
-    return fail("unknown background");
+  try {
+    const std::string key = utf8(background_id);
+    auto it = catalog_.backgrounds.find(key);
+    if (it == catalog_.backgrounds.end()) {
+      return fail("unknown background");
+    }
+    Dictionary out;
+    out["ok"] = true;
+    out["id"] = String(it->first.c_str());
+    out["name"] = String(it->second.name.c_str());
+    out["skills"] = string_array(it->second.skills);
+    out["feature"] = String(it->second.feature.c_str());
+    return out;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return fail(String(ex.what()));
   }
-  Dictionary out;
-  out["ok"] = true;
-  out["id"] = String(it->first.c_str());
-  out["name"] = String(it->second.name.c_str());
-  out["skills"] = string_array(it->second.skills);
-  out["feature"] = String(it->second.feature.c_str());
-  return out;
 }
 
 Array HexcoreCreator::list_spells(const String& class_id, int spell_level) const {
   Array out;
-  auto it = catalog_.classes.find(utf8(class_id));
-  if (it == catalog_.classes.end()) {
+  try {
+    auto it = catalog_.classes.find(utf8(class_id));
+    if (it == catalog_.classes.end()) {
+      return out;
+    }
+    for (const auto& row : it->second.spell_list) {
+      if (row.first != spell_level) {
+        continue;
+      }
+      for (const std::string& id : row.second) {
+        Dictionary item;
+        item["id"] = String(id.c_str());
+        auto spell = catalog_.spells.find(id);
+        item["name"] = spell == catalog_.spells.end() ? String(id.c_str())
+                                                      : String(spell->second.name.c_str());
+        item["level"] = spell_level;
+        out.push_back(item);
+      }
+    }
+    return out;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
     return out;
   }
-  for (const auto& row : it->second.spell_list) {
-    if (row.first != spell_level) {
-      continue;
-    }
-    for (const std::string& id : row.second) {
-      Dictionary item;
-      item["id"] = String(id.c_str());
-      auto spell = catalog_.spells.find(id);
-      item["name"] = spell == catalog_.spells.end() ? String(id.c_str())
-                                                    : String(spell->second.name.c_str());
-      item["level"] = spell_level;
-      out.push_back(item);
-    }
-  }
-  return out;
 }
 
 Dictionary HexcoreCreator::get_spell(const String& spell_id) const {
-  auto it = catalog_.spells.find(utf8(spell_id));
-  if (it == catalog_.spells.end()) {
-    return fail("unknown spell");
+  try {
+    auto it = catalog_.spells.find(utf8(spell_id));
+    if (it == catalog_.spells.end()) {
+      return fail("unknown spell");
+    }
+    Dictionary out;
+    out["ok"] = true;
+    out["id"] = String(it->second.id.c_str());
+    out["name"] = String(it->second.name.c_str());
+    out["level"] = it->second.level;
+    return out;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return fail(String(ex.what()));
   }
-  Dictionary out;
-  out["ok"] = true;
-  out["id"] = String(it->second.id.c_str());
-  out["name"] = String(it->second.name.c_str());
-  out["level"] = it->second.level;
-  return out;
 }
 
 Dictionary HexcoreCreator::roll_ability_scores() {
   if (!dice_) {
     return fail("catalog not loaded");
   }
-  const std::vector<int> scores = hexcore::roll_ability_scores(*dice_);
-  Dictionary result;
-  result["ok"] = true;
-  Array values;
-  for (int score : scores) {
-    values.push_back(score);
+  try {
+    const std::vector<int> scores = hexcore::roll_ability_scores(*dice_);
+    Dictionary result;
+    result["ok"] = true;
+    Array values;
+    for (int score : scores) {
+      values.push_back(score);
+    }
+    result["scores"] = values;
+    result["log_size"] = static_cast<int64_t>(dice_->log().size());
+    return result;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return fail(String(ex.what()));
   }
-  result["scores"] = values;
-  result["log_size"] = static_cast<int64_t>(dice_->log().size());
-  return result;
 }
 
 hexcore::CreationDraft HexcoreCreator::draft_from_dict(const Dictionary& draft) const {
@@ -348,6 +393,7 @@ Dictionary HexcoreCreator::draft_to_dict(const hexcore::CreationDraft& draft) co
 }
 
 String HexcoreCreator::draft_to_json(const Dictionary& draft) const {
+  try {
   hexcore::CreationDraft value;
   value.name = utf8(String(draft.get("name", "")));
   value.race = utf8(String(draft.get("race", "")));
@@ -378,6 +424,10 @@ String HexcoreCreator::draft_to_json(const Dictionary& draft) const {
     value.flexible_abilities.push_back(hexcore::parse_ability(text));
   }
   return String(hexcore::draft_to_json(value).c_str());
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return String();
+  }
 }
 
 Dictionary HexcoreCreator::validate_draft(const Dictionary& draft) const {
@@ -386,6 +436,7 @@ Dictionary HexcoreCreator::validate_draft(const Dictionary& draft) const {
         hexcore::validate_draft(hexcore::draft_from_json(utf8(draft_to_json(draft))), catalog_);
     return result_dict(result);
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
@@ -396,6 +447,7 @@ Dictionary HexcoreCreator::build_character(const Dictionary& draft) {
         hexcore::draft_from_json(utf8(draft_to_json(draft))), catalog_, dice_.get());
     return result_dict(result);
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
@@ -445,13 +497,18 @@ Dictionary HexcoreCreator::sheet_to_dict(const hexcore::CharacterSheet& sheet) c
 }
 
 String HexcoreCreator::sheet_to_json(const Dictionary& sheet) const {
-  if (sheet.has("json")) {
-    return String(sheet["json"]);
+  try {
+    if (sheet.has("json")) {
+      return String(sheet["json"]);
+    }
+    hexcore::CharacterSheet value = hexcore::sheet_from_json("{}");
+    (void)value;
+    // Rebuild from dictionary fields via JSON already stored after build.
+    return String(sheet.get("json", "{}"));
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return String();
   }
-  hexcore::CharacterSheet value = hexcore::sheet_from_json("{}");
-  (void)value;
-  // Rebuild from dictionary fields via JSON already stored after build.
-  return String(sheet.get("json", "{}"));
 }
 
 Dictionary HexcoreCreator::result_dict(const hexcore::CreationResult& result) const {
@@ -479,6 +536,7 @@ Dictionary HexcoreCreator::award_xp(const Dictionary& sheet, int xp) const {
   try {
     return result_dict(hexcore::award_xp(hexcore::sheet_from_json(utf8(sheet_to_json(sheet))), xp));
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
@@ -504,6 +562,7 @@ Dictionary HexcoreCreator::validate_level_up(const Dictionary& sheet, const Dict
     return result_dict(hexcore::validate_level_up(hexcore::sheet_from_json(utf8(sheet_to_json(sheet))),
                                                   choice_from_dict(choice), catalog_));
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
@@ -516,6 +575,7 @@ Dictionary HexcoreCreator::apply_level_up(const Dictionary& sheet, const Diction
     return result_dict(hexcore::apply_level_up(hexcore::sheet_from_json(utf8(sheet_to_json(sheet))),
                                                choice_from_dict(choice), catalog_, *dice_));
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
@@ -524,6 +584,7 @@ Dictionary HexcoreCreator::sheet_from_json(const String& json) const {
   try {
     return sheet_to_dict(hexcore::sheet_from_json(utf8(json)));
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
@@ -538,6 +599,7 @@ Dictionary HexcoreCreator::save_sheet(const Dictionary& sheet, const String& pat
     result["resolved"] = resolved;
     return result;
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
@@ -547,10 +609,25 @@ Dictionary HexcoreCreator::load_sheet(const String& path) const {
     const String resolved = ProjectSettings::get_singleton()->globalize_path(path);
     return sheet_to_dict(hexcore::load_sheet_file(utf8(resolved)));
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
 
-int HexcoreCreator::xp_for_level(int level) const { return hexcore::xp_for_level(level); }
+int HexcoreCreator::xp_for_level(int level) const {
+  try {
+    return hexcore::xp_for_level(level);
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return 0;
+  }
+}
 
-bool HexcoreCreator::feats_enabled() const { return catalog_.rules.feats; }
+bool HexcoreCreator::feats_enabled() const {
+  try {
+    return catalog_.rules.feats;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return false;
+  }
+}

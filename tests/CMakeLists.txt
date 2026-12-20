@@ -15,6 +15,7 @@ add_executable(hexcore_tests
   test_encounter.cpp
   test_campaign.cpp
   test_inventory.cpp
+  test_dialogue.cpp
 )
 
 target_link_libraries(hexcore_tests PRIVATE hexcore::core)

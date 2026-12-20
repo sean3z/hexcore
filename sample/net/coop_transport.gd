@@ -10,6 +10,8 @@ signal connected_to_host
 signal connection_failed
 signal host_message(bytes: PackedByteArray)
 signal client_message(peer_id: int, bytes: PackedByteArray)
+signal smoke_ack(peer_id: int)
+signal smoke_finish
 
 var peer: ENetMultiplayerPeer
 var is_host := false
@@ -45,6 +47,13 @@ func join_host(address: String, join_port: int) -> Error:
 func send_to_host(bytes: PackedByteArray) -> void:
 	rpc_id(1, "receive_client_bytes", bytes)
 
+func send_smoke_ack() -> void:
+	rpc_id(1, "receive_smoke_ack")
+
+func send_smoke_finish() -> void:
+	for peer_id in multiplayer.get_peers():
+		rpc_id(peer_id, "receive_smoke_finish")
+
 func send_to_peer(peer_id: int, bytes: PackedByteArray) -> void:
 	rpc_id(peer_id, "receive_host_bytes", bytes)
 
@@ -63,6 +72,18 @@ func receive_host_bytes(bytes: PackedByteArray) -> void:
 	if is_host:
 		return
 	host_message.emit(bytes)
+
+@rpc("any_peer", "reliable")
+func receive_smoke_ack() -> void:
+	if not is_host:
+		return
+	smoke_ack.emit(multiplayer.get_remote_sender_id())
+
+@rpc("authority", "reliable")
+func receive_smoke_finish() -> void:
+	if is_host:
+		return
+	smoke_finish.emit()
 
 func _on_peer_connected(peer_id: int) -> void:
 	peer_joined.emit(peer_id)

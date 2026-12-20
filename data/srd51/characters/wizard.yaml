@@ -25,6 +25,9 @@ saving_throws:
   wis: 3
 skills:
   perception: 1
+skill_proficiencies:
+  - arcana
+  - history
 senses:
   view_distance: 120
 passive_perception: 11

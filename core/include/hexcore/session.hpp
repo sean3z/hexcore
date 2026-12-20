@@ -34,6 +34,8 @@ class HostSession {
 
   void start_exploration(const std::string& data_root, std::uint64_t seed,
                          int max_players = 0);
+  void start_exploration(const std::string& data_root, const std::string& encounter_relative,
+                         std::uint64_t seed, int max_players = 0);
   void save_game(const std::string& path) const;
   void load_game(const std::string& path);
   JoinResult join(const std::string& display_name, const std::string& rejoin_token = {});

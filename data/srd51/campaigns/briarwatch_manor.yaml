@@ -20,6 +20,13 @@ rooms:
       - id: from_hall
         x: 14
         y: 10
+  - id: west_gallery
+    name: West Gallery
+    encounter: srd51/encounters/manor_west_gallery.yaml
+    entries:
+      - id: from_dining
+        x: 14
+        y: 6
 doors:
   - id: hall_to_dining
     from_room: entry_hall
@@ -39,3 +46,21 @@ doors:
     cells:
       - [15, 9]
       - [15, 10]
+  - id: dining_to_gallery
+    from_room: dining_hall
+    to_room: west_gallery
+    to_entry: from_dining
+    closed: true
+    locked: true
+    cells:
+      - [0, 5]
+      - [0, 6]
+  - id: gallery_to_dining
+    from_room: west_gallery
+    to_room: dining_hall
+    to_entry: from_hall
+    closed: true
+    locked: true
+    cells:
+      - [15, 5]
+      - [15, 6]

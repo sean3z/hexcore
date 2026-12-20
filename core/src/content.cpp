@@ -335,6 +335,14 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
     }
   }
   creature.attacks = read_attacks(root);
+  for (const WeaponAttack& attack : creature.attacks) {
+    require_content_dice(attack.damage, creature.id, "attack damage");
+  }
+  for (const CreatureAction& action : creature.actions) {
+    if (!action.damage.empty()) {
+      require_content_dice(action.damage, creature.id, "action damage");
+    }
+  }
   creature.defenses = read_defenses(root);
   if (yaml_io::has_child(root, "condition_immunities")) {
     creature.condition_immunities = read_condition_seq(root["condition_immunities"]);
@@ -399,7 +407,20 @@ Spell spell_from_tree(ryml::ConstNodeRef root) {
       } else if (key == "17") {
         spell.cantrip_scale_17 = dice;
       }
+      require_content_dice(dice, spell.id, "cantrip_scaling");
     }
+  }
+  if (!spell.damage.empty()) {
+    require_content_dice(spell.damage, spell.id, "damage");
+  }
+  if (!spell.healing.empty()) {
+    require_content_dice(spell.healing, spell.id, "healing");
+  }
+  if (!spell.upcast_damage.empty()) {
+    require_content_dice(spell.upcast_damage, spell.id, "upcast_damage");
+  }
+  if (!spell.upcast_healing.empty()) {
+    require_content_dice(spell.upcast_healing, spell.id, "upcast_healing");
   }
   if (!spell.concentration) {
     const std::string duration = spell.duration;
@@ -590,6 +611,9 @@ Character character_from_tree(ryml::ConstNodeRef root) {
   character.speed_walk = yaml_io::require_int(speed, "walk");
   character.abilities = read_abilities(yaml_io::require_child(root, "abilities"));
   character.attacks = read_attacks(root);
+  for (const WeaponAttack& attack : character.attacks) {
+    require_content_dice(attack.damage, character.id, "attack damage");
+  }
   character.defenses = read_defenses(root);
   if (yaml_io::has_child(root, "saving_throws")) {
     character.save_proficiencies = read_save_proficiencies(root["saving_throws"]);
@@ -602,6 +626,16 @@ Character character_from_tree(ryml::ConstNodeRef root) {
   read_skill_bonus(root, "perception", character.perception_bonus,
                    character.perception_proficient);
   read_skill_bonus(root, "stealth", character.stealth_bonus, character.stealth_proficient);
+  character.skills = optional_string_seq(root, "skill_proficiencies");
+  if (yaml_io::has_child(root, "skills") && root["skills"].is_map()) {
+    for (ryml::ConstNodeRef skill : root["skills"].children()) {
+      const std::string name = yaml_io::as_string(skill.key());
+      if (std::find(character.skills.begin(), character.skills.end(), name) ==
+          character.skills.end()) {
+        character.skills.push_back(name);
+      }
+    }
+  }
   if (!character.perception_proficient) {
     character.perception_bonus = character.abilities.modifier(Ability::Wisdom);
   }
@@ -789,6 +823,21 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       container.y = yaml_io::require_int(child, "y");
       in_bounds(container.x, container.y, "container");
       encounter.containers.push_back(std::move(container));
+    }
+  }
+  if (yaml_io::has_child(root, "npcs")) {
+    const auto npcs = root["npcs"];
+    if (!npcs.is_seq()) {
+      throw Error("npcs must be a sequence");
+    }
+    for (ryml::ConstNodeRef child : npcs.children()) {
+      EncounterNpc npc;
+      npc.file = yaml_io::require_string(child, "file");
+      npc.instance_id = yaml_io::optional_string(child, "id");
+      npc.x = yaml_io::require_int(child, "x");
+      npc.y = yaml_io::require_int(child, "y");
+      in_bounds(npc.x, npc.y, "npc spawn");
+      encounter.npcs.push_back(std::move(npc));
     }
   }
   return encounter;

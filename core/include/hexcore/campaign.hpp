@@ -6,6 +6,7 @@
 #include "hexcore/creation.hpp"
 #include "hexcore/dice.hpp"
 #include "hexcore/inventory.hpp"
+#include "hexcore/narrative.hpp"
 
 #include <string>
 #include <unordered_map>
@@ -15,7 +16,7 @@
 
 namespace hexcore {
 
-inline constexpr int kCampaignSaveVersion = 2;
+inline constexpr int kCampaignSaveVersion = 3;
 inline constexpr int kCampaignSaveVersionMin = 1;
 
 struct CampaignEntry {
@@ -82,6 +83,9 @@ struct CampaignSave {
   std::unordered_map<std::string, std::unordered_map<std::string, int>> room_enemy_hp;
   std::unordered_map<std::string, std::vector<ContainerState>> room_containers;
   std::unordered_map<std::string, std::vector<WorldDrop>> room_drops;
+  std::unordered_map<std::string, std::string> flags;
+  std::vector<QuestProgress> quests;
+  std::vector<NpcRuntime> npcs;
 };
 
 CampaignDef load_campaign_file(const std::string& path, const std::string& schema_path);

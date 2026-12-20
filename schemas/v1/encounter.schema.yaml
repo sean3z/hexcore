@@ -13,5 +13,6 @@ optional:
   lights: seq
   triggers: seq
   containers: seq
+  npcs: seq
   spawn_points: seq
   monsters: seq

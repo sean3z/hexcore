@@ -33,7 +33,11 @@ if(NOT MSVC)
   target_link_options(hexcore_gdextension PRIVATE -static-libstdc++ -static-libgcc)
 endif()
 
-set_property(TARGET hexcore_gdextension PROPERTY CXX_STANDARD 20)
+set_property(TARGET hexcore_gdextension PROPERTY CXX_STANDARD 26)
+set_property(TARGET hexcore_gdextension PROPERTY CXX_STANDARD_REQUIRED ON)
+if(NOT MSVC)
+  target_compile_options(hexcore_gdextension PRIVATE -fexceptions)
+endif()
 
 get_target_property(GODOTCPP_SUFFIX godot-cpp GODOTCPP_SUFFIX)
 if(NOT GODOTCPP_SUFFIX)
@@ -52,7 +56,7 @@ if(MSVC)
 else()
   target_compile_options(hexcore_gdextension PRIVATE -Wall -Wextra -Wpedantic)
   # godot-cpp adds -fno-exceptions; the core throws hexcore::Error.
-  set_source_files_properties(src/hexcore_encounter.cpp src/hexcore_session.cpp src/hexcore_creator.cpp PROPERTIES COMPILE_FLAGS "-fexceptions")
+  set_source_files_properties(src/hexcore_encounter.cpp src/hexcore_session.cpp src/hexcore_creator.cpp src/hexcore_dice.cpp PROPERTIES COMPILE_FLAGS "-fexceptions")
 endif()
 
 add_custom_command(TARGET hexcore_gdextension POST_BUILD

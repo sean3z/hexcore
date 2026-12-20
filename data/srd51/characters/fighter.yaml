@@ -25,6 +25,9 @@ saving_throws:
   dex: 2
 skills:
   perception: 1
+skill_proficiencies:
+  - athletics
+  - perception
 senses:
   view_distance: 120
 passive_perception: 11

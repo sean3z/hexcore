@@ -25,6 +25,10 @@ saving_throws:
   cha: 3
 skills:
   perception: 5
+skill_proficiencies:
+  - medicine
+  - persuasion
+  - insight
 senses:
   darkvision: 60
   view_distance: 120

@@ -22,6 +22,8 @@ add_library(hexcore STATIC
   src/xp.cpp
   src/campaign.cpp
   src/inventory.cpp
+  src/narrative.cpp
+  src/narrative_play.cpp
 )
 
 add_library(hexcore::core ALIAS hexcore)
@@ -36,7 +38,7 @@ target_include_directories(hexcore
 
 target_link_libraries(hexcore PUBLIC ryml::ryml)
 
-target_compile_features(hexcore PUBLIC cxx_std_20)
+target_compile_features(hexcore PUBLIC cxx_std_26)
 
 if(MSVC)
   target_compile_options(hexcore PRIVATE /W4 /EHsc)

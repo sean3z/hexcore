@@ -17,6 +17,7 @@ Race, class, and creature YAML may set an optional `model` path under
 
 Weapons, armor, shields, and consumables live in `items/`. Encounter YAML
 can place `containers` that reference `loot/` tables. Creatures may name a
-`loot_table` for drops.
+`loot_table` for drops. NPCs, dialogue graphs, and quests live in `npcs/`,
+`dialogue/`, and `quests/`.
 
 See the repository NOTICE file for the required SRD 5.1 attribution.

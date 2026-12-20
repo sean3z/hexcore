@@ -374,6 +374,40 @@ void write_view(Writer& out, const ViewState& view) {
   out.str(view.map_scene);
   out.i32(view.xp_share);
   out.boolean(view.xp_ready);
+  out.boolean(view.dialogue.active);
+  out.str(view.dialogue.npc_id);
+  out.str(view.dialogue.npc_name);
+  out.str(view.dialogue.speaker);
+  out.str(view.dialogue.text);
+  out.str(view.dialogue.node_id);
+  out.str(view.dialogue.initiator_player_id);
+  out.str(view.dialogue.initiator_actor_id);
+  out.str(view.dialogue.last_check);
+  out.boolean(view.dialogue.can_choose);
+  out.u16(static_cast<std::uint16_t>(view.dialogue.responses.size()));
+  for (const ViewDialogueResponse& response : view.dialogue.responses) {
+    out.str(response.id);
+    out.str(response.text);
+    out.boolean(response.has_check);
+    out.str(response.skill);
+    out.i32(response.dc);
+  }
+  out.u16(static_cast<std::uint16_t>(view.quests.size()));
+  for (const ViewQuest& quest : view.quests) {
+    out.str(quest.id);
+    out.str(quest.name);
+    out.str(quest.status);
+    out.str(quest.stage);
+    out.str(quest.description);
+    out.u16(static_cast<std::uint16_t>(quest.objectives.size()));
+    for (const ViewQuestObjective& objective : quest.objectives) {
+      out.str(objective.id);
+      out.str(objective.kind);
+      out.str(objective.text);
+      out.i32(objective.count);
+      out.i32(objective.have);
+    }
+  }
 }
 
 ViewState read_view(Reader& in) {
@@ -463,6 +497,46 @@ ViewState read_view(Reader& in) {
   view.map_scene = in.str();
   view.xp_share = in.i32();
   view.xp_ready = in.boolean();
+  view.dialogue.active = in.boolean();
+  view.dialogue.npc_id = in.str();
+  view.dialogue.npc_name = in.str();
+  view.dialogue.speaker = in.str();
+  view.dialogue.text = in.str();
+  view.dialogue.node_id = in.str();
+  view.dialogue.initiator_player_id = in.str();
+  view.dialogue.initiator_actor_id = in.str();
+  view.dialogue.last_check = in.str();
+  view.dialogue.can_choose = in.boolean();
+  const std::uint16_t responses = in.u16();
+  for (std::uint16_t i = 0; i < responses; ++i) {
+    ViewDialogueResponse response;
+    response.id = in.str();
+    response.text = in.str();
+    response.has_check = in.boolean();
+    response.skill = in.str();
+    response.dc = in.i32();
+    view.dialogue.responses.push_back(std::move(response));
+  }
+  const std::uint16_t quests = in.u16();
+  for (std::uint16_t i = 0; i < quests; ++i) {
+    ViewQuest quest;
+    quest.id = in.str();
+    quest.name = in.str();
+    quest.status = in.str();
+    quest.stage = in.str();
+    quest.description = in.str();
+    const std::uint16_t objectives = in.u16();
+    for (std::uint16_t o = 0; o < objectives; ++o) {
+      ViewQuestObjective objective;
+      objective.id = in.str();
+      objective.kind = in.str();
+      objective.text = in.str();
+      objective.count = in.i32();
+      objective.have = in.i32();
+      quest.objectives.push_back(std::move(objective));
+    }
+    view.quests.push_back(std::move(quest));
+  }
   return view;
 }
 

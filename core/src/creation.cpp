@@ -1459,6 +1459,7 @@ Character character_from_sheet(const CharacterSheet& sheet, const CreationCatalo
   character.abilities = sheet.abilities;
   character.save_proficiencies = sheet.save_proficiencies;
   character.features = sheet.features;
+  character.skills = sheet.skills;
   character.darkvision_feet = sheet.darkvision_feet;
   character.perception_proficient = contains(sheet.skills, "perception");
   character.stealth_proficient = contains(sheet.skills, "stealth");

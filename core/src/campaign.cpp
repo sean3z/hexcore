@@ -285,7 +285,47 @@ std::string campaign_save_to_json(const CampaignSave& save) {
     }
     out += "]";
   }
-  out += "},\"room_enemy_hp\":{";
+  out += "},\"flags\":{";
+  bool first_flag = true;
+  for (const auto& flag : save.flags) {
+    if (!first_flag) {
+      out += ",";
+    }
+    first_flag = false;
+    out += json_escape(flag.first) + ":" + json_escape(flag.second);
+  }
+  out += "},\"quests\":[";
+  for (std::size_t i = 0; i < save.quests.size(); ++i) {
+    if (i != 0) {
+      out += ",";
+    }
+    const QuestProgress& quest = save.quests[i];
+    out += "{\"id\":" + json_escape(quest.quest_id) + ",\"status\":" + json_escape(quest.status);
+    out += ",\"stage\":" + json_escape(quest.stage_id) + ",\"objectives\":{";
+    bool first_objective = true;
+    for (const auto& objective : quest.objectives) {
+      if (!first_objective) {
+        out += ",";
+      }
+      first_objective = false;
+      out += json_escape(objective.first) + ":" + std::to_string(objective.second);
+    }
+    out += "}}";
+  }
+  out += "],\"npcs\":[";
+  for (std::size_t i = 0; i < save.npcs.size(); ++i) {
+    if (i != 0) {
+      out += ",";
+    }
+    const NpcRuntime& npc = save.npcs[i];
+    out += "{\"id\":" + json_escape(npc.id) + ",\"disposition\":" + json_escape(npc.disposition);
+    out += ",\"hp\":" + std::to_string(npc.hp) + ",\"talked\":";
+    out += npc.talked ? "true" : "false";
+    out += ",\"alive\":";
+    out += npc.alive ? "true" : "false";
+    out += "}";
+  }
+  out += "],\"room_enemy_hp\":{";
   bool first_room = true;
   for (const auto& room : save.room_enemy_hp) {
     if (!first_room) {
@@ -454,6 +494,37 @@ CampaignSave campaign_save_from_json(const std::string& json) {
         }
       }
       save.room_drops[yaml_io::as_string(room.key())] = std::move(drops);
+    }
+  }
+  if (yaml_io::has_child(root, "flags") && root["flags"].is_map()) {
+    for (ryml::ConstNodeRef flag : root["flags"].children()) {
+      save.flags[yaml_io::as_string(flag.key())] = yaml_io::as_string(flag.val());
+    }
+  }
+  if (yaml_io::has_child(root, "quests") && root["quests"].is_seq()) {
+    for (ryml::ConstNodeRef child : root["quests"].children()) {
+      QuestProgress quest;
+      quest.quest_id = yaml_io::require_string(child, "id");
+      quest.status = yaml_io::optional_string(child, "status", "inactive");
+      quest.stage_id = yaml_io::optional_string(child, "stage");
+      if (yaml_io::has_child(child, "objectives") && child["objectives"].is_map()) {
+        for (ryml::ConstNodeRef objective : child["objectives"].children()) {
+          quest.objectives[yaml_io::as_string(objective.key())] =
+              yaml_io::parse_int_text(yaml_io::as_string(objective.val()), "objective");
+        }
+      }
+      save.quests.push_back(std::move(quest));
+    }
+  }
+  if (yaml_io::has_child(root, "npcs") && root["npcs"].is_seq()) {
+    for (ryml::ConstNodeRef child : root["npcs"].children()) {
+      NpcRuntime npc;
+      npc.id = yaml_io::require_string(child, "id");
+      npc.disposition = yaml_io::optional_string(child, "disposition", "neutral");
+      npc.hp = yaml_io::optional_int(child, "hp", 1);
+      npc.talked = yaml_io::optional_bool(child, "talked", false);
+      npc.alive = yaml_io::optional_bool(child, "alive", true);
+      save.npcs.push_back(std::move(npc));
     }
   }
   if (save.version < kCampaignSaveVersion) {
@@ -672,7 +743,10 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
   }
   restore_room_enemies();
   restore_room_loot();
+  encounter_.restore_npc_runtime();
+  encounter_.refresh_npc_hostility();
   encounter_.start_exploration();
+  encounter_.note_room_entered(room_id);
   encounter_.setup_single_player(player_id_, leader_id_);
   encounter_.set_prompt_reactions(true);
 }
@@ -695,6 +769,7 @@ void CampaignSession::continue_from_save(const std::string& data_root,
   room_enemy_hp_.clear();
   room_containers_.clear();
   room_drops_.clear();
+  encounter_.narrative() = NarrativeState{};
   apply_save(save);
 }
 
@@ -713,6 +788,7 @@ void CampaignSession::start(const std::string& data_root, const std::string& cam
   room_enemy_hp_.clear();
   room_containers_.clear();
   room_drops_.clear();
+  encounter_.narrative() = NarrativeState{};
   load_room(campaign_.start_room, {}, {});
 }
 
@@ -738,7 +814,24 @@ void CampaignSession::setup_single_player(const std::string& player_id,
   encounter_.setup_single_player(player_id, leader_id);
 }
 
-IntentResult CampaignSession::submit(const Intent& intent) { return encounter_.submit(intent); }
+IntentResult CampaignSession::submit(const Intent& intent) {
+  IntentResult result = encounter_.submit(intent);
+  for (const std::string& door_id : encounter_.take_pending_door_unlocks()) {
+    doors_[door_id] = DoorState{false, false};
+    for (const CampaignDoor& door : campaign_.doors) {
+      if (door.id != door_id) {
+        continue;
+      }
+      for (const CampaignDoor& other : campaign_.doors) {
+        if (other.from_room == door.to_room && other.to_room == door.from_room) {
+          doors_[other.id] = DoorState{false, false};
+        }
+      }
+    }
+  }
+  encounter_.refresh_npc_hostility();
+  return result;
+}
 
 bool CampaignSession::try_door_transition() {
   if (!campaign_active_ || in_initiative()) {
@@ -788,6 +881,25 @@ CampaignSave CampaignSession::capture_save() const {
   save.room_enemy_hp = room_enemy_hp_;
   save.room_containers = room_containers_;
   save.room_drops = room_drops_;
+  save.flags = encounter_.narrative().flags;
+  for (const auto& quest : encounter_.narrative().quests) {
+    save.quests.push_back(quest.second);
+  }
+  std::unordered_map<std::string, NpcRuntime> npc_state = encounter_.narrative().npcs;
+  for (const Actor& actor : encounter_.actors()) {
+    if (!actor.is_npc) {
+      continue;
+    }
+    NpcRuntime runtime = npc_state[actor.id];
+    runtime.id = actor.id;
+    runtime.disposition = actor.disposition;
+    runtime.hp = actor.hp;
+    runtime.alive = actor.alive() && actor.hp > 0;
+    npc_state[actor.id] = runtime;
+  }
+  for (const auto& npc : npc_state) {
+    save.npcs.push_back(npc.second);
+  }
   if (!current_room_.empty()) {
     std::unordered_map<std::string, int> hp;
     for (const Actor& actor : encounter_.actors()) {
@@ -814,6 +926,15 @@ void CampaignSession::apply_save(const CampaignSave& save) {
     cleared_.insert(id);
   }
   room_enemy_hp_ = save.room_enemy_hp;
+  NarrativeState narrative;
+  narrative.flags = save.flags;
+  for (const QuestProgress& quest : save.quests) {
+    narrative.quests[quest.quest_id] = quest;
+  }
+  for (const NpcRuntime& npc : save.npcs) {
+    narrative.npcs[npc.id] = npc;
+  }
+  encounter_.narrative() = narrative;
   for (const PartySaveRecord& member : save.party) {
     if (!member.sheet_json.empty()) {
       party_sheets_[member.id] = member.sheet_json;

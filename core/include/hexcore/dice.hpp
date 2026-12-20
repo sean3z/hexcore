@@ -47,6 +47,11 @@ struct RollOutcome {
 // A leading "dM" is treated as 1dM.
 DiceExpr parse_dice(std::string_view notation);
 
+// Accepts parse_dice notation or a non-negative integer constant such as "0".
+// Throws Error that names content_id and field when the string is unusable.
+void require_content_dice(std::string_view notation, const std::string& content_id,
+                          std::string_view field);
+
 // Host-owned, seeded generator. Same seed and roll sequence always
 // produce the same faces. Every roll is appended to the log.
 class DiceEngine {

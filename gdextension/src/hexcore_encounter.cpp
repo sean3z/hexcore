@@ -7,6 +7,7 @@
 #include "hexcore/error.hpp"
 #include "hexcore/cover.hpp"
 #include "hexcore/inventory.hpp"
+#include "hexcore/narrative.hpp"
 #include "hexcore/vision.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
@@ -162,6 +163,7 @@ Dictionary HexcoreEncounter::save_game(const String& path) {
     result["state"] = get_state();
     return result;
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
@@ -178,6 +180,7 @@ Dictionary HexcoreEncounter::load_game(const String& path) {
     result["state"] = get_state();
     return result;
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
@@ -190,12 +193,17 @@ Dictionary HexcoreEncounter::claim_xp() {
   if (!encounter_) {
     return fail("encounter has not started");
   }
-  Dictionary result;
-  result["ok"] = true;
-  result["xp_share"] = encounter_->pending_xp_share();
-  result["xp_ready"] = encounter_->xp_ready();
-  encounter_->mark_xp_claimed();
-  return result;
+  try {
+    Dictionary result;
+    result["ok"] = true;
+    result["xp_share"] = encounter_->pending_xp_share();
+    result["xp_ready"] = encounter_->xp_ready();
+    encounter_->mark_xp_claimed();
+    return result;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreEncounter::apply_party_sheets(const Array& paths) {
@@ -245,6 +253,7 @@ Dictionary HexcoreEncounter::apply_party_sheets(const Array& paths) {
     result["state"] = get_state();
     return result;
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
@@ -279,6 +288,7 @@ Dictionary HexcoreEncounter::get_state() const {
     state["ok"] = false;
     return state;
   }
+  try {
   state["ok"] = true;
   state["round"] = encounter_->round();
   state["finished"] = encounter_->finished();
@@ -370,7 +380,10 @@ Dictionary HexcoreEncounter::get_state() const {
     Dictionary entry;
     entry["id"] = String(actor.id.c_str());
     entry["name"] = String(actor.name.c_str());
-    entry["side"] = actor.side == hexcore::Side::Party ? "party" : "enemy";
+    entry["side"] = hexcore::side_name_for(actor);
+    entry["is_npc"] = actor.is_npc;
+    entry["disposition"] = String(actor.disposition.c_str());
+    entry["dialogue"] = String(actor.dialogue_id.c_str());
     entry["hp"] = actor.hp;
     entry["max_hp"] = actor.max_hp;
     entry["xp"] = actor.xp;
@@ -526,9 +539,71 @@ Dictionary HexcoreEncounter::get_state() const {
   state["turn_order"] = order;
   const hexcore::Actor* current = encounter_->current_actor();
   state["current"] = current ? String(current->id.c_str()) : String();
-  state["current_side"] =
-      current ? (current->side == hexcore::Side::Party ? "party" : "enemy") : "";
+  state["current_side"] = current ? hexcore::side_name_for(*current) : "";
+  Dictionary dialogue;
+  const hexcore::DialogueView& talk = encounter_->dialogue();
+  dialogue["active"] = talk.active;
+  dialogue["npc_id"] = String(talk.npc_id.c_str());
+  dialogue["npc_name"] = String(talk.npc_name.c_str());
+  dialogue["speaker"] = String(talk.speaker.c_str());
+  dialogue["text"] = String(talk.text.c_str());
+  dialogue["node_id"] = String(talk.node_id.c_str());
+  dialogue["initiator_player_id"] = String(talk.initiator_player_id.c_str());
+  dialogue["initiator_actor_id"] = String(talk.initiator_actor_id.c_str());
+  dialogue["last_check"] = String(talk.last_check.c_str());
+  Array responses;
+  for (const hexcore::DialogueViewResponse& response : talk.responses) {
+    Dictionary entry;
+    entry["id"] = String(response.id.c_str());
+    entry["text"] = String(response.text.c_str());
+    entry["has_check"] = response.has_check;
+    entry["skill"] = String(response.skill.c_str());
+    entry["dc"] = response.dc;
+    responses.push_back(entry);
+  }
+  dialogue["responses"] = responses;
+  state["dialogue"] = dialogue;
+  Array quests;
+  for (const auto& quest_entry : encounter_->narrative().quests) {
+    Dictionary entry;
+    entry["id"] = String(quest_entry.second.quest_id.c_str());
+    entry["status"] = String(quest_entry.second.status.c_str());
+    entry["stage"] = String(quest_entry.second.stage_id.c_str());
+    auto found = encounter_->quests().find(quest_entry.second.quest_id);
+    if (found != encounter_->quests().end()) {
+      entry["name"] = String(found->second.name.c_str());
+      entry["summary"] = String(found->second.summary.c_str());
+      for (const hexcore::QuestStage& stage : found->second.stages) {
+        if (stage.id == quest_entry.second.stage_id) {
+          entry["description"] = String(stage.description.c_str());
+          Array objectives;
+          for (const hexcore::QuestObjective& objective : stage.objectives) {
+            Dictionary obj;
+            obj["id"] = String(objective.id.c_str());
+            obj["kind"] = String(objective.kind.c_str());
+            obj["text"] = String(objective.text.c_str());
+            obj["count"] = objective.count;
+            auto have = quest_entry.second.objectives.find(objective.id);
+            obj["have"] = have == quest_entry.second.objectives.end() ? 0 : have->second;
+            objectives.push_back(obj);
+          }
+          entry["objectives"] = objectives;
+        }
+      }
+    }
+    quests.push_back(entry);
+  }
+  state["quests"] = quests;
+  Dictionary flags;
+  for (const auto& flag : encounter_->narrative().flags) {
+    flags[String(flag.first.c_str())] = String(flag.second.c_str());
+  }
+  state["flags"] = flags;
   return state;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Array HexcoreEncounter::get_reachable(const String& actor_id) const {
@@ -536,25 +611,35 @@ Array HexcoreEncounter::get_reachable(const String& actor_id) const {
   if (!encounter_) {
     return cells;
   }
-  for (const auto& cell : encounter_->reachable(std::string(actor_id.utf8().get_data()))) {
-    Dictionary entry;
-    entry["x"] = cell.first.x;
-    entry["y"] = cell.first.y;
-    entry["cost"] = cell.second;
-    cells.push_back(entry);
+  try {
+    for (const auto& cell : encounter_->reachable(std::string(actor_id.utf8().get_data()))) {
+      Dictionary entry;
+      entry["x"] = cell.first.x;
+      entry["y"] = cell.first.y;
+      entry["cost"] = cell.second;
+      cells.push_back(entry);
+    }
+    return cells;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return cells;
   }
-  return cells;
 }
 
 Dictionary HexcoreEncounter::submit_move(const String& actor_id, int x, int y) {
   if (!encounter_) {
     return fail("encounter not started");
   }
-  hexcore::Intent intent;
-  intent.type = hexcore::IntentType::Move;
-  intent.actor_id = std::string(actor_id.utf8().get_data());
-  intent.destination = hexcore::GridPos{x, y};
-  return result_dict(encounter_->submit(intent));
+  try {
+    hexcore::Intent intent;
+    intent.type = hexcore::IntentType::Move;
+    intent.actor_id = std::string(actor_id.utf8().get_data());
+    intent.destination = hexcore::GridPos{x, y};
+    return result_dict(encounter_->submit(intent));
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreEncounter::submit_explore_move(const String& actor_id,
@@ -563,14 +648,19 @@ Dictionary HexcoreEncounter::submit_explore_move(const String& actor_id,
   if (!encounter_) {
     return fail("encounter not started");
   }
-  hexcore::Intent intent;
-  intent.type = hexcore::IntentType::ExploreMove;
-  intent.actor_id = std::string(actor_id.utf8().get_data());
-  intent.player_id = std::string(player_id.utf8().get_data());
-  intent.world_destination = true;
-  intent.dest_x_feet = static_cast<float>(x_feet);
-  intent.dest_y_feet = static_cast<float>(y_feet);
-  return result_dict(encounter_->submit(intent));
+  try {
+    hexcore::Intent intent;
+    intent.type = hexcore::IntentType::ExploreMove;
+    intent.actor_id = std::string(actor_id.utf8().get_data());
+    intent.player_id = std::string(player_id.utf8().get_data());
+    intent.world_destination = true;
+    intent.dest_x_feet = static_cast<float>(x_feet);
+    intent.dest_y_feet = static_cast<float>(y_feet);
+    return result_dict(encounter_->submit(intent));
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreEncounter::submit_select_leader(const String& actor_id,
@@ -578,37 +668,52 @@ Dictionary HexcoreEncounter::submit_select_leader(const String& actor_id,
   if (!encounter_) {
     return fail("encounter not started");
   }
-  hexcore::Intent intent;
-  intent.type = hexcore::IntentType::SelectLeader;
-  intent.actor_id = std::string(actor_id.utf8().get_data());
-  intent.player_id = std::string(player_id.utf8().get_data());
-  return result_dict(encounter_->submit(intent));
+  try {
+    hexcore::Intent intent;
+    intent.type = hexcore::IntentType::SelectLeader;
+    intent.actor_id = std::string(actor_id.utf8().get_data());
+    intent.player_id = std::string(player_id.utf8().get_data());
+    return result_dict(encounter_->submit(intent));
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreEncounter::submit_claim(const String& actor_id, const String& player_id) {
   if (!encounter_) {
     return fail("encounter not started");
   }
-  hexcore::Intent intent;
-  intent.type = hexcore::IntentType::ClaimControl;
-  intent.actor_id = std::string(actor_id.utf8().get_data());
-  intent.player_id = std::string(player_id.utf8().get_data());
-  return result_dict(encounter_->submit(intent));
+  try {
+    hexcore::Intent intent;
+    intent.type = hexcore::IntentType::ClaimControl;
+    intent.actor_id = std::string(actor_id.utf8().get_data());
+    intent.player_id = std::string(player_id.utf8().get_data());
+    return result_dict(encounter_->submit(intent));
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreEncounter::advance_exploration(double seconds) {
   if (!encounter_) {
     return fail("encounter not started");
   }
-  if (campaign_) {
-    campaign_->advance_exploration(static_cast<float>(seconds));
-  } else {
-    encounter_->advance_exploration(static_cast<float>(seconds));
+  try {
+    if (campaign_) {
+      campaign_->advance_exploration(static_cast<float>(seconds));
+    } else {
+      encounter_->advance_exploration(static_cast<float>(seconds));
+    }
+    Dictionary result;
+    result["ok"] = true;
+    result["state"] = get_state();
+    return result;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
   }
-  Dictionary result;
-  result["ok"] = true;
-  result["state"] = get_state();
-  return result;
 }
 
 Dictionary HexcoreEncounter::submit_attack(const String& actor_id, const String& target_id,
@@ -616,12 +721,17 @@ Dictionary HexcoreEncounter::submit_attack(const String& actor_id, const String&
   if (!encounter_) {
     return fail("encounter not started");
   }
-  hexcore::Intent intent;
-  intent.type = hexcore::IntentType::Attack;
-  intent.actor_id = std::string(actor_id.utf8().get_data());
-  intent.target_id = std::string(target_id.utf8().get_data());
-  intent.action_id = std::string(attack_name.utf8().get_data());
-  return result_dict(encounter_->submit(intent));
+  try {
+    hexcore::Intent intent;
+    intent.type = hexcore::IntentType::Attack;
+    intent.actor_id = std::string(actor_id.utf8().get_data());
+    intent.target_id = std::string(target_id.utf8().get_data());
+    intent.action_id = std::string(attack_name.utf8().get_data());
+    return result_dict(encounter_->submit(intent));
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreEncounter::submit_cast(const String& actor_id, const String& spell_id,
@@ -629,13 +739,18 @@ Dictionary HexcoreEncounter::submit_cast(const String& actor_id, const String& s
   if (!encounter_) {
     return fail("encounter not started");
   }
-  hexcore::Intent intent;
-  intent.type = hexcore::IntentType::CastSpell;
-  intent.actor_id = std::string(actor_id.utf8().get_data());
-  intent.action_id = std::string(spell_id.utf8().get_data());
-  intent.target_id = std::string(target_id.utf8().get_data());
-  intent.aim = hexcore::GridPos{aim_x, aim_y};
-  return result_dict(encounter_->submit(intent));
+  try {
+    hexcore::Intent intent;
+    intent.type = hexcore::IntentType::CastSpell;
+    intent.actor_id = std::string(actor_id.utf8().get_data());
+    intent.action_id = std::string(spell_id.utf8().get_data());
+    intent.target_id = std::string(target_id.utf8().get_data());
+    intent.aim = hexcore::GridPos{aim_x, aim_y};
+    return result_dict(encounter_->submit(intent));
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreEncounter::submit_cast_slot(const String& actor_id, const String& spell_id,
@@ -644,24 +759,34 @@ Dictionary HexcoreEncounter::submit_cast_slot(const String& actor_id, const Stri
   if (!encounter_) {
     return fail("encounter not started");
   }
-  hexcore::Intent intent;
-  intent.type = hexcore::IntentType::CastSpell;
-  intent.actor_id = std::string(actor_id.utf8().get_data());
-  intent.action_id = std::string(spell_id.utf8().get_data());
-  intent.target_id = std::string(target_id.utf8().get_data());
-  intent.aim = hexcore::GridPos{aim_x, aim_y};
-  intent.slot_level = slot_level;
-  return result_dict(encounter_->submit(intent));
+  try {
+    hexcore::Intent intent;
+    intent.type = hexcore::IntentType::CastSpell;
+    intent.actor_id = std::string(actor_id.utf8().get_data());
+    intent.action_id = std::string(spell_id.utf8().get_data());
+    intent.target_id = std::string(target_id.utf8().get_data());
+    intent.aim = hexcore::GridPos{aim_x, aim_y};
+    intent.slot_level = slot_level;
+    return result_dict(encounter_->submit(intent));
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreEncounter::submit_reaction(const String& actor_id, bool accept) {
   if (!encounter_) {
     return fail("encounter not started");
   }
-  hexcore::Intent intent;
-  intent.type = accept ? hexcore::IntentType::React : hexcore::IntentType::DeclineReaction;
-  intent.actor_id = std::string(actor_id.utf8().get_data());
-  return result_dict(encounter_->submit(intent));
+  try {
+    hexcore::Intent intent;
+    intent.type = accept ? hexcore::IntentType::React : hexcore::IntentType::DeclineReaction;
+    intent.actor_id = std::string(actor_id.utf8().get_data());
+    return result_dict(encounter_->submit(intent));
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreEncounter::get_cover(const String& attacker_id, const String& target_id) const {
@@ -670,12 +795,17 @@ Dictionary HexcoreEncounter::get_cover(const String& attacker_id, const String& 
     out["ok"] = false;
     return out;
   }
-  const hexcore::Cover cover = encounter_->cover_against(std::string(attacker_id.utf8().get_data()),
-                                                         std::string(target_id.utf8().get_data()));
-  out["ok"] = true;
-  out["cover"] = String(hexcore::cover_name(cover));
-  out["ac_bonus"] = hexcore::cover_ac_bonus(cover);
-  return out;
+  try {
+    const hexcore::Cover cover = encounter_->cover_against(std::string(attacker_id.utf8().get_data()),
+                                                           std::string(target_id.utf8().get_data()));
+    out["ok"] = true;
+    out["cover"] = String(hexcore::cover_name(cover));
+    out["ac_bonus"] = hexcore::cover_ac_bonus(cover);
+    return out;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Dictionary HexcoreEncounter::submit_simple(const String& actor_id, const String& action) {
@@ -690,6 +820,7 @@ Dictionary HexcoreEncounter::submit_simple(const String& actor_id, const String&
     result["state"] = get_state();
     return result;
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
@@ -713,6 +844,7 @@ Dictionary HexcoreEncounter::submit_intent_dict(const Dictionary& intent_dict) {
     result["state"] = get_state();
     return result;
   } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return fail(String(ex.what()));
   }
 }
@@ -721,10 +853,15 @@ Dictionary HexcoreEncounter::run_ai() {
   if (!encounter_) {
     return fail("encounter not started");
   }
-  Dictionary result;
-  result["ok"] = encounter_->run_ai_if_needed();
-  result["state"] = get_state();
-  return result;
+  try {
+    Dictionary result;
+    result["ok"] = encounter_->run_ai_if_needed();
+    result["state"] = get_state();
+    return result;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
 }
 
 Array HexcoreEncounter::get_combat_log() const {
@@ -732,10 +869,15 @@ Array HexcoreEncounter::get_combat_log() const {
   if (!encounter_) {
     return lines;
   }
-  for (const hexcore::CombatLogLine& line : encounter_->combat_log()) {
-    lines.push_back(String(line.text.c_str()));
+  try {
+    for (const hexcore::CombatLogLine& line : encounter_->combat_log()) {
+      lines.push_back(String(line.text.c_str()));
+    }
+    return lines;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return lines;
   }
-  return lines;
 }
 
 Array HexcoreEncounter::get_dice_log() const {
@@ -743,17 +885,22 @@ Array HexcoreEncounter::get_dice_log() const {
   if (!dice_) {
     return lines;
   }
-  for (const hexcore::RollLogEntry& entry : dice_->log()) {
-    Dictionary row;
-    row["sequence"] = static_cast<int64_t>(entry.sequence);
-    row["notation"] = String(entry.notation.c_str());
-    row["total"] = entry.total;
-    Array faces;
-    for (int face : entry.dice) {
-      faces.push_back(face);
+  try {
+    for (const hexcore::RollLogEntry& entry : dice_->log()) {
+      Dictionary row;
+      row["sequence"] = static_cast<int64_t>(entry.sequence);
+      row["notation"] = String(entry.notation.c_str());
+      row["total"] = entry.total;
+      Array faces;
+      for (int face : entry.dice) {
+        faces.push_back(face);
+      }
+      row["dice"] = faces;
+      lines.push_back(row);
     }
-    row["dice"] = faces;
-    lines.push_back(row);
+    return lines;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return lines;
   }
-  return lines;
 }

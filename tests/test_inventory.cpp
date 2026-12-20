@@ -7,7 +7,10 @@
 #include "hexcore/dice.hpp"
 #include "hexcore/inventory.hpp"
 
+#include <exception>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <string>
 
 #ifndef HEXCORE_SOURCE_DIR
@@ -116,7 +119,10 @@ void test_inventory() {
       "\"action_surge_available\":true,\"arcane_recovery_available\":false,"
       "\"channel_divinity_remaining\":0,\"hit_dice_remaining\":3}],\"room_enemy_hp\":{}}";
   const CampaignSave migrated = campaign_save_from_json(v1);
-  CHECK_EQ(migrated.version, 2);
+  CHECK_EQ(migrated.version, 3);
+  CHECK(migrated.flags.empty());
+  CHECK(migrated.quests.empty());
+  CHECK(migrated.npcs.empty());
   CHECK_EQ(migrated.current_room, "entry_hall");
   CHECK_EQ(migrated.party.size(), 1u);
 
@@ -155,7 +161,7 @@ void test_inventory() {
       (std::filesystem::temp_directory_path() / "hexcore_inventory_save.json").string();
   session.save_to_file(save_path);
   const CampaignSave saved = load_campaign_save_file(save_path);
-  CHECK_EQ(saved.version, 2);
+  CHECK_EQ(saved.version, 3);
   bool saved_inventory = false;
   for (const PartySaveRecord& member : saved.party) {
     if (member.id == "fighter") {
@@ -238,4 +244,55 @@ void test_inventory() {
   CHECK(fight.find_actor("fighter")->hp > 12);
   CHECK(find_stack_by_item(fight.find_actor("fighter")->inventory, "potion_of_healing") == nullptr);
   CHECK(!fight.submit(combat_drink).ok);
+
+  const std::string item_schema_path = root + "/schemas/v1/item.schema.yaml";
+  std::ifstream schema_in(item_schema_path);
+  std::ostringstream schema_buf;
+  schema_buf << schema_in.rdbuf();
+  const std::string item_schema = schema_buf.str();
+  bool banana_damage = false;
+  try {
+    load_item_yaml(
+        "schema_version: 1\nid: bad_blade\nname: Bad Blade\nkind: weapon\ndamage: banana\ndamage_type: slashing\n",
+        item_schema);
+  } catch (const std::exception& ex) {
+    banana_damage = std::string(ex.what()).find("bad_blade") != std::string::npos;
+  }
+  CHECK(banana_damage);
+
+  bool huge_damage = false;
+  try {
+    load_item_yaml(
+        "schema_version: 1\nid: huge_blade\nname: Huge Blade\nkind: weapon\ndamage: 1000000d6\ndamage_type: slashing\n",
+        item_schema);
+  } catch (const std::exception& ex) {
+    huge_damage = std::string(ex.what()).find("huge_blade") != std::string::npos;
+  }
+  CHECK(huge_damage);
+
+  bool bad_versatile = false;
+  try {
+    load_item_yaml(
+        "schema_version: 1\nid: bad_versatile\nname: Bad Versatile\nkind: weapon\ndamage: 1d8\ndamage_type: slashing\nversatile_damage: banana\n",
+        item_schema);
+  } catch (const std::exception& ex) {
+    bad_versatile = std::string(ex.what()).find("bad_versatile") != std::string::npos;
+  }
+  CHECK(bad_versatile);
+
+  bool bad_heal = false;
+  try {
+    load_item_yaml(
+        "schema_version: 1\nid: bad_potion\nname: Bad Potion\nkind: consumable\nhealing: banana\n",
+        item_schema);
+  } catch (const std::exception& ex) {
+    bad_heal = std::string(ex.what()).find("bad_potion") != std::string::npos;
+  }
+  CHECK(bad_heal);
+
+  const ItemDef net = load_item_file(root + "/data/srd51/items/net.yaml", item_schema_path);
+  CHECK_EQ(net.damage, "0");
+  const ItemDef healing_potion =
+      load_item_file(root + "/data/srd51/items/potion_of_healing.yaml", item_schema_path);
+  CHECK_EQ(healing_potion.healing, "2d4+2");
 }

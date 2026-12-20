@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: Apache-2.0
+#pragma once
+
+#include "hexcore/diagnostic.hpp"
+
+#include <string>
+#include <vector>
+
+namespace hexcore {
+
+inline constexpr const char* kDefaultPackId = "briarwatch_manor";
+
+struct PackInfo {
+  std::string id;
+  std::string name;
+  std::string version;
+  std::string path;
+  std::string campaign;
+  std::string pck;
+  bool zip = false;
+  bool ok = true;
+  bool duplicate = false;
+  std::string error;
+  std::string warning;
+};
+
+struct MountedPack {
+  std::string game_root;
+  std::string data_root;
+  std::string pack_root;
+  std::string pack_id;
+  std::string pack_name;
+  std::string campaign_relative;
+  std::string models_root;
+  std::string pck_path;
+  std::string cache_root;
+};
+
+// Game root holds data/srd51, schemas/v1, and examples/rules.yaml.
+std::string resolve_game_root(const std::string& hint);
+
+std::vector<std::string> default_campaign_search_dirs(const std::string& game_root,
+                                                      const std::string& executable_dir = {});
+
+std::vector<PackInfo> discover_packs(const std::vector<std::string>& search_dirs);
+
+PackInfo read_pack_info(const std::string& pack_path);
+
+// Extract a zip pack into dest_dir. Rejects path traversal.
+void extract_zip_pack(const std::string& zip_path, const std::string& dest_dir);
+
+// Merge base SRD 5.1 with a campaign pack. Pack entries add or replace by id.
+// Writes a playable data root under cache_dir and returns the mount.
+MountedPack mount_campaign_pack(const std::string& game_root, const std::string& pack_path,
+                                const std::string& cache_dir = {});
+
+// Mount the default example pack when present. Used by tests and headless smokes.
+MountedPack ensure_default_mount(const std::string& game_root_or_data_root,
+                                 const std::string& cache_dir = {});
+
+// Active pack selected by --campaign or the title picker.
+void set_active_campaign_pack(const std::string& pack_path);
+std::string active_campaign_pack();
+MountedPack active_mount();
+
+// data_root the loaders should use after mounting the active or default pack.
+std::string play_data_root(const std::string& data_root);
+
+DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string& pack_path);
+
+// Empty when the Godot pack header, directory offset, file count, and entries are in range.
+std::string validate_resource_pack(const std::string& pck_path);
+
+// True when a Godot .pck directory lists a .gd, .gdc, or .cs file.
+bool pck_contains_scripts(const std::string& pck_path);
+
+}  // namespace hexcore

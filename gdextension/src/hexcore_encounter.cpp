@@ -8,6 +8,7 @@
 #include "hexcore/cover.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/narrative.hpp"
+#include "hexcore/pack.hpp"
 #include "hexcore/vision.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
@@ -89,7 +90,7 @@ Dictionary HexcoreEncounter::result_dict(const hexcore::IntentResult& result) co
 Dictionary HexcoreEncounter::start_encounter(const String& data_root, const String& encounter_path,
                                             int64_t seed) {
   try {
-    data_root_ = std::string(data_root.utf8().get_data());
+    data_root_ = hexcore::play_data_root(std::string(data_root.utf8().get_data()));
     dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
     encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
     campaign_ = std::make_unique<hexcore::CampaignSession>(*dice_, *encounter_);
@@ -129,7 +130,7 @@ Dictionary HexcoreEncounter::start_sample(const String& data_root, int64_t seed)
 Dictionary HexcoreEncounter::continue_game(const String& data_root, const String& save_path,
                                           int64_t seed) {
   try {
-    data_root_ = std::string(data_root.utf8().get_data());
+    data_root_ = hexcore::play_data_root(std::string(data_root.utf8().get_data()));
     dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
     encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
     campaign_ = std::make_unique<hexcore::CampaignSession>(*dice_, *encounter_);

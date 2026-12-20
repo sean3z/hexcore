@@ -1,4 +1,26 @@
+enable_language(C)
+
+add_library(hexcore_miniz STATIC
+  third_party/miniz/miniz.c
+)
+target_include_directories(hexcore_miniz PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz
+)
+set_target_properties(hexcore_miniz PROPERTIES
+  C_STANDARD 11
+  POSITION_INDEPENDENT_CODE ON
+)
+if(NOT MSVC)
+  target_compile_options(hexcore_miniz PRIVATE -w)
+endif()
+if(NOT HEXCORE_GLIBC_COMPAT)
+  set_source_files_properties(src/glibc_compat.c PROPERTIES HEADER_FILE_ONLY TRUE)
+else()
+  set_source_files_properties(src/glibc_compat.c PROPERTIES COMPILE_FLAGS "-std=gnu17")
+endif()
+
 add_library(hexcore STATIC
+  src/glibc_compat.c
   src/ability.cpp
   src/actor.cpp
   src/check.cpp
@@ -28,6 +50,8 @@ add_library(hexcore STATIC
   src/diagnostic.cpp
   src/lint.cpp
   src/hazards.cpp
+  src/pack.cpp
+  src/zip_io.cpp
 )
 
 add_library(hexcore::core ALIAS hexcore)
@@ -40,7 +64,10 @@ target_include_directories(hexcore
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(hexcore PUBLIC ryml::ryml)
+target_link_libraries(hexcore PUBLIC ryml::ryml hexcore_miniz)
+target_include_directories(hexcore PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz
+)
 
 target_compile_features(hexcore PUBLIC cxx_std_26)
 

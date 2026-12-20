@@ -6,6 +6,7 @@
 #include "hexcore/condition.hpp"
 #include "hexcore/creation.hpp"
 #include "hexcore/error.hpp"
+#include "hexcore/pack.hpp"
 #include "hexcore/save.hpp"
 
 #include <algorithm>
@@ -39,15 +40,15 @@ void HostSession::start_exploration(const std::string& data_root,
                                     const std::string& encounter_relative, std::uint64_t seed,
                                     int max_players) {
   seed_ = seed;
-  data_root_ = data_root;
+  data_root_ = play_data_root(data_root);
   dice_ = std::make_unique<DiceEngine>(seed);
   encounter_ = std::make_unique<Encounter>(*dice_);
-  encounter_->load_from_data_root(data_root, encounter_relative);
+  encounter_->load_from_data_root(data_root_, encounter_relative);
   const std::string schema_root =
-      (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
+      (std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string();
   const std::string rules_path =
-      (std::filesystem::path(data_root).parent_path() / "examples" / "rules.yaml").string();
-  catalog_ = load_creation_catalog(data_root, schema_root, rules_path);
+      (std::filesystem::path(data_root_).parent_path() / "examples" / "rules.yaml").string();
+  catalog_ = load_creation_catalog(data_root_, schema_root, rules_path);
   campaign_.reset();
   encounter_->start_exploration();
   encounter_->set_prompt_reactions(true);
@@ -57,16 +58,16 @@ void HostSession::start_exploration(const std::string& data_root,
 void HostSession::start_campaign(const std::string& data_root, const std::string& campaign_relative,
                                  std::uint64_t seed, int max_players) {
   seed_ = seed;
-  data_root_ = data_root;
+  data_root_ = play_data_root(data_root);
   dice_ = std::make_unique<DiceEngine>(seed);
   encounter_ = std::make_unique<Encounter>(*dice_);
   campaign_ = std::make_unique<CampaignSession>(*dice_, *encounter_);
-  campaign_->start(data_root, campaign_relative);
+  campaign_->start(data_root_, campaign_relative);
   const std::string schema_root =
-      (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
+      (std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string();
   const std::string rules_path =
-      (std::filesystem::path(data_root).parent_path() / "examples" / "rules.yaml").string();
-  catalog_ = load_creation_catalog(data_root, schema_root, rules_path);
+      (std::filesystem::path(data_root_).parent_path() / "examples" / "rules.yaml").string();
+  catalog_ = load_creation_catalog(data_root_, schema_root, rules_path);
   finish_lobby_setup(max_players);
 }
 

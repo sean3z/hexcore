@@ -125,10 +125,15 @@ func _ensure_model(actor: Dictionary) -> void:
 		_apply_visuals(actor)
 		return
 	_clear_figure()
-	loaded_model = path
-	if path != "" and ResourceLoader.exists(path):
-		var packed: PackedScene = load(path)
+	loaded_model = ""
+	var resolved := path
+	if path != "" and not path.begins_with("res://"):
+		var pack = HexcorePack.new()
+		resolved = pack.resolve_model(path)
+	if resolved != "" and resolved.begins_with("res://") and ResourceLoader.exists(resolved):
+		var packed: PackedScene = load(resolved)
 		if packed != null:
+			loaded_model = path
 			model_root = packed.instantiate()
 			add_child(model_root)
 			_hide_unused_gear(model_root, actor.get("model_keep", []))
@@ -138,7 +143,41 @@ func _ensure_model(actor: Dictionary) -> void:
 			_apply_visuals(actor)
 			play_idle()
 			return
+	if resolved != "" and (resolved.ends_with(".glb") or resolved.ends_with(".gltf")) and FileAccess.file_exists(resolved):
+		var runtime := _load_runtime_gltf(resolved)
+		if runtime != null:
+			loaded_model = path
+			model_root = runtime
+			add_child(model_root)
+			_hide_unused_gear(model_root, actor.get("model_keep", []))
+			anim = _find_anim(model_root)
+			if anim != null and not anim.animation_finished.is_connected(_on_anim_finished):
+				anim.animation_finished.connect(_on_anim_finished)
+			_apply_visuals(actor)
+			play_idle()
+			return
 	_build_capsule(actor)
+
+func loaded_model_path() -> String:
+	return loaded_model
+
+func uses_runtime_gltf() -> bool:
+	return model_root != null and (loaded_model.ends_with(".glb") or loaded_model.ends_with(".gltf") or loaded_model.contains("/models/"))
+
+func _load_runtime_gltf(path: String) -> Node3D:
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	var err := document.append_from_file(path, state)
+	if err != OK:
+		return null
+	var generated: Node = document.generate_scene(state)
+	if generated is Node3D:
+		return generated
+	if generated != null:
+		var wrapper := Node3D.new()
+		wrapper.add_child(generated)
+		return wrapper
+	return null
 
 func _apply_visuals(actor: Dictionary) -> void:
 	var scale_y := float(actor.get("model_scale", 1.0))

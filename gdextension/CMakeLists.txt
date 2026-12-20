@@ -15,6 +15,7 @@ add_library(hexcore_gdextension SHARED
   src/hexcore_encounter.cpp
   src/hexcore_session.cpp
   src/hexcore_creator.cpp
+  src/hexcore_pack.cpp
   src/register_types.cpp
 )
 
@@ -31,6 +32,17 @@ target_link_libraries(hexcore_gdextension PRIVATE
 # extension so windowed runs do not crash in locale/codecvt facets.
 if(NOT MSVC)
   target_link_options(hexcore_gdextension PRIVATE -static-libstdc++ -static-libgcc)
+  if(HEXCORE_GLIBC_COMPAT)
+    target_link_options(hexcore_gdextension PRIVATE
+      -Wl,--undefined=__isoc23_strtol
+      -Wl,--undefined=__isoc23_strtoul
+      -Wl,--undefined=__isoc23_strtoll
+      -Wl,--undefined=__isoc23_strtoull)
+  endif()
+  if(MINGW OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    # Keep the GDExtension DLL free of MinGW runtime DLL dependencies.
+    target_link_options(hexcore_gdextension PRIVATE -static)
+  endif()
 endif()
 
 set_property(TARGET hexcore_gdextension PROPERTY CXX_STANDARD 26)
@@ -56,7 +68,7 @@ if(MSVC)
 else()
   target_compile_options(hexcore_gdextension PRIVATE -Wall -Wextra -Wpedantic)
   # godot-cpp adds -fno-exceptions; the core throws hexcore::Error.
-  set_source_files_properties(src/hexcore_encounter.cpp src/hexcore_session.cpp src/hexcore_creator.cpp src/hexcore_dice.cpp PROPERTIES COMPILE_FLAGS "-fexceptions")
+  set_source_files_properties(src/hexcore_encounter.cpp src/hexcore_session.cpp src/hexcore_creator.cpp src/hexcore_dice.cpp src/hexcore_pack.cpp PROPERTIES COMPILE_FLAGS "-fexceptions")
 endif()
 
 add_custom_command(TARGET hexcore_gdextension POST_BUILD

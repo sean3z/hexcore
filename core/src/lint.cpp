@@ -7,6 +7,7 @@
 #include "hexcore/error.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/narrative.hpp"
+#include "hexcore/pack.hpp"
 #include "hexcore/rules.hpp"
 #include "yaml_io.hpp"
 
@@ -174,6 +175,8 @@ bool asset_exists(const PackLayout& layout, const std::string& ref) {
     }
     if (rest.rfind("maps/", 0) == 0) {
       candidates.push_back(layout.asset_root / rest);
+      candidates.push_back(layout.repo_root / rest);
+      candidates.push_back(layout.repo_root / "maps" / rest.substr(5));
     }
   } else {
     candidates.push_back(layout.pack_root / ref);
@@ -1000,6 +1003,15 @@ std::expected<DiagnosticBag, std::string> lint_path(const std::string& path, con
   if (!fs::exists(path)) {
     return std::unexpected("path not found: " + path);
   }
+  const fs::path input = fs::absolute(path);
+  const bool zip = fs::is_regular_file(input) && input.extension() == ".zip";
+  const bool pack_folder = fs::is_directory(input) &&
+                           (fs::exists(input / "pack.yaml") || fs::exists(input / "campaigns")) &&
+                           input.filename() != "srd51";
+  if (zip || pack_folder) {
+    DiagnosticBag bag = lint_campaign_pack(resolve_game_root(path), path);
+    return bag;
+  }
   return lint_layout(resolve_layout(path), options);
 }
 
@@ -1007,10 +1019,11 @@ DiagnosticBag validate_campaign_pack(const std::string& data_root,
                                      const std::string& campaign_or_encounter_relative,
                                      const LintOptions& options) {
   (void)campaign_or_encounter_relative;
-  auto result = lint_path(data_root, options);
+  const std::string play_root = play_data_root(data_root);
+  auto result = lint_path(play_root, options);
   if (!result) {
     DiagnosticBag bag;
-    bag.error(data_root, 1, 1, result.error());
+    bag.error(play_root, 1, 1, result.error());
     return bag;
   }
   return *result;

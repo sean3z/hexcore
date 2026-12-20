@@ -7,10 +7,12 @@ TMP="$(mktemp -d)"
 LOG="$(mktemp)"
 trap 'rm -rf "$TMP" "$LOG"' EXIT
 
-mkdir -p "$TMP/data"
+mkdir -p "$TMP/data" "$TMP/examples" "$TMP/campaigns"
 cp -a "$ROOT/data/srd51" "$TMP/data/srd51"
+cp -a "$ROOT/examples/briarwatch_manor" "$TMP/examples/briarwatch_manor"
+cp -a "$ROOT/examples/briarwatch_manor" "$TMP/campaigns/briarwatch_manor"
+cp -a "$ROOT/examples/rules.yaml" "$TMP/examples/rules.yaml"
 ln -s "$ROOT/schemas" "$TMP/schemas"
-ln -s "$ROOT/examples" "$TMP/examples"
 ln -s "$ROOT/assets" "$TMP/assets"
 # Break a shipped creature so campaign load must refuse the pack.
 python3 - <<PY

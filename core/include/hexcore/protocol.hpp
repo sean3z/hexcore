@@ -10,8 +10,9 @@
 
 namespace hexcore {
 
-inline constexpr std::uint16_t kProtocolVersion = 3;
+inline constexpr std::uint16_t kProtocolVersion = 4;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
+inline constexpr const char* kGameVersion = "0.1.0";
 
 enum class MsgType : std::uint16_t {
   Hello = 1,
@@ -35,6 +36,7 @@ struct HelloMsg {
   std::uint16_t protocol_version = kProtocolVersion;
   std::string display_name;
   std::string rejoin_token;
+  std::string game_version = kGameVersion;
 };
 
 struct WelcomeMsg {
@@ -43,6 +45,7 @@ struct WelcomeMsg {
   int slot = 0;
   std::string rejoin_token;
   int max_players = 6;
+  std::string game_version = kGameVersion;
 };
 
 struct ClaimMsg {

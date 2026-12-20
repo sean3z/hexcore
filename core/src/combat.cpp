@@ -4,6 +4,7 @@
 #include "hexcore/content.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/inventory.hpp"
+#include "hexcore/pack.hpp"
 #include "hexcore/xp.hpp"
 #include "hexcore/initiative.hpp"
 #include "hexcore/rules.hpp"
@@ -494,10 +495,14 @@ void Encounter::load_from_data_root(const std::string& data_root) {
 
 void Encounter::load_from_data_root(const std::string& data_root,
                                    const std::string& encounter_relative) {
+  std::string load_root = play_data_root(data_root);
+  if (!std::filesystem::exists(join_path(load_root, encounter_relative))) {
+    load_root = ensure_default_mount(load_root).data_root;
+  }
   const std::string schema_root =
-      (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
+      (std::filesystem::path(load_root).parent_path() / "schemas" / "v1").string();
   const EncounterDef def = load_encounter_file(
-      join_path(data_root, encounter_relative),
+      join_path(load_root, encounter_relative),
       join_path(schema_root, "encounter.schema.yaml"));
 
   encounter_id_ = def.id;
@@ -506,7 +511,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
   triggers_ = def.triggers;
   pending_xp_share_ = 0;
   xp_ready_ = false;
-  items_ = load_item_catalog(data_root, schema_root);
+  items_ = load_item_catalog(load_root, schema_root);
 
   map_ = GridMap{};
   map_.width = def.width;
@@ -529,14 +534,14 @@ void Encounter::load_from_data_root(const std::string& data_root,
   const std::string creature_schema = join_path(schema_root, "creature.schema.yaml");
   for (const EncounterSpawn& spawn : def.party) {
     const Character character =
-        load_character_file(join_path(data_root, "srd51/" + spawn.file), character_schema);
+        load_character_file(join_path(load_root, "srd51/" + spawn.file), character_schema);
     Actor spawned = actor_from_character(character, spawn.instance_id, GridPos{spawn.x, spawn.y});
     seed_actor_inventory(spawned, character);
     actors_.push_back(std::move(spawned));
   }
   for (const EncounterSpawn& spawn : def.enemies) {
     const Creature creature =
-        load_creature_file(join_path(data_root, "srd51/" + spawn.file), creature_schema);
+        load_creature_file(join_path(load_root, "srd51/" + spawn.file), creature_schema);
     actors_.push_back(
         actor_from_creature(creature, spawn.instance_id, GridPos{spawn.x, spawn.y}));
     if (!creature.loot_table.empty()) {
@@ -548,19 +553,19 @@ void Encounter::load_from_data_root(const std::string& data_root,
   const std::string npc_schema = join_path(schema_root, "npc.schema.yaml");
   for (const EncounterNpc& spawn : def.npcs) {
     const NpcDef npc =
-        load_npc_file(join_path(data_root, "srd51/" + spawn.file), npc_schema, creature_schema,
-                      data_root);
+        load_npc_file(join_path(load_root, "srd51/" + spawn.file), npc_schema, creature_schema,
+                      load_root);
     actors_.push_back(actor_from_npc(npc, spawn.instance_id, GridPos{spawn.x, spawn.y}));
     npc_defs_[spawn.instance_id] = npc;
   }
-  data_root_ = data_root;
-  load_narrative_content(data_root, schema_root);
+  data_root_ = load_root;
+  load_narrative_content(load_root, schema_root);
   restore_npc_runtime();
   refresh_npc_hostility();
 
   spells_.clear();
   const std::string spell_schema = join_path(schema_root, "spell.schema.yaml");
-  const std::filesystem::path spell_dir = std::filesystem::path(data_root) / "srd51" / "spells";
+  const std::filesystem::path spell_dir = std::filesystem::path(load_root) / "srd51" / "spells";
   if (std::filesystem::exists(spell_dir)) {
     for (const auto& entry : std::filesystem::directory_iterator(spell_dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".yaml") {
@@ -593,7 +598,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
   ambient_ = def.ambient;
   join_radius_feet_ = 30;
   const std::string rules_path =
-      (std::filesystem::path(data_root).parent_path() / "examples" / "rules.yaml").string();
+      (std::filesystem::path(load_root).parent_path() / "examples" / "rules.yaml").string();
   const std::string rules_schema = join_path(schema_root, "rules.schema.yaml");
   if (std::filesystem::exists(rules_path)) {
     rules_ = load_rules_file(rules_path, rules_schema);
@@ -607,7 +612,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
                                                   "srd51/classes/cleric.yaml",
                                                   "srd51/classes/rogue.yaml"};
     for (const std::string& class_file : class_files) {
-      const std::string path = join_path(data_root, class_file);
+      const std::string path = join_path(load_root, class_file);
       if (std::filesystem::exists(path)) {
         ClassDef def = load_class_file(path, class_schema);
         classes_[lower_copy(def.name)] = def;
@@ -634,7 +639,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
   }
   races_.clear();
   const std::string race_schema = join_path(schema_root, "race.schema.yaml");
-  const std::filesystem::path race_dir = std::filesystem::path(data_root) / "srd51" / "races";
+  const std::filesystem::path race_dir = std::filesystem::path(load_root) / "srd51" / "races";
   if (std::filesystem::exists(race_schema) && std::filesystem::exists(race_dir)) {
     for (const auto& entry : std::filesystem::directory_iterator(race_dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".yaml") {
@@ -701,7 +706,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
     if (light_file.empty()) {
       light_file = "srd51/lights/" + source.kind + ".yaml";
     }
-    const std::string light_path = join_path(data_root, light_file);
+    const std::string light_path = join_path(load_root, light_file);
     if (std::filesystem::exists(light_path) && std::filesystem::exists(light_schema)) {
       const LightDef catalog = load_light_file(light_path, light_schema);
       if (source.bright_feet <= 0) {

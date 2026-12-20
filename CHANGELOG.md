@@ -1,0 +1,14 @@
+# Changelog
+
+## v0.1.0
+
+First playable Hexcore slice.
+
+- Runtime campaign packs: folder or `.zip` from `campaigns/` or `--campaign`
+- Base SRD 5.1 content ships with the game; packs add or override entries by id
+- Runtime YAML and `.glb` loading, optional `.pck` screens
+- `hexcore-lint` runs on every pack before play
+- Briarwatch Manor ships as the example pack
+- Title screen campaign picker, host, and join
+- Player-facing co-op errors when no host answers, and for version mismatch
+- Linux and Windows player builds, author SDK zip, and SRD / KayKit credits

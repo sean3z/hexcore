@@ -647,6 +647,7 @@ std::vector<std::uint8_t> encode_message(const NetMessage& message) {
       payload.u16(message.hello.protocol_version);
       payload.str(message.hello.display_name);
       payload.str(message.hello.rejoin_token);
+      payload.str(message.hello.game_version);
       break;
     case MsgType::Welcome:
       payload.u16(message.welcome.protocol_version);
@@ -654,6 +655,7 @@ std::vector<std::uint8_t> encode_message(const NetMessage& message) {
       payload.i32(message.welcome.slot);
       payload.str(message.welcome.rejoin_token);
       payload.i32(message.welcome.max_players);
+      payload.str(message.welcome.game_version);
       break;
     case MsgType::Claim:
       payload.str(message.claim.actor_id);
@@ -721,7 +723,8 @@ NetMessage decode_message(const std::vector<std::uint8_t>& bytes) {
   }
   const std::uint16_t version = in.u16();
   if (version != kProtocolVersion) {
-    throw Error("unsupported protocol version");
+    throw Error("protocol version mismatch: local " + std::to_string(kProtocolVersion) +
+                " remote " + std::to_string(version));
   }
   NetMessage message;
   message.type = static_cast<MsgType>(in.u16());
@@ -741,6 +744,7 @@ NetMessage decode_message(const std::vector<std::uint8_t>& bytes) {
       message.hello.protocol_version = body.u16();
       message.hello.display_name = body.str();
       message.hello.rejoin_token = body.str();
+      message.hello.game_version = body.str();
       break;
     case MsgType::Welcome:
       message.welcome.protocol_version = body.u16();
@@ -748,6 +752,7 @@ NetMessage decode_message(const std::vector<std::uint8_t>& bytes) {
       message.welcome.slot = body.i32();
       message.welcome.rejoin_token = body.str();
       message.welcome.max_players = body.i32();
+      message.welcome.game_version = body.str();
       break;
     case MsgType::Claim:
       message.claim.actor_id = body.str();

@@ -121,15 +121,42 @@ var manor_campaign_shot := false
 var coop_campaign_smoke := false
 var ending_screen: Node
 var ending_dismissed := false
+var pack_api
+var campaign_pack_path := ""
+var mounted_pack: Dictionary = {}
+var picker_smoke := false
+var picker_shot := false
+var broken_pack_shot := false
+var glb_smoke := false
+var coop_connect_smoke := false
+var coop_connect_shot := false
+var coop_connect_timeout_s := 8.0
+var coop_connect_started_ms := 0
+var coop_error_screen: Node
+var pack_code_warning: Node
+var allow_pack_scripts := false
+var pending_pck_path := ""
+var pck_warning_shot := false
+var picker_empty_shot := false
+var picker_broken_shot := false
+var corrupt_glb_smoke := false
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
 	DisplayServer.window_set_title(str(ProjectSettings.get_setting("application/config/name", "Hexcore Sample")))
 	yaml_color = load("res://yaml_color.gd")
 	palette = load("res://ui/yaml_config.gd").load_map("res://ui/hud_palette.yaml")
-	_load_spell_names()
 	_parse_coop_args()
 	_parse_party_args()
+	_prepare_campaign_pack()
+	if pending_pck_path != "" and not headless and not allow_pack_scripts and mounted_pack.get("lint_error", "") == "":
+		_build_world()
+		_build_hud()
+		_show_pack_code_warning()
+		if pck_warning_shot:
+			_run_named_shot("pck_warning")
+		return
+	_load_spell_names()
 	if _wants_creation():
 		get_tree().change_scene_to_file.call_deferred("res://creation.tscn")
 		return
@@ -174,6 +201,36 @@ func _ready() -> void:
 	if manor_campaign_smoke or manor_campaign_shot:
 		_start_solo_encounter()
 		return
+	if picker_smoke or picker_shot or picker_empty_shot or picker_broken_shot:
+		_show_title_screen()
+		if picker_shot:
+			_run_picker_shot()
+		elif picker_empty_shot:
+			_run_named_shot("picker_empty")
+		elif picker_broken_shot:
+			_run_named_shot("picker_broken")
+		else:
+			_run_picker_smoke()
+		return
+	if broken_pack_shot:
+		_start_solo_encounter()
+		_run_broken_pack_shot()
+		return
+	if pck_warning_shot:
+		_show_pack_code_warning()
+		_run_named_shot("pck_warning")
+		return
+	if corrupt_glb_smoke:
+		_run_corrupt_glb_smoke()
+		return
+	if glb_smoke:
+		_start_solo_encounter()
+		return
+	if coop_connect_smoke or coop_connect_shot:
+		coop = true
+		coop_role = "client"
+		_start_coop()
+		return
 	if reaction_smoke:
 		_run_reaction_smoke()
 		return
@@ -198,8 +255,71 @@ func _wants_creation() -> bool:
 			return true
 	return false
 
+func _game_root() -> String:
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	if DirAccess.dir_exists_absolute(exe_dir.path_join("data").path_join("srd51")):
+		return exe_dir
+	var beside_project := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+	if DirAccess.dir_exists_absolute(beside_project.path_join("data").path_join("srd51")):
+		return beside_project
+	return beside_project
+
 func _data_root() -> String:
-	return ProjectSettings.globalize_path("res://").path_join("..").path_join("data").simplify_path()
+	if pack_api != null:
+		var mounted := str(pack_api.play_data_root(_game_root().path_join("data")))
+		if mounted != "":
+			return mounted
+	return _game_root().path_join("data")
+
+func _campaign_search_dirs() -> PackedStringArray:
+	var dirs := PackedStringArray()
+	dirs.append(OS.get_executable_path().get_base_dir().path_join("campaigns"))
+	dirs.append(_game_root().path_join("campaigns"))
+	dirs.append(_game_root().path_join("examples"))
+	dirs.append(ProjectSettings.globalize_path("res://").path_join("campaigns"))
+	return dirs
+
+func _discovered_packs() -> Array:
+	if picker_empty_shot:
+		return []
+	if pack_api == null:
+		pack_api = HexcorePack.new()
+	return pack_api.discover(_campaign_search_dirs())
+
+func _prepare_campaign_pack() -> void:
+	pack_api = HexcorePack.new()
+	if campaign_pack_path == "":
+		var packs: Array = _discovered_packs()
+		for pack in packs:
+			if str(pack.get("id", "")) == "briarwatch_manor" or str(pack.get("name", "")).contains("Briarwatch"):
+				campaign_pack_path = str(pack.get("path", ""))
+				break
+		if campaign_pack_path == "" and packs.size() > 0:
+			campaign_pack_path = str(packs[0].get("path", ""))
+	if campaign_pack_path == "":
+		return
+	var cache := "/tmp/hexcore-pack-cache"
+	mounted_pack = pack_api.mount(_game_root(), campaign_pack_path, cache)
+	if not mounted_pack.get("ok", false):
+		pack_api.set_active("")
+		mounted_pack["lint_error"] = _player_pack_error(str(mounted_pack.get("error", "campaign pack failed to load")))
+		return
+	var pck := str(mounted_pack.get("pck_path", ""))
+	if pck != "" and FileAccess.file_exists(pck):
+		var pck_error := str(pack_api.validate_pck(pck))
+		if pck_error != "":
+			mounted_pack["lint_error"] = pck_error
+			return
+		if pack_api.pck_contains_scripts(pck) and not allow_pack_scripts:
+			pending_pck_path = pck
+			if headless:
+				mounted_pack["lint_error"] = "This campaign contains code. Refusing to load scripts unless --allow-pack-scripts is set."
+				return
+		else:
+			ProjectSettings.load_resource_pack(pck)
+	var lint: Dictionary = pack_api.lint_pack(_game_root(), campaign_pack_path)
+	if not lint.get("ok", false):
+		mounted_pack["lint_error"] = _player_pack_error(str(lint.get("text", "campaign pack failed validation")))
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
@@ -447,6 +567,19 @@ func _build_hud() -> void:
 	hud.add_child(title_screen)
 	title_screen.continue_pressed.connect(_on_continue_game)
 	title_screen.new_game_pressed.connect(_on_new_game)
+	if title_screen.has_signal("host_pressed"):
+		title_screen.host_pressed.connect(_on_title_host)
+	if title_screen.has_signal("join_pressed"):
+		title_screen.join_pressed.connect(_on_title_join)
+	if title_screen.has_signal("campaign_selected"):
+		title_screen.campaign_selected.connect(_on_campaign_selected)
+	coop_error_screen = get_node_or_null("ErrorLayer/CoopError")
+	if coop_error_screen != null and coop_error_screen.has_signal("closed"):
+		coop_error_screen.closed.connect(_on_coop_error_closed)
+	pack_code_warning = get_node_or_null("ErrorLayer/PackCodeWarning")
+	if pack_code_warning != null:
+		pack_code_warning.accepted.connect(_on_pack_code_accepted)
+		pack_code_warning.declined.connect(_on_pack_code_declined)
 	inventory_screen = load("res://ui/inventory.tscn").instantiate()
 	hud.add_child(inventory_screen)
 	inventory_screen.visible = false
@@ -2102,7 +2235,7 @@ func _start_coop() -> void:
 	if coop_role == "host":
 		session = HexcoreSession.new()
 		var started: Dictionary
-		if coop_campaign_smoke:
+		if coop_campaign_smoke or (not coop_smoke and not coop_quest_smoke):
 			started = session.start_host_campaign(_data_root(), "srd51/campaigns/briarwatch_manor.yaml", seed_value, 6)
 		elif coop_quest_smoke:
 			started = session.start_host_encounter(_data_root(), "srd51/encounters/sample_coop_quest.yaml", seed_value, 6)
@@ -2133,9 +2266,11 @@ func _start_coop() -> void:
 	transport.connection_failed.connect(_on_join_failed)
 	var join_err: int = transport.join_host(coop_address, coop_port)
 	if join_err != OK:
-		_set_status("Join failed")
+		_show_coop_error("No host answered at %s:%s." % [coop_address, coop_port])
 		return
+	coop_connect_started_ms = Time.get_ticks_msec()
 	_set_status("Connecting to %s:%s" % [coop_address, coop_port])
+	call_deferred("_watch_coop_connect")
 	if coop_smoke or coop_quest_smoke or coop_campaign_smoke:
 		smoke_started_ms = Time.get_ticks_msec()
 		if coop_campaign_smoke:
@@ -2252,7 +2387,10 @@ func _on_connected_to_host() -> void:
 	transport.send_to_host(codec.encode_hello("Client", rejoin_token))
 
 func _on_join_failed() -> void:
-	_set_status("Could not connect to host")
+	var elapsed := 0
+	if coop_connect_started_ms > 0:
+		elapsed = Time.get_ticks_msec() - coop_connect_started_ms
+	_show_coop_error("No host answered at %s:%s." % [coop_address, coop_port])
 
 func _on_peer_left(peer_id: int) -> void:
 	if not peer_players.has(peer_id):
@@ -2268,6 +2406,14 @@ func _on_client_bytes(peer_id: int, bytes: PackedByteArray) -> void:
 		return
 	var kind := str(message.get("type", ""))
 	if kind == "hello" or kind == "rejoin":
+		var remote_protocol := int(message.get("protocol_version", 0))
+		var remote_game := str(message.get("game_version", ""))
+		var local_protocol := int(pack_api.protocol_version()) if pack_api != null else 4
+		var local_game := str(pack_api.game_version()) if pack_api != null else "0.1.0"
+		if remote_protocol != local_protocol or (remote_game != "" and remote_game != local_game):
+			var mismatch := "Version mismatch: this game is %s (protocol %s), remote is %s (protocol %s)." % [local_game, local_protocol, remote_game if remote_game != "" else "unknown", remote_protocol]
+			_show_coop_error(mismatch)
+			return
 		var joined: Dictionary = session.join_player(str(message.get("display_name", "Client")), str(message.get("rejoin_token", "")))
 		if not joined.get("ok", false):
 			return
@@ -2297,11 +2443,20 @@ func _on_client_bytes(peer_id: int, bytes: PackedByteArray) -> void:
 func _on_host_bytes(bytes: PackedByteArray) -> void:
 	var message: Dictionary = codec.decode_message(bytes)
 	if not message.get("ok", false):
+		_show_coop_error(_player_protocol_error(str(message.get("error", "The host sent a message this game cannot read."))))
 		return
 	var kind := str(message.get("type", ""))
 	if kind == "welcome":
+		var remote_protocol := int(message.get("protocol_version", 0))
+		var remote_game := str(message.get("game_version", ""))
+		var local_protocol := int(pack_api.protocol_version()) if pack_api != null else 4
+		var local_game := str(pack_api.game_version()) if pack_api != null else "0.1.0"
+		if remote_protocol != local_protocol or (remote_game != "" and remote_game != local_game):
+			_show_coop_error("Version mismatch: this game is %s (protocol %s), host is %s (protocol %s)." % [local_game, local_protocol, remote_game if remote_game != "" else "unknown", remote_protocol])
+			return
 		player_id = str(message.get("player_id", player_id))
 		rejoin_token = str(message.get("rejoin_token", ""))
+		coop_connect_started_ms = 0
 		return
 	if kind == "snapshot" or kind == "delta":
 		_apply_client_state(message.get("state", {}), kind == "delta")
@@ -2676,7 +2831,15 @@ func _wants_demo_party() -> bool:
 	return false
 
 func _parse_party_args() -> void:
-	for arg in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	var i := 0
+	while i < args.size():
+		var arg := str(args[i])
+		if arg == "--campaign" and i + 1 < args.size():
+			i += 1
+			campaign_pack_path = str(args[i])
+		i += 1
+	for arg in args:
 		if arg == "--party-smoke":
 			party_smoke = true
 		elif arg == "--hud-layout-smoke":
@@ -2709,6 +2872,32 @@ func _parse_party_args() -> void:
 			manor_campaign_smoke = true
 		elif arg == "--manor-campaign-shot":
 			manor_campaign_shot = true
+		elif arg == "--campaign" :
+			pass
+		elif arg.begins_with("--campaign="):
+			campaign_pack_path = arg.get_slice("=", 1)
+		elif arg == "--picker-smoke":
+			picker_smoke = true
+		elif arg == "--picker-shot":
+			picker_shot = true
+		elif arg == "--picker-empty-shot":
+			picker_empty_shot = true
+		elif arg == "--picker-broken-shot":
+			picker_broken_shot = true
+		elif arg == "--pck-warning-shot":
+			pck_warning_shot = true
+		elif arg == "--allow-pack-scripts":
+			allow_pack_scripts = true
+		elif arg == "--corrupt-glb-smoke":
+			corrupt_glb_smoke = true
+		elif arg == "--broken-pack-shot":
+			broken_pack_shot = true
+		elif arg == "--glb-smoke":
+			glb_smoke = true
+		elif arg == "--coop-connect-smoke":
+			coop_connect_smoke = true
+		elif arg == "--coop-connect-shot":
+			coop_connect_shot = true
 		elif arg.begins_with("--encounter="):
 			encounter_path = arg.get_slice("=", 1)
 		elif arg.begins_with("--party="):
@@ -2771,7 +2960,112 @@ func _hide_party_select() -> void:
 	if panel != null:
 		panel.visible = false
 
+func _strip_root_prefix(text: String, root: String, replacement: String) -> String:
+	if root == "":
+		return text
+	var needle := root.rstrip("/")
+	var out := ""
+	var cursor := 0
+	while true:
+		var at := text.find(needle, cursor)
+		if at < 0:
+			out += text.substr(cursor)
+			break
+		var after := at + needle.length()
+		var before_ok := at == 0 or text.substr(at - 1, 1) in [" ", "\t", "\n", ":", "\"", "'", "("]
+		var after_ok := after >= text.length() or text.substr(after, 1) in ["/", " ", "\t", "\n", ":", "\"", "'", ")"]
+		out += text.substr(cursor, at - cursor)
+		if before_ok and after_ok:
+			out += replacement
+			if after < text.length() and text.substr(after, 1) == "/":
+				after += 1
+		else:
+			out += needle
+		cursor = after
+	return out
+
+func _player_pack_error(message: String) -> String:
+	var text := message
+	var roots: Array = [
+		[campaign_pack_path, campaign_pack_path.get_file()],
+		[_game_root().path_join("campaigns"), "campaigns"],
+		[_game_root(), ""],
+		["/tmp/hexcore-pack-cache", ""],
+	]
+	roots.sort_custom(func(a, b): return str(a[0]).length() > str(b[0]).length())
+	for root in roots:
+		text = _strip_root_prefix(text, str(root[0]), str(root[1]))
+	return text.strip_edges()
+
+func _player_protocol_error(message: String) -> String:
+	if message.contains("protocol version mismatch"):
+		var local_protocol := "4"
+		var remote_protocol := "unknown"
+		var local_at := message.find("local ")
+		var remote_at := message.find("remote ")
+		if local_at >= 0:
+			local_protocol = message.substr(local_at + 6, remote_at - local_at - 7).strip_edges()
+		if remote_at >= 0:
+			remote_protocol = message.substr(remote_at + 7).strip_edges()
+		var local_game := str(pack_api.game_version()) if pack_api != null else "0.1.0"
+		return "Version mismatch: this game is %s (protocol %s), the other side uses protocol %s." % [local_game, local_protocol, remote_protocol]
+	return message
+
+func _show_pack_code_warning() -> void:
+	_set_hud_visible(false)
+	if title_screen != null and title_screen.has_method("hide_title"):
+		title_screen.hide_title()
+	if pack_code_warning != null and pack_code_warning.has_method("show_warning"):
+		pack_code_warning.show_warning()
+
+func _on_pack_code_accepted() -> void:
+	allow_pack_scripts = true
+	if pending_pck_path != "":
+		var pck_error := str(pack_api.validate_pck(pending_pck_path))
+		if pck_error != "":
+			pending_pck_path = ""
+			_show_content_error(pck_error)
+			return
+		ProjectSettings.load_resource_pack(pending_pck_path)
+		pending_pck_path = ""
+	if pack_code_warning != null and pack_code_warning.has_method("hide_warning"):
+		pack_code_warning.hide_warning()
+	_show_title_screen()
+
+func _on_pack_code_declined() -> void:
+	pending_pck_path = ""
+	if pack_code_warning != null and pack_code_warning.has_method("hide_warning"):
+		pack_code_warning.hide_warning()
+	_show_title_screen()
+
+func _run_named_shot(label: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_manor_shot(label)
+	get_tree().quit()
+
+func _run_corrupt_glb_smoke() -> void:
+	var figure := Node3D.new()
+	figure.set_script(load("res://unit_figure.gd"))
+	add_child(figure)
+	var bad := "/tmp/hexcore-corrupt.glb"
+	var file := FileAccess.open(bad, FileAccess.WRITE)
+	file.store_string("not a glb")
+	file.close()
+	figure.setup("probe", "enemy", {"model": bad})
+	if figure.uses_runtime_gltf() or figure.loaded_model_path() != "":
+		push_error("corrupt glb was treated as a loaded model")
+		get_tree().quit(1)
+		return
+	if figure.model_root != null:
+		push_error("corrupt glb did not fall back to the capsule")
+		get_tree().quit(1)
+		return
+	print("CORRUPT_GLB_SMOKE_OK")
+	get_tree().quit()
+
 func _show_content_error(message: String) -> void:
+	message = _player_pack_error(message)
 	push_error("Failed to start: %s" % message)
 	print(message)
 	_set_hud_visible(false)
@@ -2785,6 +3079,12 @@ func _show_content_error(message: String) -> void:
 		get_tree().quit(1)
 
 func _start_solo_encounter() -> void:
+	if mounted_pack.has("lint_error"):
+		_show_content_error(str(mounted_pack.get("lint_error")))
+		return
+	if campaign_pack_path != "" and not mounted_pack.get("ok", false):
+		_show_content_error(str(mounted_pack.get("error", "campaign pack failed to load")))
+		return
 	_set_hud_visible(true)
 	autosave_enabled = false
 	encounter = HexcoreEncounter.new()
@@ -2851,6 +3151,9 @@ func _start_solo_encounter() -> void:
 		return
 	if _wants_continue_shot():
 		_run_continue_shot()
+		return
+	if glb_smoke:
+		_run_glb_smoke()
 		return
 	if headless and not hud_layout_smoke:
 		_headless_smoke()
@@ -3509,7 +3812,111 @@ func _set_hud_visible(shown: bool) -> void:
 func _show_title_screen() -> void:
 	_set_hud_visible(false)
 	if title_screen != null and title_screen.has_method("show_title"):
-		title_screen.show_title(_save_exists())
+		title_screen.show_title(_save_exists(), _discovered_packs())
+
+func _on_campaign_selected(path: String) -> void:
+	campaign_pack_path = path
+	_prepare_campaign_pack()
+
+func _on_title_host() -> void:
+	if title_screen != null and title_screen.has_method("selected_campaign_path"):
+		var selected := str(title_screen.selected_campaign_path())
+		if selected != "":
+			campaign_pack_path = selected
+			_prepare_campaign_pack()
+	if title_screen != null and title_screen.has_method("hide_title"):
+		title_screen.hide_title()
+	coop = true
+	coop_role = "host"
+	_start_coop()
+
+func _on_title_join(address: String, port: int) -> void:
+	if title_screen != null and title_screen.has_method("hide_title"):
+		title_screen.hide_title()
+	coop = true
+	coop_role = "client"
+	coop_address = address
+	coop_port = port
+	_start_coop()
+
+func _on_coop_error_closed() -> void:
+	if not headless:
+		_show_title_screen()
+
+func _show_coop_error(message: String) -> void:
+	print(message)
+	_set_hud_visible(false)
+	if title_screen != null and title_screen.has_method("hide_title"):
+		title_screen.hide_title()
+	if coop_error_screen != null and coop_error_screen.has_method("show_error"):
+		coop_error_screen.show_error(message)
+	if coop_connect_smoke:
+		print("COOP_CONNECT_ERROR_OK")
+		print(message)
+		get_tree().quit(0 if message.contains("No host answered") or message.contains("Version mismatch") or message.contains("mismatch") else 1)
+	elif coop_connect_shot:
+		call_deferred("_run_coop_connect_shot")
+	elif headless:
+		get_tree().quit(1)
+
+func _watch_coop_connect() -> void:
+	while coop and coop_role == "client" and player_id == "" and coop_connect_started_ms > 0:
+		await get_tree().process_frame
+		if coop_error_screen != null and coop_error_screen.visible:
+			return
+		var elapsed := Time.get_ticks_msec() - coop_connect_started_ms
+		if elapsed >= int(coop_connect_timeout_s * 1000.0):
+			_show_coop_error("No host answered at %s:%s." % [coop_address, coop_port])
+			return
+
+func _run_picker_smoke() -> void:
+	await get_tree().process_frame
+	var count := 0
+	if title_screen != null and title_screen.has_method("campaign_count"):
+		count = int(title_screen.campaign_count())
+	if count < 1:
+		push_error("campaign picker listed no packs")
+		get_tree().quit(1)
+		return
+	for name in title_screen.campaign_names():
+		print("PACK_PICKER_ITEM %s" % name)
+	print("PACK_PICKER_SMOKE_OK")
+	get_tree().quit()
+
+func _run_picker_shot() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_manor_shot("campaign_picker")
+	get_tree().quit()
+
+func _run_broken_pack_shot() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_manor_shot("broken_pack")
+	get_tree().quit()
+
+func _run_coop_connect_shot() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_manor_shot("coop_connect")
+	get_tree().quit()
+
+func _run_glb_smoke() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var models := str(mounted_pack.get("models_root", "")).path_join("briar_steward.glb")
+	var found := false
+	if FileAccess.file_exists(models):
+		var document := GLTFDocument.new()
+		var state := GLTFState.new()
+		if document.append_from_file(models, state) == OK and document.generate_scene(state) != null:
+			found = true
+	if not found:
+		push_error("runtime glb did not load")
+		get_tree().quit(1)
+		return
+	print("RUNTIME_GLB_SMOKE_OK")
+	get_tree().quit()
 
 func _on_continue_game() -> void:
 	if title_screen != null and title_screen.has_method("hide_title"):
@@ -3548,6 +3955,11 @@ func _continue_from_save() -> void:
 		_run_continue_shot()
 
 func _on_new_game() -> void:
+	if title_screen != null and title_screen.has_method("selected_campaign_path"):
+		var selected := str(title_screen.selected_campaign_path())
+		if selected != "":
+			campaign_pack_path = selected
+			_prepare_campaign_pack()
 	if title_screen != null and title_screen.has_method("hide_title"):
 		title_screen.hide_title()
 	if party_paths.is_empty() and not _wants_demo_party():

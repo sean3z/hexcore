@@ -5,6 +5,7 @@
 #include "hexcore/damage.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/inventory.hpp"
+#include "hexcore/pack.hpp"
 #include "yaml_io.hpp"
 
 #include <algorithm>
@@ -572,45 +573,54 @@ std::vector<int> roll_ability_scores(DiceEngine& dice) {
 
 CreationCatalog load_creation_catalog(const std::string& data_root, const std::string& schema_root,
                                       const std::string& rules_path) {
+  const std::string play_root = play_data_root(data_root);
+  const std::string play_schema =
+      schema_root.empty()
+          ? (std::filesystem::path(play_root).parent_path() / "schemas" / "v1").string()
+          : schema_root;
+  const std::string play_rules =
+      rules_path.empty()
+          ? (std::filesystem::path(play_root).parent_path() / "examples" / "rules.yaml").string()
+          : rules_path;
   CreationCatalog catalog;
-  const std::string rules_schema = schema_root + "/rules.schema.yaml";
-  if (std::filesystem::exists(rules_path)) {
-    catalog.rules = load_rules_file(rules_path, rules_schema);
+  const std::string rules_schema = play_schema + "/rules.schema.yaml";
+  if (std::filesystem::exists(play_rules)) {
+    catalog.rules = load_rules_file(play_rules, rules_schema);
   }
-  load_yaml_dir_races(catalog, std::filesystem::path(data_root) / "srd51" / "races",
-                      schema_root + "/race.schema.yaml");
-  const auto backgrounds = std::filesystem::path(data_root) / "srd51" / "backgrounds";
+  load_yaml_dir_races(catalog, std::filesystem::path(play_root) / "srd51" / "races",
+                      play_schema + "/race.schema.yaml");
+  const auto backgrounds = std::filesystem::path(play_root) / "srd51" / "backgrounds";
   if (std::filesystem::exists(backgrounds)) {
     for (const auto& entry : std::filesystem::directory_iterator(backgrounds)) {
       if (entry.path().extension() != ".yaml") {
         continue;
       }
       BackgroundDef background =
-          load_background_file(entry.path().string(), schema_root + "/background.schema.yaml");
+          load_background_file(entry.path().string(), play_schema + "/background.schema.yaml");
       catalog.backgrounds[background_key(background)] = std::move(background);
     }
   }
-  const auto classes = std::filesystem::path(data_root) / "srd51" / "classes";
+  const auto classes = std::filesystem::path(play_root) / "srd51" / "classes";
   if (std::filesystem::exists(classes)) {
     for (const auto& entry : std::filesystem::directory_iterator(classes)) {
       if (entry.path().extension() != ".yaml") {
         continue;
       }
-      ClassDef class_def = load_class_file(entry.path().string(), schema_root + "/class.schema.yaml");
+      ClassDef class_def = load_class_file(entry.path().string(), play_schema + "/class.schema.yaml");
       catalog.classes[class_key(class_def)] = std::move(class_def);
     }
   }
-  const auto spells = std::filesystem::path(data_root) / "srd51" / "spells";
+  const auto spells = std::filesystem::path(play_root) / "srd51" / "spells";
   if (std::filesystem::exists(spells)) {
     for (const auto& entry : std::filesystem::directory_iterator(spells)) {
       if (entry.path().extension() != ".yaml") {
         continue;
       }
-      Spell spell = load_spell_file(entry.path().string(), schema_root + "/spell.schema.yaml");
+      Spell spell = load_spell_file(entry.path().string(), play_schema + "/spell.schema.yaml");
       catalog.spells[spell.id] = std::move(spell);
     }
   }
-  catalog.items = load_item_catalog(data_root, schema_root);
+  catalog.items = load_item_catalog(play_root, play_schema);
   return catalog;
 }
 

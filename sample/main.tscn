@@ -1,9 +1,11 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/hud/hud_root.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://ui/content_error.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://ui/ending.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://ui/coop_error.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://ui/pack_code_warning.tscn" id="6"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -19,6 +21,10 @@ layer = 30
 layer = 40
 
 [node name="ContentError" parent="ErrorLayer" instance=ExtResource("3")]
+
+[node name="CoopError" parent="ErrorLayer" instance=ExtResource("5")]
+
+[node name="PackCodeWarning" parent="ErrorLayer" instance=ExtResource("6")]
 
 [node name="EndingLayer" type="CanvasLayer" parent="."]
 layer = 35

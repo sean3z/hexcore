@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DIST="$ROOT/dist"
+DIST="${HEXCORE_DIST:-$ROOT/dist}"
 VERSION="0.1.0"
 EXTRAS="${HEXCORE_EXTRAS_DIR:-}"
 
@@ -10,7 +10,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --extras)
       if [[ $# -lt 2 ]]; then
-        echo "usage: tools/package_release.sh [--extras <dir>]" >&2
+        echo "usage: tools/package_release.sh [--extras <dir>] [--dest <dir>]" >&2
         exit 2
       fi
       EXTRAS="$2"
@@ -20,18 +20,33 @@ while [[ $# -gt 0 ]]; do
       EXTRAS="${1#--extras=}"
       shift
       ;;
+    --dest)
+      if [[ $# -lt 2 ]]; then
+        echo "usage: tools/package_release.sh [--extras <dir>] [--dest <dir>]" >&2
+        exit 2
+      fi
+      DIST="$2"
+      shift 2
+      ;;
+    --dest=*)
+      DIST="${1#--dest=}"
+      shift
+      ;;
     -h|--help)
-      echo "usage: tools/package_release.sh [--extras <dir>]"
+      echo "usage: tools/package_release.sh [--extras <dir>] [--dest <dir>]"
       echo "HEXCORE_EXTRAS_DIR is used when --extras is omitted."
+      echo "HEXCORE_DIST or --dest selects the output directory (default: dist/)."
       exit 0
       ;;
     *)
       echo "unknown argument: $1" >&2
-      echo "usage: tools/package_release.sh [--extras <dir>]" >&2
+      echo "usage: tools/package_release.sh [--extras <dir>] [--dest <dir>]" >&2
       exit 2
       ;;
   esac
 done
+
+mkdir -p "$DIST"
 
 STAGE_ARGS=()
 if [[ -n "$EXTRAS" ]]; then
@@ -46,13 +61,16 @@ rm -f "$DIST/hexcore-player-linux-x86_64-${VERSION}.zip" "$DIST/hexcore-player-w
 ( cd "$DIST/linux" && zip -qr "../hexcore-player-linux-x86_64-${VERSION}.zip" . )
 ( cd "$DIST/windows" && zip -qr "../hexcore-player-windows-x86_64-${VERSION}.zip" . )
 
-# Author SDK: both games, both linters, example pack, docs, licenses
+# Author SDK: both games, both linters, example packs, docs, licenses.
+# Paid extras stay in the player zips only.
 SDK="$DIST/sdk"
 rm -rf "$SDK"
 mkdir -p "$SDK/linux" "$SDK/windows" "$SDK/examples" "$SDK/docs"
 cp -a "$DIST/linux/." "$SDK/linux/"
 cp -a "$DIST/windows/." "$SDK/windows/"
+rm -rf "$SDK/linux/assets/kaykit/extras" "$SDK/windows/assets/kaykit/extras"
 cp -a "$ROOT/examples/briarwatch_manor" "$SDK/examples/briarwatch_manor"
+cp -a "$ROOT/examples/goblin_den" "$SDK/examples/goblin_den"
 cp -a "$ROOT/docs/." "$SDK/docs/"
 cp -f "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/CHANGELOG.md" "$SDK/"
 cp -f "$ROOT/assets/CREDITS.md" "$ROOT/assets/LICENSES.md" "$SDK/"

@@ -52,3 +52,4 @@ add_test(NAME hexcore_lint_goblin_den COMMAND hexcore-lint ${CMAKE_SOURCE_DIR}/e
 set_tests_properties(hexcore_lint_goblin_den PROPERTIES ENVIRONMENT "HEXCORE_PACK_CACHE=/tmp/hexcore-pack-cache-den")
 add_test(NAME hexcore_lint_corpus COMMAND ${CMAKE_SOURCE_DIR}/tests/lint_corpus.sh)
 set_tests_properties(hexcore_lint_corpus PROPERTIES ENVIRONMENT "LINT_BIN=$<TARGET_FILE:hexcore-lint>;HEXCORE_PACK_CACHE=/tmp/hexcore-pack-cache-corpus")
+add_test(NAME hexcore_package_layout COMMAND ${CMAKE_SOURCE_DIR}/tests/package_layout.sh)

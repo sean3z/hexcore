@@ -1,2 +1,2 @@
-loot/skeleton.yaml:4:5: error: loot quantity must be positive [quantity]
+loot/skeleton.yaml:5:5: error: loot quantity must be positive [quantity]
 creatures/skeleton.yaml:34:1: note: loot table not checked because it failed to load: srd51/loot/skeleton.yaml [loot_table]

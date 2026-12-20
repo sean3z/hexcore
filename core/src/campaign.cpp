@@ -13,7 +13,6 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
-#include <sstream>
 #include <unordered_set>
 
 namespace hexcore {
@@ -475,11 +474,8 @@ CampaignSave campaign_save_from_json(const std::string& json) {
         if (!sheet_node.is_map()) {
           throw Error("save party sheet is malformed");
         }
-        std::ostringstream dumped;
-        dumped << sheet_node;
-        member.sheet_json = dumped.str();
         try {
-          (void)sheet_from_json(member.sheet_json);
+          member.sheet_json = sheet_to_json(sheet_from_tree(sheet_node));
         } catch (const std::exception&) {
           throw Error("save party sheet is malformed");
         }

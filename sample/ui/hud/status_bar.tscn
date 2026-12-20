@@ -12,7 +12,7 @@ anchor_bottom = 0.0
 offset_left = 16.0
 offset_top = 10.0
 offset_right = 420.0
-offset_bottom = 72.0
+offset_bottom = 68.0
 mouse_filter = 2
 script = ExtResource("1")
 

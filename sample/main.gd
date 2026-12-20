@@ -5704,7 +5704,6 @@ func _setup_immersion_nodes() -> void:
 		if not read_aloud_screen.skipped.is_connected(_on_read_aloud_skipped):
 			read_aloud_screen.skipped.connect(_on_read_aloud_skipped)
 	_build_volume_panel()
-	_apply_campaign_theme()
 
 func _build_volume_panel() -> void:
 	if volume_panel != null or hud == null:

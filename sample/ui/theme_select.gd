@@ -3,6 +3,8 @@ extends RefCounted
 const DEFAULT_THEME := "res://ui/hexcore_theme.tres"
 const CATALOG := "res://ui/themes.yaml"
 
+static var _theme_cache: Dictionary = {}
+
 static func catalog() -> Dictionary:
 	var yaml := load("res://ui/yaml_config.gd")
 	return yaml.load_map(CATALOG)
@@ -26,15 +28,22 @@ static func active_theme_path() -> String:
 static func load_theme(path: String) -> Theme:
 	if path == "":
 		path = DEFAULT_THEME
+	if _theme_cache.has(path):
+		return _theme_cache[path]
+	var loaded: Resource = null
 	if path.begins_with("res://"):
 		if ResourceLoader.exists(path):
-			return load(path)
-		return load(DEFAULT_THEME)
-	if FileAccess.file_exists(path):
-		var loaded: Resource = load(path)
-		if loaded is Theme:
-			return loaded
-	return load(DEFAULT_THEME)
+			loaded = load(path)
+		else:
+			loaded = load(DEFAULT_THEME)
+	elif FileAccess.file_exists(path):
+		loaded = load(path)
+	if loaded is Theme:
+		_theme_cache[path] = loaded
+		return loaded
+	var fallback: Theme = load(DEFAULT_THEME)
+	_theme_cache[path] = fallback
+	return fallback
 
 static func load_active_theme() -> Theme:
 	return load_theme(active_theme_path())
@@ -44,7 +53,7 @@ static func apply_to_tree(root: Node, theme: Theme) -> void:
 		return
 	if root is Control:
 		var control := root as Control
-		if control.theme != null:
+		if control.theme != null and control.theme != theme:
 			control.theme = theme
 	if root is Window:
 		(root as Window).theme = theme

@@ -92,10 +92,15 @@ var shot_hold := false
 var loaded_map_scene := ""
 var title_screen: Node
 var manor_rooms_smoke := false
-var campaign_save_path := "user://briarwatch_manor.save.json"
+var campaign_save_path := "user://saves/briarwatch_manor.json"
 var camera_config: Dictionary = {}
 var last_saved_room := ""
 var last_host_save_ms := 0
+var autosave_enabled := false
+var game_started := false
+var last_camera_room := ""
+var continue_smoke := false
+var continue_save_smoke := false
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -125,8 +130,21 @@ func _ready() -> void:
 	if manor_rooms_smoke:
 		_start_solo_encounter()
 		return
+	if continue_save_smoke:
+		_start_solo_encounter()
+		return
+	if continue_smoke:
+		_continue_from_save()
+		return
 	if reaction_smoke:
 		_run_reaction_smoke()
+		return
+	if _wants_continue() or _wants_continue_shot():
+		_continue_from_save()
+		return
+	if _wants_title_shot():
+		_show_title_screen()
+		_run_title_shot()
 		return
 	if not headless and not _wants_demo_party() and party_paths.is_empty() and encounter_path == "":
 		_show_title_screen()
@@ -389,6 +407,9 @@ func _build_hud() -> void:
 	hud.add_child(title_screen)
 	title_screen.continue_pressed.connect(_on_continue_game)
 	title_screen.new_game_pressed.connect(_on_new_game)
+	if status_bar != null and status_bar.has_signal("save_pressed"):
+		status_bar.save_pressed.connect(_on_save_pressed)
+	_set_hud_visible(false)
 	get_viewport().size_changed.connect(_scroll_logs_to_end)
 
 func _set_status(text: String) -> void:
@@ -482,7 +503,10 @@ func _refresh(animate: bool) -> void:
 	_update_overlays()
 	_follow_active()
 	var room_now := str(state.get("current_room", ""))
-	if room_now != "" and room_now != last_saved_room and not coop:
+	if room_now != "" and room_now != last_camera_room:
+		last_camera_room = room_now
+		_frame_party_entry()
+	if autosave_enabled and room_now != "" and room_now != last_saved_room and not coop:
 		last_saved_room = room_now
 		_persist_campaign_save()
 	if bool(state.get("pending_reaction", {}).get("active", false)):
@@ -1554,6 +1578,36 @@ func _follow_active() -> void:
 	if camera_rig.global_position == Vector3.ZERO:
 		camera_rig.snap_to_follow()
 
+func _party_centroid() -> Vector3:
+	var total := Vector3.ZERO
+	var count := 0
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) != "party" or int(actor.get("hp", 0)) <= 0:
+			continue
+		total += _actor_world_pos(actor)
+		count += 1
+	if count <= 0:
+		return Vector3.ZERO
+	return total / float(count)
+
+func _frame_party_entry() -> void:
+	if camera_rig == null:
+		return
+	var point := _party_centroid()
+	if point == Vector3.ZERO:
+		return
+	var points: Array = []
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) == "party" and int(actor.get("hp", 0)) > 0:
+			points.append(_actor_world_pos(actor))
+	if camera_rig.has_method("frame_party"):
+		camera_rig.frame_party(points, get_viewport().get_visible_rect().size, _hud_safe_rect())
+	elif camera_rig.has_method("snap_to_party"):
+		camera_rig.snap_to_party(point)
+	else:
+		camera_rig.set_follow(point)
+		camera_rig.snap_to_follow()
+
 func _cell_world(x: int, y: int) -> Vector3:
 	return Vector3((float(x) + 0.5) * CELL, 0.0, (float(y) + 0.5) * CELL)
 
@@ -1758,6 +1812,7 @@ func _parse_coop_args() -> void:
 		i += 1
 
 func _start_coop() -> void:
+	_set_hud_visible(true)
 	codec = HexcoreSession.new()
 	transport = Node.new()
 	transport.set_script(load("res://net/coop_transport.gd"))
@@ -2208,6 +2263,10 @@ func _parse_party_args() -> void:
 			reaction_smoke = true
 		elif arg == "--manor-rooms-smoke":
 			manor_rooms_smoke = true
+		elif arg == "--continue-save-smoke":
+			continue_save_smoke = true
+		elif arg == "--continue-smoke":
+			continue_smoke = true
 		elif arg.begins_with("--encounter="):
 			encounter_path = arg.get_slice("=", 1)
 		elif arg.begins_with("--party="):
@@ -2231,13 +2290,23 @@ func _saved_character_paths() -> PackedStringArray:
 	dir.list_dir_begin()
 	var file_name := dir.get_next()
 	while file_name != "":
-		if not dir.current_is_dir() and file_name.ends_with(".json"):
+		if not dir.current_is_dir() and file_name.ends_with(".json") and _is_character_save(file_name):
 			out.append("user://%s" % file_name)
 		file_name = dir.get_next()
 	dir.list_dir_end()
 	return out
 
+func _is_character_save(file_name: String) -> bool:
+	var lowered := file_name.to_lower()
+	if lowered.ends_with(".save.json") or lowered.contains("briarwatch_manor"):
+		return false
+	return true
+
+func _ensure_save_dir() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://saves"))
+
 func _show_party_select() -> void:
+	_set_hud_visible(true)
 	pending_party_choice = true
 	var panel: Node = hud_root.slot("party_select") if hud_root != null else null
 	if panel != null and panel.has_method("show_saves"):
@@ -2261,6 +2330,8 @@ func _hide_party_select() -> void:
 		panel.visible = false
 
 func _start_solo_encounter() -> void:
+	_set_hud_visible(true)
+	autosave_enabled = false
 	encounter = HexcoreEncounter.new()
 	var started: Dictionary
 	if encounter_path != "":
@@ -2283,6 +2354,9 @@ func _start_solo_encounter() -> void:
 			if str(actor.get("side", "")) == "party":
 				character_spawned.emit(str(actor.get("id", "")))
 	_refresh(false)
+	last_saved_room = str(state.get("current_room", ""))
+	game_started = true
+	autosave_enabled = true
 	combat_events_seen = encounter.get_combat_log().size()
 	print("HEXCORE_SAMPLE_READY")
 	if manor_smoke:
@@ -2291,11 +2365,17 @@ func _start_solo_encounter() -> void:
 	if manor_rooms_smoke:
 		_run_manor_rooms_smoke()
 		return
+	if continue_save_smoke:
+		_run_continue_save_smoke()
+		return
 	if _wants_manor_shot():
 		_run_manor_shot()
 		return
 	if _wants_review_shot():
 		_run_review_shot()
+		return
+	if _wants_continue_shot():
+		_run_continue_shot()
 		return
 	if headless and not hud_layout_smoke:
 		_headless_smoke()
@@ -2491,6 +2571,30 @@ func _wants_review_shot() -> bool:
 			return true
 	return false
 
+func _wants_title_shot() -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--title-shot":
+			return true
+	return false
+
+func _wants_continue_shot() -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--continue-shot":
+			return true
+	return false
+
+func _run_title_shot() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_manor_shot("title_screen")
+	get_tree().quit()
+
+func _run_continue_shot() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_manor_shot("after_continue")
+	get_tree().quit()
+
 func _save_manor_shot(label: String) -> void:
 	shot_hold = true
 	await get_tree().process_frame
@@ -2526,20 +2630,18 @@ func _run_review_shot() -> void:
 		push_error("review shot could not enter the dining hall")
 		get_tree().quit()
 		return
-	await _save_manor_shot("dining_hall")
-	if not _walk_leader_to(77.5, 52.5, "entry_hall"):
-		push_error("review shot could not return to the entry hall")
-		get_tree().quit()
-		return
-	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 42.5, 27.5)
+	_frame_party_entry()
+	await _save_manor_shot("dining_hall_entry")
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 7.5, 2.5)
 	var guard := 0
-	while str(state.get("mode", "")) != "combat" and guard < 24:
+	while str(state.get("mode", "")) != "combat" and guard < 36:
 		encounter.advance_exploration(0.35)
 		_refresh(false)
 		await get_tree().process_frame
 		guard += 1
 	_follow_active()
-	await _save_manor_shot("combat_framing")
+	await get_tree().process_frame
+	await _save_manor_shot("dining_hall_combat")
 	get_tree().quit()
 
 func _run_manor_smoke() -> void:
@@ -2596,6 +2698,7 @@ func _run_manor_smoke() -> void:
 	get_tree().quit()
 
 func _run_reaction_smoke() -> void:
+	_set_hud_visible(true)
 	_ensure_creator()
 	var draft := {
 		"name": "Bram",
@@ -2883,23 +2986,55 @@ func _assert_level5_caster_hotbar() -> bool:
 	return _assert_hotbar_fit("level5")
 
 func _save_exists() -> bool:
-	return FileAccess.file_exists(campaign_save_path)
+	return FileAccess.file_exists(campaign_save_path) or FileAccess.file_exists("user://briarwatch_manor.save.json")
+
+func _resolved_save_path() -> String:
+	if FileAccess.file_exists(campaign_save_path):
+		return campaign_save_path
+	if FileAccess.file_exists("user://briarwatch_manor.save.json"):
+		return "user://briarwatch_manor.save.json"
+	return campaign_save_path
+
+func _set_hud_visible(shown: bool) -> void:
+	if hud_root != null:
+		hud_root.visible = shown
+	if status_bar != null and status_bar.has_method("set_save_visible"):
+		status_bar.set_save_visible(shown)
 
 func _show_title_screen() -> void:
+	_set_hud_visible(false)
 	if title_screen != null and title_screen.has_method("show_title"):
 		title_screen.show_title(_save_exists())
-	_set_status("Briarwatch Manor")
 
 func _on_continue_game() -> void:
 	if title_screen != null and title_screen.has_method("hide_title"):
 		title_screen.hide_title()
-	_start_solo_encounter()
-	if encounter != null:
-		var loaded: Dictionary = encounter.load_game(campaign_save_path)
-		if not loaded.get("ok", false):
-			_set_status("Failed to load: %s" % loaded.get("error", "unknown"))
-			return
-		_refresh(false)
+	_continue_from_save()
+
+func _continue_from_save() -> void:
+	_set_hud_visible(true)
+	autosave_enabled = false
+	_ensure_save_dir()
+	encounter = HexcoreEncounter.new()
+	var loaded: Dictionary = encounter.continue_game(_data_root(), _resolved_save_path(), seed_value)
+	if not loaded.get("ok", false):
+		_set_status("Failed to load: %s" % loaded.get("error", "unknown"))
+		push_error("Failed to load: %s" % loaded.get("error", "unknown"))
+		if continue_smoke:
+			print("MANOR_CONTINUE_SMOKE_FAILED")
+			get_tree().quit()
+		return
+	_clear_board()
+	_refresh(false)
+	last_saved_room = str(state.get("current_room", ""))
+	game_started = true
+	autosave_enabled = true
+	print("HEXCORE_SAMPLE_READY")
+	if continue_smoke:
+		_run_continue_check_smoke()
+		return
+	if _wants_continue_shot():
+		_run_continue_shot()
 
 func _on_new_game() -> void:
 	if title_screen != null and title_screen.has_method("hide_title"):
@@ -2909,12 +3044,24 @@ func _on_new_game() -> void:
 		return
 	_start_solo_encounter()
 
+func _on_save_pressed() -> void:
+	_ensure_save_dir()
+	_persist_campaign_save()
+	_set_status("Campaign saved")
+
 func _persist_campaign_save() -> void:
+	_ensure_save_dir()
 	if coop and coop_role == "host" and session != null and session.has_method("save_game"):
 		session.save_game(campaign_save_path)
 		return
 	if encounter != null and encounter.has_method("save_game"):
 		encounter.save_game(campaign_save_path)
+
+func _wants_continue() -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--continue":
+			return true
+	return false
 
 func _walk_leader_to(x_feet: float, y_feet: float, room_id: String, limit: int = 48) -> bool:
 	if encounter == null:
@@ -2939,6 +3086,11 @@ func _run_manor_rooms_smoke() -> void:
 		return
 	if not _walk_leader_to(2.5, 32.5, "dining_hall"):
 		push_error("rooms smoke did not enter the dining hall")
+		print("MANOR_ROOMS_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if not _settle_room_after_entry():
+		push_error("rooms smoke dining hall did not settle after entry")
 		print("MANOR_ROOMS_SMOKE_FAILED")
 		get_tree().quit()
 		return
@@ -2977,6 +3129,11 @@ func _run_manor_rooms_smoke() -> void:
 		print("MANOR_ROOMS_SMOKE_FAILED")
 		get_tree().quit()
 		return
+	if not _settle_room_after_entry():
+		push_error("rooms smoke reload did not settle")
+		print("MANOR_ROOMS_SMOKE_FAILED")
+		get_tree().quit()
+		return
 	if not _walk_leader_to(77.5, 52.5, "entry_hall"):
 		push_error("rooms smoke did not return to the entry hall")
 		print("MANOR_ROOMS_SMOKE_FAILED")
@@ -2984,4 +3141,92 @@ func _run_manor_rooms_smoke() -> void:
 		return
 	print("MANOR_ROOMS_SMOKE_OK")
 	get_tree().quit()
+
+func _settle_room_after_entry() -> bool:
+	for _i in 10:
+		encounter.advance_exploration(0.2)
+		_refresh(false)
+	if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+		if not _resolve_combat_for_smoke():
+			return false
+	return str(state.get("current_room", "")) != "" and str(state.get("mode", "")) != "combat"
+
+func _resolve_combat_for_smoke() -> bool:
+	var guard := 0
+	while (str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false))) and guard < 80:
+		if bool(state.get("pending_reaction", {}).get("active", false)):
+			var pending: Dictionary = state.get("pending_reaction", {})
+			encounter.submit_reaction(str(pending.get("reactor", "")), false)
+		elif str(state.get("current_side", "")) == "enemy":
+			encounter.run_ai()
+		else:
+			for actor in state.get("actors", []):
+				if str(actor.get("side", "")) == "enemy" and int(actor.get("hp", 0)) > 0:
+					encounter.submit_attack(str(state.get("current", state.get("leader", "fighter"))), str(actor.get("id", "")), "")
+					break
+			var current := str(state.get("current", ""))
+			if current != "":
+				encounter.submit_simple(current, "end_turn")
+		_refresh(false)
+		guard += 1
+	return str(state.get("mode", "")) != "combat"
+
+func _party_progress() -> Dictionary:
+	var out := {}
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) != "party":
+			continue
+		out[str(actor.get("id", ""))] = {
+			"hp": int(actor.get("hp", 0)),
+			"xp": int(actor.get("xp", 0)),
+			"level": int(actor.get("level", 1))
+		}
+	return out
+
+func _run_continue_save_smoke() -> void:
+	if not _walk_leader_to(2.5, 32.5, "dining_hall") or not _settle_room_after_entry():
+		print("MANOR_CONTINUE_SAVE_FAILED")
+		get_tree().quit()
+		return
+	_refresh(false)
+	_ensure_save_dir()
+	var saved: Dictionary = encounter.save_game(campaign_save_path)
+	if not saved.get("ok", false) or str(state.get("current_room", "")) != "dining_hall":
+		print("MANOR_CONTINUE_SAVE_FAILED")
+		get_tree().quit()
+		return
+	print("MANOR_CONTINUE_SAVE_OK")
+	get_tree().quit()
+
+func _run_continue_check_smoke() -> void:
+	if str(state.get("current_room", "")) != "dining_hall":
+		push_error("continue smoke room is %s" % state.get("current_room", ""))
+		print("MANOR_CONTINUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var save_text := FileAccess.get_file_as_string(campaign_save_path)
+	if not save_text.contains("\"current_room\":\"dining_hall\""):
+		push_error("continue smoke save was overwritten: %s" % save_text)
+		print("MANOR_CONTINUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var parsed: Variant = JSON.parse_string(save_text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		print("MANOR_CONTINUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	for member in parsed.get("party", []):
+		var actor := _actor_in(state, str(member.get("id", "")))
+		if actor.is_empty():
+			print("MANOR_CONTINUE_SMOKE_FAILED")
+			get_tree().quit()
+			return
+		if int(actor.get("hp", -1)) != int(member.get("hp", -2)) or int(actor.get("xp", -1)) != int(member.get("xp", -2)):
+			push_error("continue smoke party progress mismatch for %s" % member.get("id", ""))
+			print("MANOR_CONTINUE_SMOKE_FAILED")
+			get_tree().quit()
+			return
+	print("MANOR_CONTINUE_SMOKE_OK")
+	get_tree().quit()
+
 

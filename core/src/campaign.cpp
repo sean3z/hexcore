@@ -524,6 +524,25 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
   encounter_.set_prompt_reactions(true);
 }
 
+void CampaignSession::continue_from_save(const std::string& data_root,
+                                         const std::string& campaign_relative,
+                                         const std::string& save_path) {
+  const CampaignSave save = load_campaign_save_file(save_path);
+  data_root_ = data_root;
+  const std::string schema_root =
+      (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
+  campaign_ = load_campaign_file(join_path(data_root, campaign_relative),
+                                 join_path(schema_root, "campaign.schema.yaml"));
+  campaign_active_ = true;
+  doors_.clear();
+  for (const CampaignDoor& door : campaign_.doors) {
+    doors_[door.id] = DoorState{door.closed, door.locked};
+  }
+  cleared_.clear();
+  room_enemy_hp_.clear();
+  apply_save(save);
+}
+
 void CampaignSession::start(const std::string& data_root, const std::string& campaign_relative) {
   data_root_ = data_root;
   const std::string schema_root =

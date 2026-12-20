@@ -110,8 +110,7 @@ void test_campaign() {
   DiceEngine dice_b(11);
   Encounter encounter_b(dice_b);
   CampaignSession loaded(dice_b, encounter_b);
-  loaded.start(root + "/data", "srd51/campaigns/briarwatch_manor.yaml");
-  loaded.load_from_file(save_path);
+  loaded.continue_from_save(root + "/data", "srd51/campaigns/briarwatch_manor.yaml", save_path);
   CHECK_EQ(loaded.current_room(), "dining_hall");
   CHECK_EQ(encounter_b.find_actor("fighter")->hp, 17);
   CHECK_EQ(encounter_b.map_scene(), "res://maps/manor_dining_hall.tscn");

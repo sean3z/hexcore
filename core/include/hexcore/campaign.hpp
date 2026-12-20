@@ -92,6 +92,8 @@ class CampaignSession {
   CampaignSession(DiceEngine& dice, Encounter& encounter);
 
   void start(const std::string& data_root, const std::string& campaign_relative);
+  void continue_from_save(const std::string& data_root, const std::string& campaign_relative,
+                          const std::string& save_path);
   void start_single_encounter(const std::string& data_root,
                               const std::string& encounter_relative);
   void setup_single_player(const std::string& player_id, const std::string& leader_id);

@@ -9,11 +9,11 @@ map:
   height: 12
   ambient: dim
   blocked:
-    - [8, 0]
     - [8, 1]
     - [8, 2]
     - [8, 3]
     - [8, 4]
+    - [8, 5]
     - [8, 6]
     - [8, 7]
     - [8, 8]
@@ -38,12 +38,12 @@ party:
 enemies:
   - file: creatures/goblin.yaml
     id: goblin
-    x: 2
-    y: 2
+    x: 1
+    y: 1
   - file: creatures/wolf.yaml
     id: wolf
-    x: 3
-    y: 9
+    x: 1
+    y: 10
 lights:
   - id: dining-lantern
     kind: lantern
@@ -69,7 +69,7 @@ triggers:
     kind: notice
   - id: dining-threshold
     kind: region
-    x: 5
+    x: 2
     y: 3
     width: 3
     height: 6

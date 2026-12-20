@@ -52,6 +52,7 @@ DialogueEffect read_effect(ryml::ConstNodeRef node) {
   effect.key = yaml_io::optional_string(node, "key");
   effect.value = yaml_io::optional_string(node, "value");
   effect.amount = yaml_io::optional_int(node, "amount", 0);
+  effect.each = yaml_io::optional_bool(node, "each", false);
   const std::string type = lower_copy(effect.type);
   if (type != "set_flag" && type != "give_item" && type != "take_item" && type != "award_xp" &&
       type != "start_quest" && type != "advance_quest" && type != "open_door" &&

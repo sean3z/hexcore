@@ -1,0 +1,25 @@
+schema_version: 1
+id: hexcore.dialogue.xp_each
+start: greet
+nodes:
+  - id: greet
+    speaker: Clerk
+    text: "A stipend waits if you will take it."
+    responses:
+      - id: take_xp
+        text: "We will take the stipend."
+        next: paid
+      - id: leave
+        text: "Not now."
+        next: end
+  - id: paid
+    speaker: Clerk
+    text: "Fifty gold-worth of experience, each of you."
+    effects:
+      - type: award_xp
+        amount: 50
+        each: true
+    responses:
+      - id: thanks
+        text: "Thank you."
+        next: end

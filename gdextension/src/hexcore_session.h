@@ -24,6 +24,8 @@ class HexcoreSession : public RefCounted {
   HexcoreSession();
 
   Dictionary start_host(const String& data_root, int64_t seed, int max_players);
+  Dictionary start_host_encounter(const String& data_root, const String& encounter_path, int64_t seed,
+                                  int max_players);
   Dictionary save_game(const String& path);
   Dictionary load_game(const String& path);
   Dictionary join_player(const String& display_name, const String& rejoin_token);

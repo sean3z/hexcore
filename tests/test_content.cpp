@@ -5,6 +5,9 @@
 #include "hexcore/error.hpp"
 #include "hexcore/rules.hpp"
 
+#include <exception>
+#include <fstream>
+#include <sstream>
 #include <string>
 
 #ifndef HEXCORE_SOURCE_DIR
@@ -60,4 +63,58 @@ void test_content() {
   CHECK_THROWS(load_creature_yaml("schema_version: 1\nid: broken\n",
                                   "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  name: string\n"));
   CHECK_THROWS(load_spell_yaml("not: [valid", "schema_version: 1\nrequired:\n  schema_version: int\n"));
+
+  auto read_schema = [](const std::string& path) {
+    std::ifstream in(path);
+    std::ostringstream out;
+    out << in.rdbuf();
+    return out.str();
+  };
+  const std::string creature_schema = read_schema(root + "/schemas/v1/creature.schema.yaml");
+  const std::string spell_schema = read_schema(root + "/schemas/v1/spell.schema.yaml");
+  const std::string character_schema = read_schema(root + "/schemas/v1/character.schema.yaml");
+
+  bool bad_attack = false;
+  try {
+    load_creature_yaml(
+        "schema_version: 1\nid: srd51.bad_attacker\nname: Bad Attacker\nsize: Medium\ntype: humanoid\nalignment: unaligned\narmor_class: 10\nhit_points: 4\nhit_dice: 1d8\nspeed:\n  walk: 30\nabilities:\n  str: 10\n  dex: 10\n  con: 10\n  int: 10\n  wis: 10\n  cha: 10\npassive_perception: 10\nchallenge: \"0\"\nxp: 10\nattacks:\n  - name: Club\n    kind: melee\n    bonus: 2\n    damage: banana\n    damage_type: bludgeoning\n",
+        creature_schema);
+  } catch (const std::exception& ex) {
+    bad_attack = std::string(ex.what()).find("srd51.bad_attacker") != std::string::npos;
+  }
+  CHECK(bad_attack);
+
+  bool huge_attack = false;
+  try {
+    load_character_yaml(
+        "schema_version: 1\nid: huge_fighter\nname: Huge Fighter\nclass: fighter\nlevel: 1\narmor_class: 16\nhit_points: 12\nhit_dice: 1d10\nspeed:\n  walk: 30\nabilities:\n  str: 16\n  dex: 12\n  con: 14\n  int: 10\n  wis: 10\n  cha: 10\nattacks:\n  - name: Greatclub\n    kind: melee\n    damage: 1000000d6\n    damage_type: bludgeoning\n",
+        character_schema);
+  } catch (const std::exception& ex) {
+    huge_attack = std::string(ex.what()).find("huge_fighter") != std::string::npos;
+  }
+  CHECK(huge_attack);
+
+  bool bad_spell_damage = false;
+  try {
+    load_spell_yaml(
+        "schema_version: 1\nid: srd51.bad_bolt\nname: Bad Bolt\nlevel: 0\nschool: evocation\ncasting_time: 1 action\nrange: 60 feet\ncomponents: V, S\nduration: Instantaneous\ndescription: A bad bolt.\ndamage: banana\ndamage_type: fire\n",
+        spell_schema);
+  } catch (const std::exception& ex) {
+    bad_spell_damage = std::string(ex.what()).find("srd51.bad_bolt") != std::string::npos;
+  }
+  CHECK(bad_spell_damage);
+
+  bool bad_spell_heal = false;
+  try {
+    load_spell_yaml(
+        "schema_version: 1\nid: srd51.bad_aid\nname: Bad Aid\nlevel: 1\nschool: abjuration\ncasting_time: 1 action\nrange: Touch\ncomponents: V, S\nduration: Instantaneous\ndescription: A bad heal.\nhealing: 1000000d6\n",
+        spell_schema);
+  } catch (const std::exception& ex) {
+    bad_spell_heal = std::string(ex.what()).find("srd51.bad_aid") != std::string::npos;
+  }
+  CHECK(bad_spell_heal);
+
+  const Spell aid = load_spell_file(root + "/data/srd51/spells/aid.yaml",
+                                    root + "/schemas/v1/spell.schema.yaml");
+  CHECK_EQ(aid.healing, "5");
 }

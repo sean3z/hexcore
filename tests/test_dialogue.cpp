@@ -214,12 +214,39 @@ void test_dialogue() {
     if (line.text.find("Briarwatch Iron Key") != std::string::npos) {
       saw_key_name = true;
     }
-    if (line.text.find("Each party member gains 50 XP") != std::string::npos) {
+    if (line.text.find("The party earns 50 XP (16 each)") != std::string::npos) {
       saw_xp_log = true;
     }
   }
   CHECK(saw_key_name);
   CHECK(saw_xp_log);
-  CHECK_EQ(encounter.find_actor("cleric")->xp, 50);
-  CHECK_EQ(encounter.find_actor("fighter")->xp, 50);
+  CHECK_EQ(encounter.find_actor("cleric")->xp, 16);
+  CHECK_EQ(encounter.find_actor("fighter")->xp, 16);
+
+  DiceEngine dice_each(7);
+  Encounter each_encounter(dice_each);
+  each_encounter.load_from_data_root(root + "/data", "srd51/encounters/sample_xp_each.yaml");
+  each_encounter.start_exploration();
+  Intent each_talk;
+  each_talk.type = IntentType::StartDialogue;
+  each_talk.actor_id = "cleric";
+  each_talk.target_id = "xp_clerk";
+  each_talk.player_id = "player-1";
+  CHECK(each_encounter.submit(each_talk).ok);
+  Intent each_take;
+  each_take.type = IntentType::ChooseDialogue;
+  each_take.actor_id = "cleric";
+  each_take.action_id = "take_xp";
+  each_take.player_id = "player-1";
+  CHECK(each_encounter.submit(each_take).ok);
+  bool saw_each_log = false;
+  for (const CombatLogLine& line : each_encounter.combat_log()) {
+    if (line.text.find("Each party member gains 50 XP") != std::string::npos) {
+      saw_each_log = true;
+    }
+  }
+  CHECK(saw_each_log);
+  CHECK_EQ(each_encounter.find_actor("cleric")->xp, 50);
+  CHECK_EQ(each_encounter.find_actor("fighter")->xp, 50);
+  CHECK_EQ(each_encounter.find_actor("wizard")->xp, 50);
 }

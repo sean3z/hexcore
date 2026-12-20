@@ -70,6 +70,7 @@ Headless two-instance smoke:
 
 ```bash
 bash tests/coop_smoke.sh
+bash tests/coop_quest_smoke.sh
 ```
 
 `sample/.godot/extension_list.cfg` is committed so a clean checkout can load

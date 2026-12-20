@@ -3,6 +3,7 @@
 
 #include "hexcore/actor.hpp"
 #include "hexcore/damage.hpp"
+#include "hexcore/dice.hpp"
 #include "hexcore/error.hpp"
 #include "yaml_io.hpp"
 
@@ -97,6 +98,15 @@ ItemDef item_from_tree(ryml::ConstNodeRef root) {
   item.default_quantity = yaml_io::optional_int(root, "quantity", 1);
   if (item.kind == ItemKind::Weapon && item.damage.empty()) {
     throw Error("weapon needs damage: " + item.id);
+  }
+  if (!item.damage.empty()) {
+    require_content_dice(item.damage, item.id, "damage");
+  }
+  if (!item.versatile_damage.empty()) {
+    require_content_dice(item.versatile_damage, item.id, "versatile_damage");
+  }
+  if (!item.healing.empty()) {
+    require_content_dice(item.healing, item.id, "healing");
   }
   if (item.kind == ItemKind::Armor && item.ac_base <= 0) {
     throw Error("armor needs ac_base: " + item.id);

@@ -18,43 +18,70 @@ void HexcoreDice::_bind_methods() {
 HexcoreDice::HexcoreDice() : engine_(std::make_unique<hexcore::DiceEngine>(1)) {}
 
 void HexcoreDice::set_seed(int64_t seed) {
-  engine_->reseed(static_cast<std::uint64_t>(seed));
+  try {
+    engine_->reseed(static_cast<std::uint64_t>(seed));
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreDice: ") + ex.what());
+  }
 }
 
 int64_t HexcoreDice::get_seed() const {
-  return static_cast<int64_t>(engine_->seed());
+  try {
+    return static_cast<int64_t>(engine_->seed());
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreDice: ") + ex.what());
+    return 0;
+  }
 }
 
 Dictionary HexcoreDice::roll(const String& notation) {
   Dictionary result;
-  const hexcore::RollOutcome outcome =
-      engine_->try_roll(std::string(notation.utf8().get_data()));
-  result["ok"] = outcome.ok;
-  if (!outcome.ok) {
-    result["error"] = String(outcome.error.c_str());
-    UtilityFunctions::push_error(String("HexcoreDice: ") + outcome.error.c_str());
+  try {
+    const hexcore::RollOutcome outcome =
+        engine_->try_roll(std::string(notation.utf8().get_data()));
+    result["ok"] = outcome.ok;
+    if (!outcome.ok) {
+      result["error"] = String(outcome.error.c_str());
+      UtilityFunctions::push_error(String("HexcoreDice: ") + outcome.error.c_str());
+      return result;
+    }
+
+    const hexcore::RollResult& rolled = outcome.value;
+    result["total"] = rolled.total;
+    result["notation"] = String(rolled.expr.to_string().c_str());
+    Array dice;
+    for (int face : rolled.dice) {
+      dice.push_back(face);
+    }
+    result["dice"] = dice;
+    Array dropped;
+    for (int face : rolled.dropped) {
+      dropped.push_back(face);
+    }
+    result["dropped"] = dropped;
+    result["log_size"] = static_cast<int64_t>(engine_->log().size());
+    return result;
+  } catch (const std::exception& ex) {
+    result["ok"] = false;
+    result["error"] = String(ex.what());
+    UtilityFunctions::push_error(String("HexcoreDice: ") + ex.what());
     return result;
   }
-
-  const hexcore::RollResult& rolled = outcome.value;
-  result["total"] = rolled.total;
-  result["notation"] = String(rolled.expr.to_string().c_str());
-  Array dice;
-  for (int face : rolled.dice) {
-    dice.push_back(face);
-  }
-  result["dice"] = dice;
-  Array dropped;
-  for (int face : rolled.dropped) {
-    dropped.push_back(face);
-  }
-  result["dropped"] = dropped;
-  result["log_size"] = static_cast<int64_t>(engine_->log().size());
-  return result;
 }
 
 int HexcoreDice::get_log_size() const {
-  return static_cast<int>(engine_->log().size());
+  try {
+    return static_cast<int>(engine_->log().size());
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreDice: ") + ex.what());
+    return 0;
+  }
 }
 
-void HexcoreDice::clear_log() { engine_->clear_log(); }
+void HexcoreDice::clear_log() {
+  try {
+    engine_->clear_log();
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreDice: ") + ex.what());
+  }
+}

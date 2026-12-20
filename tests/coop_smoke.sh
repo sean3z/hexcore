@@ -36,6 +36,11 @@ cat "$HOST_LOG"
 echo "----- client -----"
 cat "$CLIENT_LOG"
 
+if grep -q "ERROR:" "$HOST_LOG" || grep -q "ERROR:" "$CLIENT_LOG"; then
+  echo "coop smoke failed" >&2
+  exit 1
+fi
+
 if grep -q "COOP_SMOKE_OK" "$HOST_LOG" && grep -q "COOP_SMOKE_OK" "$CLIENT_LOG"; then
   echo "COOP_SMOKE_OK"
   exit 0

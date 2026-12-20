@@ -335,6 +335,14 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
     }
   }
   creature.attacks = read_attacks(root);
+  for (const WeaponAttack& attack : creature.attacks) {
+    require_content_dice(attack.damage, creature.id, "attack damage");
+  }
+  for (const CreatureAction& action : creature.actions) {
+    if (!action.damage.empty()) {
+      require_content_dice(action.damage, creature.id, "action damage");
+    }
+  }
   creature.defenses = read_defenses(root);
   if (yaml_io::has_child(root, "condition_immunities")) {
     creature.condition_immunities = read_condition_seq(root["condition_immunities"]);
@@ -399,7 +407,20 @@ Spell spell_from_tree(ryml::ConstNodeRef root) {
       } else if (key == "17") {
         spell.cantrip_scale_17 = dice;
       }
+      require_content_dice(dice, spell.id, "cantrip_scaling");
     }
+  }
+  if (!spell.damage.empty()) {
+    require_content_dice(spell.damage, spell.id, "damage");
+  }
+  if (!spell.healing.empty()) {
+    require_content_dice(spell.healing, spell.id, "healing");
+  }
+  if (!spell.upcast_damage.empty()) {
+    require_content_dice(spell.upcast_damage, spell.id, "upcast_damage");
+  }
+  if (!spell.upcast_healing.empty()) {
+    require_content_dice(spell.upcast_healing, spell.id, "upcast_healing");
   }
   if (!spell.concentration) {
     const std::string duration = spell.duration;
@@ -590,6 +611,9 @@ Character character_from_tree(ryml::ConstNodeRef root) {
   character.speed_walk = yaml_io::require_int(speed, "walk");
   character.abilities = read_abilities(yaml_io::require_child(root, "abilities"));
   character.attacks = read_attacks(root);
+  for (const WeaponAttack& attack : character.attacks) {
+    require_content_dice(attack.damage, character.id, "attack damage");
+  }
   character.defenses = read_defenses(root);
   if (yaml_io::has_child(root, "saving_throws")) {
     character.save_proficiencies = read_save_proficiencies(root["saving_throws"]);

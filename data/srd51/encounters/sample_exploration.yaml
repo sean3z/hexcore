@@ -69,11 +69,6 @@ enemies:
     id: skeleton
     x: 22
     y: 10
-npcs:
-  - file: npcs/pell.yaml
-    id: pell
-    x: 3
-    y: 3
 lights:
   - id: torch-west-1
     kind: torch

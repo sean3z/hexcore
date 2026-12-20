@@ -32,11 +32,17 @@ HostSession::HostSession() = default;
 
 void HostSession::start_exploration(const std::string& data_root, std::uint64_t seed,
                                     int max_players) {
+  start_exploration(data_root, "srd51/encounters/sample_exploration.yaml", seed, max_players);
+}
+
+void HostSession::start_exploration(const std::string& data_root,
+                                    const std::string& encounter_relative, std::uint64_t seed,
+                                    int max_players) {
   seed_ = seed;
   data_root_ = data_root;
   dice_ = std::make_unique<DiceEngine>(seed);
   encounter_ = std::make_unique<Encounter>(*dice_);
-  encounter_->load_from_data_root(data_root, "srd51/encounters/sample_exploration.yaml");
+  encounter_->load_from_data_root(data_root, encounter_relative);
   const std::string schema_root =
       (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
   const std::string rules_path =

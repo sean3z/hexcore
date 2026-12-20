@@ -3,6 +3,8 @@
 
 #include "hexcore/protocol.hpp"
 
+#include <string>
+
 void test_protocol() {
   using namespace hexcore;
 
@@ -32,6 +34,7 @@ void test_protocol() {
   CHECK_EQ(hello_back.hello.display_name, "Ada");
   CHECK_EQ(hello_back.hello.rejoin_token, "token-1");
   CHECK_EQ(hello_back.hello.protocol_version, kProtocolVersion);
+  CHECK_EQ(kProtocolVersion, 2);
 
   NetMessage welcome;
   welcome.type = MsgType::Welcome;
@@ -147,10 +150,11 @@ void test_protocol() {
   threw = false;
   try {
     std::vector<std::uint8_t> bad = hello_bytes;
-    bad[4] = 99;
+    bad[4] = static_cast<std::uint8_t>(kProtocolVersion + 1);
+    bad[5] = 0;
     decode_message(bad);
-  } catch (...) {
-    threw = true;
+  } catch (const std::exception& ex) {
+    threw = std::string(ex.what()).find("protocol version") != std::string::npos;
   }
   CHECK(threw);
 }

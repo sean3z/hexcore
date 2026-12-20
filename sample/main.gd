@@ -43,6 +43,9 @@ var player_id := "player-1"
 var coop := false
 var coop_role := ""
 var coop_smoke := false
+var coop_quest_smoke := false
+var coop_smoke_acked := false
+var coop_smoke_finished := false
 var coop_port := 7777
 var coop_address := "127.0.0.1"
 var session
@@ -110,6 +113,7 @@ var quest_log: Node
 var dialogue_smoke := false
 var dialogue_shot := false
 var dialogue_threat_shot := false
+var gdextension_guard_smoke := false
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -150,6 +154,9 @@ func _ready() -> void:
 		return
 	if inventory_shot:
 		_start_solo_encounter()
+		return
+	if gdextension_guard_smoke:
+		_run_gdextension_guard_smoke()
 		return
 	if dialogue_smoke or dialogue_shot or dialogue_threat_shot:
 		_start_solo_encounter()
@@ -1938,6 +1945,11 @@ func _parse_coop_args() -> void:
 			coop = true
 			coop_smoke = true
 			coop_role = str(args[i])
+		elif arg == "--coop-quest-smoke" and i + 1 < args.size():
+			i += 1
+			coop = true
+			coop_quest_smoke = true
+			coop_role = str(args[i])
 		elif arg == "--coop-shot" and i + 1 < args.size():
 			i += 1
 			coop = true
@@ -1958,7 +1970,11 @@ func _start_coop() -> void:
 	DisplayServer.window_set_title(str(ProjectSettings.get_setting("application/config/name", "Hexcore Sample")))
 	if coop_role == "host":
 		session = HexcoreSession.new()
-		var started: Dictionary = session.start_host(_data_root(), seed_value, 6)
+		var started: Dictionary
+		if coop_quest_smoke:
+			started = session.start_host_encounter(_data_root(), "srd51/encounters/sample_coop_quest.yaml", seed_value, 6)
+		else:
+			started = session.start_host(_data_root(), seed_value, 6)
 		if not started.get("ok", false):
 			_set_status("Host failed: %s" % started.get("error", "unknown"))
 			return
@@ -1971,9 +1987,9 @@ func _start_coop() -> void:
 		transport.peer_left.connect(_on_peer_left)
 		print("COOP_HOST_LISTENING")
 		_refresh(false)
-		if coop_smoke:
+		if coop_smoke or coop_quest_smoke:
 			smoke_started_ms = Time.get_ticks_msec()
-			call_deferred("_coop_smoke_host")
+			call_deferred("_coop_quest_smoke_host" if coop_quest_smoke else "_coop_smoke_host")
 		return
 	player_id = ""
 	transport.host_message.connect(_on_host_bytes)
@@ -1984,9 +2000,9 @@ func _start_coop() -> void:
 		_set_status("Join failed")
 		return
 	_set_status("Connecting to %s:%s" % [coop_address, coop_port])
-	if coop_smoke:
+	if coop_smoke or coop_quest_smoke:
 		smoke_started_ms = Time.get_ticks_msec()
-		call_deferred("_coop_smoke_client")
+		call_deferred("_coop_quest_smoke_client" if coop_quest_smoke else "_coop_smoke_client")
 
 func _build_lobby() -> void:
 	if lobby_panel != null and lobby_panel.has_method("set_claim_ids"):
@@ -2266,52 +2282,79 @@ func _send_or_submit(intent: Dictionary) -> Dictionary:
 	transport.send_to_host(codec.encode_intent(intent))
 	return {"ok": true}
 
-func _coop_smoke_host() -> void:
-	session.claim(player_id, "fighter")
+func _coop_bind_smoke_handshake() -> void:
+	if not transport.smoke_ack.is_connected(_on_coop_smoke_ack):
+		transport.smoke_ack.connect(_on_coop_smoke_ack)
+	if not transport.smoke_finish.is_connected(_on_coop_smoke_finish):
+		transport.smoke_finish.connect(_on_coop_smoke_finish)
+
+func _on_coop_smoke_ack(_peer_id: int) -> void:
+	coop_smoke_acked = true
+
+func _on_coop_smoke_finish() -> void:
+	coop_smoke_finished = true
+
+func _coop_wait_until(pred: Callable, frames: int) -> bool:
 	var waited := 0
-	while waited < 80:
+	while waited < frames:
+		if pred.call():
+			return true
+		await get_tree().process_frame
+		waited += 1
+	return pred.call()
+
+func _coop_host_finish_after_ack(ok_token: String) -> void:
+	_coop_bind_smoke_handshake()
+	var acked := await _coop_wait_until(func() -> bool: return coop_smoke_acked, 600)
+	if not acked:
+		push_error("coop smoke host never received the client ack")
+		get_tree().quit()
+		return
+	if session.is_playing():
+		print(ok_token)
+	transport.send_smoke_finish()
+	var gone := await _coop_wait_until(func() -> bool:
+		return multiplayer.get_peers().is_empty()
+	, 600)
+	if not gone:
+		push_error("coop smoke host client stayed connected after finish")
+	if not headless:
+		await _save_coop_shot("host")
+	get_tree().quit()
+
+func _coop_client_ack_and_finish(ok_token: String) -> void:
+	_coop_bind_smoke_handshake()
+	transport.send_smoke_ack()
+	var finished := await _coop_wait_until(func() -> bool: return coop_smoke_finished, 600)
+	if not finished:
+		push_error("coop smoke client never received the host finish")
+		get_tree().quit()
+		return
+	print(ok_token)
+	if not headless:
+		await _save_coop_shot("client")
+	get_tree().quit()
+
+func _coop_smoke_host() -> void:
+	_coop_bind_smoke_handshake()
+	session.claim(player_id, "fighter")
+	var claimed := await _coop_wait_until(func() -> bool:
 		var lobby: Dictionary = session.get_lobby()
-		var client_claimed := false
 		for slot in lobby.get("slots", []):
 			if str(slot.get("player_id", "")) == "player-2" and slot.get("claimed", []).size() > 0:
-				client_claimed = true
-		if client_claimed:
-			break
-		await get_tree().create_timer(0.1).timeout
-		waited += 1
+				return true
+		return false
+	, 600)
+	if not claimed:
+		push_error("coop smoke host never saw the client claim")
+		get_tree().quit()
+		return
 	session.set_ready(player_id, true)
-	waited = 0
-	while not session.is_playing() and waited < 80:
-		await get_tree().create_timer(0.1).timeout
-		waited += 1
-	if not session.is_playing():
+	var playing := await _coop_wait_until(func() -> bool: return session.is_playing(), 600)
+	if not playing:
 		push_error("coop smoke host never left the lobby")
 		get_tree().quit()
 		return
-	session.submit_intent(player_id, {
-		"type": "start_dialogue",
-		"actor_id": "fighter",
-		"target_id": "pell",
-		"player_id": player_id,
-	})
-	session.tick(0.1)
-	_broadcast_views()
-	var quest_view: Dictionary = session.get_view_state(player_id)
-	var saw_objective := false
-	for quest in quest_view.get("quests", []):
-		if str(quest.get("id", "")) == "briarwatch.quest.west_gallery":
-			for objective in quest.get("objectives", []):
-				if str(objective.get("text", "")) != "":
-					saw_objective = true
-	if not saw_objective:
-		push_error("coop smoke host quest view is missing objectives")
-		get_tree().quit()
-		return
-	session.submit_intent(player_id, {
-		"type": "end_dialogue",
-		"actor_id": "fighter",
-		"player_id": player_id,
-	})
 	session.submit_intent(player_id, {
 		"type": "explore_move",
 		"actor_id": "fighter",
@@ -2330,18 +2373,18 @@ func _coop_smoke_host() -> void:
 		"dest_y_feet": 32.5,
 		"world_destination": true,
 	})
-	waited = 0
-	while waited < 80:
+	var combat := await _coop_wait_until(func() -> bool:
 		session.tick(0.35)
 		_broadcast_views()
 		var view: Dictionary = session.get_view_state(player_id)
-		if str(view.get("mode", "")) == "combat" or bool(view.get("combat_active", false)):
-			break
-		await get_tree().process_frame
-		waited += 1
-	waited = 0
+		return str(view.get("mode", "")) == "combat" or bool(view.get("combat_active", false))
+	, 600)
+	if not combat:
+		push_error("coop smoke host never entered combat")
+		get_tree().quit()
+		return
 	var start_round := int(session.get_view_state(player_id).get("round", 0))
-	while waited < 40:
+	var advanced := await _coop_wait_until(func() -> bool:
 		var view: Dictionary = session.get_view_state(player_id)
 		if bool(view.get("pending_reaction", {}).get("active", false)):
 			session.submit_intent(player_id, {"type": "decline_reaction", "actor_id": str(view.get("pending_reaction", {}).get("reactor", ""))})
@@ -2350,15 +2393,13 @@ func _coop_smoke_host() -> void:
 			session.submit_intent(player_id, {"type": "end_turn", "actor_id": str(view.get("current", ""))})
 		session.tick(0.2)
 		_broadcast_views()
-		if int(session.get_view_state(player_id).get("round", 0)) > start_round and start_round > 0:
-			break
-		await get_tree().process_frame
-		waited += 1
-	if session.is_playing():
-		print("COOP_SMOKE_OK")
-	if not headless:
-		await _save_coop_shot("host")
-	get_tree().quit()
+		return int(session.get_view_state(player_id).get("round", 0)) > start_round and start_round > 0
+	, 600)
+	if not advanced:
+		push_error("coop smoke host never finished a combat round")
+		get_tree().quit()
+		return
+	await _coop_host_finish_after_ack("COOP_SMOKE_OK")
 
 func _owns_actor_in(view: Dictionary, actor_id: String) -> bool:
 	for actor in view.get("actors", []):
@@ -2367,31 +2408,20 @@ func _owns_actor_in(view: Dictionary, actor_id: String) -> bool:
 	return false
 
 func _coop_smoke_client() -> void:
-	var waited := 0
-	while player_id == "" and waited < 80:
-		await get_tree().create_timer(0.1).timeout
-		waited += 1
-	if player_id == "":
+	_coop_bind_smoke_handshake()
+	var welcomed := await _coop_wait_until(func() -> bool: return player_id != "", 600)
+	if not welcomed:
 		push_error("coop smoke client never received welcome")
 		get_tree().quit()
 		return
 	transport.send_to_host(codec.encode_claim("wizard"))
-	await get_tree().create_timer(0.2).timeout
+	await get_tree().process_frame
 	transport.send_to_host(codec.encode_ready(true))
-	waited = 0
-	while not bool(client_state.get("playing", false)) and waited < 80:
-		await get_tree().create_timer(0.1).timeout
-		waited += 1
-	waited = 0
-	while waited < 40:
-		var saw := false
-		for quest in client_state.get("quests", []):
-			if quest.get("objectives", []).size() > 0:
-				saw = true
-		if saw:
-			break
-		await get_tree().create_timer(0.1).timeout
-		waited += 1
+	var playing := await _coop_wait_until(func() -> bool: return bool(client_state.get("playing", false)), 600)
+	if not playing:
+		push_error("coop smoke client never left the lobby")
+		get_tree().quit()
+		return
 	transport.send_to_host(codec.encode_intent({
 		"type": "explore_move",
 		"actor_id": "wizard",
@@ -2399,29 +2429,93 @@ func _coop_smoke_client() -> void:
 		"dest_y_feet": 22.5,
 		"world_destination": true,
 	}))
-	waited = 0
-	while waited < 100:
+	var saw_round := await _coop_wait_until(func() -> bool:
 		if str(client_state.get("mode", "")) == "combat" or int(client_state.get("round", 0)) >= 1:
 			if str(client_state.get("current", "")) == "wizard":
 				transport.send_to_host(codec.encode_intent({"type": "dodge", "actor_id": "wizard"}))
 				transport.send_to_host(codec.encode_intent({"type": "end_turn", "actor_id": "wizard"}))
-			if int(client_state.get("round", 0)) >= 2 or waited > 60:
-				break
-		await get_tree().create_timer(0.1).timeout
-		waited += 1
-	var client_objective := false
+			return int(client_state.get("round", 0)) >= 2
+		return false
+	, 900)
+	if not saw_round or not bool(client_state.get("playing", false)):
+		push_error("coop smoke client never saw the combat round")
+		get_tree().quit()
+		return
+	await _coop_client_ack_and_finish("COOP_SMOKE_OK")
+
+func _client_has_quest_objective() -> bool:
 	for quest in client_state.get("quests", []):
 		if str(quest.get("id", "")) == "briarwatch.quest.west_gallery":
 			for objective in quest.get("objectives", []):
 				if str(objective.get("text", "")) != "":
-					client_objective = true
-	if bool(client_state.get("playing", false)) and client_objective:
-		print("COOP_SMOKE_OK")
-	elif bool(client_state.get("playing", false)):
-		push_error("coop smoke client quest view is missing objectives")
-	if not headless:
-		await _save_coop_shot("client")
-	get_tree().quit()
+					return true
+	return false
+
+func _host_has_quest_objective() -> bool:
+	var quest_view: Dictionary = session.get_view_state(player_id)
+	for quest in quest_view.get("quests", []):
+		if str(quest.get("id", "")) == "briarwatch.quest.west_gallery":
+			for objective in quest.get("objectives", []):
+				if str(objective.get("text", "")) != "":
+					return true
+	return false
+
+func _coop_quest_smoke_host() -> void:
+	_coop_bind_smoke_handshake()
+	session.claim(player_id, "fighter")
+	var claimed := await _coop_wait_until(func() -> bool:
+		var lobby: Dictionary = session.get_lobby()
+		for slot in lobby.get("slots", []):
+			if str(slot.get("player_id", "")) == "player-2" and slot.get("claimed", []).size() > 0:
+				return true
+		return false
+	, 600)
+	if not claimed:
+		push_error("coop quest smoke host never saw the client claim")
+		get_tree().quit()
+		return
+	session.set_ready(player_id, true)
+	var playing := await _coop_wait_until(func() -> bool: return session.is_playing(), 600)
+	if not playing:
+		push_error("coop quest smoke host never left the lobby")
+		get_tree().quit()
+		return
+	session.submit_intent(player_id, {
+		"type": "start_dialogue",
+		"actor_id": "fighter",
+		"target_id": "pell",
+		"player_id": player_id,
+	})
+	session.tick(0.1)
+	_broadcast_views()
+	var saw := await _coop_wait_until(func() -> bool: return _host_has_quest_objective(), 120)
+	if not saw:
+		push_error("coop quest smoke host quest view is missing objectives")
+		get_tree().quit()
+		return
+	await _coop_host_finish_after_ack("COOP_QUEST_SMOKE_OK")
+
+func _coop_quest_smoke_client() -> void:
+	_coop_bind_smoke_handshake()
+	var welcomed := await _coop_wait_until(func() -> bool: return player_id != "", 600)
+	if not welcomed:
+		push_error("coop quest smoke client never received welcome")
+		get_tree().quit()
+		return
+	transport.send_to_host(codec.encode_claim("wizard"))
+	await get_tree().process_frame
+	transport.send_to_host(codec.encode_ready(true))
+	var playing := await _coop_wait_until(func() -> bool: return bool(client_state.get("playing", false)), 600)
+	if not playing:
+		push_error("coop quest smoke client never left the lobby")
+		get_tree().quit()
+		return
+	var saw := await _coop_wait_until(func() -> bool: return _client_has_quest_objective(), 600)
+	if not saw:
+		push_error("coop quest smoke client quest view is missing objectives")
+		get_tree().quit()
+		return
+	await _coop_client_ack_and_finish("COOP_QUEST_SMOKE_OK")
 
 func _wants_demo_party() -> bool:
 	for arg in OS.get_cmdline_user_args():
@@ -2455,6 +2549,8 @@ func _parse_party_args() -> void:
 			dialogue_shot = true
 		elif arg == "--dialogue-threat-shot":
 			dialogue_threat_shot = true
+		elif arg == "--gdextension-guard-smoke":
+			gdextension_guard_smoke = true
 		elif arg.begins_with("--encounter="):
 			encounter_path = arg.get_slice("=", 1)
 		elif arg.begins_with("--party="):
@@ -3959,6 +4055,39 @@ func _run_dialogue_smoke() -> void:
 		return
 	print("DIALOGUE_SMOKE checked threat closes dialogue, starts combat, HUD and hotbar visible")
 	print("DIALOGUE_SMOKE_OK")
+	get_tree().quit()
+
+func _run_gdextension_guard_smoke() -> void:
+	var probe := HexcoreEncounter.new()
+	var started: Dictionary = probe.start_sample(_data_root(), 7)
+	if not started.get("ok", false):
+		push_error("gdextension guard smoke failed to start: %s" % started.get("error", ""))
+		get_tree().quit()
+		return
+	var moved: Dictionary = probe.submit_explore_move("fighter", "player-1", 12.5, 12.5)
+	var grid: Dictionary = probe.submit_move("fighter", 2, 2)
+	var attacked: Dictionary = probe.submit_attack("fighter", "missing-target", "Longsword")
+	var casted: Dictionary = probe.submit_cast("wizard", "fire_bolt", "missing-target", 0, 0)
+	if typeof(moved) != TYPE_DICTIONARY or typeof(grid) != TYPE_DICTIONARY:
+		push_error("gdextension guard smoke move calls did not return dictionaries")
+		get_tree().quit()
+		return
+	if typeof(attacked) != TYPE_DICTIONARY or typeof(casted) != TYPE_DICTIONARY:
+		push_error("gdextension guard smoke combat calls did not return dictionaries")
+		get_tree().quit()
+		return
+	var host := HexcoreSession.new()
+	var hosted: Dictionary = host.start_host(_data_root(), 7, 2)
+	if not hosted.get("ok", false):
+		push_error("gdextension guard smoke host failed: %s" % hosted.get("error", ""))
+		get_tree().quit()
+		return
+	var bad: Dictionary = host.decode_message(PackedByteArray([1, 2, 3, 4]))
+	if bad.get("ok", true) or str(bad.get("error", "")) == "":
+		push_error("gdextension guard smoke accepted a truncated protocol message")
+		get_tree().quit()
+		return
+	print("GDEXTENSION_GUARD_SMOKE_OK")
 	get_tree().quit()
 
 func _run_dialogue_shot() -> void:

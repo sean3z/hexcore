@@ -117,6 +117,31 @@ DiceExpr parse_dice(std::string_view notation) {
   return expr;
 }
 
+void require_content_dice(std::string_view notation, const std::string& content_id,
+                          std::string_view field) {
+  const std::string_view trimmed = trim(notation);
+  if (trimmed.empty()) {
+    throw Error(content_id + " has empty " + std::string(field));
+  }
+  bool constant = true;
+  for (char ch : trimmed) {
+    if (!std::isdigit(static_cast<unsigned char>(ch))) {
+      constant = false;
+      break;
+    }
+  }
+  if (constant) {
+    (void)parse_int(trimmed, "constant");
+    return;
+  }
+  try {
+    (void)parse_dice(trimmed);
+  } catch (const std::exception& ex) {
+    throw Error(content_id + " has invalid " + std::string(field) + " '" +
+                std::string(trimmed) + "': " + ex.what());
+  }
+}
+
 DiceEngine::DiceEngine(std::uint64_t seed) : seed_(seed), rng_(seed) {}
 
 void DiceEngine::reseed(std::uint64_t seed) {

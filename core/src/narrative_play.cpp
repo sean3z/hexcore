@@ -5,6 +5,7 @@
 #include "hexcore/creation.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/inventory.hpp"
+#include "hexcore/xp.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -285,12 +286,24 @@ void Encounter::apply_dialogue_effects(Actor& actor, const std::vector<DialogueE
       refresh_collect_objectives();
     } else if (type == "award_xp") {
       const int amount = effect.amount > 0 ? effect.amount : 0;
-      for (Actor& member : actors_) {
+      int party = 0;
+      for (const Actor& member : actors_) {
         if (member.side == Side::Party) {
-          member.xp += amount;
+          ++party;
         }
       }
-      log_line("Each party member gains " + std::to_string(amount) + " XP");
+      const int share = effect.each ? amount : split_xp(amount, party);
+      for (Actor& member : actors_) {
+        if (member.side == Side::Party) {
+          member.xp += share;
+        }
+      }
+      if (effect.each) {
+        log_line("Each party member gains " + std::to_string(share) + " XP");
+      } else {
+        log_line("The party earns " + std::to_string(amount) + " XP (" + std::to_string(share) +
+                 " each)");
+      }
     } else if (type == "start_quest") {
       start_quest(effect.key);
     } else if (type == "advance_quest") {

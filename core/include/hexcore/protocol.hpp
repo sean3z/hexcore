@@ -10,7 +10,7 @@
 
 namespace hexcore {
 
-inline constexpr std::uint16_t kProtocolVersion = 1;
+inline constexpr std::uint16_t kProtocolVersion = 2;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
 
 enum class MsgType : std::uint16_t {

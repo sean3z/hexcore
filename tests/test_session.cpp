@@ -191,4 +191,32 @@ void test_session() {
   CHECK(resume.rejoined);
   CHECK(!paused.paused());
   CHECK(paused.submit_intent("player-1", explore("fighter", 18.0f, 12.5f)).ok);
+
+  HostSession quests;
+  quests.start_exploration(data_root(), "srd51/encounters/sample_coop_quest.yaml", 42, 6);
+  CHECK(quests.join("Bea").ok);
+  CHECK(quests.claim("player-1", "fighter").ok);
+  CHECK(quests.claim("player-2", "wizard").ok);
+  CHECK(quests.set_ready("player-1", true).ok);
+  CHECK(quests.set_ready("player-2", true).ok);
+  Intent talk;
+  talk.type = IntentType::StartDialogue;
+  talk.actor_id = "fighter";
+  talk.target_id = "pell";
+  talk.player_id = "player-1";
+  CHECK(quests.submit_intent("player-1", talk).ok);
+  const ViewState host_view = quests.snapshot_for("player-1");
+  const ViewState client_view = quests.snapshot_for("player-2");
+  CHECK(!host_view.quests.empty());
+  CHECK(!client_view.quests.empty());
+  CHECK_EQ(host_view.quests.front().id, "briarwatch.quest.west_gallery");
+  CHECK(!host_view.quests.front().objectives.empty());
+  CHECK(!host_view.quests.front().objectives.front().text.empty());
+  CHECK(!client_view.quests.front().objectives.front().text.empty());
+  CHECK_EQ(host_view.quests.front().objectives.front().text,
+           client_view.quests.front().objectives.front().text);
+  const NetMessage encoded = decode_message(quests.encode_snapshot_message("player-2"));
+  CHECK(!encoded.snapshot.quests.front().objectives.empty());
+  CHECK_EQ(encoded.snapshot.quests.front().objectives.front().text,
+           client_view.quests.front().objectives.front().text);
 }

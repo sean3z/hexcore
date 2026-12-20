@@ -86,6 +86,12 @@ Effect types: `set_flag`, `give_item`, `take_item`, `award_xp`,
 `start_quest`, `advance_quest`, `open_door`, `start_combat`, and
 `set_hostile`.
 
+`award_xp` follows SRD 5.1 and splits `amount` evenly among the party with
+the same `split_xp` rule combat uses. The log reports the total and the
+per-member share, for example `The party earns 50 XP (16 each)`. Set
+`each: true` on the effect to give every party member the full amount
+instead.
+
 In co-op the host resolves every choice. Every player sees the dialogue.
 Only the initiating player can pick a response.
 

@@ -54,6 +54,7 @@ struct DialogueEffect {
   std::string key;
   std::string value;
   int amount = 0;
+  bool each = false;
 };
 
 struct DialogueResponse {

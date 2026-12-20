@@ -26,7 +26,7 @@ languages:
 challenge: "1/4"
 xp: 50
 loot_table: srd51/loot/zombie.yaml
-model: res://assets/kaykit/skeletons/Skeleton_Warrior.glb
+model: zombie
 model_scale: 0.64
 model_width: 1.05
 model_tint: "#6b7a4a"

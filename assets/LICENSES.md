@@ -11,6 +11,9 @@ Apache-2.0 repository.
 | KayKit Dungeon Remastered 1.0 | Kay Lousberg | CC0 1.0 | https://kaylousberg.itch.io/kaykit-dungeon-remastered | [licenses/KayKit-Dungeon-Remastered-1.0-LICENSE.txt](licenses/KayKit-Dungeon-Remastered-1.0-LICENSE.txt) |
 | KayKit Halloween Bits 1.0 | Kay Lousberg | CC0 1.0 | https://kaylousberg.itch.io/halloween-bits | [licenses/KayKit-Halloween-Bits-1.0-LICENSE.txt](licenses/KayKit-Halloween-Bits-1.0-LICENSE.txt) |
 | Quaternius Ultimate Animated Animals | Quaternius | CC0 1.0 | https://quaternius.com/packs/ultimateanimatedanimals.html | CC0 1.0 |
+| Quaternius Easy Enemy Pack | Quaternius | CC0 1.0 | https://quaternius.com/packs/easyenemy.html | CC0 1.0 |
+| Quaternius Animated Monster Pack | Quaternius | CC0 1.0 | https://opengameart.org/content/lowpoly-animated-monsters | [licenses/Quaternius-Animated-Monsters-LICENSE.txt](licenses/Quaternius-Animated-Monsters-LICENSE.txt) |
+| Quaternius Cute Animated Monsters | Quaternius | CC0 1.0 | https://opengameart.org/content/textured-cute-monster-pack | CC0 1.0 |
 
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 

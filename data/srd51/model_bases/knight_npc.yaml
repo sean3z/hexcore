@@ -1,0 +1,8 @@
+schema_version: 1
+id: knight_npc
+name: Armored Knight
+path: res://assets/kaykit/adventurers/Knight.glb
+scale: 0.64
+width: 1.0
+role: monster
+keep: [1H_Sword, Badge_Shield]

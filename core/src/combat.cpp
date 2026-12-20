@@ -2,6 +2,7 @@
 #include "hexcore/combat.hpp"
 
 #include "hexcore/content.hpp"
+#include "hexcore/models.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/pack.hpp"
@@ -445,6 +446,7 @@ void Encounter::apply_visuals(Actor& actor) {
       actor.model_tint = class_def->model_tint;
     }
   }
+  resolve_actor_model(actor, models_, {}, {});
 }
 
 const Actor* Encounter::current_actor() const {
@@ -512,6 +514,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
   pending_xp_share_ = 0;
   xp_ready_ = false;
   items_ = load_item_catalog(load_root, schema_root);
+  models_ = load_model_catalog((std::filesystem::path(load_root) / "srd51").string(), schema_root);
 
   map_ = GridMap{};
   map_.width = def.width;
@@ -540,8 +543,9 @@ void Encounter::load_from_data_root(const std::string& data_root,
     actors_.push_back(std::move(spawned));
   }
   for (const EncounterSpawn& spawn : def.enemies) {
-    const Creature creature =
+    Creature creature =
         load_creature_file(join_path(load_root, "srd51/" + spawn.file), creature_schema);
+    resolve_creature_model(creature, models_);
     actors_.push_back(
         actor_from_creature(creature, spawn.instance_id, GridPos{spawn.x, spawn.y}));
     if (!creature.loot_table.empty()) {
@@ -552,9 +556,10 @@ void Encounter::load_from_data_root(const std::string& data_root,
   }
   const std::string npc_schema = join_path(schema_root, "npc.schema.yaml");
   for (const EncounterNpc& spawn : def.npcs) {
-    const NpcDef npc =
+    NpcDef npc =
         load_npc_file(join_path(load_root, "srd51/" + spawn.file), npc_schema, creature_schema,
                       load_root);
+    resolve_npc_model(npc, models_);
     actors_.push_back(actor_from_npc(npc, spawn.instance_id, GridPos{spawn.x, spawn.y}));
     npc_defs_[spawn.instance_id] = npc;
   }
@@ -606,17 +611,15 @@ void Encounter::load_from_data_root(const std::string& data_root,
   }
   classes_.clear();
   const std::string class_schema = join_path(schema_root, "class.schema.yaml");
-  if (std::filesystem::exists(class_schema)) {
-    const std::vector<std::string> class_files = {"srd51/classes/fighter.yaml",
-                                                  "srd51/classes/wizard.yaml",
-                                                  "srd51/classes/cleric.yaml",
-                                                  "srd51/classes/rogue.yaml"};
-    for (const std::string& class_file : class_files) {
-      const std::string path = join_path(load_root, class_file);
-      if (std::filesystem::exists(path)) {
-        ClassDef def = load_class_file(path, class_schema);
-        classes_[lower_copy(def.name)] = def;
+  const std::filesystem::path class_dir = std::filesystem::path(load_root) / "srd51" / "classes";
+  if (std::filesystem::exists(class_schema) && std::filesystem::exists(class_dir)) {
+    for (const auto& entry : std::filesystem::directory_iterator(class_dir)) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".yaml") {
+        continue;
       }
+      ClassDef def = load_class_file(entry.path().string(), class_schema);
+      resolve_class_model(def, models_);
+      classes_[lower_copy(def.name)] = def;
     }
   }
   for (Actor& actor : actors_) {
@@ -646,6 +649,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
         continue;
       }
       RaceDef race = load_race_file(entry.path().string(), race_schema);
+      resolve_race_model(race, models_);
       std::string key = lower_copy(race.id);
       const auto dot = key.rfind('.');
       if (dot != std::string::npos) {

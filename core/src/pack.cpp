@@ -209,7 +209,8 @@ PackInfo parse_pack_manifest(const fs::path& pack_root, const std::string& origi
 
 const std::vector<std::string> kContentDirs = {
     "items",     "loot",      "creatures", "characters", "spells", "classes", "races",
-    "backgrounds", "lights",  "dialogue",  "quests",     "npcs",   "encounters", "campaigns"};
+    "backgrounds", "lights",  "dialogue",  "quests",     "npcs",   "encounters", "campaigns",
+    "model_bases"};
 
 void overlay_content_dir(const fs::path& pack_root, const fs::path& merged_pack, const std::string& dir) {
   const fs::path src = pack_root / dir;
@@ -386,6 +387,11 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
   fs::remove(play / "data" / "srd51" / "pack.yaml", pack_ec);
   for (const std::string& dir : kContentDirs) {
     overlay_content_dir(mount.pack_root, play / "data" / "srd51", dir);
+  }
+  if (fs::exists(fs::path(mount.pack_root) / "model_fallbacks.yaml")) {
+    fs::copy_file(fs::path(mount.pack_root) / "model_fallbacks.yaml",
+                  play / "data" / "srd51" / "model_fallbacks.yaml",
+                  fs::copy_options::overwrite_existing);
   }
   fs::remove(play / "data" / "srd51" / "pack.yaml", pack_ec);
   if (fs::exists(fs::path(mount.pack_root) / "models")) {

@@ -1,0 +1,1 @@
+creatures/skeleton.yaml:35:1: error: unknown model id: not_a_real_base [model]

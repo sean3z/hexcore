@@ -163,8 +163,9 @@ SRD 5.1 material is used under CC-BY-4.0. The required attribution is in
 Default 3D figures are CC0 KayKit models under [`assets/`](assets/). Pack
 authors, licenses, and source URLs are listed in
 [`assets/CREDITS.md`](assets/CREDITS.md) and [`assets/LICENSES.md`](assets/LICENSES.md).
-Race, class, and creature YAML `model` fields point at those files. If a
-model is missing, the sample falls back to the capsule figure.
+Race, class, and creature YAML `model` fields name a shared base or a
+shipped path. See [docs/models.md](docs/models.md). A monster with no
+model uses the type and size fallback instead of a capsule.
 
 Maps are editor-built scenes. Encounters name the scene, spawns, monsters,
 lights, triggers, and join radius in YAML. Campaign YAML links rooms with

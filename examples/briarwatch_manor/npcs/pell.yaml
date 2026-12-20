@@ -1,7 +1,7 @@
 schema_version: 1
 id: briarwatch.npc.pell
 name: Pell
-model: res://assets/kaykit/adventurers/Rogue_Hooded.glb
+model: commoner
 model_scale: 0.55
 model_width: 1.0
 model_tint: "#c5d4ea"

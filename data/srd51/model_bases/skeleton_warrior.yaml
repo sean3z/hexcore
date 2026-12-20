@@ -1,0 +1,7 @@
+schema_version: 1
+id: skeleton_warrior
+name: Skeleton Warrior
+path: res://assets/kaykit/skeletons/Skeleton_Warrior.glb
+scale: 0.64
+width: 1.0
+role: monster

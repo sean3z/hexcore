@@ -138,6 +138,8 @@ struct Creature {
   float model_width = 1.0f;
   std::string model_tint;
   std::vector<std::string> model_keep;
+  bool model_scale_set = false;
+  bool model_width_set = false;
   std::vector<std::string> languages;
   std::vector<NamedText> traits;
   std::vector<CreatureAction> actions;

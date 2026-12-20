@@ -1,0 +1,54 @@
+schema_version: 1
+id: srd51.class.sorcerer
+name: Sorcerer
+hit_die: 6
+spellcasting: full
+spellcasting_ability: cha
+spell_prepare: known
+model: mage
+model_tint: "#a33a3a"
+model_keep: [1H_Wand]
+primary_abilities: [cha]
+saving_throws: [con, cha]
+armor_proficiencies: []
+weapon_proficiencies: [dagger, dart, sling, quarterstaff, light_crossbow]
+skill_choices: [arcana, deception, insight, intimidation, persuasion, religion]
+skill_choice_count: 2
+subclass_level: 1
+subclasses: [draconic]
+asi_levels: [4, 8, 12, 16, 19]
+cantrips_known: [4, 4, 4, 5, 5]
+spells_prepared_formula: cha_plus_level
+slots_by_level:
+  - [2, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 2, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 2, 0, 0, 0, 0, 0, 0]
+features_by_level:
+  1: [spellcasting, sorcerous_origin, draconic_resilience]
+  2: [font_of_magic]
+  3: [metamagic]
+  4: [ability_score_improvement]
+  5: []
+starting_equipment:
+  - choose: 1
+    options:
+      - [light_crossbow, bolts_20]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [component_pouch]
+      - [arcane_focus]
+  - choose: 1
+    options:
+      - [dungeoneers_pack]
+      - [explorers_pack]
+  - choose: 1
+    options:
+      - [dagger, dagger]
+spell_list:
+  0: [srd51.fire_bolt, srd51.ray_of_frost, srd51.shocking_grasp, srd51.mage_hand, srd51.light, srd51.prestidigitation, srd51.minor_illusion]
+  1: [srd51.burning_hands, srd51.charm_person, srd51.detect_magic, srd51.mage_armor, srd51.magic_missile, srd51.shield, srd51.sleep, srd51.thunderwave]
+  2: [srd51.invisibility, srd51.misty_step, srd51.scorching_ray]
+  3: [srd51.fireball, srd51.counterspell, srd51.fly, srd51.lightning_bolt]

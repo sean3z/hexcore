@@ -68,8 +68,13 @@ merged pack. Base SRD files stay available unless the campaign overrides them.
 
 YAML `model` values may be:
 
+- a shared base id such as `goblin` or `knight` (see [models.md](models.md))
 - `res://assets/...` paths shipped with the game
 - pack-relative paths such as `models/briar_steward.glb`
+
+Optional `model_tint`, `model_scale`, and `model_width` recolor or resize
+that base. A monster with no `model` uses the shipped type and size
+fallback.
 
 Pack `.glb` files load at runtime through `GLTFDocument`. No import step is
 required.

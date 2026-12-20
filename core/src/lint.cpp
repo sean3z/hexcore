@@ -6,6 +6,7 @@
 #include "hexcore/creation.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/inventory.hpp"
+#include "hexcore/models.hpp"
 #include "hexcore/narrative.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/rules.hpp"
@@ -242,6 +243,35 @@ void check_asset(DiagnosticBag& bag, const PackLayout& layout, const FileLoc& lo
   }
 }
 
+void check_tint(DiagnosticBag& bag, const FileLoc& loc, const std::string& tint,
+                const std::string& key_path) {
+  if (!valid_model_tint(tint)) {
+    bag.error(loc.file, loc.line, loc.col, "tint must be #RGB, #RRGGBB, or #RRGGBBAA", key_path);
+  }
+}
+
+void check_model_ref(DiagnosticBag& bag, const PackLayout& layout, const ModelCatalog& models,
+                     const FileLoc& loc, const std::string& ref, const std::string& key_path,
+                     bool check_assets) {
+  if (ref.empty()) {
+    return;
+  }
+  if (looks_like_model_path(ref)) {
+    if (check_assets) {
+      check_asset(bag, layout, loc, ref, key_path);
+    }
+    return;
+  }
+  const ModelBase* base = find_model_base(models, ref);
+  if (base == nullptr) {
+    bag.error(loc.file, loc.line, loc.col, "unknown model id: " + ref, key_path);
+    return;
+  }
+  if (check_assets) {
+    check_asset(bag, layout, loc, base->path, key_path);
+  }
+}
+
 struct LoadedPack {
   PackLayout layout;
   ItemCatalog items;
@@ -253,6 +283,9 @@ struct LoadedPack {
   std::unordered_map<std::string, DialogueDef> dialogues;
   std::unordered_map<std::string, QuestDef> quests;
   std::unordered_map<std::string, CampaignDef> campaigns;
+  std::unordered_map<std::string, ClassDef> classes;
+  std::unordered_map<std::string, RaceDef> races;
+  ModelCatalog models;
   std::unordered_map<std::string, std::string> files_by_id;
   std::unordered_map<std::string, fs::path> abs_by_id;
   std::unordered_map<std::string, FileLoc> loc_by_id;
@@ -356,13 +389,37 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
     const std::string file = relative_to(layout.input, path);
     catch_load(bag, file, [&] { load_spell_file(path.string(), schema + "/spell.schema.yaml"); });
   }
+  for (const fs::path& path : list_yaml(layout.pack_root / "model_bases")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] {
+      ModelBase base = load_model_base_file(path.string(), schema + "/model_base.schema.yaml");
+      std::string key = lower_copy(base.id);
+      const auto dot = key.rfind('.');
+      if (dot != std::string::npos) {
+        key = key.substr(dot + 1);
+      }
+      pack.models.bases[key] = std::move(base);
+    });
+  }
+  if (fs::exists(layout.pack_root / "model_fallbacks.yaml")) {
+    catch_load(bag, relative_to(layout.input, layout.pack_root / "model_fallbacks.yaml"), [&] {
+      pack.models.fallbacks = load_model_fallbacks_file(
+          (layout.pack_root / "model_fallbacks.yaml").string(), schema + "/model_fallback.schema.yaml");
+    });
+  }
   for (const fs::path& path : list_yaml(layout.pack_root / "classes")) {
     const std::string file = relative_to(layout.input, path);
-    catch_load(bag, file, [&] { load_class_file(path.string(), schema + "/class.schema.yaml"); });
+    catch_load(bag, file, [&] {
+      ClassDef class_def = load_class_file(path.string(), schema + "/class.schema.yaml");
+      pack.classes[lower_copy(class_def.name)] = std::move(class_def);
+    });
   }
   for (const fs::path& path : list_yaml(layout.pack_root / "races")) {
     const std::string file = relative_to(layout.input, path);
-    catch_load(bag, file, [&] { load_race_file(path.string(), schema + "/race.schema.yaml"); });
+    catch_load(bag, file, [&] {
+      RaceDef race = load_race_file(path.string(), schema + "/race.schema.yaml");
+      pack.races[lower_copy(race.name)] = std::move(race);
+    });
   }
   for (const fs::path& path : list_yaml(layout.pack_root / "backgrounds")) {
     const std::string file = relative_to(layout.input, path);
@@ -520,6 +577,28 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     }
   }
 
+  if (options.check_assets) {
+    for (const auto& [id, base] : pack.models.bases) {
+      (void)id;
+      check_asset(bag, layout, FileLoc{"model_bases/" + base.id + ".yaml", 1, 1}, base.path, "path");
+    }
+  }
+  for (const ModelFallback& entry : pack.models.fallbacks) {
+    if (find_model_base(pack.models, entry.base) == nullptr) {
+      bag.error("model_fallbacks.yaml", 1, 1, "unknown model id: " + entry.base, "entries.base");
+    }
+  }
+  for (const auto& [id, class_def] : pack.classes) {
+    check_model_ref(bag, layout, pack.models, FileLoc{"classes/" + id + ".yaml", 1, 1}, class_def.model,
+                    "model", options.check_assets);
+    check_tint(bag, FileLoc{"classes/" + id + ".yaml", 1, 1}, class_def.model_tint, "model_tint");
+  }
+  for (const auto& [id, race] : pack.races) {
+    check_model_ref(bag, layout, pack.models, FileLoc{"races/" + id + ".yaml", 1, 1}, race.model,
+                    "model", options.check_assets);
+    check_tint(bag, FileLoc{"races/" + id + ".yaml", 1, 1}, race.model_tint, "model_tint");
+  }
+
   for (const auto& [id, creature] : pack.creatures) {
     if (id != creature.id) {
       continue;
@@ -535,9 +614,9 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
                   "loot_table");
       }
     }
-    if (options.check_assets) {
-      check_asset(bag, layout, loc_for(pack, "monster", id, "model:"), creature.model, "model");
-    }
+    check_model_ref(bag, layout, pack.models, loc_for(pack, "monster", id, "model:"), creature.model,
+                    "model", options.check_assets);
+    check_tint(bag, loc_for(pack, "monster", id, "model_tint:"), creature.model_tint, "model_tint");
     if (creature.legendary.count > 0) {
       for (const LegendaryOption& option : creature.legendary.options) {
         if (option.kind == "attack" && !option.attack.empty()) {
@@ -579,9 +658,9 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
         bag.error(loc.file, loc.line, loc.col, "unknown stat_block: " + npc.stat_block, "stat_block");
       }
     }
-    if (options.check_assets) {
-      check_asset(bag, layout, loc_for(pack, "npc", id, "model:"), npc.model, "model");
-    }
+    check_model_ref(bag, layout, pack.models, loc_for(pack, "npc", id, "model:"), npc.model, "model",
+                    options.check_assets);
+    check_tint(bag, loc_for(pack, "npc", id, "model_tint:"), npc.model_tint, "model_tint");
   }
 
   std::unordered_set<std::string> flags_set;

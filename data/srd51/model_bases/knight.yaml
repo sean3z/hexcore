@@ -1,0 +1,8 @@
+schema_version: 1
+id: knight
+name: Knight
+path: res://assets/kaykit/adventurers/Knight.glb
+scale: 0.62
+width: 1.0
+role: class
+keep: [1H_Sword, Round_Shield]

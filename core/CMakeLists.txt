@@ -49,6 +49,7 @@ add_library(hexcore STATIC
   src/yaml_io.cpp
   src/diagnostic.cpp
   src/lint.cpp
+  src/models.cpp
   src/hazards.cpp
   src/pack.cpp
   src/zip_io.cpp

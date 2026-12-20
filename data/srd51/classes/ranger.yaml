@@ -1,0 +1,46 @@
+schema_version: 1
+id: srd51.class.ranger
+name: Ranger
+hit_die: 10
+spellcasting: none
+model: rogue_hooded
+model_tint: "#3f6a3a"
+model_keep: [1H_Crossbow]
+primary_abilities: [dex, wis]
+saving_throws: [str, dex]
+armor_proficiencies: [light, medium, shields]
+weapon_proficiencies: [simple, martial]
+skill_choices: [animal_handling, athletics, insight, investigation, nature, perception, stealth, survival]
+skill_choice_count: 3
+subclass_level: 3
+subclasses: [hunter]
+fighting_styles: [archery, defense, dueling, two_weapon_fighting]
+asi_levels: [4, 8, 12, 16, 19]
+slots_by_level:
+  - [0, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [2, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 2, 0, 0, 0, 0, 0, 0, 0]
+features_by_level:
+  1: [favored_enemy, natural_explorer]
+  2: [fighting_style, spellcasting]
+  3: [ranger_archetype, hunter]
+  4: [ability_score_improvement]
+  5: [extra_attack]
+starting_equipment:
+  - choose: 1
+    options:
+      - [scale_mail]
+      - [leather_armor]
+  - choose: 1
+    options:
+      - [shortsword, shortsword]
+      - [simple_weapon, simple_weapon]
+  - choose: 1
+    options:
+      - [dungeoneers_pack]
+      - [explorers_pack]
+  - choose: 1
+    options:
+      - [longbow, arrows_20]

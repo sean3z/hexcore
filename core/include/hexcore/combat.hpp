@@ -4,6 +4,7 @@
 #include "hexcore/actor.hpp"
 #include "hexcore/check.hpp"
 #include "hexcore/content.hpp"
+#include "hexcore/models.hpp"
 #include "hexcore/cover.hpp"
 #include "hexcore/dice.hpp"
 #include "hexcore/grid.hpp"
@@ -378,6 +379,7 @@ class Encounter {
   std::unordered_map<std::string, Spell> spells_;
   std::unordered_map<std::string, ClassDef> classes_;
   std::unordered_map<std::string, RaceDef> races_;
+  ModelCatalog models_;
   ItemCatalog items_;
   std::vector<ContainerState> containers_;
   std::vector<WorldDrop> drops_;

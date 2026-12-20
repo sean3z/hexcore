@@ -38,7 +38,8 @@ Campaign content is YAML. Start with `campaigns/briarwatch_manor.yaml` inside
 your copy, then rooms under `encounters/`. Packs can add new creatures, items,
 and dialogue, or override a shipped SRD entry by using the same `id`.
 
-See [campaign-packs.md](campaign-packs.md) for merge rules.
+See [campaign-packs.md](campaign-packs.md) for merge rules and
+[models.md](models.md) for shared monster and class bases.
 
 ## Run hexcore-lint
 

@@ -32,6 +32,7 @@ class DiagnosticBag {
   int warning_count() const;
   const std::vector<Diagnostic>& items() const { return items_; }
   std::string format_all() const;
+  void dedupe();
 
  private:
   std::vector<Diagnostic> items_;

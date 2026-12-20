@@ -53,6 +53,8 @@ struct EquipmentSlots {
   std::string armor;
 };
 
+inline constexpr int kMaxInventoryInstance = 1000000;
+
 struct Inventory {
   std::vector<ItemStack> items;
   EquipmentSlots equipped;

@@ -1,1 +1,1 @@
-items/longsword_copy.yaml:1:1: error: duplicate item id: longsword [id]
+items/longsword_copy.yaml:2:1: error: duplicate item id: longsword (also defined at items/longsword.yaml:2:1) [id]

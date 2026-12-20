@@ -49,7 +49,10 @@ code.
 
 Saves are checked on load. Hit points must sit between 0 and max HP, level
 must be 1-20, quantities must be non-negative, and item, quest, stage, and
-door ids must be known. Duplicate party ids are rejected.
+door ids must be known. Duplicate party ids are rejected. `slots_remaining`
+must match the character, inventory `next_instance` must stay in range, and a
+party `sheet` must parse as a character sheet. YAML and save JSON share the
+same 256-level nesting cap.
 
 ## Authoring loop
 

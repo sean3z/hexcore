@@ -4,6 +4,7 @@
 #include "hexcore/campaign.hpp"
 #include "hexcore/combat.hpp"
 #include "hexcore/dice.hpp"
+#include "hexcore/error.hpp"
 #include "hexcore/initiative.hpp"
 #include "hexcore/vision.hpp"
 
@@ -53,6 +54,23 @@ void test_campaign() {
   CHECK_THROWS(campaign_save_from_json(
       "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"inventory\":{\"items\":[{\"instance_id\":\"item-1\",\"item_id\":\"longsword\",\"quantity\":1}],\"equipped\":{\"main_hand\":\"item-999\"}}}]}"));
   CHECK_THROWS(campaign_save_from_json(std::string(20000, '[') + std::string(20000, ']')));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"slots_remaining\":[0,0,0,0,0,0,0,0,0,0,0,0]}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"inventory\":{\"next_instance\":2000000000,\"items\":[]}}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"sheet\":{\"name\":\"broken\"}}]}"));
+  {
+    const std::string nested_ok =
+        std::string("{\"version\":3,\"current_room\":\"entry_hall\",\"nested\":") + std::string(256, '[') +
+        "0" + std::string(256, ']') + "}";
+    try {
+      (void)campaign_save_from_json(nested_ok);
+    } catch (const hexcore::Error& ex) {
+      CHECK(std::string(ex.what()).find("nesting exceeds") == std::string::npos);
+    } catch (...) {
+    }
+  }
 
   CHECK_THROWS(load_campaign_yaml(
       "schema_version: 1\nid: broken\nname: Broken\nstart_room: hall\nrooms: []\n",
@@ -90,6 +108,16 @@ void test_campaign() {
     }
   }
   CHECK(wizard_has_shield);
+
+  {
+    CampaignSave bad_slots = session.capture_save();
+    for (PartySaveRecord& member : bad_slots.party) {
+      if (member.id == "wizard") {
+        member.slots_remaining.assign(12, 0);
+      }
+    }
+    CHECK_THROWS(session.apply_save(bad_slots));
+  }
 
   encounter.set_hp_for_test("fighter", 17);
   encounter.find_actor("wizard")->slots_remaining = {1, 0};

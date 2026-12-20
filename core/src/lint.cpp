@@ -252,22 +252,45 @@ struct LoadedPack {
   std::unordered_map<std::string, CampaignDef> campaigns;
   std::unordered_map<std::string, std::string> files_by_id;
   std::unordered_map<std::string, fs::path> abs_by_id;
+  std::unordered_map<std::string, FileLoc> loc_by_id;
   std::unordered_set<std::string> failed_dialogues;
   std::unordered_set<std::string> failed_quests;
   std::unordered_set<std::string> failed_encounters;
+  std::unordered_set<std::string> failed_loot;
   bool dialogue_failed = false;
   bool quest_failed = false;
+  bool campaign_failed = false;
 };
 
+FileLoc locate_id_node(const fs::path& abs, const std::string& rel) {
+  try {
+    yaml_io::SourceScope scope(abs.string(), {});
+    auto parsed = yaml_io::parse_yaml_file(abs.string());
+    const auto root = parsed.tree.rootref();
+    if (yaml_io::has_child(root, "id")) {
+      const yaml_io::SourceLocation loc = yaml_io::location_of(root["id"]);
+      return FileLoc{rel, loc.line, loc.col};
+    }
+  } catch (...) {
+  }
+  return locate_text(abs, rel, "id:");
+}
+
 void remember_id(DiagnosticBag& bag, LoadedPack& pack, const std::string& id, const std::string& file,
-                 const std::string& kind) {
+                 const std::string& kind, const fs::path& path) {
   const std::string key = kind + ":" + lower_copy(id);
+  const FileLoc loc = locate_id_node(path, file);
   auto found = pack.files_by_id.find(key);
   if (found != pack.files_by_id.end()) {
-    bag.error(file, 1, 1, "duplicate " + kind + " id: " + id, "id");
+    const FileLoc& previous = pack.loc_by_id[key];
+    bag.error(loc.file, loc.line, loc.col,
+              "duplicate " + kind + " id: " + id + " (also defined at " + previous.file + ":" +
+                  std::to_string(previous.line) + ":" + std::to_string(previous.col) + ")",
+              "id");
     return;
   }
   pack.files_by_id[key] = file;
+  pack.loc_by_id[key] = loc;
 }
 
 void remember_path(LoadedPack& pack, const std::string& id, const std::string& kind,
@@ -294,7 +317,7 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
     const std::string file = relative_to(layout.input, path);
     catch_load(bag, file, [&] {
       ItemDef item = load_item_file(path.string(), schema + "/item.schema.yaml");
-      remember_id(bag, pack, item.id, file, "item");
+      remember_id(bag, pack, item.id, file, "item", path);
       remember_path(pack, item.id, "item", path);
       pack.items.items[lower_copy(item.id)] = std::move(item);
     });
@@ -303,17 +326,24 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
     const std::string file = relative_to(layout.input, path);
     catch_load(bag, file, [&] {
       LootTable table = load_loot_table_file(path.string(), schema + "/loot.schema.yaml");
-      remember_id(bag, pack, table.id, file, "loot");
+      remember_id(bag, pack, table.id, file, "loot", path);
       remember_path(pack, table.id, "loot", path);
       pack.items.loot_tables[table.id] = table;
       pack.items.loot_tables[path.stem().string()] = std::move(table);
     });
+    if (pack.items.loot_tables.count(path.stem().string()) == 0) {
+      pack.failed_loot.insert(path.stem().string());
+      pack.failed_loot.insert(peek_id(path));
+      pack.failed_loot.insert(file);
+      pack.failed_loot.insert("srd51/loot/" + path.filename().string());
+      pack.failed_loot.insert("loot/" + path.filename().string());
+    }
   }
   for (const fs::path& path : list_yaml(layout.pack_root / "creatures")) {
     const std::string file = relative_to(layout.input, path);
     catch_load(bag, file, [&] {
       Creature creature = load_creature_file(path.string(), schema + "/creature.schema.yaml");
-      remember_id(bag, pack, creature.id, file, "monster");
+      remember_id(bag, pack, creature.id, file, "monster", path);
       remember_path(pack, creature.id, "monster", path);
       pack.creatures[creature.id] = creature;
       pack.creatures[path.stem().string()] = std::move(creature);
@@ -344,7 +374,7 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
     const std::string file = relative_to(layout.input, path);
     catch_load(bag, file, [&] {
       Character character = load_character_file(path.string(), schema + "/character.schema.yaml");
-      remember_id(bag, pack, character.id, file, "character");
+      remember_id(bag, pack, character.id, file, "character", path);
       pack.characters[character.id] = std::move(character);
     });
   }
@@ -352,7 +382,7 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
     const std::string file = relative_to(layout.input, path);
     try {
       DialogueDef dialogue = load_dialogue_file(path.string(), schema + "/dialogue.schema.yaml");
-      remember_id(bag, pack, dialogue.id, file, "dialogue");
+      remember_id(bag, pack, dialogue.id, file, "dialogue", path);
       remember_path(pack, dialogue.id, "dialogue", path);
       pack.dialogues[dialogue.id] = dialogue;
       pack.dialogues[path.stem().string()] = std::move(dialogue);
@@ -367,7 +397,7 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
     const std::string file = relative_to(layout.input, path);
     try {
       QuestDef quest = load_quest_file(path.string(), schema + "/quest.schema.yaml");
-      remember_id(bag, pack, quest.id, file, "quest");
+      remember_id(bag, pack, quest.id, file, "quest", path);
       remember_path(pack, quest.id, "quest", path);
       pack.quests[quest.id] = quest;
       pack.quests[path.stem().string()] = std::move(quest);
@@ -382,7 +412,7 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
     catch_load(bag, file, [&] {
       NpcDef npc = load_npc_file(path.string(), schema + "/npc.schema.yaml",
                                  schema + "/creature.schema.yaml", layout.data_root.string());
-      remember_id(bag, pack, npc.id, file, "npc");
+      remember_id(bag, pack, npc.id, file, "npc", path);
       remember_path(pack, npc.id, "npc", path);
       pack.npcs[npc.id] = npc;
       pack.npcs[path.stem().string()] = std::move(npc);
@@ -392,7 +422,7 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
     const std::string file = relative_to(layout.input, path);
     try {
       EncounterDef encounter = load_encounter_file(path.string(), schema + "/encounter.schema.yaml");
-      remember_id(bag, pack, encounter.id, file, "encounter");
+      remember_id(bag, pack, encounter.id, file, "encounter", path);
       remember_path(pack, encounter.id, "encounter", path);
       pack.encounters[encounter.id] = encounter;
       const std::string rel = layout.pack_name + "/encounters/" + path.filename().string();
@@ -406,12 +436,15 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
   }
   for (const fs::path& path : list_yaml(layout.pack_root / "campaigns")) {
     const std::string file = relative_to(layout.input, path);
-    catch_load(bag, file, [&] {
+    try {
       CampaignDef campaign = load_campaign_file(path.string(), schema + "/campaign.schema.yaml");
-      remember_id(bag, pack, campaign.id, file, "campaign");
+      remember_id(bag, pack, campaign.id, file, "campaign", path);
       remember_path(pack, campaign.id, "campaign", path);
       pack.campaigns[campaign.id] = std::move(campaign);
-    });
+    } catch (const std::exception& ex) {
+      bag.add_from_exception(file, ex);
+      pack.campaign_failed = true;
+    }
   }
 
   const fs::path rules_path = layout.repo_root / "examples" / "rules.yaml";
@@ -424,6 +457,21 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
 
 bool has_item(const LoadedPack& pack, const std::string& id) {
   return find_item(pack.items, id) != nullptr;
+}
+
+bool loot_failed(const LoadedPack& pack, const std::string& id) {
+  if (pack.failed_loot.count(id) != 0) {
+    return true;
+  }
+  const auto slash = id.find_last_of('/');
+  if (slash != std::string::npos) {
+    std::string stem = id.substr(slash + 1);
+    if (stem.size() > 5 && stem.substr(stem.size() - 5) == ".yaml") {
+      stem = stem.substr(0, stem.size() - 5);
+    }
+    return pack.failed_loot.count(stem) != 0;
+  }
+  return false;
 }
 
 bool has_loot(const LoadedPack& pack, const std::string& id) {
@@ -475,7 +523,14 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     }
     if (!creature.loot_table.empty() && !has_loot(pack, creature.loot_table)) {
       const FileLoc loc = loc_for(pack, "monster", id, "loot_table:");
-      bag.error(loc.file, loc.line, loc.col, "unknown loot table: " + creature.loot_table, "loot_table");
+      if (loot_failed(pack, creature.loot_table)) {
+        bag.note(loc.file, loc.line, loc.col,
+                 "loot table not checked because it failed to load: " + creature.loot_table,
+                 "loot_table");
+      } else {
+        bag.error(loc.file, loc.line, loc.col, "unknown loot table: " + creature.loot_table,
+                  "loot_table");
+      }
     }
     if (options.check_assets) {
       check_asset(bag, layout, loc_for(pack, "monster", id, "model:"), creature.model, "model");
@@ -544,7 +599,13 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
         }
         if (!found) {
           const FileLoc loc = loc_for(pack, kind, id, effect.key);
-          bag.error(loc.file, loc.line, loc.col, "unknown door id: " + effect.key, type + ".key");
+          if (pack.campaign_failed) {
+            bag.note(loc.file, loc.line, loc.col,
+                     "door id not checked because campaign failed to load: " + effect.key,
+                     type + ".key");
+          } else {
+            bag.error(loc.file, loc.line, loc.col, "unknown door id: " + effect.key, type + ".key");
+          }
         }
       }
     }
@@ -659,8 +720,14 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     for (const EncounterContainer& container : encounter.containers) {
       if (!has_loot(pack, container.loot_table)) {
         const FileLoc loc = loc_for(pack, "encounter", id, container.loot_table);
-        bag.error(loc.file, loc.line, loc.col, "unknown loot table: " + container.loot_table,
-                  "containers.loot_table");
+        if (loot_failed(pack, container.loot_table)) {
+          bag.note(loc.file, loc.line, loc.col,
+                   "loot table not checked because it failed to load: " + container.loot_table,
+                   "containers.loot_table");
+        } else {
+          bag.error(loc.file, loc.line, loc.col, "unknown loot table: " + container.loot_table,
+                    "containers.loot_table");
+        }
       } else {
         const LootTable* table = nullptr;
         auto found = pack.items.loot_tables.find(container.loot_table);
@@ -868,6 +935,7 @@ DiagnosticBag lint_layout(const PackLayout& layout, const LintOptions& options) 
     }
     rewritten.add(std::move(copy));
   }
+  rewritten.dedupe();
   return rewritten;
 }
 

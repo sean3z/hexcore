@@ -211,7 +211,7 @@ void validate_node(ryml::ConstNodeRef document, ryml::ConstNodeRef schema_node,
 void validate_fields(ryml::ConstNodeRef document, ryml::ConstNodeRef fields, bool required,
                      std::unordered_set<std::string>& allowed, const std::string& key_path,
                      int depth) {
-  if (depth > kMaxYamlDepth) {
+  if (depth > kMaxYamlDepth && (document.is_map() || document.is_seq())) {
     fail(document, key_path, "YAML nesting exceeds " + std::to_string(kMaxYamlDepth));
   }
   if (!fields.readable()) {
@@ -242,7 +242,7 @@ void validate_fields(ryml::ConstNodeRef document, ryml::ConstNodeRef fields, boo
 
 void validate_node(ryml::ConstNodeRef document, ryml::ConstNodeRef schema_node,
                    const std::string& key_path, int depth) {
-  if (depth > kMaxYamlDepth) {
+  if (depth > kMaxYamlDepth && (document.is_map() || document.is_seq())) {
     fail(document, key_path, "YAML nesting exceeds " + std::to_string(kMaxYamlDepth));
   }
   if (!schema_node.readable() || !schema_node.is_map()) {
@@ -347,6 +347,11 @@ void reject_excessive_nesting(std::string_view text, const std::string& path) {
   int depth = 0;
   bool in_double = false;
   bool in_single = false;
+  const std::size_t first = text.find_first_not_of(" \t\r\n");
+  // JSON saves are objects. The root '{' is the document, like a YAML block map,
+  // so YAML and save JSON both allow 256 nested collections inside the document.
+  const int depth_limit =
+      (first != std::string_view::npos && text[first] == '{') ? kMaxYamlDepth + 1 : kMaxYamlDepth;
   for (std::size_t i = 0; i < text.size(); ++i) {
     const char ch = text[i];
     if (in_double) {
@@ -375,7 +380,9 @@ void reject_excessive_nesting(std::string_view text, const std::string& path) {
     }
     if (ch == '[' || ch == '{') {
       ++depth;
-      if (depth > kMaxYamlDepth) {
+      // A JSON save document starts with '{'. That root object is the document
+      // itself, matching a YAML block mapping, so it does not consume the cap.
+      if (depth > depth_limit) {
         g_path = path;
         g_text = std::make_shared<std::string>(text);
         const SourceLocation loc = locate_offset(i);
@@ -586,7 +593,7 @@ ParsedYaml parse_yaml(std::string yaml, const std::string& path) {
     g_sources.erase(g_sources.begin());
   }
   try {
-    parsed.tree = ryml::parse_in_arena(ryml::to_csubstr(resolved), ryml::to_csubstr(*parsed.storage));
+    parsed.tree = ryml::parse_in_place(ryml::to_csubstr(resolved), ryml::to_substr(*parsed.storage));
   } catch (const Error& ex) {
     throw Error(ex.file().empty() ? resolved : ex.file(), ex.line(), ex.col(), ex.key_path(),
                 strip_parse_prefix(ex.detail().empty() ? ex.what() : ex.detail()));
@@ -625,7 +632,7 @@ void reject_duplicate_keys(ryml::ConstNodeRef node, const std::string& key_path)
     if (!frame.node.readable()) {
       continue;
     }
-    if (frame.depth > kMaxYamlDepth) {
+    if ((frame.node.is_map() || frame.node.is_seq()) && frame.depth > kMaxYamlDepth) {
       fail(frame.node, frame.path, "YAML nesting exceeds " + std::to_string(kMaxYamlDepth));
     }
     if (frame.node.is_map()) {

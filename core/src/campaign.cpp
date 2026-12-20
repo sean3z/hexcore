@@ -13,6 +13,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <unordered_set>
 
 namespace hexcore {
@@ -109,7 +110,7 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
     CampaignDoor door;
     door.id = yaml_io::require_string(child, "id");
     if (!door_ids.insert(door.id).second) {
-      yaml_io::fail(child, "doors.id", "duplicate door id: " + door.id);
+      yaml_io::fail(child["id"], "doors.id", "duplicate door id: " + door.id);
     }
     door.from_room = yaml_io::require_string(child, "from_room");
     door.to_room = yaml_io::require_string(child, "to_room");
@@ -408,6 +409,9 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       member.level = yaml_io::optional_int(child, "level", 1);
       if (yaml_io::has_child(child, "slots_remaining")) {
         member.slots_remaining = read_int_seq(child["slots_remaining"]);
+        if (member.slots_remaining.size() > 10) {
+          throw Error("save slots_remaining length does not match the character");
+        }
         for (int slot : member.slots_remaining) {
           if (slot < 0) {
             throw Error("save slots_remaining values must be >= 0");
@@ -428,6 +432,9 @@ CampaignSave campaign_save_from_json(const std::string& json) {
         if (inv.is_map()) {
           Inventory parsed;
           parsed.next_instance = yaml_io::optional_int(inv, "next_instance", 1);
+          if (parsed.next_instance < 1 || parsed.next_instance > kMaxInventoryInstance) {
+            throw Error("save inventory next_instance is out of range");
+          }
           if (yaml_io::has_child(inv, "equipped")) {
             parsed.equipped.main_hand = yaml_io::optional_string(inv["equipped"], "main_hand");
             parsed.equipped.off_hand = yaml_io::optional_string(inv["equipped"], "off_hand");
@@ -462,6 +469,20 @@ CampaignSave campaign_save_from_json(const std::string& json) {
           member.inventory_json = inventory_to_json(parsed);
         }
         (void)dumped;
+      }
+      if (yaml_io::has_child(child, "sheet")) {
+        const auto sheet_node = child["sheet"];
+        if (!sheet_node.is_map()) {
+          throw Error("save party sheet is malformed");
+        }
+        std::ostringstream dumped;
+        dumped << sheet_node;
+        member.sheet_json = dumped.str();
+        try {
+          (void)sheet_from_json(member.sheet_json);
+        } catch (const std::exception&) {
+          throw Error("save party sheet is malformed");
+        }
       }
       if (member.max_hp < 1) {
         throw Error("save max_hp must be >= 1");
@@ -612,6 +633,7 @@ void save_campaign_file(const CampaignSave& save, const std::string& path) {
 }
 
 CampaignSave load_campaign_save_file(const std::string& path) {
+  yaml_io::SourceScope scope(path, {});
   return campaign_save_from_json(yaml_io::read_file(path));
 }
 
@@ -1013,11 +1035,24 @@ void CampaignSession::apply_save(const CampaignSave& save) {
     }
     if (!member.inventory_json.empty()) {
       const Inventory inventory = inventory_from_json(member.inventory_json);
+      if (inventory.next_instance < 1 || inventory.next_instance > kMaxInventoryInstance) {
+        throw Error("save inventory next_instance is out of range");
+      }
       for (const ItemStack& stack : inventory.items) {
         if (stack.quantity < 0) {
           throw Error("save item quantity must be >= 0");
         }
       }
+    }
+    if (!member.sheet_json.empty()) {
+      try {
+        (void)sheet_from_json(member.sheet_json);
+      } catch (const std::exception&) {
+        throw Error("save party sheet is malformed");
+      }
+    }
+    if (member.slots_remaining.size() > 10) {
+      throw Error("save slots_remaining length does not match the character");
     }
   }
   if (campaign_active_) {
@@ -1057,20 +1092,30 @@ void CampaignSession::apply_save(const CampaignSave& save) {
   }
   if (campaign_active_) {
     load_room(save.current_room, {}, {});
-    apply_party_records(save.party);
-  } else {
-    apply_party_records(save.party);
-    restore_room_enemies();
   }
   for (const PartySaveRecord& member : save.party) {
     const Actor* actor = encounter_.find_actor(member.id);
     if (actor == nullptr || actor->side != Side::Party) {
       throw Error("save party id is unknown: " + member.id);
     }
-    if (!member.slots_remaining.empty() &&
-        member.slots_remaining.size() != actor->slots_remaining.size()) {
-      throw Error("save slots_remaining length does not match the character");
+    if (!member.slots_remaining.empty()) {
+      const std::size_t n = member.slots_remaining.size();
+      const std::size_t current = actor->slots_remaining.size();
+      const std::size_t maximum = actor->slots_max.size();
+      const bool caster = current > 1 || maximum > 1;
+      const bool length_ok =
+          n <= 10 && (n == current || n == maximum || (caster && n >= 1 && n <= 10) ||
+                      (!caster && n <= 1));
+      if (!length_ok) {
+        throw Error("save slots_remaining length does not match the character");
+      }
     }
+  }
+  if (campaign_active_) {
+    apply_party_records(save.party);
+  } else {
+    apply_party_records(save.party);
+    restore_room_enemies();
   }
   for (const auto& room : save.room_enemy_hp) {
     for (const auto& enemy : room.second) {

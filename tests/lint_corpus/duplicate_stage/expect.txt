@@ -1,0 +1,1 @@
+quests/west_gallery.yaml:13:5: error: duplicate stage id: speak [stages.id]

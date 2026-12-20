@@ -479,6 +479,9 @@ Inventory inventory_from_json(const std::string& json) {
   const auto root = document.tree.rootref();
   Inventory inventory;
   inventory.next_instance = yaml_io::optional_int(root, "next_instance", 1);
+  if (inventory.next_instance < 1 || inventory.next_instance > kMaxInventoryInstance) {
+    throw Error("inventory next_instance is out of range");
+  }
   if (yaml_io::has_child(root, "equipped")) {
     const auto equipped = root["equipped"];
     inventory.equipped.main_hand = yaml_io::optional_string(equipped, "main_hand");
@@ -500,9 +503,6 @@ Inventory inventory_from_json(const std::string& json) {
       }
       inventory.items.push_back(std::move(stack));
     }
-  }
-  if (inventory.next_instance < 1) {
-    inventory.next_instance = 1;
   }
   for (const ItemStack& stack : inventory.items) {
     if (stack.instance_id.rfind("item-", 0) == 0) {

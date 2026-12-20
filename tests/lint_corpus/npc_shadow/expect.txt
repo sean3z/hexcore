@@ -1,1 +1,1 @@
-encounters/manor_entry_hall.yaml:26:5: error: duplicate spawn id: fighter [id]
+encounters/manor_entry_hall.yaml:83:5: error: duplicate spawn id: fighter [id]

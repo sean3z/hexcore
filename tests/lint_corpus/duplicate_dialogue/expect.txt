@@ -1,0 +1,1 @@
+dialogue/pell_copy.yaml:2:1: error: duplicate dialogue id: briarwatch.dialogue.pell (also defined at dialogue/pell.yaml:2:1) [id]

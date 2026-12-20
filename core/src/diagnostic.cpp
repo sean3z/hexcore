@@ -5,6 +5,7 @@
 
 #include <exception>
 #include <sstream>
+#include <unordered_set>
 
 namespace hexcore {
 
@@ -39,6 +40,20 @@ void DiagnosticBag::note(std::string file, int line, int col, std::string messag
 }
 
 void DiagnosticBag::add(Diagnostic diagnostic) { items_.push_back(std::move(diagnostic)); }
+
+void DiagnosticBag::dedupe() {
+  std::unordered_set<std::string> seen;
+  std::vector<Diagnostic> unique;
+  unique.reserve(items_.size());
+  for (Diagnostic& item : items_) {
+    const std::string key = item.format();
+    if (!seen.insert(key).second) {
+      continue;
+    }
+    unique.push_back(std::move(item));
+  }
+  items_ = std::move(unique);
+}
 
 void DiagnosticBag::add_from_exception(const std::string& fallback_file, const std::exception& ex) {
   if (const auto* located = dynamic_cast<const Error*>(&ex); located != nullptr && located->located()) {
@@ -89,8 +104,13 @@ int DiagnosticBag::warning_count() const {
 
 std::string DiagnosticBag::format_all() const {
   std::ostringstream out;
+  std::unordered_set<std::string> seen;
   for (const Diagnostic& item : items_) {
-    out << item.format() << '\n';
+    const std::string line = item.format();
+    if (!seen.insert(line).second) {
+      continue;
+    }
+    out << line << '\n';
   }
   return out.str();
 }

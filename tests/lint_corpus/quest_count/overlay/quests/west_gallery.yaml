@@ -1,0 +1,35 @@
+schema_version: 1
+id: briarwatch.quest.west_gallery
+name: The West Gallery Key
+summary: Pell the groundskeeper still holds the iron key to the locked west door.
+stages:
+  - id: speak
+    description: Speak with Pell in the entry hall.
+    objectives:
+      - id: talk_pell
+        kind: talk
+        target: pell
+        count: -1
+        text: Talk to Pell
+  - id: carry_key
+    description: Recover the Briarwatch iron key.
+    objectives:
+      - id: get_key
+        kind: collect
+        target: manor_key
+        text: Obtain the iron key
+    effects:
+      - type: open_door
+        key: dining_to_gallery
+      - type: open_door
+        key: gallery_to_dining
+      - type: set_flag
+        key: west_gallery_open
+        value: "true"
+  - id: unlock
+    description: The west gallery door is unlocked. The rooms beyond wait for the next chapter.
+    objectives:
+      - id: door_open
+        kind: flag
+        target: west_gallery_open
+        text: Unlock the west gallery door

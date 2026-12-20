@@ -36,14 +36,16 @@ for case_dir in "$ROOT/tests/lint_corpus"/*; do
   expect="$(cat "$case_dir/expect.txt")"
   if [[ "$name" == "nest_save" ]]; then
     set +e
-    output="$(python3 - <<PY
-from pathlib import Path
-print("save-nest")
-PY
-)"
-    # Save JSON nesting is checked by hexcore_tests; still assert the corpus fixture exists.
-    if [[ ! -f "$case_dir/save.json" ]]; then
-      echo "CASE nest_save missing save.json" >&2
+    output="$(cd "$ROOT" && "$LINT_BIN" --save "tests/lint_corpus/nest_save/save.json" 2>&1)"
+    status=$?
+    set -e
+    if ! grep -F -x -q "$expect" <<<"$output"; then
+      echo "CASE nest_save failed" >&2
+      echo "expected: $expect" >&2
+      echo "$output" >&2
+      fail=1
+    elif [[ "$status" -eq 0 ]]; then
+      echo "CASE nest_save expected non-zero exit" >&2
       fail=1
     else
       echo "CASE nest_save ok"
@@ -51,11 +53,28 @@ PY
     rm -rf "$tmp"
     continue
   fi
-  if ! grep -F -x -q "$expect" <<<"$output"; then
+  matched=1
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "$line" ]] && continue
+    if ! grep -F -x -q "$line" <<<"$output"; then
+      matched=0
+      break
+    fi
+  done <<<"$expect"
+  if [[ "$matched" -ne 1 ]]; then
     echo "CASE $name failed" >&2
     echo "expected: $expect" >&2
     echo "$output" >&2
     fail=1
+  elif [[ "$name" == "zombie_unknown_key" ]]; then
+    count="$(grep -F -c "creatures/zombie.yaml:48:1: error: unknown key: not_a_field" <<<"$output" || true)"
+    if [[ "$count" -ne 1 ]]; then
+      echo "CASE zombie_unknown_key expected one diagnostic, got $count" >&2
+      echo "$output" >&2
+      fail=1
+    else
+      echo "CASE $name ok"
+    fi
   else
     echo "CASE $name ok"
   fi

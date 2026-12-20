@@ -188,7 +188,7 @@ DialogueDef dialogue_from_tree(ryml::ConstNodeRef root) {
         DialogueResponse response;
         response.id = yaml_io::require_string(response_node, "id");
         if (!response_ids.insert(response.id).second) {
-          yaml_io::fail(response_node, "responses.id", "duplicate response id: " + response.id);
+          yaml_io::fail(response_node["id"], "responses.id", "duplicate response id: " + response.id);
         }
         response.text = yaml_io::require_string(response_node, "text");
         response.next = yaml_io::optional_string(response_node, "next");
@@ -213,6 +213,31 @@ DialogueDef dialogue_from_tree(ryml::ConstNodeRef root) {
       }
     }
     dialogue.nodes.push_back(std::move(node));
+  }
+  std::unordered_set<std::string> node_ids;
+  for (const DialogueNode& node : dialogue.nodes) {
+    node_ids.insert(node.id);
+  }
+  for (ryml::ConstNodeRef child : nodes.children()) {
+    if (!yaml_io::has_child(child, "responses")) {
+      continue;
+    }
+    for (ryml::ConstNodeRef response_node : child["responses"].children()) {
+      auto check_target = [&](const char* key) {
+        if (!yaml_io::has_child(response_node, key)) {
+          return;
+        }
+        const std::string target = yaml_io::require_string(response_node, key);
+        if (!target.empty() && target != "end" && node_ids.count(target) == 0) {
+          yaml_io::fail(response_node[ryml::to_csubstr(key)], key,
+                        "dialogue node " + yaml_io::require_string(child, "id") +
+                            " points at missing node " + target);
+        }
+      };
+      check_target("next");
+      check_target("success");
+      check_target("failure");
+    }
   }
   {
     std::unordered_set<std::string> reachable_ids;
@@ -274,31 +299,6 @@ DialogueDef dialogue_from_tree(ryml::ConstNodeRef root) {
       }
     }
   }
-  std::unordered_set<std::string> node_ids;
-  for (const DialogueNode& node : dialogue.nodes) {
-    node_ids.insert(node.id);
-  }
-  for (ryml::ConstNodeRef child : nodes.children()) {
-    if (!yaml_io::has_child(child, "responses")) {
-      continue;
-    }
-    for (ryml::ConstNodeRef response_node : child["responses"].children()) {
-      auto check_target = [&](const char* key) {
-        if (!yaml_io::has_child(response_node, key)) {
-          return;
-        }
-        const std::string target = yaml_io::require_string(response_node, key);
-        if (!target.empty() && target != "end" && node_ids.count(target) == 0) {
-          yaml_io::fail(response_node[ryml::to_csubstr(key)], key,
-                        "dialogue node " + yaml_io::require_string(child, "id") +
-                            " points at missing node " + target);
-        }
-      };
-      check_target("next");
-      check_target("success");
-      check_target("failure");
-    }
-  }
   return dialogue;
 }
 
@@ -317,7 +317,7 @@ QuestDef quest_from_tree(ryml::ConstNodeRef root) {
     QuestStage stage;
     stage.id = yaml_io::require_string(child, "id");
     if (!stage_ids.insert(stage.id).second) {
-      yaml_io::fail(child, "stages.id", "duplicate stage id: " + stage.id);
+      yaml_io::fail(child["id"], "stages.id", "duplicate stage id: " + stage.id);
     }
     std::unordered_set<std::string> objective_ids;
     stage.description = yaml_io::optional_string(child, "description");
@@ -331,13 +331,14 @@ QuestDef quest_from_tree(ryml::ConstNodeRef root) {
         QuestObjective objective;
         objective.id = yaml_io::require_string(objective_node, "id");
         if (!objective_ids.insert(objective.id).second) {
-          yaml_io::fail(objective_node, "objectives.id", "duplicate objective id: " + objective.id);
+          yaml_io::fail(objective_node["id"], "objectives.id",
+                        "duplicate objective id: " + objective.id);
         }
         objective.kind = yaml_io::require_string(objective_node, "kind");
         objective.target = yaml_io::optional_string(objective_node, "target");
         objective.count = yaml_io::optional_int(objective_node, "count", 1);
         if (objective.count < 1) {
-          yaml_io::fail(objective_node, "count", "quantity and count must be >= 1");
+          yaml_io::fail(objective_node["count"], "count", "quantity and count must be >= 1");
         }
         objective.text = yaml_io::optional_string(objective_node, "text", objective.id);
         const std::string kind = lower_copy(objective.kind);

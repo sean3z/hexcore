@@ -1,0 +1,2 @@
+loot/goblin.yaml:4:5: error: loot quantity must be positive [quantity]
+creatures/goblin.yaml:32:1: note: loot table not checked because it failed to load: srd51/loot/goblin.yaml [loot_table]

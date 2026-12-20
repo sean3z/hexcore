@@ -899,7 +899,9 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       npc.instance_id = yaml_io::optional_string(child, "id");
       npc.x = yaml_io::require_int(child, "x");
       npc.y = yaml_io::require_int(child, "y");
-      in_bounds(child, npc.x, npc.y, "npc spawn");
+      if (npc.x < 0 || npc.y < 0 || npc.x >= encounter.width || npc.y >= encounter.height) {
+        yaml_io::fail(child["x"], "npc spawn", "npc spawn is outside the map");
+      }
       encounter.npcs.push_back(std::move(npc));
     }
   }
@@ -914,7 +916,7 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
         continue;
       }
       if (!spawn_ids.insert(id).second) {
-        yaml_io::fail(child, "id", "duplicate spawn id: " + id);
+        yaml_io::fail(child["id"], "id", "duplicate spawn id: " + id);
       }
     }
   };

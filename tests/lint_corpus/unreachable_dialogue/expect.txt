@@ -1,1 +1,1 @@
-dialogue/pell.yaml:2:1: error: unreachable dialogue node: hidden [nodes.id]
+dialogue/pell.yaml:86:5: error: unreachable dialogue node: hidden [nodes.id]

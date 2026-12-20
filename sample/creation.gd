@@ -228,9 +228,14 @@ func granted_skills() -> Array:
 			granted.append(skill)
 	return granted
 
+func _class_casts_spells(info: Dictionary) -> bool:
+	var kind := str(info.get("spellcasting", "none"))
+	return kind == "full" or kind == "half" or kind == "pact"
+
 func prepared_spell_max() -> int:
 	var info: Dictionary = creator.get_class(str(draft.get("class", "fighter")))
-	if str(info.get("spellcasting", "none")) != "full":
+	var kind := str(info.get("spellcasting", "none"))
+	if kind != "full" and kind != "pact":
 		return 0
 	if str(draft.get("class", "")) == "wizard":
 		var books: Array = info.get("spellbook_spells", [6])
@@ -312,12 +317,12 @@ func _refresh_racial_skills() -> void:
 func _refresh_spell_defaults() -> void:
 	var class_id := str(draft.get("class", "fighter"))
 	var info: Dictionary = creator.get_class(class_id)
-	if str(info.get("spellcasting", "none")) != "full":
+	if not _class_casts_spells(info):
 		draft["cantrips"] = []
 		draft["spells"] = []
 		return
-	var cantrip_need := 3
-	var known: Array = info.get("cantrips_known", [3])
+	var cantrip_need := 0
+	var known: Array = info.get("cantrips_known", [])
 	if known.size() > 0:
 		cantrip_need = int(known[0])
 	var cantrips: Array = draft.get("cantrips", []).duplicate()
@@ -441,9 +446,9 @@ func _figure_actor() -> Dictionary:
 	var class_model := str(class_info.get("model", ""))
 	var race_model := str(race.get("model", ""))
 	var model := ""
-	if class_model != "" and ResourceLoader.exists(class_model):
+	if class_model != "" and _model_available(class_model):
 		model = class_model
-	elif race_model != "" and ResourceLoader.exists(race_model):
+	elif race_model != "" and _model_available(race_model):
 		model = race_model
 	var tint := str(race.get("model_tint", ""))
 	if tint == "":
@@ -809,3 +814,20 @@ func _smoke_default_combos() -> bool:
 				checked += 1
 	print("HEXCORE_DEFAULT_COMBOS ", checked)
 	return checked > 0
+
+func _model_available(path: String) -> bool:
+	if path == "":
+		return false
+	if ResourceLoader.exists(path):
+		return true
+	var rest := path.substr(6) if path.begins_with("res://") else path
+	var candidates: PackedStringArray = PackedStringArray()
+	if path.begins_with("res://"):
+		candidates.append(ProjectSettings.globalize_path(path))
+	candidates.append(OS.get_executable_path().get_base_dir().path_join(rest))
+	candidates.append(ProjectSettings.globalize_path("res://").path_join(rest).simplify_path())
+	candidates.append(ProjectSettings.globalize_path("res://").path_join("..").path_join(rest).simplify_path())
+	for candidate in candidates:
+		if candidate != "" and FileAccess.file_exists(candidate):
+			return true
+	return false

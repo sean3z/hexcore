@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.hex
+name: Hex
+level: 1
+school: enchantment
+casting_time: 1 bonus action
+range: 90 feet
+range_feet: 90
+components: V, S, M
+duration: Concentration, up to 1 hour
+description: You place a curse on a creature that you can see within range. Until the spell ends, you deal an extra 1d6 necrotic damage to the target whenever you hit it with an attack. Also, choose one ability when you cast the spell. The target has disadvantage on ability checks made with the chosen ability.
+resolution: buff
+concentration: true
+ritual: false

@@ -3,39 +3,11 @@ id: hexcore.campaign.goblin_den
 name: Goblin Den
 start_room: den_mouth
 rooms:
-  - id: den_mouth
-    name: Den Mouth
-    encounter: srd51/encounters/den_mouth.yaml
-    entries:
-      - id: cave_mouth
-        x: 2
-        y: 2
-      - id: from_heart
-        x: 22
-        y: 6
-  - id: den_heart
-    name: Den Heart
-    encounter: srd51/encounters/den_heart.yaml
-    entries:
-      - id: from_mouth
-        x: 1
-        y: 6
+  - {id: den_mouth, name: Den Mouth, encounter: srd51/encounters/den_mouth.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_tunnel, x: 1, y: 6}]}
+  - {id: trapped_tunnel, name: Trapped Tunnel, encounter: srd51/encounters/trapped_tunnel.yaml, entries: [{id: from_mouth, x: 1, y: 6}, {id: from_cave, x: 22, y: 6}]}
+  - {id: chief_cave, name: Chief Cave, encounter: srd51/encounters/chief_cave.yaml, entries: [{id: from_tunnel, x: 1, y: 6}]}
 doors:
-  - id: mouth_to_heart
-    from_room: den_mouth
-    to_room: den_heart
-    to_entry: from_mouth
-    closed: false
-    locked: false
-    cells:
-      - [23, 6]
-      - [23, 7]
-  - id: heart_to_mouth
-    from_room: den_heart
-    to_room: den_mouth
-    to_entry: from_heart
-    closed: false
-    locked: false
-    cells:
-      - [0, 5]
-      - [0, 6]
+  - {id: mouth_to_tunnel, from_room: den_mouth, to_room: trapped_tunnel, to_entry: from_mouth, cells: [[15, 5], [15, 6]]}
+  - {id: tunnel_to_mouth, from_room: trapped_tunnel, to_room: den_mouth, to_entry: from_tunnel, cells: [[0, 6], [0, 7]]}
+  - {id: tunnel_to_cave, from_room: trapped_tunnel, to_room: chief_cave, to_entry: from_tunnel, cells: [[23, 6], [23, 7]]}
+  - {id: cave_to_tunnel, from_room: chief_cave, to_room: trapped_tunnel, to_entry: from_cave, cells: [[0, 5], [0, 6]]}

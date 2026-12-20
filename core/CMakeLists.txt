@@ -32,6 +32,7 @@ add_library(hexcore STATIC
   src/grid.cpp
   src/initiative.cpp
   src/modifier.cpp
+  src/class_features.cpp
   src/rules.cpp
   src/vision.cpp
   src/world.cpp

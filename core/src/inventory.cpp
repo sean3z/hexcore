@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/inventory.hpp"
+
+#include "hexcore/class_features.hpp"
 #include "hexcore/pack.hpp"
 
 #include "hexcore/actor.hpp"
@@ -97,6 +99,7 @@ ItemDef item_from_tree(ryml::ConstNodeRef root) {
   item.healing = yaml_io::optional_string(root, "healing");
   item.ammunition = yaml_io::optional_string(root, "ammunition");
   item.default_quantity = yaml_io::optional_int(root, "quantity", 1);
+  item.magic_bonus = yaml_io::optional_int(root, "magic_bonus", 0);
   if (item.default_quantity < 1) {
     yaml_io::fail(root, "quantity", "quantity and count must be >= 1");
   }
@@ -588,13 +591,13 @@ WeaponAttack attack_from_weapon(const Actor& actor, const ItemDef& item, bool ve
   attack.ability = ability;
   attack.ability_set = true;
   const int mod = actor.abilities.modifier(ability);
-  attack.bonus = mod + (attack.proficient ? actor.proficiency() : 0);
+  attack.bonus = mod + (attack.proficient ? actor.proficiency() : 0) + item.magic_bonus;
   attack.bonus_set = true;
   std::string damage = item.damage;
   if (versatile && !item.versatile_damage.empty()) {
     damage = item.versatile_damage;
   }
-  attack.damage = damage + signed_mod(mod);
+  attack.damage = damage + signed_mod(mod + item.magic_bonus);
   attack.damage_type = item.damage_type;
   return attack;
 }
@@ -621,7 +624,7 @@ void recompute_loadout(Actor& actor, const ItemCatalog& catalog, EventBus* bus) 
     } else if (armor->dex_cap > 0) {
       dex_bonus = std::min(dex, armor->dex_cap);
     }
-    ac = armor->ac_base + dex_bonus;
+    ac = armor->ac_base + dex_bonus + armor->magic_bonus;
     note = armor->name;
     actor.armor_proficient = proficient_with_armor(actor, *armor);
     actor.stealth_disadvantage = armor->stealth_disadvantage;
@@ -636,14 +639,38 @@ void recompute_loadout(Actor& actor, const ItemCatalog& catalog, EventBus* bus) 
   const ItemDef* off = off_stack == nullptr ? nullptr : find_item(catalog, off_stack->item_id);
   if (off != nullptr && off->kind == ItemKind::Shield) {
     ac += off->ac_bonus > 0 ? off->ac_bonus : 2;
+    if (off->magic_bonus > 0 && off->ac_bonus <= 2) {
+      ac += off->magic_bonus;
+    }
     note += (note == "unarmored" ? "shield" : ", shield");
     if (!proficient_with_shield(actor)) {
       actor.armor_proficient = false;
     }
   }
 
+  const bool has_shield = off != nullptr && off->kind == ItemKind::Shield;
+  const int unarmored = unarmored_defense_ac(actor, wearing_armor, has_shield);
+  if (unarmored > 0) {
+    ac = unarmored;
+    note = "unarmored defense";
+    if (has_shield) {
+      ac += off->ac_bonus > 0 ? off->ac_bonus : 2;
+      if (off->magic_bonus > 0 && off->ac_bonus <= 2) {
+        ac += off->magic_bonus;
+      }
+      note += ", shield";
+    }
+  }
+
   if (wearing_armor && actor.fighting_style == "defense") {
     ac += 1;
+  }
+
+  for (const ItemStack& stack : actor.inventory.items) {
+    const ItemDef* gear = find_item(catalog, stack.item_id);
+    if (gear != nullptr && gear->kind == ItemKind::Gear && gear->ac_bonus > 0) {
+      ac += gear->ac_bonus;
+    }
   }
 
   if (bus != nullptr) {
@@ -656,6 +683,7 @@ void recompute_loadout(Actor& actor, const ItemCatalog& catalog, EventBus* bus) 
   }
   actor.armor_class = ac;
   actor.armor_note = note;
+  actor.speed += feature_speed_bonus(actor, wearing_armor, has_shield);
 
   if (!actor.inventory.items.empty() || !actor.inventory.equipped.main_hand.empty()) {
     actor.attacks.clear();
@@ -683,6 +711,12 @@ void recompute_loadout(Actor& actor, const ItemCatalog& catalog, EventBus* bus) 
       unarmed.damage = std::string("1") + signed_mod(mod);
       unarmed.damage_type = DamageType::Bludgeoning;
       actor.attacks.push_back(std::move(unarmed));
+    }
+    apply_martial_arts_unarmed(actor);
+    const bool off_weapon = off != nullptr && off->kind == ItemKind::Weapon;
+    const int duel = dueling_bonus(actor, off_weapon, has_shield);
+    if (duel > 0 && !actor.attacks.empty()) {
+      actor.attacks.front().damage += "+" + std::to_string(duel);
     }
   }
 }

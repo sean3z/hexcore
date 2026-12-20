@@ -45,7 +45,33 @@ starting_equipment:
       - [explorers_pack]
       - [scholars_pack]
 spell_list:
-  0: [srd51.mage_hand, srd51.minor_illusion, srd51.prestidigitation, srd51.light]
-  1: [srd51.charm_person, srd51.cure_wounds, srd51.detect_magic, srd51.healing_word, srd51.sleep, srd51.thunderwave]
-  2: [srd51.invisibility, srd51.lesser_restoration, srd51.thunderwave]
-  3: [srd51.dispel_magic]
+  0:
+    - srd51.mage_hand
+    - srd51.minor_illusion
+    - srd51.prestidigitation
+    - srd51.light
+    - srd51.vicious_mockery
+  1:
+    - srd51.charm_person
+    - srd51.cure_wounds
+    - srd51.detect_magic
+    - srd51.healing_word
+    - srd51.sleep
+    - srd51.thunderwave
+    - srd51.bane
+    - srd51.command
+    - srd51.hideous_laughter
+    - srd51.faerie_fire
+    - srd51.heroism
+  2:
+    - srd51.invisibility
+    - srd51.lesser_restoration
+    - srd51.shatter
+    - srd51.silence
+    - srd51.heat_metal
+    - srd51.hold_person
+  3:
+    - srd51.dispel_magic
+    - srd51.fear
+    - srd51.hypnotic_pattern
+    - srd51.slow

@@ -1,0 +1,16 @@
+schema_version: 1
+id: srd51.command
+name: Command
+level: 1
+school: enchantment
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V
+duration: 1 round
+description: You speak a one-word command to a creature you can see within range. The target must succeed on a Wisdom saving throw or follow the command on its next turn.
+resolution: save
+save_ability: wis
+half_on_save: false
+concentration: false
+ritual: false

@@ -45,7 +45,7 @@ if [[ "$PLATFORM" == "linux" ]]; then
   mkdir -p "$DEST"
   copy_linux_lib "$DEST"
   "$GODOT_BIN" --headless --path "$ROOT/sample" --export-release "Linux" "$DEST/Hexcore.x86_64"
-  python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DEST"
+  python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DEST" ${HEXCORE_EXTRAS_DIR:+--extras "$HEXCORE_EXTRAS_DIR"}
   cat > "$DEST/hexcore.gdextension" <<'EOF'
 [configuration]
 entry_symbol = "hexcore_library_init"
@@ -63,7 +63,7 @@ elif [[ "$PLATFORM" == "windows" ]]; then
   mkdir -p "$DEST"
   copy_windows_lib "$DEST"
   "$GODOT_BIN" --headless --path "$ROOT/sample" --export-release "Windows Desktop" "$DEST/Hexcore.exe"
-  python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DEST"
+  python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DEST" ${HEXCORE_EXTRAS_DIR:+--extras "$HEXCORE_EXTRAS_DIR"}
   cat > "$DEST/hexcore.gdextension" <<'EOF'
 [configuration]
 entry_symbol = "hexcore_library_init"

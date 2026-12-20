@@ -2,10 +2,43 @@
 #include "hexcore/campaign.hpp"
 #include "hexcore/lint.hpp"
 
+#include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string>
 
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
+
+namespace {
+
+void use_unique_lint_cache() {
+  if (const char* existing = std::getenv("HEXCORE_PACK_CACHE")) {
+    if (existing[0] != '\0') {
+      return;
+    }
+  }
+#ifdef _WIN32
+  const int pid = _getpid();
+#else
+  const int pid = getpid();
+#endif
+  const std::string cache =
+      (std::filesystem::temp_directory_path() / ("hexcore-lint-cache-" + std::to_string(pid))).string();
+#ifdef _WIN32
+  _putenv_s("HEXCORE_PACK_CACHE", cache.c_str());
+#else
+  setenv("HEXCORE_PACK_CACHE", cache.c_str(), 1);
+#endif
+}
+
+}  // namespace
+
 int main(int argc, char** argv) {
+  use_unique_lint_cache();
   if (argc == 3 && std::string(argv[1]) == "--save") {
     try {
       (void)hexcore::load_campaign_save_file(argv[2]);

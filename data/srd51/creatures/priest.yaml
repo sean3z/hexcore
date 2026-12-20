@@ -1,0 +1,49 @@
+schema_version: 1
+id: srd51.priest
+name: Priest
+size: Medium
+type: humanoid
+subtype: any race
+alignment: any alignment
+armor_class: 13
+armor_note: chain shirt
+hit_points: 27
+hit_dice: 5d8+5
+speed:
+  walk: 25
+abilities:
+  str: 10
+  dex: 10
+  con: 12
+  int: 13
+  wis: 16
+  cha: 13
+skills:
+  medicine: 7
+  persuasion: 3
+  religion: 4
+senses:
+  view_distance: 120
+passive_perception: 13
+languages:
+  - any two languages
+challenge: "2"
+xp: 450
+model: acolyte
+model_scale: 0.55
+model_width: 1.0
+traits:
+  - name: Divine Eminence
+    text: As a bonus action, the priest can expend a spell slot to cause its melee weapon attacks to magically deal an extra 10 (3d6) radiant damage to a target on a hit.
+actions:
+  - name: Mace
+    text: "Melee Weapon Attack: +2 to hit, reach 5 ft., one target. Hit: 3 (1d6) bludgeoning damage."
+    attack_bonus: "+2"
+    damage: 1d6
+attacks:
+  - name: Mace
+    kind: melee
+    bonus: 2
+    reach: 5
+    damage: 1d6
+    damage_type: bludgeoning

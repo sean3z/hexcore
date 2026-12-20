@@ -1,0 +1,63 @@
+schema_version: 1
+id: srd51.scout
+name: Scout
+size: Medium
+type: humanoid
+subtype: any race
+alignment: any alignment
+armor_class: 13
+armor_note: leather armor
+hit_points: 16
+hit_dice: 3d8+3
+speed:
+  walk: 30
+abilities:
+  str: 11
+  dex: 14
+  con: 12
+  int: 11
+  wis: 13
+  cha: 11
+skills:
+  nature: 4
+  perception: 5
+  stealth: 6
+  survival: 5
+senses:
+  view_distance: 120
+passive_perception: 15
+languages:
+  - any one language
+challenge: "1/2"
+xp: 100
+model: bandit
+model_scale: 0.55
+model_width: 1.0
+model_tint: "#3f6a3a"
+traits:
+  - name: Keen Hearing and Sight
+    text: The scout has advantage on Wisdom (Perception) checks that rely on hearing or sight.
+actions:
+  - name: Shortsword
+    text: "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) piercing damage."
+    attack_bonus: "+4"
+    damage: 1d6+2
+  - name: Longbow
+    text: "Ranged Weapon Attack: +4 to hit, range 150/600 ft., one target. Hit: 6 (1d8 + 2) piercing damage."
+    attack_bonus: "+4"
+    damage: 1d8+2
+attacks:
+  - name: Shortsword
+    kind: melee
+    bonus: 4
+    reach: 5
+    damage: 1d6+2
+    damage_type: piercing
+    finesse: true
+  - name: Longbow
+    kind: ranged
+    bonus: 4
+    range_normal: 150
+    range_long: 600
+    damage: 1d8+2
+    damage_type: piercing

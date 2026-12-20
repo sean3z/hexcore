@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/actor.hpp"
 
+#include "hexcore/class_features.hpp"
 #include "hexcore/error.hpp"
 
 #include <algorithm>
@@ -121,6 +122,8 @@ Actor actor_from_character(const Character& character, const std::string& instan
   actor.action_surge_available = actor.has_feature("action_surge");
   actor.arcane_recovery_available = actor.has_feature("arcane_recovery");
   actor.channel_divinity_remaining = actor.has_feature("channel_divinity") ? 1 : 0;
+  actor.sneak_attack_dice = character.sneak_attack_dice;
+  seed_class_resources(actor);
   sync_world_from_grid(actor);
   if (actor.spellcasting.present) {
     if (actor.spellcasting.save_dc == 0) {
@@ -233,6 +236,7 @@ int weapon_attack_bonus(const Actor& actor, const WeaponAttack& attack) {
   if (attack.proficient) {
     bonus += actor.proficiency();
   }
+  bonus += archery_bonus(actor, attack);
   return bonus;
 }
 

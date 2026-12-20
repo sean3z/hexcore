@@ -150,6 +150,9 @@ var visited_read_aloud: Dictionary = {}
 var last_immersion_key := ""
 var last_dice_sequence := 0
 var volume_panel: PanelContainer
+var goblin_den_smoke := false
+var goblin_den_shot := false
+var goblin_den_guide_shots := false
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -192,6 +195,14 @@ func _ready() -> void:
 		return
 	if immersion_smoke or immersion_shot:
 		_start_solo_encounter()
+		return
+	if goblin_den_smoke or goblin_den_shot:
+		_start_solo_encounter()
+		return
+	if goblin_den_guide_shots:
+		var den_pack := campaign_pack_path
+		_show_title_screen()
+		_run_goblin_den_guide_shots(den_pack)
 		return
 	if manor_rooms_smoke:
 		_start_solo_encounter()
@@ -2880,6 +2891,12 @@ func _parse_party_args() -> void:
 			hud_layout_smoke = true
 		elif arg == "--manor-smoke":
 			manor_smoke = true
+		elif arg == "--goblin-den-smoke":
+			goblin_den_smoke = true
+		elif arg == "--goblin-den-shot":
+			goblin_den_shot = true
+		elif arg == "--goblin-den-guide-shots":
+			goblin_den_guide_shots = true
 		elif arg == "--reaction-smoke":
 			reaction_smoke = true
 		elif arg == "--manor-rooms-smoke":
@@ -3159,6 +3176,12 @@ func _start_solo_encounter() -> void:
 		return
 	if immersion_shot:
 		_run_immersion_shot()
+		return
+	if goblin_den_smoke:
+		_run_goblin_den_smoke()
+		return
+	if goblin_den_shot:
+		_run_goblin_den_shot()
 		return
 	if inventory_smoke:
 		_run_inventory_smoke()
@@ -3554,6 +3577,133 @@ func _run_manor_smoke() -> void:
 			return
 		print("HEXCORE_COMBAT_FRAME_OK")
 	print("MANOR_SMOKE_OK")
+	get_tree().quit()
+
+func _run_goblin_den_smoke() -> void:
+	DisplayServer.window_set_size(Vector2i(1440, 900))
+	if get_window() != null:
+		get_window().size = Vector2i(1440, 900)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_refresh(false)
+	if str(state.get("encounter_id", "")) != "goblin_den.encounter.den_mouth":
+		push_error("goblin den smoke loaded %s" % state.get("encounter_id", ""))
+		print("GOBLIN_DEN_SMOKE_FAILED")
+		get_tree().quit(1)
+		return
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 77.5, 27.5)
+	var guard := 0
+	while str(state.get("mode", "")) != "combat" and guard < 80:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		guard += 1
+	if str(state.get("mode", "")) != "combat":
+		push_error("goblin den smoke never entered combat")
+		print("GOBLIN_DEN_SMOKE_FAILED")
+		get_tree().quit(1)
+		return
+	var goblins := 0
+	for actor in state.get("actors", []):
+		if str(actor.get("name", "")).to_lower().contains("goblin"):
+			goblins += 1
+	if goblins < 1:
+		push_error("goblin den smoke expected goblins, found %s" % goblins)
+		print("GOBLIN_DEN_SMOKE_FAILED")
+		get_tree().quit(1)
+		return
+	if not _resolve_combat_for_smoke():
+		push_error("goblin den smoke did not finish the first combat")
+		print("GOBLIN_DEN_SMOKE_FAILED")
+		get_tree().quit(1)
+		return
+	print("GOBLIN_DEN_SMOKE_OK")
+	get_tree().quit()
+
+func _run_goblin_den_shot() -> void:
+	DisplayServer.window_set_size(Vector2i(1440, 900))
+	if get_window() != null:
+		get_window().size = Vector2i(1440, 900)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_refresh(false)
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 77.5, 27.5)
+	var guard := 0
+	while str(state.get("mode", "")) != "combat" and guard < 80:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		await get_tree().process_frame
+		guard += 1
+	_follow_active()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var image := get_viewport().get_texture().get_image()
+	if image != null:
+		DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
+		image.save_png("/opt/cursor/artifacts/goblin_den_combat.png")
+		print("GOBLIN_DEN_SHOT /opt/cursor/artifacts/goblin_den_combat.png")
+	get_tree().quit()
+
+func _save_guide_shot(name: String) -> void:
+	DisplayServer.window_set_size(Vector2i(1440, 900))
+	if get_window() != null:
+		get_window().size = Vector2i(1440, 900)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var image := get_viewport().get_texture().get_image()
+	if image == null:
+		return
+	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
+	var path := "/opt/cursor/artifacts/%s.png" % name
+	image.save_png(path)
+	print("GUIDE_SHOT %s" % path)
+
+func _run_goblin_den_guide_shots(den_pack: String = "") -> void:
+	await _save_guide_shot("goblin_den_picker")
+	if title_screen != null and title_screen.has_method("hide_title"):
+		title_screen.hide_title()
+	if den_pack != "":
+		campaign_pack_path = den_pack
+		_prepare_campaign_pack()
+	_start_solo_encounter()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_refresh(false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_guide_shot("goblin_den_den_mouth")
+	encounter.submit_select_leader("fighter", player_id)
+	_refresh(false)
+	var talked: Dictionary = encounter.submit_intent_dict({
+		"type": "start_dialogue",
+		"actor_id": "fighter",
+		"target_id": "mira",
+		"player_id": player_id,
+	})
+	_refresh(false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_guide_shot("goblin_den_dialogue")
+	encounter.submit_intent_dict({
+		"type": "end_dialogue",
+		"actor_id": "fighter",
+		"player_id": player_id,
+	})
+	_refresh(false)
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 77.5, 27.5)
+	var guard := 0
+	while str(state.get("mode", "")) != "combat" and guard < 80:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		await get_tree().process_frame
+		guard += 1
+	if str(state.get("mode", "")) != "combat":
+		encounter.submit_attack("fighter", "goblin-1", "")
+		_refresh(false)
+	_follow_active()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_guide_shot("goblin_den_combat")
 	get_tree().quit()
 
 func _run_reaction_smoke() -> void:

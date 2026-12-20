@@ -71,7 +71,36 @@ const ModelBase* resolve_base_ref(const ModelCatalog& catalog, const std::string
   if (ref.empty() || looks_like_model_path(ref)) {
     return nullptr;
   }
-  return find_model_base(catalog, ref);
+  return resolve_available_base(catalog, ref);
+}
+
+void add_asset_root(ModelCatalog& catalog, const fs::path& root) {
+  if (root.empty()) {
+    return;
+  }
+  const std::string text = root.lexically_normal().string();
+  if (std::find(catalog.asset_roots.begin(), catalog.asset_roots.end(), text) ==
+      catalog.asset_roots.end()) {
+    catalog.asset_roots.push_back(text);
+  }
+}
+
+void collect_asset_roots(ModelCatalog& catalog, const fs::path& pack_dir) {
+  add_asset_root(catalog, pack_dir);
+  add_asset_root(catalog, pack_dir.parent_path());
+  add_asset_root(catalog, pack_dir.parent_path().parent_path());
+  add_asset_root(catalog, pack_dir.parent_path().parent_path().parent_path());
+  add_asset_root(catalog, fs::current_path());
+  add_asset_root(catalog, fs::current_path() / "sample");
+  fs::path walk = pack_dir;
+  for (int i = 0; i < 6 && !walk.empty(); ++i) {
+    add_asset_root(catalog, walk);
+    add_asset_root(catalog, walk / "sample");
+    if (!walk.has_parent_path() || walk == walk.parent_path()) {
+      break;
+    }
+    walk = walk.parent_path();
+  }
 }
 
 }  // namespace
@@ -154,6 +183,36 @@ std::vector<ModelFallback> load_model_fallbacks_file(const std::string& path,
   return entries;
 }
 
+std::vector<ModelIdFallback> load_model_id_fallbacks(ryml::ConstNodeRef root) {
+  std::vector<ModelIdFallback> entries;
+  if (!yaml_io::has_child(root, "models")) {
+    return entries;
+  }
+  const auto seq = root["models"];
+  if (!seq.is_seq()) {
+    yaml_io::fail(seq, "models", "models must be a sequence");
+  }
+  for (ryml::ConstNodeRef child : seq.children()) {
+    if (!child.is_map()) {
+      yaml_io::fail(child, "models", "model fallback entries must be maps");
+    }
+    ModelIdFallback entry;
+    entry.id = yaml_io::require_string(child, "id");
+    entry.base = yaml_io::require_string(child, "base");
+    entries.push_back(std::move(entry));
+  }
+  return entries;
+}
+
+std::vector<ModelIdFallback> load_model_id_fallbacks_file(const std::string& path,
+                                                          const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
+  auto document = yaml_io::parse_yaml(yaml_io::read_file(path));
+  auto schema = yaml_io::parse_yaml(yaml_io::read_file(schema_path));
+  yaml_io::validate_against_schema(document.tree.rootref(), schema.tree.rootref());
+  return load_model_id_fallbacks(document.tree.rootref());
+}
+
 ModelCatalog load_model_catalog(const std::string& pack_dir, const std::string& schema_root) {
   ModelCatalog catalog;
   const fs::path pack(pack_dir);
@@ -177,7 +236,9 @@ ModelCatalog load_model_catalog(const std::string& pack_dir, const std::string& 
   const std::string fallback_schema = schema_root + "/model_fallback.schema.yaml";
   if (fs::exists(fallback_path) && fs::exists(fallback_schema)) {
     catalog.fallbacks = load_model_fallbacks_file(fallback_path.string(), fallback_schema);
+    catalog.id_fallbacks = load_model_id_fallbacks_file(fallback_path.string(), fallback_schema);
   }
+  collect_asset_roots(catalog, pack);
   return catalog;
 }
 
@@ -187,6 +248,72 @@ const ModelBase* find_model_base(const ModelCatalog& catalog, const std::string&
     return nullptr;
   }
   return &it->second;
+}
+
+bool extras_model_id(const ModelBase& base) {
+  return base.path.find("/extras/") != std::string::npos ||
+         base.path.find("\\extras\\") != std::string::npos;
+}
+
+bool model_asset_exists(const ModelCatalog& catalog, const std::string& ref) {
+  if (ref.empty()) {
+    return true;
+  }
+  std::string rest = ref;
+  if (rest.rfind("res://", 0) == 0) {
+    rest = rest.substr(6);
+  }
+  std::vector<fs::path> candidates;
+  candidates.push_back(fs::path(ref));
+  candidates.push_back(fs::path(rest));
+  for (const std::string& root : catalog.asset_roots) {
+    candidates.push_back(fs::path(root) / rest);
+    if (rest.rfind("assets/", 0) == 0) {
+      candidates.push_back(fs::path(root) / rest);
+    }
+    candidates.push_back(fs::path(root) / "assets" / rest);
+  }
+  for (const fs::path& candidate : candidates) {
+    std::error_code ec;
+    if (!candidate.empty() && fs::exists(candidate, ec)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+std::string model_id_fallback(const ModelCatalog& catalog, const std::string& id) {
+  const std::string key = base_key(id);
+  for (const ModelIdFallback& entry : catalog.id_fallbacks) {
+    if (base_key(entry.id) == key) {
+      return entry.base;
+    }
+  }
+  return {};
+}
+
+const ModelBase* resolve_available_base(const ModelCatalog& catalog, const std::string& id) {
+  const ModelBase* base = find_model_base(catalog, id);
+  if (base == nullptr) {
+    return nullptr;
+  }
+  std::string current = base_key(base->id);
+  for (int hop = 0; hop < 8; ++hop) {
+    if (model_asset_exists(catalog, base->path) || !extras_model_id(*base)) {
+      return base;
+    }
+    const std::string next = model_id_fallback(catalog, current);
+    if (next.empty()) {
+      return base;
+    }
+    const ModelBase* fallback = find_model_base(catalog, next);
+    if (fallback == nullptr) {
+      return base;
+    }
+    base = fallback;
+    current = base_key(base->id);
+  }
+  return base;
 }
 
 std::string fallback_model_base(const ModelCatalog& catalog, const std::string& type,

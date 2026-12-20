@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.divine_favor
+name: Divine Favor
+level: 1
+school: evocation
+casting_time: 1 bonus action
+range: Self
+range_feet: 0
+components: V, S
+duration: Concentration, up to 1 minute
+description: Your prayer empowers you with divine radiance. Until the spell ends, your weapon attacks deal an extra 1d4 radiant damage on a hit.
+resolution: buff
+concentration: true
+ritual: false

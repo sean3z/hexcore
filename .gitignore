@@ -25,6 +25,8 @@ CMakeUserPresets.json
 /assets/**/*.png
 !/assets/portraits/
 !/assets/portraits/*.png
+!/assets/branding/
+!/assets/branding/*.png
 .godot/
 !/sample/.godot/
 /sample/.godot/*
@@ -46,3 +48,7 @@ Thumbs.db
 .hexcore-cache/
 /dist/
 /sample/campaigns/
+
+# Paid KayKit EXTRA extracts stay local and never enter git
+/assets/kaykit/extras/
+/.hexcore-extras-extract/

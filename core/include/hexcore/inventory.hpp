@@ -39,6 +39,7 @@ struct ItemDef {
   std::string healing;
   std::string ammunition;
   int default_quantity = 1;
+  int magic_bonus = 0;
 };
 
 struct ItemStack {

@@ -1,0 +1,67 @@
+schema_version: 1
+id: srd51.shadow
+name: Shadow
+size: Medium
+type: undead
+alignment: chaotic evil
+armor_class: 12
+hit_points: 16
+hit_dice: 3d8+3
+speed:
+  walk: 40
+abilities:
+  str: 6
+  dex: 14
+  con: 13
+  int: 6
+  wis: 10
+  cha: 8
+skills:
+  stealth: 4
+senses:
+  darkvision: 60
+  view_distance: 120
+passive_perception: 10
+damage_resistances:
+  - acid
+  - cold
+  - fire
+  - lightning
+  - thunder
+  - bludgeoning
+  - piercing
+  - slashing
+damage_immunities:
+  - necrotic
+  - poison
+damage_vulnerabilities:
+  - radiant
+condition_immunities:
+  - frightened
+  - poisoned
+  - prone
+  - restrained
+challenge: "1/2"
+xp: 100
+model: ghost
+portrait: res://assets/portraits/skeleton.png
+model_scale: 0.5
+model_width: 1.0
+model_tint: "#2a2a38"
+traits:
+  - name: Amorphous
+    text: The shadow can move through a space as narrow as 1 inch wide without squeezing.
+  - name: Shadow Stealth
+    text: While in dim light or darkness, the shadow can take the Hide action as a bonus action.
+actions:
+  - name: Strength Drain
+    text: "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 9 (2d6 + 2) necrotic damage, and the target's Strength score is reduced by 1d4."
+    attack_bonus: "+4"
+    damage: 2d6+2
+attacks:
+  - name: Strength Drain
+    kind: melee
+    bonus: 4
+    reach: 5
+    damage: 2d6+2
+    damage_type: necrotic

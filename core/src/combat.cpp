@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
 
+#include "hexcore/class_features.hpp"
 #include "hexcore/content.hpp"
 #include "hexcore/immersion.hpp"
 #include "hexcore/models.hpp"
@@ -147,6 +148,16 @@ const char* intent_type_name(IntentType type) {
       return "disarm_trap";
     case IntentType::LegendaryAction:
       return "legendary_action";
+    case IntentType::Rage:
+      return "rage";
+    case IntentType::RecklessAttack:
+      return "reckless_attack";
+    case IntentType::LayOnHands:
+      return "lay_on_hands";
+    case IntentType::BardicInspiration:
+      return "bardic_inspiration";
+    case IntentType::StunningStrike:
+      return "stunning_strike";
   }
   throw Error("unknown intent type");
 }
@@ -260,6 +271,21 @@ IntentType parse_intent_type(std::string_view text) {
   }
   if (key == "legendary_action" || key == "legendary") {
     return IntentType::LegendaryAction;
+  }
+  if (key == "rage") {
+    return IntentType::Rage;
+  }
+  if (key == "reckless_attack" || key == "reckless") {
+    return IntentType::RecklessAttack;
+  }
+  if (key == "lay_on_hands") {
+    return IntentType::LayOnHands;
+  }
+  if (key == "bardic_inspiration") {
+    return IntentType::BardicInspiration;
+  }
+  if (key == "stunning_strike") {
+    return IntentType::StunningStrike;
   }
   throw Error("unknown intent type");
 }
@@ -813,6 +839,9 @@ void Encounter::begin_turn() {
   actor->disengaged = false;
   actor->action_available = true;
   actor->bonus_available = true;
+  actor->attacks_remaining = attacks_per_action(*actor);
+  actor->sneak_attack_used = false;
+  actor->reckless = false;
   actor->movement_remaining = actor->speed;
   actor->shield_bonus = 0;
   actor->legendary_remaining = actor->legendary_max;
@@ -1243,6 +1272,80 @@ IntentResult Encounter::submit(const Intent& intent) {
       return resolve_search(*actor, intent);
     case IntentType::DisarmTrap:
       return resolve_disarm_trap(*actor, intent);
+    case IntentType::Rage: {
+      if (!actor->has_feature("rage") || actor->rage_remaining <= 0) {
+        return reject("Rage is not available");
+      }
+      if (!actor->bonus_available) {
+        return reject("no bonus action remaining");
+      }
+      actor->bonus_available = false;
+      actor->rage_remaining -= 1;
+      actor->raging = true;
+      apply_rage_resistance(*actor);
+      log_line(actor->name + " enters a rage");
+      IntentResult result;
+      result.ok = true;
+      return result;
+    }
+    case IntentType::RecklessAttack: {
+      if (!actor->has_feature("reckless_attack")) {
+        return reject("Reckless Attack is not available");
+      }
+      actor->reckless = true;
+      log_line(actor->name + " attacks recklessly");
+      IntentResult result;
+      result.ok = true;
+      return result;
+    }
+    case IntentType::LayOnHands: {
+      if (!actor->has_feature("lay_on_hands") || actor->lay_on_hands_remaining <= 0) {
+        return reject("Lay on Hands is not available");
+      }
+      if (!actor->action_available) {
+        return reject("no action remaining");
+      }
+      Actor* target = find_actor(intent.target_id.empty() ? actor->id : intent.target_id);
+      if (target == nullptr) {
+        return reject("invalid Lay on Hands target");
+      }
+      actor->action_available = false;
+      const int heal = std::min(actor->lay_on_hands_remaining, std::max(1, target->max_hp - target->hp));
+      actor->lay_on_hands_remaining -= heal;
+      apply_healing(*target, heal, actor->id);
+      log_line(actor->name + " uses Lay on Hands");
+      IntentResult result;
+      result.ok = true;
+      return result;
+    }
+    case IntentType::BardicInspiration: {
+      if (!actor->has_feature("bardic_inspiration") || actor->inspiration_die <= 0) {
+        return reject("Bardic Inspiration is not available");
+      }
+      if (!actor->bonus_available) {
+        return reject("no bonus action remaining");
+      }
+      Actor* target = find_actor(intent.target_id);
+      if (target == nullptr) {
+        return reject("invalid inspiration target");
+      }
+      actor->bonus_available = false;
+      target->inspiration_die = actor->level >= 5 ? 8 : 6;
+      log_line(actor->name + " inspires " + target->name);
+      IntentResult result;
+      result.ok = true;
+      return result;
+    }
+    case IntentType::StunningStrike: {
+      if (!actor->has_feature("stunning_strike") || actor->ki_remaining <= 0) {
+        return reject("Stunning Strike is not available");
+      }
+      actor->stunning_strike_armed = true;
+      log_line(actor->name + " readies Stunning Strike");
+      IntentResult result;
+      result.ok = true;
+      return result;
+    }
     case IntentType::LegendaryAction:
       return resolve_legendary_action(*actor, intent);
     case IntentType::EndTurn: {
@@ -1403,6 +1506,12 @@ RollMode Encounter::attack_roll_mode(const Actor& attacker, const Actor& target,
       disadvantage = true;
     }
   }
+  if (attacker.reckless) {
+    advantage = true;
+  }
+  if (target.reckless) {
+    advantage = true;
+  }
   if (attacker.has_trait("Pack Tactics")) {
     for (const Actor& ally : actors_) {
       if (ally.id != attacker.id && !hostile(attacker, ally) && ally.conscious() &&
@@ -1472,6 +1581,20 @@ void Encounter::apply_damage(Actor& target, int amount, DamageType type, bool cr
     event.dice = &dice_;
     bus_->emit(event);
     raw = event.value;
+  }
+  if (target.has_feature("uncanny_dodge") && target.reaction_available && raw > 0) {
+    target.reaction_available = false;
+    raw /= 2;
+    log_line(target.name + " uses Uncanny Dodge");
+  }
+  if (bus_ != nullptr) {
+    GameEvent taken;
+    taken.type = EventType::DamageTaken;
+    taken.source_id = source_id;
+    taken.target_id = target.id;
+    taken.value = raw;
+    bus_->emit(taken);
+    raw = taken.value;
   }
   const int applied = apply_defenses(raw, type, target.defenses);
   std::string damage_log = target.name + " takes " + std::to_string(applied) + " " +
@@ -1568,16 +1691,73 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   if (!hit) {
     return;
   }
-  const int damage = roll_damage_notation(attack.damage, crit);
+  int damage = roll_damage_notation(attack.damage, crit);
+  damage += rage_damage_bonus(attacker);
+  damage += favored_enemy_bonus(attacker, target);
+  bool ally_adjacent = false;
+  for (const Actor& ally : actors_) {
+    if (ally.id != attacker.id && ally.side == attacker.side && ally.conscious() &&
+        grid_distance_feet(ally.position, target.position) <= 5) {
+      ally_adjacent = true;
+      break;
+    }
+  }
+  damage += sneak_attack_bonus(attacker, target, attack, mode == RollMode::Advantage, ally_adjacent,
+                               dice_, crit);
+  if (attacker.has_feature("divine_smite") && attack.kind != "ranged") {
+    for (int slot = 1; slot < static_cast<int>(attacker.slots_remaining.size()); ++slot) {
+      if (attacker.slots_remaining[static_cast<std::size_t>(slot)] > 0) {
+        attacker.slots_remaining[static_cast<std::size_t>(slot)] -= 1;
+        DiceExpr smite;
+        smite.count = crit ? 4 : 2;
+        smite.sides = 8;
+        const int radiant = dice_.roll(smite).total;
+        apply_damage(target, radiant, DamageType::Radiant, crit, attacker.id);
+        log_line(attacker.name + " uses Divine Smite");
+        break;
+      }
+    }
+  }
+  if (bus_ != nullptr) {
+    GameEvent event;
+    event.type = EventType::DamageRoll;
+    event.source_id = attacker.id;
+    event.target_id = target.id;
+    event.value = damage;
+    event.dice = &dice_;
+    if (attacker.raging) {
+      event.tag = "rage";
+    }
+    bus_->emit(event);
+    damage = event.value;
+  }
   apply_damage(target, damage, attack.damage_type, crit, attacker.id);
   apply_on_hit_rider(attacker, target, attack);
+  if (attacker.stunning_strike_armed && attacker.ki_remaining > 0 && target.conscious()) {
+    attacker.ki_remaining -= 1;
+    attacker.stunning_strike_armed = false;
+    CheckRequest request;
+    request.scores = target.abilities;
+    request.ability = Ability::Constitution;
+    request.dc = 8 + attacker.proficiency() + attacker.abilities.modifier(Ability::Wisdom);
+    request.level = target.level;
+    request.proficient = target.proficient_in_save(Ability::Constitution);
+    CheckResult save = saving_throw(dice_, request, bus_);
+    if (!save.success) {
+      add_condition(target.conditions, Condition::Incapacitated);
+      log_line(target.name + " is stunned by Stunning Strike");
+    }
+  }
 }
 
 IntentResult Encounter::resolve_attack(Actor& actor, const Intent& intent,
                                        bool opportunity) {
   (void)opportunity;
-  if (!actor.action_available) {
+  if (!actor.action_available && actor.attacks_remaining <= 0) {
     return reject("no action remaining");
+  }
+  if (actor.attacks_remaining <= 0) {
+    actor.attacks_remaining = attacks_per_action(actor);
   }
   Actor* target = find_actor(intent.target_id);
   if (target == nullptr || !target->alive()) {
@@ -1603,7 +1783,10 @@ IntentResult Encounter::resolve_attack(Actor& actor, const Intent& intent,
       return reject("target is out of range");
     }
   }
-  actor.action_available = false;
+  actor.attacks_remaining -= 1;
+  if (actor.attacks_remaining <= 0) {
+    actor.action_available = false;
+  }
   resolve_weapon_hit(actor, *target, *attack, false);
   if (combat_from_exploration_ && !target->in_combat) {
     join_combatant(*target, "targeted");
@@ -1615,6 +1798,14 @@ IntentResult Encounter::resolve_attack(Actor& actor, const Intent& intent,
 }
 
 IntentResult Encounter::resolve_dash(Actor& actor) {
+  if (actor.has_feature("cunning_action") && actor.bonus_available && !actor.action_available) {
+    actor.bonus_available = false;
+    actor.movement_remaining += actor.speed;
+    log_line(actor.name + " takes the Dash action as a bonus action (Cunning Action)");
+    IntentResult result;
+    result.ok = true;
+    return result;
+  }
   if (!actor.action_available) {
     return reject("no action remaining");
   }
@@ -1627,7 +1818,7 @@ IntentResult Encounter::resolve_dash(Actor& actor) {
 }
 
 IntentResult Encounter::resolve_disengage(Actor& actor) {
-  const bool nimble = actor.has_trait("Nimble Escape");
+  const bool nimble = actor.has_trait("Nimble Escape") || actor.has_feature("cunning_action");
   if (nimble && actor.bonus_available && !actor.action_available) {
     actor.bonus_available = false;
     actor.disengaged = true;

@@ -1,0 +1,7 @@
+schema_version: 1
+id: dungeon_chair
+name: Dungeon Chair
+path: res://assets/kaykit/dungeon/chair.gltf.glb
+scale: 1.0
+width: 1.0
+role: prop

@@ -1,5 +1,9 @@
 # Hexcore
 
+<p align="center">
+  <img src="assets/branding/hexcore-logo.png" alt="Hexcore" width="160">
+</p>
+
 Hexcore is an open-source, 5E-compatible rules framework for Godot 4.5. It
 implements the 2014 rules published in SRD 5.1 so developers can build
 turn-based party campaigns, including paid campaigns.
@@ -11,9 +15,10 @@ Hexcore is a slim framework. It is not a game and not a campaign editor.
 Players: download a player zip, unzip it, and run `Hexcore.x86_64` or
 `Hexcore.exe`. See [docs/playing.md](docs/playing.md).
 
-Authors: download the author SDK, copy `examples/briarwatch_manor`, edit YAML,
-run `hexcore-lint`, then launch with `--campaign`. See
-[docs/getting-started-authors.md](docs/getting-started-authors.md).
+Authors: download the author SDK, copy `examples/goblin_den` or
+`examples/briarwatch_manor`, edit YAML, run `hexcore-lint`, then launch with
+`--campaign`. See [docs/your-first-campaign.md](docs/your-first-campaign.md)
+and [docs/getting-started-authors.md](docs/getting-started-authors.md).
 
 From a source checkout:
 
@@ -29,10 +34,10 @@ godot --path sample
   covered by `ctest`.
 - **`gdextension/`** — thin GDExtension layer built with godot-cpp, pinned to
   Godot 4.5 (`godot-4.5-stable`).
-- **`data/srd51/`** — SRD 5.1 content as YAML: sample creatures, spells,
-  class slot tables, races, backgrounds, three level-3 PCs, and encounters. The
-  5e-bits/5e-database project is a possible later conversion source and is not
-  imported here.
+- **`data/srd51/`** — SRD 5.1 content as YAML: creatures from CR 1/8 to 4,
+  spells through 3rd level, all 12 class tables through level 5, races,
+  backgrounds, three level-3 PCs, and encounters. The 5e-bits/5e-database
+  project is a possible later conversion source and is not imported here.
 - **`schemas/`** — versioned YAML schemas used to validate content.
 - **`tests/`** — core unit tests.
 - **`sample/`** — thin Godot 4.5 exploration and combat prototype.
@@ -178,6 +183,7 @@ doors, legendary actions, and the manor ending are documented in
 read-aloud text, lighting, and portraits are documented in
 [docs/immersion.md](docs/immersion.md). Validate a pack
 with `hexcore-lint` before loading it; see
-[docs/content-lint.md](docs/content-lint.md).
+[docs/content-lint.md](docs/content-lint.md). A 15-minute YAML walkthrough is
+[docs/your-first-campaign.md](docs/your-first-campaign.md).
 
 This work is 5E compatible.

@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
+import zipfile
 from pathlib import Path
 
 
@@ -13,6 +15,12 @@ LICENSE_FILES = [
     "NOTICE",
     "CHANGELOG.md",
 ]
+
+ADVENTURERS_ZIP = Path("kaykit") / "KayKit_Adventurers_2.0_EXTRA.zip"
+DUNGEON_ZIP = Path("kaykit") / "KayKit_Dungeon_Pack_1.1_EXTRA.zip"
+EXTRA_BODIES = ("Druid", "Engineer", "Barbarian_Large")
+MODEL_SUFFIXES = {".glb", ".gltf", ".bin"}
+TEXTURE_SUFFIXES = {".png"}
 
 
 def copy_tree(src: Path, dst: Path) -> None:
@@ -26,7 +34,120 @@ def copy_tree(src: Path, dst: Path) -> None:
     )
 
 
-def stage(repo: Path, dest: Path) -> None:
+def extras_dir_from_env() -> Path | None:
+    raw = os.environ.get("HEXCORE_EXTRAS_DIR", "").strip()
+    return Path(raw) if raw else None
+
+
+def _zip_members(archive: zipfile.ZipFile) -> list[str]:
+    return [name for name in archive.namelist() if not name.endswith("/")]
+
+
+def _basename(name: str) -> str:
+    return Path(name.replace("\\", "/")).name
+
+
+def _extract_member(archive: zipfile.ZipFile, member: str, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with archive.open(member) as src, dest.open("wb") as out:
+        shutil.copyfileobj(src, out)
+
+
+def _shipped_dungeon_stems(repo: Path) -> set[str]:
+    stems: set[str] = set()
+    dungeon = repo / "assets" / "kaykit" / "dungeon"
+    if not dungeon.is_dir():
+        return stems
+    for path in dungeon.iterdir():
+        name = path.name.lower()
+        for suffix in (".gltf.glb", ".glb", ".gltf", ".bin", ".png"):
+            if name.endswith(suffix):
+                stems.add(name[: -len(suffix)])
+                break
+    return stems
+
+
+def _wanted_adventurer(name: str) -> bool:
+    base = _basename(name)
+    lower = base.lower()
+    suffix = Path(base).suffix.lower()
+    if suffix in MODEL_SUFFIXES:
+        stem = Path(base).stem.lower()
+        if stem in {body.lower() for body in EXTRA_BODIES}:
+            return True
+        if "turret" in stem:
+            return True
+    if suffix in TEXTURE_SUFFIXES and "texture" in lower:
+        return True
+    return False
+
+
+def _wanted_dungeon(name: str, shipped: set[str]) -> bool:
+    base = _basename(name)
+    lower = base.lower()
+    suffix = Path(base).suffix.lower()
+    if suffix not in MODEL_SUFFIXES | TEXTURE_SUFFIXES:
+        return False
+    stem = lower
+    for extra in (".gltf.glb", ".glb", ".gltf", ".bin", ".png"):
+        if stem.endswith(extra):
+            stem = stem[: -len(extra)]
+            break
+    if suffix == ".png":
+        return True
+    return stem not in shipped
+
+
+def stage_extras(repo: Path, dest: Path, extras_dir: Path) -> None:
+    extras_dir = extras_dir.expanduser().resolve()
+    adventurers_zip = extras_dir / ADVENTURERS_ZIP
+    dungeon_zip = extras_dir / DUNGEON_ZIP
+    missing = [str(path) for path in (adventurers_zip, dungeon_zip) if not path.is_file()]
+    if missing:
+        raise SystemExit("extras folder is missing: " + ", ".join(missing))
+
+    adventurers_dest = dest / "assets" / "kaykit" / "extras" / "adventurers"
+    dungeon_dest = dest / "assets" / "kaykit" / "extras" / "dungeon"
+    adventurers_dest.mkdir(parents=True, exist_ok=True)
+    dungeon_dest.mkdir(parents=True, exist_ok=True)
+
+    with zipfile.ZipFile(adventurers_zip) as archive:
+        for member in _zip_members(archive):
+            if _wanted_adventurer(member):
+                _extract_member(archive, member, adventurers_dest / _basename(member))
+
+    shipped = _shipped_dungeon_stems(repo)
+    extracted_dungeon: list[Path] = []
+    with zipfile.ZipFile(dungeon_zip) as archive:
+        for member in _zip_members(archive):
+            if _wanted_dungeon(member, shipped):
+                target = dungeon_dest / _basename(member)
+                _extract_member(archive, member, target)
+                extracted_dungeon.append(target)
+
+    _alias_dungeon_prop(extracted_dungeon, dungeon_dest, "stool", "stool.gltf")
+    _alias_dungeon_prop(extracted_dungeon, dungeon_dest, "bar", "bar_straight_A.gltf")
+
+
+def _alias_dungeon_prop(files: list[Path], dest: Path, needle: str, alias: str) -> None:
+    alias_path = dest / alias
+    if alias_path.exists():
+        return
+    matches = [
+        path
+        for path in files
+        if needle in path.name.lower() and path.suffix.lower() in {".gltf", ".glb"}
+    ]
+    if not matches:
+        return
+    source = sorted(matches, key=lambda path: path.name.lower())[0]
+    shutil.copy2(source, alias_path)
+    bin_src = source.with_suffix(".bin")
+    if source.suffix.lower() == ".gltf" and bin_src.exists():
+        shutil.copy2(bin_src, alias_path.with_suffix(".bin"))
+
+
+def stage(repo: Path, dest: Path, extras_dir: Path | None = None) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     copy_tree(repo / "data", dest / "data")
     copy_tree(repo / "schemas", dest / "schemas")
@@ -35,6 +156,9 @@ def stage(repo: Path, dest: Path) -> None:
     copy_tree(repo / "examples" / "briarwatch_manor", dest / "examples" / "briarwatch_manor")
     copy_tree(repo / "examples" / "briarwatch_manor", dest / "campaigns" / "briarwatch_manor")
     copy_tree(repo / "assets", dest / "assets")
+    leftover_extras = dest / "assets" / "kaykit" / "extras"
+    if leftover_extras.exists() and extras_dir is None:
+        shutil.rmtree(leftover_extras)
     copy_tree(repo / "sample" / "maps", dest / "maps")
     copy_tree(repo / "docs", dest / "docs")
     credits = dest / "assets"
@@ -47,14 +171,18 @@ def stage(repo: Path, dest: Path) -> None:
         if src.exists():
             shutil.copy2(src, dest / name)
             shutil.copy2(src, credits / name)
+    if extras_dir is not None:
+        stage_extras(repo, dest, extras_dir)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", required=True)
     parser.add_argument("--dest", required=True)
+    parser.add_argument("--extras", default="")
     args = parser.parse_args()
-    stage(Path(args.repo), Path(args.dest))
+    extras = Path(args.extras) if args.extras else extras_dir_from_env()
+    stage(Path(args.repo), Path(args.dest), extras)
 
 
 if __name__ == "__main__":

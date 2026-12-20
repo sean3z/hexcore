@@ -1,0 +1,10 @@
+schema_version: 1
+id: chain_mail_plus_1
+name: Chain Mail +1
+kind: armor
+armor_category: heavy
+ac_base: 16
+dex_cap: 0
+strength_requirement: 13
+stealth_disadvantage: true
+magic_bonus: 1

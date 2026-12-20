@@ -149,7 +149,8 @@ std::string materialize_pack_dir(const fs::path& pack_path, const fs::path& cach
     throw Error("campaign pack must be a folder or .zip: " + pack_path.string());
   }
   const fs::path dest = cache_root / "zip" / pack_path.stem();
-  fs::remove_all(dest);
+  std::error_code remove_ec;
+  fs::remove_all(dest, remove_ec);
   extract_zip_archive(pack_path.string(), dest.string());
   if (fs::exists(dest / "pack.yaml")) {
     return dest.string();
@@ -368,7 +369,29 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
                                 const std::string& cache_dir) {
   MountedPack mount;
   mount.game_root = resolve_game_root(game_root);
-  const fs::path root = mount.game_root;
+  fs::path root = mount.game_root;
+  if (!fs::exists(root / "schemas" / "v1" / "campaign.schema.yaml")) {
+    fs::path walk = fs::absolute(game_root);
+    while (walk.has_parent_path() && walk != walk.parent_path()) {
+      if (fs::exists(walk / "schemas" / "v1" / "campaign.schema.yaml") &&
+          fs::exists(walk / "data" / "srd51")) {
+        root = walk;
+        mount.game_root = root.string();
+        break;
+      }
+      walk = walk.parent_path();
+    }
+  }
+  if (!fs::exists(root / "schemas" / "v1" / "campaign.schema.yaml")) {
+    const fs::path cwd = fs::current_path();
+    if (fs::exists(cwd / "schemas" / "v1" / "campaign.schema.yaml")) {
+      root = cwd;
+      mount.game_root = root.string();
+    } else if (fs::exists(cwd.parent_path() / "schemas" / "v1" / "campaign.schema.yaml")) {
+      root = cwd.parent_path();
+      mount.game_root = root.string();
+    }
+  }
   const fs::path cache = cache_dir.empty() ? default_cache_dir(root) : fs::path(cache_dir);
   fs::create_directories(cache);
   mount.cache_root = cache.string();
@@ -380,7 +403,12 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
   mount.pack_id = info.id;
   mount.pack_name = info.name;
   const fs::path play = cache / "mount" / info.id;
-  fs::remove_all(play);
+  if (root == play || root.string().rfind(play.string(), 0) == 0) {
+    root = resolve_game_root(fs::current_path().string());
+    mount.game_root = root.string();
+  }
+  std::error_code remove_ec;
+  fs::remove_all(play, remove_ec);
   fs::create_directories(play / "data" / "srd51");
   copy_tree(root / "data" / "srd51", play / "data" / "srd51");
   std::error_code pack_ec;
@@ -410,6 +438,9 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
     copy_tree(root / "sample" / "maps", play / "sample" / "maps");
   }
   link_or_copy(root / "schemas", play / "schemas");
+  if (!fs::exists(play / "schemas" / "v1" / "campaign.schema.yaml")) {
+    throw Error("mounted pack is missing schemas from " + (root / "schemas").string());
+  }
   link_or_copy(root / "examples", play / "examples");
   if (fs::exists(root / "sample")) {
     link_or_copy(root / "sample", play / "sample");

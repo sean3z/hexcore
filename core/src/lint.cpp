@@ -268,6 +268,14 @@ void check_model_ref(DiagnosticBag& bag, const PackLayout& layout, const ModelCa
     return;
   }
   if (check_assets) {
+    if (!asset_exists(layout, base->path) && extras_model_id(*base) &&
+        !model_id_fallback(models, base->id).empty()) {
+      const ModelBase* fallback = find_model_base(models, model_id_fallback(models, base->id));
+      if (fallback != nullptr) {
+        check_asset(bag, layout, loc, fallback->path, key_path);
+        return;
+      }
+    }
     check_asset(bag, layout, loc, base->path, key_path);
   }
 }
@@ -404,6 +412,8 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
   if (fs::exists(layout.pack_root / "model_fallbacks.yaml")) {
     catch_load(bag, relative_to(layout.input, layout.pack_root / "model_fallbacks.yaml"), [&] {
       pack.models.fallbacks = load_model_fallbacks_file(
+          (layout.pack_root / "model_fallbacks.yaml").string(), schema + "/model_fallback.schema.yaml");
+      pack.models.id_fallbacks = load_model_id_fallbacks_file(
           (layout.pack_root / "model_fallbacks.yaml").string(), schema + "/model_fallback.schema.yaml");
     });
   }
@@ -580,12 +590,49 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
   if (options.check_assets) {
     for (const auto& [id, base] : pack.models.bases) {
       (void)id;
-      check_asset(bag, layout, FileLoc{"model_bases/" + base.id + ".yaml", 1, 1}, base.path, "path");
+      const FileLoc loc{"model_bases/" + base.id + ".yaml", 1, 1};
+      if (!asset_exists(layout, base.path) && extras_model_id(base)) {
+        const std::string fallback_id = model_id_fallback(pack.models, base.id);
+        if (fallback_id.empty()) {
+          bag.error(loc.file, loc.line, loc.col, "extras model id missing fallback: " + base.id,
+                    "path");
+          continue;
+        }
+        const ModelBase* fallback = find_model_base(pack.models, fallback_id);
+        if (fallback == nullptr) {
+          bag.error(loc.file, loc.line, loc.col, "unknown model id: " + fallback_id, "path");
+          continue;
+        }
+        check_asset(bag, layout, loc, fallback->path, "path");
+        continue;
+      }
+      check_asset(bag, layout, loc, base.path, "path");
     }
   }
   for (const ModelFallback& entry : pack.models.fallbacks) {
     if (find_model_base(pack.models, entry.base) == nullptr) {
       bag.error("model_fallbacks.yaml", 1, 1, "unknown model id: " + entry.base, "entries.base");
+    }
+  }
+  for (const auto& [id, base] : pack.models.bases) {
+    (void)id;
+    if (!extras_model_id(base)) {
+      continue;
+    }
+    const std::string fallback_id = model_id_fallback(pack.models, base.id);
+    if (fallback_id.empty()) {
+      bag.error("model_bases/" + base.id + ".yaml", 1, 1,
+                "extras model id missing fallback: " + base.id, "id");
+    } else if (find_model_base(pack.models, fallback_id) == nullptr) {
+      bag.error("model_fallbacks.yaml", 1, 1, "unknown model id: " + fallback_id, "models.base");
+    }
+  }
+  for (const ModelIdFallback& entry : pack.models.id_fallbacks) {
+    if (find_model_base(pack.models, entry.id) == nullptr) {
+      bag.error("model_fallbacks.yaml", 1, 1, "unknown model id: " + entry.id, "models.id");
+    }
+    if (find_model_base(pack.models, entry.base) == nullptr) {
+      bag.error("model_fallbacks.yaml", 1, 1, "unknown model id: " + entry.base, "models.base");
     }
   }
   for (const auto& [id, class_def] : pack.classes) {

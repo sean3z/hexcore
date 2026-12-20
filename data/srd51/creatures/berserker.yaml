@@ -1,0 +1,46 @@
+schema_version: 1
+id: srd51.berserker
+name: Berserker
+size: Medium
+type: humanoid
+subtype: any race
+alignment: any chaotic
+armor_class: 13
+armor_note: hide armor
+hit_points: 67
+hit_dice: 9d8+27
+speed:
+  walk: 30
+abilities:
+  str: 16
+  dex: 12
+  con: 17
+  int: 9
+  wis: 11
+  cha: 9
+senses:
+  view_distance: 120
+passive_perception: 10
+languages:
+  - any one language
+challenge: "2"
+xp: 450
+model: barbarian
+model_scale: 0.58
+model_width: 1.1
+model_tint: "#8a4a32"
+traits:
+  - name: Reckless
+    text: At the start of its turn, the berserker can gain advantage on all melee weapon attack rolls during that turn, but attack rolls against it have advantage until the start of its next turn.
+actions:
+  - name: Greataxe
+    text: "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 9 (1d12 + 3) slashing damage."
+    attack_bonus: "+5"
+    damage: 1d12+3
+attacks:
+  - name: Greataxe
+    kind: melee
+    bonus: 5
+    reach: 5
+    damage: 1d12+3
+    damage_type: slashing

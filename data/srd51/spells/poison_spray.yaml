@@ -1,0 +1,22 @@
+schema_version: 1
+id: srd51.poison_spray
+name: Poison Spray
+level: 0
+school: conjuration
+casting_time: 1 action
+range: 10 feet
+range_feet: 10
+components: V, S
+duration: Instantaneous
+description: You extend your hand toward a creature you can see within range and project a puff of noxious gas from your palm. The creature must succeed on a Constitution saving throw or take 1d12 poison damage. This spell's damage increases by 1d12 when you reach 5th level (2d12), 11th level (3d12), and 17th level (4d12).
+damage: 1d12
+damage_type: poison
+resolution: save
+save_ability: con
+half_on_save: false
+concentration: false
+ritual: false
+cantrip_scaling:
+  5: 2d12
+  11: 3d12
+  17: 4d12

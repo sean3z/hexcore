@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "test_harness.hpp"
 
+void test_models();
+
 int main() {
   test_dice();
   test_ability();
@@ -8,6 +10,7 @@ int main() {
   test_initiative();
   test_modifiers();
   test_content();
+  test_models();
   test_combat();
   test_vision();
   test_rules_depth();
@@ -19,6 +22,7 @@ int main() {
   test_inventory();
   test_dialogue();
   test_hazards();
+  test_class_features();
   test_pack();
   test_immersion();
 

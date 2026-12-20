@@ -25,7 +25,9 @@ class HexcoreEncounter : public RefCounted {
   HexcoreEncounter();
 
   Dictionary start_sample(const String& data_root, int64_t seed);
+  Dictionary start_encounter(const String& data_root, const String& encounter_path, int64_t seed);
   Dictionary start_combat_sample(const String& data_root, int64_t seed);
+  Dictionary claim_xp();
   Dictionary apply_party_sheets(const Array& paths);
   Dictionary get_state() const;
   Array get_reachable(const String& actor_id) const;

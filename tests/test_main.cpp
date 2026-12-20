@@ -14,6 +14,7 @@ int main() {
   test_protocol();
   test_session();
   test_creation();
+  test_encounter();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";
   return g_failures == 0 ? 0 : 1;

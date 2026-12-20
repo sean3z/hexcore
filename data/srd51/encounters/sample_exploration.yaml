@@ -4,6 +4,7 @@ name: Torchlit Ambush
 ambient: darkness
 join_radius_feet: 30
 map:
+  scene: res://maps/sample_exploration.tscn
   width: 24
   height: 14
   ambient: darkness
@@ -73,15 +74,32 @@ lights:
     kind: torch
     x: 3
     y: 2
+    bright_feet: 20
+    dim_feet: 20
   - id: torch-west-2
     kind: torch
     x: 3
     y: 4
+    bright_feet: 20
+    dim_feet: 20
   - id: brazier-hall
     kind: brazier
     x: 9
     y: 6
+    bright_feet: 30
+    dim_feet: 30
   - id: torch-east
     kind: torch
     x: 16
     y: 6
+    bright_feet: 20
+    dim_feet: 20
+triggers:
+  - id: ambush-notice
+    kind: notice
+  - id: east-hall
+    kind: region
+    x: 18
+    y: 0
+    width: 6
+    height: 14

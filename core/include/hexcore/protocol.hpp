@@ -159,6 +159,10 @@ struct ViewState {
   std::string leader;
   int join_radius_feet = 30;
   bool combat_active = false;
+  std::string encounter_id;
+  std::string map_scene;
+  int xp_share = 0;
+  bool xp_ready = false;
   float zone_x_feet = 0.0f;
   float zone_y_feet = 0.0f;
   bool pending_reaction = false;

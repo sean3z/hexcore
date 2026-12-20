@@ -366,6 +366,10 @@ void write_view(Writer& out, const ViewState& view) {
     }
   }
   write_lobby(out, view.lobby);
+  out.str(view.encounter_id);
+  out.str(view.map_scene);
+  out.i32(view.xp_share);
+  out.boolean(view.xp_ready);
 }
 
 ViewState read_view(Reader& in) {
@@ -451,6 +455,10 @@ ViewState read_view(Reader& in) {
     view.dice.push_back(std::move(roll));
   }
   view.lobby = read_lobby(in);
+  view.encounter_id = in.str();
+  view.map_scene = in.str();
+  view.xp_share = in.i32();
+  view.xp_ready = in.boolean();
   return view;
 }
 

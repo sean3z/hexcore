@@ -271,10 +271,20 @@ struct EncounterLight {
   int dim_feet = 0;
 };
 
+struct EncounterTrigger {
+  std::string id;
+  std::string kind;  // notice, region, attack
+  int x = 0;
+  int y = 0;
+  int width = 0;
+  int height = 0;
+};
+
 struct EncounterDef {
   int schema_version = 0;
   std::string id;
   std::string name;
+  std::string map_scene;
   int width = 0;
   int height = 0;
   AmbientLight ambient = AmbientLight::Bright;
@@ -284,7 +294,15 @@ struct EncounterDef {
   std::vector<EncounterSpawn> party;
   std::vector<EncounterSpawn> enemies;
   std::vector<EncounterLight> lights;
+  std::vector<EncounterTrigger> triggers;
 };
+
+inline constexpr const char* kDefaultSampleEncounter =
+    "srd51/encounters/manor_entry_hall.yaml";
+inline constexpr const char* kSampleExplorationEncounter =
+    "srd51/encounters/sample_exploration.yaml";
+inline constexpr const char* kSampleSkirmishEncounter =
+    "srd51/encounters/sample_skirmish.yaml";
 
 Creature load_creature_file(const std::string& path,
                             const std::string& schema_path);

@@ -100,8 +100,10 @@ keeps the level-3 demo sheets. `--demo-party` skips the select panel.
 In co-op, claim a lobby slot, then build a character or load a saved JSON
 sheet. The host validates the sheet and spawns it as that player's unit.
 
-After a party victory, loaded JSON sheets receive a stub XP award and are
-saved back to the same files.
+After a party victory, loaded JSON sheets receive SRD XP by monster
+challenge rating, split across the party, and are saved back to the same
+files. In co-op the host writes those sheets. Map scenes and encounter
+YAML are documented in [maps-and-encounters.md](maps-and-encounters.md).
 
 ## Figures
 

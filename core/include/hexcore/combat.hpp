@@ -3,6 +3,7 @@
 
 #include "hexcore/actor.hpp"
 #include "hexcore/check.hpp"
+#include "hexcore/content.hpp"
 #include "hexcore/cover.hpp"
 #include "hexcore/dice.hpp"
 #include "hexcore/grid.hpp"
@@ -127,6 +128,12 @@ class Encounter {
   const std::string& leader_id() const { return leader_id_; }
   const std::vector<std::string>& deferred_join_ids() const { return deferred_join_ids_; }
   int join_radius_feet() const { return join_radius_feet_; }
+  const std::string& encounter_id() const { return encounter_id_; }
+  const std::string& encounter_name() const { return encounter_name_; }
+  const std::string& map_scene() const { return map_scene_; }
+  int pending_xp_share() const { return pending_xp_share_; }
+  bool xp_ready() const { return xp_ready_; }
+  void mark_xp_claimed() { xp_ready_ = false; }
   bool combat_active() const { return mode_ == PlayMode::Combat && !turn_order_.empty(); }
   bool actor_in_combat(const std::string& actor_id) const;
   WorldPos combat_zone_center() const { return zone_center_; }
@@ -301,6 +308,15 @@ class Encounter {
   std::string leader_id_;
   bool combat_from_exploration_ = false;
   int join_radius_feet_ = 30;
+  std::string encounter_id_;
+  std::string encounter_name_;
+  std::string map_scene_;
+  std::vector<EncounterTrigger> triggers_;
+  int pending_xp_share_ = 0;
+  bool xp_ready_ = false;
+  bool trigger_enabled(const std::string& kind) const;
+  void evaluate_region_triggers();
+  void award_pending_xp();
   WorldPos zone_center_{};
   std::unordered_map<std::string, int> initiative_totals_;
   std::unordered_map<std::string, int> initiative_dex_;

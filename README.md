@@ -149,4 +149,8 @@ authors, licenses, and source URLs are listed in
 Race, class, and creature YAML `model` fields point at those files. If a
 model is missing, the sample falls back to the capsule figure.
 
+Maps are editor-built scenes. Encounters name the scene, spawns, monsters,
+lights, triggers, and join radius in YAML. See
+[docs/maps-and-encounters.md](docs/maps-and-encounters.md).
+
 This work is 5E compatible.

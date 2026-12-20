@@ -661,8 +661,12 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
   encounter.id = yaml_io::require_string(root, "id");
   encounter.name = yaml_io::require_string(root, "name");
   const auto map = yaml_io::require_child(root, "map");
+  encounter.map_scene = yaml_io::optional_string(map, "scene");
   encounter.width = yaml_io::require_int(map, "width");
   encounter.height = yaml_io::require_int(map, "height");
+  if (encounter.width <= 0 || encounter.height <= 0) {
+    throw Error("map width and height must be positive");
+  }
   if (yaml_io::has_child(map, "ambient")) {
     encounter.ambient = parse_ambient_light(yaml_io::require_string(map, "ambient"));
   } else if (yaml_io::has_child(root, "ambient")) {
@@ -672,14 +676,46 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
   if (yaml_io::has_child(map, "join_radius_feet")) {
     encounter.join_radius_feet = yaml_io::optional_int(map, "join_radius_feet", -1);
   }
+  if (encounter.join_radius_feet < -1) {
+    throw Error("join_radius_feet must be non-negative");
+  }
   if (yaml_io::has_child(map, "difficult")) {
     encounter.difficult = read_cell_seq(map["difficult"]);
   }
   if (yaml_io::has_child(map, "blocked")) {
     encounter.blocked = read_cell_seq(map["blocked"]);
   }
-  encounter.party = read_spawns(yaml_io::require_child(root, "party"));
-  encounter.enemies = read_spawns(yaml_io::require_child(root, "enemies"));
+  if (yaml_io::has_child(root, "party")) {
+    encounter.party = read_spawns(root["party"]);
+  } else if (yaml_io::has_child(root, "spawn_points")) {
+    encounter.party = read_spawns(root["spawn_points"]);
+  } else {
+    throw Error("encounter needs party or spawn_points");
+  }
+  if (yaml_io::has_child(root, "enemies")) {
+    encounter.enemies = read_spawns(root["enemies"]);
+  } else if (yaml_io::has_child(root, "monsters")) {
+    encounter.enemies = read_spawns(root["monsters"]);
+  } else {
+    throw Error("encounter needs enemies or monsters");
+  }
+  auto in_bounds = [&](int x, int y, const char* what) {
+    if (x < 0 || y < 0 || x >= encounter.width || y >= encounter.height) {
+      throw Error(std::string(what) + " is outside the map");
+    }
+  };
+  for (const auto& cell : encounter.blocked) {
+    in_bounds(cell.first, cell.second, "blocked cell");
+  }
+  for (const auto& cell : encounter.difficult) {
+    in_bounds(cell.first, cell.second, "difficult cell");
+  }
+  for (const EncounterSpawn& spawn : encounter.party) {
+    in_bounds(spawn.x, spawn.y, "party spawn");
+  }
+  for (const EncounterSpawn& spawn : encounter.enemies) {
+    in_bounds(spawn.x, spawn.y, "enemy spawn");
+  }
   if (yaml_io::has_child(root, "lights")) {
     const auto lights = root["lights"];
     if (!lights.is_seq()) {
@@ -694,7 +730,37 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       light.y = yaml_io::require_int(child, "y");
       light.bright_feet = yaml_io::optional_int(child, "bright_feet", 0);
       light.dim_feet = yaml_io::optional_int(child, "dim_feet", 0);
+      in_bounds(light.x, light.y, "light");
+      if (light.bright_feet < 0 || light.dim_feet < 0) {
+        throw Error("light ranges must be non-negative");
+      }
       encounter.lights.push_back(std::move(light));
+    }
+  }
+  if (yaml_io::has_child(root, "triggers")) {
+    const auto triggers = root["triggers"];
+    if (!triggers.is_seq()) {
+      throw Error("triggers must be a sequence");
+    }
+    for (ryml::ConstNodeRef child : triggers.children()) {
+      EncounterTrigger trigger;
+      trigger.id = yaml_io::optional_string(child, "id");
+      trigger.kind = yaml_io::require_string(child, "kind");
+      if (trigger.kind != "notice" && trigger.kind != "region" && trigger.kind != "attack") {
+        throw Error("unknown trigger kind: " + trigger.kind);
+      }
+      trigger.x = yaml_io::optional_int(child, "x", 0);
+      trigger.y = yaml_io::optional_int(child, "y", 0);
+      trigger.width = yaml_io::optional_int(child, "width", 0);
+      trigger.height = yaml_io::optional_int(child, "height", 0);
+      if (trigger.kind == "region") {
+        if (trigger.width <= 0 || trigger.height <= 0) {
+          throw Error("region trigger needs positive width and height");
+        }
+        in_bounds(trigger.x, trigger.y, "region trigger");
+        in_bounds(trigger.x + trigger.width - 1, trigger.y + trigger.height - 1, "region trigger");
+      }
+      encounter.triggers.push_back(std::move(trigger));
     }
   }
   return encounter;

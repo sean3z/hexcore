@@ -247,6 +247,10 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
   state["leader"] = String(view.leader.c_str());
   state["join_radius_feet"] = view.join_radius_feet;
   state["combat_active"] = view.combat_active;
+  state["encounter_id"] = String(view.encounter_id.c_str());
+  state["map_scene"] = String(view.map_scene.c_str());
+  state["xp_share"] = view.xp_share;
+  state["xp_ready"] = view.xp_ready;
   state["zone_x_feet"] = view.zone_x_feet;
   state["zone_y_feet"] = view.zone_y_feet;
   state["current"] = String(view.current.c_str());

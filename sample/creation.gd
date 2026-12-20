@@ -593,13 +593,11 @@ func _create_character() -> void:
 
 func save_sheet() -> void:
 	var character_name := str(draft.get("name", "")).strip_edges()
-	if not sheet.is_empty():
-		character_name = str(sheet.get("name", character_name)).strip_edges()
 	if character_name == "":
 		shell.error_label.text = "Name is required to save a character"
 		print("HEXCORE_SAVE_BLOCKED_EMPTY_NAME")
 		return
-	if sheet.is_empty():
+	if sheet.is_empty() or str(sheet.get("name", "")).strip_edges() != character_name:
 		_create_character()
 	if sheet.is_empty():
 		shell.error_label.text = "Create the character before saving"

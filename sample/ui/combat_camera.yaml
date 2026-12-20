@@ -8,8 +8,8 @@ fade_occluders: true
 fade_alpha: 0.16
 # Combat framing keeps every combatant inside the HUD safe area.
 combat_frame: true
-combat_min_distance: 9.5
-combat_max_distance: 36.0
+combat_min_distance: 8.0
+combat_max_distance: 22.0
 combat_distance_step: 1.1
 combat_fill: 0.58
 safe_padding: 8.0
@@ -18,3 +18,6 @@ safe_bottom: 184.0
 safe_left: 16.0
 safe_right: 438.0
 nameplate_height: 2.2
+combat_focus_radius_feet: 40.0
+min_unit_height_px: 70.0
+reference_view_height: 900.0

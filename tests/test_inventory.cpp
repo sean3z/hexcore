@@ -169,4 +169,73 @@ void test_inventory() {
   CampaignSession loaded(dice_c, encounter_c);
   loaded.continue_from_save(root + "/data", "srd51/campaigns/briarwatch_manor.yaml", save_path);
   CHECK_EQ(encounter_c.find_actor("fighter")->armor_class, 18);
+
+  DiceEngine dice_heal(21);
+  Encounter heal(dice_heal);
+  CampaignSession heal_session(dice_heal, heal);
+  heal_session.start(root + "/data", "srd51/campaigns/briarwatch_manor.yaml");
+  heal.set_world_for_test("fighter", cell_center_feet(GridPos{2, 10}));
+  heal.find_actor("fighter")->position = GridPos{2, 10};
+  Intent open_heal;
+  open_heal.type = IntentType::OpenContainer;
+  open_heal.actor_id = "fighter";
+  open_heal.target_id = "entry-chest";
+  CHECK(heal_session.submit(open_heal).ok);
+  Intent take_heal;
+  take_heal.type = IntentType::TakeItem;
+  take_heal.actor_id = "fighter";
+  take_heal.target_id = "entry-chest";
+  take_heal.action_id = "all";
+  CHECK(heal_session.submit(take_heal).ok);
+  const ItemStack* potion =
+      find_stack_by_item(heal.find_actor("fighter")->inventory, "potion_of_healing");
+  CHECK(potion != nullptr);
+  heal.set_hp_for_test("fighter", 10);
+  const std::size_t log_before = dice_heal.log().size();
+  Intent drink;
+  drink.type = IntentType::UseItem;
+  drink.actor_id = "fighter";
+  drink.item_instance = potion->instance_id;
+  drink.target_id = "fighter";
+  CHECK(heal_session.submit(drink).ok);
+  CHECK(dice_heal.log().size() > log_before);
+  CHECK_EQ(dice_heal.log().back().notation, "2d4+2");
+  const int healed = dice_heal.log().back().total;
+  CHECK(healed >= 4 && healed <= 10);
+  CHECK_EQ(heal.find_actor("fighter")->hp, 10 + healed);
+  CHECK(find_stack_by_item(heal.find_actor("fighter")->inventory, "potion_of_healing") == nullptr);
+
+  DiceEngine dice_fight(5);
+  Encounter fight(dice_fight);
+  fight.load_from_data_root(root + "/data", "srd51/encounters/manor_entry_hall.yaml");
+  fight.start();
+  fight.setup_single_player("player-1", "fighter");
+  Actor* combat_fighter = fight.find_actor("fighter");
+  CHECK(combat_fighter != nullptr);
+  add_item(combat_fighter->inventory, catalog, "potion_of_healing", 1);
+  fight.set_hp_for_test("fighter", 12);
+  int guard = 0;
+  while (fight.current_actor() != nullptr && fight.current_actor()->id != "fighter" && guard < 12) {
+    Intent end;
+    end.type = IntentType::EndTurn;
+    end.actor_id = fight.current_actor()->id;
+    fight.submit(end);
+    ++guard;
+  }
+  CHECK(fight.current_actor() != nullptr);
+  CHECK_EQ(fight.current_actor()->id, "fighter");
+  CHECK(fight.find_actor("fighter")->action_available);
+  const ItemStack* combat_potion =
+      find_stack_by_item(fight.find_actor("fighter")->inventory, "potion_of_healing");
+  CHECK(combat_potion != nullptr);
+  Intent combat_drink;
+  combat_drink.type = IntentType::UseItem;
+  combat_drink.actor_id = "fighter";
+  combat_drink.item_instance = combat_potion->instance_id;
+  combat_drink.target_id = "fighter";
+  CHECK(fight.submit(combat_drink).ok);
+  CHECK(!fight.find_actor("fighter")->action_available);
+  CHECK(fight.find_actor("fighter")->hp > 12);
+  CHECK(find_stack_by_item(fight.find_actor("fighter")->inventory, "potion_of_healing") == nullptr);
+  CHECK(!fight.submit(combat_drink).ok);
 }

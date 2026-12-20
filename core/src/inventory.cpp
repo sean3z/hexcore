@@ -96,6 +96,9 @@ ItemDef item_from_tree(ryml::ConstNodeRef root) {
   item.healing = yaml_io::optional_string(root, "healing");
   item.ammunition = yaml_io::optional_string(root, "ammunition");
   item.default_quantity = yaml_io::optional_int(root, "quantity", 1);
+  if (item.default_quantity < 1) {
+    yaml_io::fail(root, "quantity", "quantity and count must be >= 1");
+  }
   if (item.kind == ItemKind::Weapon && item.damage.empty()) {
     throw Error("weapon needs damage: " + item.id);
   }
@@ -231,6 +234,7 @@ ItemDef load_item_yaml(const std::string& yaml, const std::string& schema_yaml) 
 }
 
 ItemDef load_item_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_item_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
@@ -242,6 +246,7 @@ LootTable load_loot_table_yaml(const std::string& yaml, const std::string& schem
 }
 
 LootTable load_loot_table_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_loot_table_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
@@ -255,7 +260,11 @@ ItemCatalog load_item_catalog(const std::string& data_root, const std::string& s
         continue;
       }
       ItemDef item = load_item_file(entry.path().string(), item_schema);
-      catalog.items[lower_copy(item.id)] = std::move(item);
+      const std::string key = lower_copy(item.id);
+      if (catalog.items.count(key) != 0) {
+        throw Error(entry.path().string() + ":1:1: error: duplicate item id: " + item.id + " [id]");
+      }
+      catalog.items[key] = std::move(item);
     }
   }
   const std::string loot_schema = schema_root + "/loot.schema.yaml";
@@ -266,6 +275,10 @@ ItemCatalog load_item_catalog(const std::string& data_root, const std::string& s
         continue;
       }
       LootTable table = load_loot_table_file(entry.path().string(), loot_schema);
+      if (catalog.loot_tables.count(table.id) != 0) {
+        throw Error(entry.path().string() + ":1:1: error: duplicate loot table id: " + table.id +
+                    " [id]");
+      }
       catalog.loot_tables[table.id] = table;
       catalog.loot_tables[entry.path().stem().string()] = std::move(table);
     }
@@ -482,6 +495,9 @@ Inventory inventory_from_json(const std::string& json) {
       stack.instance_id = yaml_io::require_string(child, "instance_id");
       stack.item_id = yaml_io::require_string(child, "item_id");
       stack.quantity = yaml_io::optional_int(child, "quantity", 1);
+      if (stack.quantity < 0) {
+        throw Error("save item quantity must be >= 0");
+      }
       inventory.items.push_back(std::move(stack));
     }
   }

@@ -14,6 +14,7 @@
 #include <cctype>
 #include <filesystem>
 #include <unordered_set>
+#include <vector>
 
 namespace hexcore {
 namespace {
@@ -129,7 +130,9 @@ NpcDef npc_from_tree(ryml::ConstNodeRef root) {
   npc.name = yaml_io::require_string(root, "name");
   npc.model = yaml_io::optional_string(root, "model");
   npc.model_scale = yaml_io::optional_float(root, "model_scale", 1.0f);
+  yaml_io::require_finite_positive(root, "model_scale", npc.model_scale);
   npc.model_width = yaml_io::optional_float(root, "model_width", 1.0f);
+  yaml_io::require_finite_positive(root, "model_width", npc.model_width);
   npc.model_tint = yaml_io::optional_string(root, "model_tint");
   npc.disposition = parse_disposition(yaml_io::require_string(root, "disposition"));
   npc.dialogue = yaml_io::optional_string(root, "dialogue");
@@ -180,9 +183,13 @@ DialogueDef dialogue_from_tree(ryml::ConstNodeRef root) {
       if (!responses.is_seq()) {
         throw Error("dialogue responses must be a sequence");
       }
+      std::unordered_set<std::string> response_ids;
       for (ryml::ConstNodeRef response_node : responses.children()) {
         DialogueResponse response;
         response.id = yaml_io::require_string(response_node, "id");
+        if (!response_ids.insert(response.id).second) {
+          yaml_io::fail(response_node, "responses.id", "duplicate response id: " + response.id);
+        }
         response.text = yaml_io::require_string(response_node, "text");
         response.next = yaml_io::optional_string(response_node, "next");
         response.conditions = read_conditions(response_node, "conditions");
@@ -193,6 +200,7 @@ DialogueDef dialogue_from_tree(ryml::ConstNodeRef root) {
           response.check.skill = yaml_io::optional_string(check, "skill");
           response.check.ability = yaml_io::optional_string(check, "ability");
           response.check.dc = yaml_io::require_int(check, "dc");
+          yaml_io::require_range(check, "dc", response.check.dc, 1, yaml_io::kMaxDc);
           response.success = yaml_io::require_string(response_node, "success");
           response.failure = yaml_io::require_string(response_node, "failure");
           if (response.check.skill.empty() && response.check.ability.empty()) {
@@ -220,9 +228,14 @@ QuestDef quest_from_tree(ryml::ConstNodeRef root) {
   if (!stages.is_seq() || stages.num_children() == 0) {
     throw Error("quest needs at least one stage");
   }
+  std::unordered_set<std::string> stage_ids;
   for (ryml::ConstNodeRef child : stages.children()) {
     QuestStage stage;
     stage.id = yaml_io::require_string(child, "id");
+    if (!stage_ids.insert(stage.id).second) {
+      yaml_io::fail(child, "stages.id", "duplicate stage id: " + stage.id);
+    }
+    std::unordered_set<std::string> objective_ids;
     stage.description = yaml_io::optional_string(child, "description");
     stage.effects = read_effects(child, "effects");
     if (yaml_io::has_child(child, "objectives")) {
@@ -233,9 +246,15 @@ QuestDef quest_from_tree(ryml::ConstNodeRef root) {
       for (ryml::ConstNodeRef objective_node : objectives.children()) {
         QuestObjective objective;
         objective.id = yaml_io::require_string(objective_node, "id");
+        if (!objective_ids.insert(objective.id).second) {
+          yaml_io::fail(objective_node, "objectives.id", "duplicate objective id: " + objective.id);
+        }
         objective.kind = yaml_io::require_string(objective_node, "kind");
         objective.target = yaml_io::optional_string(objective_node, "target");
         objective.count = yaml_io::optional_int(objective_node, "count", 1);
+        if (objective.count < 1) {
+          yaml_io::fail(objective_node, "count", "quantity and count must be >= 1");
+        }
         objective.text = yaml_io::optional_string(objective_node, "text", objective.id);
         const std::string kind = lower_copy(objective.kind);
         if (kind != "talk" && kind != "kill" && kind != "collect" && kind != "reach" &&
@@ -322,6 +341,7 @@ NpcDef load_npc_yaml(const std::string& yaml, const std::string& schema_yaml) {
 
 NpcDef load_npc_file(const std::string& path, const std::string& schema_path,
                      const std::string& creature_schema_path, const std::string& data_root) {
+  yaml_io::SourceScope scope(path, {});
   NpcDef npc = load_npc_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
   if (!npc.stat_block.empty()) {
     npc.stats = load_creature_file(join_path(data_root, npc.stat_block), creature_schema_path);
@@ -351,14 +371,14 @@ std::expected<DialogueDef, std::string> try_load_dialogue_yaml(const std::string
 }
 
 DialogueDef load_dialogue_yaml(const std::string& yaml, const std::string& schema_yaml) {
-  auto loaded = try_load_dialogue_yaml(yaml, schema_yaml);
-  if (!loaded) {
-    throw Error(loaded.error());
-  }
-  return std::move(*loaded);
+  auto document = yaml_io::parse_yaml(yaml);
+  auto schema = yaml_io::parse_yaml(schema_yaml);
+  yaml_io::validate_against_schema(document.tree.rootref(), schema.tree.rootref());
+  return dialogue_from_tree(document.tree.rootref());
 }
 
 DialogueDef load_dialogue_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_dialogue_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
@@ -370,6 +390,7 @@ QuestDef load_quest_yaml(const std::string& yaml, const std::string& schema_yaml
 }
 
 QuestDef load_quest_file(const std::string& path, const std::string& schema_path) {
+  yaml_io::SourceScope scope(path, {});
   return load_quest_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
@@ -380,6 +401,39 @@ void validate_dialogue_reachability(const DialogueDef& dialogue) {
   }
   if (ids.count(dialogue.start) == 0) {
     throw Error("dialogue start node is missing: " + dialogue.start);
+  }
+  std::unordered_set<std::string> reachable;
+  std::vector<std::string> frontier{dialogue.start};
+  reachable.insert(dialogue.start);
+  auto enqueue = [&](const std::string& target) {
+    if (target.empty() || target == "end") {
+      return;
+    }
+    if (reachable.insert(target).second) {
+      frontier.push_back(target);
+    }
+  };
+  while (!frontier.empty()) {
+    const std::string current = frontier.back();
+    frontier.pop_back();
+    for (const DialogueNode& node : dialogue.nodes) {
+      if (node.id != current) {
+        continue;
+      }
+      for (const DialogueResponse& response : node.responses) {
+        if (response.check.present) {
+          enqueue(response.success);
+          enqueue(response.failure);
+        } else {
+          enqueue(response.next);
+        }
+      }
+    }
+  }
+  for (const DialogueNode& node : dialogue.nodes) {
+    if (reachable.count(node.id) == 0) {
+      throw Error("unreachable dialogue node: " + node.id);
+    }
   }
   auto require_target = [&](const std::string& target, const std::string& from) {
     if (target.empty() || target == "end") {

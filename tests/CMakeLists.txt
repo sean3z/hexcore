@@ -32,3 +32,6 @@ else()
 endif()
 
 add_test(NAME hexcore_tests COMMAND hexcore_tests)
+add_test(NAME hexcore_lint_shipped COMMAND hexcore-lint ${CMAKE_SOURCE_DIR}/data/srd51)
+add_test(NAME hexcore_lint_corpus COMMAND ${CMAKE_SOURCE_DIR}/tests/lint_corpus.sh)
+set_tests_properties(hexcore_lint_corpus PROPERTIES ENVIRONMENT "LINT_BIN=$<TARGET_FILE:hexcore-lint>")

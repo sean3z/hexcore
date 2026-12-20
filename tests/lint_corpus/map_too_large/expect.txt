@@ -1,0 +1,1 @@
+encounters/manor_entry_hall.yaml:6:1: error: map width and height must be at most 256 [map]

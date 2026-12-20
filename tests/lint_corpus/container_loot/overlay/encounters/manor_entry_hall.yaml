@@ -1,0 +1,94 @@
+schema_version: 1
+id: hexcore.encounter.manor_entry_hall
+name: Briarwatch Entry Hall
+ambient: dim
+join_radius_feet: 25
+map:
+  scene: res://maps/manor_entry_hall.tscn
+  width: 16
+  height: 12
+  ambient: dim
+  blocked:
+    - [5, 3]
+    - [5, 8]
+    - [8, 0]
+    - [8, 1]
+    - [8, 2]
+    - [8, 3]
+    - [8, 4]
+    - [8, 8]
+    - [8, 9]
+    - [8, 10]
+    - [8, 11]
+    - [10, 3]
+    - [10, 8]
+party:
+  - file: characters/fighter.yaml
+    id: fighter
+    x: 1
+    y: 5
+  - file: characters/wizard.yaml
+    id: wizard
+    x: 1
+    y: 7
+  - file: characters/cleric.yaml
+    id: cleric
+    x: 2
+    y: 6
+enemies:
+  - file: creatures/skeleton.yaml
+    id: skeleton
+    x: 14
+    y: 1
+  - file: creatures/zombie.yaml
+    id: zombie
+    x: 14
+    y: 10
+lights:
+  - id: lantern-west
+    kind: lantern
+    file: srd51/lights/lantern.yaml
+    x: 2
+    y: 5
+    bright_feet: 30
+    dim_feet: 30
+  - id: torch-hall
+    kind: torch
+    x: 7
+    y: 2
+    bright_feet: 20
+    dim_feet: 20
+  - id: torch-east
+    kind: torch
+    x: 12
+    y: 9
+    bright_feet: 20
+    dim_feet: 20
+  - id: candle-shrine
+    kind: lantern
+    file: srd51/lights/lantern.yaml
+    x: 13
+    y: 5
+    bright_feet: 30
+    dim_feet: 30
+containers:
+  - id: entry-chest
+    name: Entry Chest
+    loot_table: srd51/loot/missing.yaml
+    scene_node: EntryChest
+    x: 2
+    y: 10
+npcs:
+  - file: npcs/pell.yaml
+    id: pell
+    x: 4
+    y: 6
+triggers:
+  - id: hall-notice
+    kind: notice
+  - id: hall-threshold
+    kind: region
+    x: 8
+    y: 3
+    width: 4
+    height: 6

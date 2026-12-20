@@ -1,0 +1,1 @@
+loot/skeleton.yaml:1:1: error: loot quantity must be positive

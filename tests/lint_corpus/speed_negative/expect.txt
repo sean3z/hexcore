@@ -1,0 +1,1 @@
+creatures/skeleton.yaml:12:3: error: speed must be non-negative [speed.walk]

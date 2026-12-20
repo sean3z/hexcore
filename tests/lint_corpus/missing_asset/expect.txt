@@ -1,0 +1,1 @@
+creatures/srd51.skeleton:1:1: error: missing asset: res://assets/kaykit/skeletons/Missing_Minion.glb [model]

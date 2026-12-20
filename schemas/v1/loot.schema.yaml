@@ -4,5 +4,20 @@ required:
   schema_version: int
   id: string
 optional:
-  fixed: seq
-  rolls: seq
+  fixed:
+    type: seq
+    items:
+      type: map
+      required:
+        item: string
+      optional:
+        quantity: int
+        weight: int
+  rolls:
+    type: seq
+    items:
+      type: map
+      required:
+        entries: seq
+      optional:
+        count: int

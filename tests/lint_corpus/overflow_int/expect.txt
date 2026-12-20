@@ -1,0 +1,1 @@
+creatures/skeleton.yaml:7:1: error: integer overflow: armor_class [armor_class]

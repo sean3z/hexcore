@@ -1,0 +1,1 @@
+quests/briarwatch.quest.west_gallery:1:1: error: quest objective can never be produced: orphan_gem [objectives.target]

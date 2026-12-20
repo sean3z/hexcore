@@ -1,0 +1,1 @@
+campaigns/hexcore.campaign.briarwatch_manor:1:1: error: entry cell is outside the map [rooms.entries]

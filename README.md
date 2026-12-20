@@ -154,6 +154,8 @@ lights, triggers, and join radius in YAML. Campaign YAML links rooms with
 doors, entry spawns, and locked or closed state. See
 [docs/maps-and-encounters.md](docs/maps-and-encounters.md). NPCs, branching
 dialogue, and quests are documented in
-[docs/npcs-dialogue-quests.md](docs/npcs-dialogue-quests.md).
+[docs/npcs-dialogue-quests.md](docs/npcs-dialogue-quests.md). Validate a pack
+with `hexcore-lint` before loading it; see
+[docs/content-lint.md](docs/content-lint.md).
 
 This work is 5E compatible.

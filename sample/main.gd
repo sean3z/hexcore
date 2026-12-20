@@ -1591,7 +1591,8 @@ func _fade_occluders() -> void:
 	var camera := _active_camera()
 	if camera == null:
 		return
-	var fade_alpha := float(camera_fade.get("fade_alpha", 0.16))
+	var yaml := load("res://ui/yaml_config.gd")
+	var fade_alpha := float(yaml.as_float(camera_fade, "fade_alpha", 0.16, 0.0, 1.0))
 	var targets: Array[Vector3] = []
 	for actor in state.get("actors", []):
 		if not bool(actor.get("visible", true)) and str(actor.get("side", "")) != "party":
@@ -2613,6 +2614,17 @@ func _hide_party_select() -> void:
 	if panel != null:
 		panel.visible = false
 
+func _show_content_error(message: String) -> void:
+	_set_status("Failed to start: %s" % message)
+	push_error("Failed to start: %s" % message)
+	print(message)
+	var panel: Node = get_node_or_null("ErrorLayer/ContentError")
+	if panel != null and panel.has_method("show_errors"):
+		panel.show_errors(message)
+	if headless:
+		print("HEXCORE_CONTENT_INVALID")
+		get_tree().quit(1)
+
 func _start_solo_encounter() -> void:
 	_set_hud_visible(true)
 	autosave_enabled = false
@@ -2623,8 +2635,7 @@ func _start_solo_encounter() -> void:
 	else:
 		started = encounter.start_sample(_data_root(), seed_value)
 	if not started.get("ok", false):
-		_set_status("Failed to start: %s" % started.get("error", "unknown"))
-		push_error("Failed to start: %s" % started.get("error", "unknown"))
+		_show_content_error(str(started.get("error", "unknown")))
 		return
 	if not party_paths.is_empty():
 		var applied: Dictionary = encounter.apply_party_sheets(party_paths)
@@ -3331,11 +3342,10 @@ func _continue_from_save() -> void:
 	encounter = HexcoreEncounter.new()
 	var loaded: Dictionary = encounter.continue_game(_data_root(), _resolved_save_path(), seed_value)
 	if not loaded.get("ok", false):
-		_set_status("Failed to load: %s" % loaded.get("error", "unknown"))
-		push_error("Failed to load: %s" % loaded.get("error", "unknown"))
+		_show_content_error(str(loaded.get("error", "unknown")))
 		if continue_smoke:
 			print("MANOR_CONTINUE_SMOKE_FAILED")
-			get_tree().quit()
+			get_tree().quit(1)
 		return
 	_clear_board()
 	_refresh(false)

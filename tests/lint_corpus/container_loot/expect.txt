@@ -1,0 +1,1 @@
+encounters/hexcore.encounter.manor_entry_hall:1:1: error: unknown loot table: srd51/loot/missing.yaml [containers.loot_table]

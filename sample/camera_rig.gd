@@ -41,53 +41,28 @@ func _ready() -> void:
 	_apply_camera()
 
 func _load_camera_config() -> void:
-	var path := ProjectSettings.globalize_path(camera_config)
-	if not FileAccess.file_exists(path):
-		return
-	for line in FileAccess.get_file_as_string(path).split("\n"):
-		var trimmed := line.strip_edges()
-		if trimmed == "" or trimmed.begins_with("#") or not trimmed.contains(":"):
-			continue
-		var key := trimmed.get_slice(":", 0).strip_edges()
-		var value := trimmed.substr(trimmed.find(":") + 1).strip_edges()
-		if key == "yaw":
-			yaw = float(value)
-		elif key == "pitch":
-			pitch = float(value)
-		elif key == "distance":
-			distance = float(value)
-		elif key == "follow_offset_x":
-			follow_offset.x = float(value)
-		elif key == "follow_offset_z":
-			follow_offset.z = float(value)
-		elif key == "combat_frame":
-			combat_frame = value == "true" or value == "1"
-		elif key == "combat_min_distance":
-			combat_min_distance = float(value)
-		elif key == "combat_max_distance":
-			combat_max_distance = float(value)
-		elif key == "combat_distance_step":
-			combat_distance_step = float(value)
-		elif key == "combat_fill":
-			combat_fill = float(value)
-		elif key == "safe_padding":
-			safe_padding = float(value)
-		elif key == "safe_top":
-			safe_top = float(value)
-		elif key == "safe_bottom":
-			safe_bottom = float(value)
-		elif key == "safe_left":
-			safe_left = float(value)
-		elif key == "safe_right":
-			safe_right = float(value)
-		elif key == "nameplate_height":
-			nameplate_height = float(value)
-		elif key == "combat_focus_radius_feet":
-			combat_focus_radius_feet = float(value)
-		elif key == "min_unit_height_px":
-			min_unit_height_px = float(value)
-		elif key == "reference_view_height":
-			reference_view_height = float(value)
+	var yaml := load("res://ui/yaml_config.gd")
+	var values: Dictionary = yaml.load_map(camera_config)
+	yaw = yaml.as_float(values, "yaw", yaw, -360.0, 360.0)
+	pitch = yaml.as_float(values, "pitch", pitch, -89.0, 89.0)
+	distance = yaml.as_float(values, "distance", distance, 0.1, 200.0)
+	follow_offset.x = yaml.as_float(values, "follow_offset_x", follow_offset.x, -50.0, 50.0)
+	follow_offset.z = yaml.as_float(values, "follow_offset_z", follow_offset.z, -50.0, 50.0)
+	if values.has("combat_frame"):
+		combat_frame = bool(values["combat_frame"])
+	combat_min_distance = yaml.as_float(values, "combat_min_distance", combat_min_distance, 0.1, 200.0)
+	combat_max_distance = yaml.as_float(values, "combat_max_distance", combat_max_distance, 0.1, 200.0)
+	combat_distance_step = yaml.as_float(values, "combat_distance_step", combat_distance_step, 0.01, 20.0)
+	combat_fill = yaml.as_float(values, "combat_fill", combat_fill, 0.05, 1.0)
+	safe_padding = yaml.as_float(values, "safe_padding", safe_padding, 0.0, 200.0)
+	safe_top = yaml.as_float(values, "safe_top", safe_top, 0.0, 800.0)
+	safe_bottom = yaml.as_float(values, "safe_bottom", safe_bottom, 0.0, 800.0)
+	safe_left = yaml.as_float(values, "safe_left", safe_left, 0.0, 800.0)
+	safe_right = yaml.as_float(values, "safe_right", safe_right, 0.0, 800.0)
+	nameplate_height = yaml.as_float(values, "nameplate_height", nameplate_height, 0.1, 20.0)
+	combat_focus_radius_feet = yaml.as_float(values, "combat_focus_radius_feet", combat_focus_radius_feet, 1.0, 200.0)
+	min_unit_height_px = yaml.as_float(values, "min_unit_height_px", min_unit_height_px, 1.0, 400.0)
+	reference_view_height = yaml.as_float(values, "reference_view_height", reference_view_height, 100.0, 4000.0)
 
 func set_follow(point: Vector3) -> void:
 	framing_combat = false

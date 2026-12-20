@@ -1,0 +1,1 @@
+loot/srd51.loot.skeleton:1:1: error: loot table references unknown item: missing_item [fixed.item]

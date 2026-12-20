@@ -11,3 +11,24 @@ required:
   components: string
   duration: string
   description: string
+optional:
+  damage: string
+  damage_type: string
+  resolution: string
+  attack_kind: string
+  save_ability: string
+  half_on_save: bool
+  healing: string
+  range_feet: int
+  area: string
+  area_size_feet: int
+  missiles: int
+  ritual: bool
+  concentration: bool
+  ignore_cover: bool
+  max_targets: int
+  upcast_missiles: int
+  upcast_damage: string
+  upcast_healing: string
+  cantrip_scaling: map
+  reaction_trigger: string

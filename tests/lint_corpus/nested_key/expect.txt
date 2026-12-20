@@ -1,0 +1,1 @@
+creatures/skeleton.yaml:13:3: error: unknown key: fly [speed.fly]

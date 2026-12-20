@@ -32,6 +32,15 @@ void test_campaign() {
   CHECK(!manor.doors[0].closed);
   CHECK(!manor.rooms[1].entries.empty());
 
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":3,\"level\":3}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":21}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3},{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"inventory\":{\"items\":[{\"instance_id\":\"item-1\",\"item_id\":\"longsword\",\"quantity\":-1}]}}]}"));
+
   CHECK_THROWS(load_campaign_yaml(
       "schema_version: 1\nid: broken\nname: Broken\nstart_room: hall\nrooms: []\n",
       "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  name: string\n  start_room: string\n  rooms: seq\n  doors: seq\n"));

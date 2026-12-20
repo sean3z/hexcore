@@ -1,0 +1,760 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "hexcore/lint.hpp"
+
+#include "hexcore/campaign.hpp"
+#include "hexcore/content.hpp"
+#include "hexcore/creation.hpp"
+#include "hexcore/error.hpp"
+#include "hexcore/inventory.hpp"
+#include "hexcore/narrative.hpp"
+#include "hexcore/rules.hpp"
+#include "yaml_io.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+
+namespace hexcore {
+namespace {
+
+namespace fs = std::filesystem;
+
+std::string lower_copy(std::string text) {
+  for (char& ch : text) {
+    ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  }
+  return text;
+}
+
+std::string relative_to(const fs::path& root, const fs::path& path) {
+  std::error_code ec;
+  const fs::path rel = fs::relative(path, root, ec);
+  if (ec || rel.empty()) {
+    return path.string();
+  }
+  return rel.generic_string();
+}
+
+bool is_yaml(const fs::path& path) {
+  return path.extension() == ".yaml" || path.extension() == ".yml";
+}
+
+std::vector<fs::path> list_yaml(const fs::path& dir) {
+  std::vector<fs::path> files;
+  if (!fs::exists(dir) || !fs::is_directory(dir)) {
+    return files;
+  }
+  for (const auto& entry : fs::directory_iterator(dir)) {
+    if (entry.is_regular_file() && is_yaml(entry.path())) {
+      files.push_back(entry.path());
+    }
+  }
+  std::sort(files.begin(), files.end());
+  return files;
+}
+
+struct PackLayout {
+  fs::path input;
+  fs::path pack_root;
+  fs::path data_root;
+  fs::path schema_root;
+  fs::path repo_root;
+  fs::path asset_root;
+  std::string pack_name = "srd51";
+};
+
+PackLayout resolve_layout(const fs::path& input) {
+  PackLayout layout;
+  layout.input = fs::absolute(input);
+  fs::path cursor = layout.input;
+  if (fs::is_regular_file(cursor)) {
+    cursor = cursor.parent_path();
+  }
+  auto looks_like_pack = [](const fs::path& dir) {
+    return fs::exists(dir / "campaigns") || fs::exists(dir / "items") || fs::exists(dir / "encounters") ||
+           fs::exists(dir / "creatures");
+  };
+  if (looks_like_pack(cursor)) {
+    layout.pack_root = cursor;
+    layout.pack_name = cursor.filename().string();
+    layout.data_root = cursor.parent_path();
+  } else if (fs::exists(cursor / "srd51") && looks_like_pack(cursor / "srd51")) {
+    layout.data_root = cursor;
+    layout.pack_root = cursor / "srd51";
+  } else {
+    fs::path walk = cursor;
+    bool found = false;
+    while (walk.has_parent_path() && walk != walk.parent_path()) {
+      if (looks_like_pack(walk)) {
+        layout.pack_root = walk;
+        layout.pack_name = walk.filename().string();
+        layout.data_root = walk.parent_path();
+        found = true;
+        break;
+      }
+      if (fs::exists(walk / "srd51") && looks_like_pack(walk / "srd51")) {
+        layout.data_root = walk;
+        layout.pack_root = walk / "srd51";
+        found = true;
+        break;
+      }
+      if (fs::exists(walk / "data" / "srd51")) {
+        layout.repo_root = walk;
+        layout.data_root = walk / "data";
+        layout.pack_root = walk / "data" / "srd51";
+        found = true;
+        break;
+      }
+      walk = walk.parent_path();
+    }
+    if (!found) {
+      layout.pack_root = cursor;
+      layout.data_root = cursor.parent_path();
+      layout.pack_name = cursor.filename().string();
+    }
+  }
+
+  auto find_repo = [](fs::path start) {
+    fs::path walk = start;
+    while (true) {
+      if (fs::exists(walk / "schemas" / "v1") &&
+          (fs::exists(walk / "sample") || fs::exists(walk / "assets") || fs::exists(walk / "data"))) {
+        return walk;
+      }
+      if (!walk.has_parent_path() || walk == walk.parent_path()) {
+        break;
+      }
+      walk = walk.parent_path();
+    }
+    return start;
+  };
+  if (layout.repo_root.empty()) {
+    layout.repo_root = find_repo(layout.pack_root);
+  }
+  layout.schema_root = layout.repo_root / "schemas" / "v1";
+  if (!fs::exists(layout.schema_root) && fs::exists(layout.input / "schemas" / "v1")) {
+    layout.schema_root = layout.input / "schemas" / "v1";
+  }
+  if (!fs::exists(layout.schema_root) && fs::exists(layout.pack_root.parent_path() / "schemas" / "v1")) {
+    layout.schema_root = layout.pack_root.parent_path() / "schemas" / "v1";
+  }
+  if (fs::exists(layout.repo_root / "sample")) {
+    layout.asset_root = layout.repo_root / "sample";
+  } else {
+    layout.asset_root = layout.repo_root;
+  }
+  return layout;
+}
+
+void catch_load(DiagnosticBag& bag, const std::string& file, auto&& fn) {
+  try {
+    fn();
+  } catch (const std::exception& ex) {
+    bag.add_from_exception(file, ex);
+  }
+}
+
+bool asset_exists(const PackLayout& layout, const std::string& ref) {
+  if (ref.empty()) {
+    return true;
+  }
+  std::vector<fs::path> candidates;
+  if (ref.rfind("res://", 0) == 0) {
+    const std::string rest = ref.substr(6);
+    candidates.push_back(layout.asset_root / rest);
+    candidates.push_back(layout.repo_root / rest);
+    candidates.push_back(layout.repo_root / "assets" / rest);
+    if (rest.rfind("assets/", 0) == 0) {
+      candidates.push_back(layout.repo_root / rest);
+      candidates.push_back(layout.asset_root / rest);
+    }
+    if (rest.rfind("maps/", 0) == 0) {
+      candidates.push_back(layout.asset_root / rest);
+    }
+  } else {
+    candidates.push_back(layout.pack_root / ref);
+    candidates.push_back(layout.data_root / ref);
+    candidates.push_back(layout.repo_root / ref);
+    candidates.push_back(layout.asset_root / ref);
+  }
+  for (const fs::path& candidate : candidates) {
+    if (fs::exists(candidate)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void check_asset(DiagnosticBag& bag, const PackLayout& layout, const std::string& file,
+                 const std::string& ref, const std::string& key_path) {
+  if (ref.empty()) {
+    return;
+  }
+  if (!asset_exists(layout, ref)) {
+    bag.error(file, 1, 1, "missing asset: " + ref, key_path);
+  }
+}
+
+struct LoadedPack {
+  PackLayout layout;
+  ItemCatalog items;
+  std::unordered_map<std::string, Creature> creatures;
+  std::unordered_map<std::string, Character> characters;
+  std::unordered_map<std::string, EncounterDef> encounters;
+  std::unordered_map<std::string, EncounterDef> encounters_by_rel;
+  std::unordered_map<std::string, NpcDef> npcs;
+  std::unordered_map<std::string, DialogueDef> dialogues;
+  std::unordered_map<std::string, QuestDef> quests;
+  std::unordered_map<std::string, CampaignDef> campaigns;
+  std::unordered_map<std::string, std::string> files_by_id;
+};
+
+void remember_id(DiagnosticBag& bag, LoadedPack& pack, const std::string& id, const std::string& file,
+                 const std::string& kind) {
+  const std::string key = kind + ":" + lower_copy(id);
+  auto found = pack.files_by_id.find(key);
+  if (found != pack.files_by_id.end()) {
+    bag.error(file, 1, 1, "duplicate " + kind + " id: " + id, "id");
+    return;
+  }
+  pack.files_by_id[key] = file;
+}
+
+void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
+  const PackLayout& layout = pack.layout;
+  const std::string schema = layout.schema_root.string();
+
+  for (const fs::path& path : list_yaml(layout.pack_root / "items")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] {
+      ItemDef item = load_item_file(path.string(), schema + "/item.schema.yaml");
+      remember_id(bag, pack, item.id, file, "item");
+      pack.items.items[lower_copy(item.id)] = std::move(item);
+    });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "loot")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] {
+      LootTable table = load_loot_table_file(path.string(), schema + "/loot.schema.yaml");
+      remember_id(bag, pack, table.id, file, "loot");
+      pack.items.loot_tables[table.id] = table;
+      pack.items.loot_tables[path.stem().string()] = std::move(table);
+    });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "creatures")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] {
+      Creature creature = load_creature_file(path.string(), schema + "/creature.schema.yaml");
+      remember_id(bag, pack, creature.id, file, "monster");
+      pack.creatures[creature.id] = creature;
+      pack.creatures[path.stem().string()] = std::move(creature);
+    });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "spells")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] { load_spell_file(path.string(), schema + "/spell.schema.yaml"); });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "classes")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] { load_class_file(path.string(), schema + "/class.schema.yaml"); });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "races")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] { load_race_file(path.string(), schema + "/race.schema.yaml"); });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "backgrounds")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file,
+               [&] { load_background_file(path.string(), schema + "/background.schema.yaml"); });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "lights")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] { load_light_file(path.string(), schema + "/light.schema.yaml"); });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "characters")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] {
+      Character character = load_character_file(path.string(), schema + "/character.schema.yaml");
+      remember_id(bag, pack, character.id, file, "character");
+      pack.characters[character.id] = std::move(character);
+    });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "dialogue")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] {
+      DialogueDef dialogue = load_dialogue_file(path.string(), schema + "/dialogue.schema.yaml");
+      remember_id(bag, pack, dialogue.id, file, "dialogue");
+      pack.dialogues[dialogue.id] = dialogue;
+      pack.dialogues[path.stem().string()] = std::move(dialogue);
+    });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "quests")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] {
+      QuestDef quest = load_quest_file(path.string(), schema + "/quest.schema.yaml");
+      remember_id(bag, pack, quest.id, file, "quest");
+      pack.quests[quest.id] = quest;
+      pack.quests[path.stem().string()] = std::move(quest);
+    });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "npcs")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] {
+      NpcDef npc = load_npc_file(path.string(), schema + "/npc.schema.yaml",
+                                 schema + "/creature.schema.yaml", layout.data_root.string());
+      remember_id(bag, pack, npc.id, file, "npc");
+      pack.npcs[npc.id] = npc;
+      pack.npcs[path.stem().string()] = std::move(npc);
+    });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "encounters")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] {
+      EncounterDef encounter = load_encounter_file(path.string(), schema + "/encounter.schema.yaml");
+      remember_id(bag, pack, encounter.id, file, "encounter");
+      pack.encounters[encounter.id] = encounter;
+      const std::string rel = layout.pack_name + "/encounters/" + path.filename().string();
+      pack.encounters_by_rel[rel] = encounter;
+      pack.encounters_by_rel["encounters/" + path.filename().string()] = std::move(encounter);
+    });
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "campaigns")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] {
+      CampaignDef campaign = load_campaign_file(path.string(), schema + "/campaign.schema.yaml");
+      remember_id(bag, pack, campaign.id, file, "campaign");
+      pack.campaigns[campaign.id] = std::move(campaign);
+    });
+  }
+
+  const fs::path rules_path = layout.repo_root / "examples" / "rules.yaml";
+  if (fs::exists(rules_path)) {
+    catch_load(bag, relative_to(layout.input, rules_path), [&] {
+      load_rules_file(rules_path.string(), schema + "/rules.schema.yaml");
+    });
+  }
+}
+
+bool has_item(const LoadedPack& pack, const std::string& id) {
+  return find_item(pack.items, id) != nullptr;
+}
+
+bool has_loot(const LoadedPack& pack, const std::string& id) {
+  if (pack.items.loot_tables.count(id) != 0) {
+    return true;
+  }
+  const auto slash = id.find_last_of('/');
+  if (slash != std::string::npos) {
+    std::string stem = id.substr(slash + 1);
+    if (stem.size() > 5 && stem.substr(stem.size() - 5) == ".yaml") {
+      stem = stem.substr(0, stem.size() - 5);
+    }
+    return pack.items.loot_tables.count(stem) != 0;
+  }
+  return false;
+}
+
+void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions& options) {
+  const PackLayout& layout = pack.layout;
+
+  for (const auto& [id, table] : pack.items.loot_tables) {
+    if (id != table.id && pack.items.loot_tables.count(table.id) != 0 && id == table.id) {
+      continue;
+    }
+    if (id != table.id) {
+      continue;
+    }
+    const std::string file = "loot/" + id;
+    for (const LootEntry& entry : table.fixed) {
+      if (!has_item(pack, entry.item_id)) {
+        bag.error(file, 1, 1, "loot table references unknown item: " + entry.item_id, "fixed.item");
+      }
+    }
+    for (const LootRoll& roll : table.rolls) {
+      for (const LootEntry& entry : roll.entries) {
+        if (!has_item(pack, entry.item_id)) {
+          bag.error(file, 1, 1, "loot table references unknown item: " + entry.item_id, "rolls.item");
+        }
+      }
+    }
+  }
+
+  for (const auto& [id, creature] : pack.creatures) {
+    if (id != creature.id) {
+      continue;
+    }
+    if (!creature.loot_table.empty() && !has_loot(pack, creature.loot_table)) {
+      bag.error("creatures/" + id, 1, 1, "unknown loot table: " + creature.loot_table, "loot_table");
+    }
+    if (options.check_assets) {
+      check_asset(bag, layout, "creatures/" + id, creature.model, "model");
+    }
+  }
+
+  for (const auto& [id, npc] : pack.npcs) {
+    if (id != npc.id) {
+      continue;
+    }
+    if (!npc.dialogue.empty() && pack.dialogues.count(npc.dialogue) == 0) {
+      bag.error("npcs/" + id, 1, 1, "unknown dialogue id: " + npc.dialogue, "dialogue");
+    }
+    if (!npc.stat_block.empty()) {
+      const fs::path stat = layout.data_root / npc.stat_block;
+      if (!fs::exists(stat) && !fs::exists(layout.pack_root / npc.stat_block)) {
+        bag.error("npcs/" + id, 1, 1, "unknown stat_block: " + npc.stat_block, "stat_block");
+      }
+    }
+    if (options.check_assets) {
+      check_asset(bag, layout, "npcs/" + id, npc.model, "model");
+    }
+  }
+
+  std::unordered_set<std::string> flags_set;
+  std::unordered_set<std::string> flags_read;
+  std::unordered_map<std::string, std::string> flag_read_file;
+
+  auto note_effects = [&](const std::vector<DialogueEffect>& effects, const std::string& file) {
+    for (const DialogueEffect& effect : effects) {
+      const std::string type = lower_copy(effect.type);
+      if (type == "set_flag") {
+        flags_set.insert(effect.key);
+      } else if (type == "give_item" || type == "take_item") {
+        if (!has_item(pack, effect.key)) {
+          bag.error(file, 1, 1, "unknown item id: " + effect.key, type + ".key");
+        }
+      } else if (type == "start_quest" || type == "advance_quest") {
+        if (pack.quests.count(effect.key) == 0) {
+          bag.error(file, 1, 1, "unknown quest id: " + effect.key, type + ".key");
+        }
+      } else if (type == "open_door") {
+        bool found = false;
+        for (const auto& [cid, campaign] : pack.campaigns) {
+          for (const CampaignDoor& door : campaign.doors) {
+            if (door.id == effect.key) {
+              found = true;
+            }
+          }
+        }
+        if (!found) {
+          bag.error(file, 1, 1, "unknown door id: " + effect.key, type + ".key");
+        }
+      }
+    }
+  };
+
+  for (const auto& [id, dialogue] : pack.dialogues) {
+    if (id != dialogue.id) {
+      continue;
+    }
+    const std::string file = "dialogue/" + id;
+    for (const DialogueNode& node : dialogue.nodes) {
+      note_effects(node.effects, file);
+      for (const DialogueResponse& response : node.responses) {
+        note_effects(response.effects, file);
+        if (response.check.present && !response.check.skill.empty() &&
+            std::string(skill_ability(response.check.skill)).empty()) {
+          bag.error(file, 1, 1, "unknown skill: " + response.check.skill, "check.skill");
+        }
+        for (const DialogueCondition& condition : response.conditions) {
+          const std::string kind = lower_copy(condition.kind);
+          if (kind == "flag") {
+            flags_read.insert(condition.key);
+            flag_read_file[condition.key] = file;
+          } else if (kind == "item" && !has_item(pack, condition.key.empty() ? condition.value
+                                                                            : condition.key)) {
+            bag.error(file, 1, 1, "unknown item id: " + (condition.key.empty() ? condition.value
+                                                                              : condition.key),
+                      "conditions.item");
+          } else if (kind == "quest" && pack.quests.count(condition.key) == 0) {
+            bag.error(file, 1, 1, "unknown quest id: " + condition.key, "conditions.quest");
+          } else if (kind == "skill" &&
+                     std::string(skill_ability(condition.key.empty() ? condition.value : condition.key))
+                         .empty()) {
+            bag.error(file, 1, 1,
+                      "unknown skill: " + (condition.key.empty() ? condition.value : condition.key),
+                      "conditions.skill");
+          }
+        }
+      }
+    }
+  }
+
+  std::unordered_set<std::string> spawn_ids;
+  std::unordered_set<std::string> npc_spawns;
+  std::unordered_set<std::string> monster_spawns;
+  std::unordered_set<std::string> room_ids;
+  std::unordered_set<std::string> produced_items;
+
+  for (const auto& [id, encounter] : pack.encounters) {
+    if (id != encounter.id) {
+      continue;
+    }
+    const std::string file = "encounters/" + id;
+    if (options.check_assets) {
+      check_asset(bag, layout, file, encounter.map_scene, "map.scene");
+    }
+    std::unordered_set<std::string> local_ids;
+    auto take_spawn = [&](const std::string& spawn_id, const char* kind) {
+      if (spawn_id.empty()) {
+        return;
+      }
+      if (!local_ids.insert(spawn_id).second) {
+        bag.error(file, 1, 1, std::string("duplicate spawn id: ") + spawn_id, kind);
+      }
+      spawn_ids.insert(spawn_id);
+    };
+    for (const EncounterSpawn& spawn : encounter.party) {
+      take_spawn(spawn.instance_id, "party.id");
+      const fs::path character = layout.pack_root / spawn.file;
+      if (!fs::exists(character)) {
+        bag.error(file, 1, 1, "unknown character file: " + spawn.file, "party.file");
+      } else {
+        catch_load(bag, file, [&] {
+          Character pc = load_character_file(character.string(),
+                                             layout.schema_root.string() + "/character.schema.yaml");
+          for (const std::string& item : pc.equipment) {
+            produced_items.insert(lower_copy(item));
+          }
+        });
+      }
+    }
+    for (const EncounterSpawn& spawn : encounter.enemies) {
+      take_spawn(spawn.instance_id, "enemies.id");
+      monster_spawns.insert(spawn.instance_id);
+      const fs::path creature = layout.pack_root / spawn.file;
+      if (!fs::exists(creature)) {
+        bag.error(file, 1, 1, "unknown monster file: " + spawn.file, "enemies.file");
+      }
+    }
+    for (const EncounterNpc& spawn : encounter.npcs) {
+      take_spawn(spawn.instance_id, "npcs.id");
+      npc_spawns.insert(spawn.instance_id);
+      const fs::path npc_file = layout.pack_root / spawn.file;
+      if (!fs::exists(npc_file)) {
+        bag.error(file, 1, 1, "unknown npc file: " + spawn.file, "npcs.file");
+      }
+      for (const EncounterSpawn& party : encounter.party) {
+        if (!spawn.instance_id.empty() && spawn.instance_id == party.instance_id) {
+          bag.error(file, 1, 1, "npc id shadows party member id: " + spawn.instance_id, "npcs.id");
+        }
+      }
+    }
+    for (const EncounterContainer& container : encounter.containers) {
+      if (!has_loot(pack, container.loot_table)) {
+        bag.error(file, 1, 1, "unknown loot table: " + container.loot_table, "containers.loot_table");
+      } else {
+        const LootTable* table = nullptr;
+        auto found = pack.items.loot_tables.find(container.loot_table);
+        if (found != pack.items.loot_tables.end()) {
+          table = &found->second;
+        } else {
+          const auto slash = container.loot_table.find_last_of('/');
+          std::string stem = slash == std::string::npos ? container.loot_table
+                                                        : container.loot_table.substr(slash + 1);
+          if (stem.size() > 5 && stem.substr(stem.size() - 5) == ".yaml") {
+            stem.resize(stem.size() - 5);
+          }
+          found = pack.items.loot_tables.find(stem);
+          if (found != pack.items.loot_tables.end()) {
+            table = &found->second;
+          }
+        }
+        if (table != nullptr) {
+          for (const LootEntry& entry : table->fixed) {
+            produced_items.insert(lower_copy(entry.item_id));
+          }
+          for (const LootRoll& roll : table->rolls) {
+            for (const LootEntry& entry : roll.entries) {
+              produced_items.insert(lower_copy(entry.item_id));
+            }
+          }
+        }
+      }
+    }
+  }
+
+  for (const auto& [id, dialogue] : pack.dialogues) {
+    if (id != dialogue.id) {
+      continue;
+    }
+    auto collect_give = [&](const std::vector<DialogueEffect>& effects) {
+      for (const DialogueEffect& effect : effects) {
+        if (lower_copy(effect.type) == "give_item") {
+          produced_items.insert(lower_copy(effect.key));
+        }
+      }
+    };
+    for (const DialogueNode& node : dialogue.nodes) {
+      collect_give(node.effects);
+      for (const DialogueResponse& response : node.responses) {
+        collect_give(response.effects);
+      }
+    }
+  }
+
+  for (const auto& [id, quest] : pack.quests) {
+    if (id != quest.id) {
+      continue;
+    }
+    const std::string file = "quests/" + id;
+    for (const QuestStage& stage : quest.stages) {
+      note_effects(stage.effects, file);
+      for (const QuestObjective& objective : stage.objectives) {
+        const std::string kind = lower_copy(objective.kind);
+        if (kind == "talk") {
+          if (npc_spawns.count(objective.target) == 0 && pack.npcs.count(objective.target) == 0) {
+            bag.error(file, 1, 1, "quest objective target does not exist: " + objective.target,
+                      "objectives.target");
+          }
+        } else if (kind == "kill") {
+          if (monster_spawns.count(objective.target) == 0 && pack.creatures.count(objective.target) == 0) {
+            bag.error(file, 1, 1, "quest objective target does not exist: " + objective.target,
+                      "objectives.target");
+          }
+        } else if (kind == "collect") {
+          if (!has_item(pack, objective.target)) {
+            bag.error(file, 1, 1, "quest objective target does not exist: " + objective.target,
+                      "objectives.target");
+          } else if (produced_items.count(lower_copy(objective.target)) == 0) {
+            bag.error(file, 1, 1, "quest objective can never be produced: " + objective.target,
+                      "objectives.target");
+          }
+        } else if (kind == "reach") {
+          bool found = false;
+          for (const auto& [cid, campaign] : pack.campaigns) {
+            for (const CampaignRoom& room : campaign.rooms) {
+              if (room.id == objective.target) {
+                found = true;
+              }
+            }
+          }
+          if (!found) {
+            bag.error(file, 1, 1, "quest objective target does not exist: " + objective.target,
+                      "objectives.target");
+          }
+        } else if (kind == "flag") {
+          flags_read.insert(objective.target);
+          flag_read_file[objective.target] = file;
+          if (flags_set.count(objective.target) == 0) {
+            // Recheck after all effects; delay by recording.
+          }
+        }
+      }
+    }
+  }
+
+  for (const auto& [id, campaign] : pack.campaigns) {
+    const std::string file = "campaigns/" + id;
+    std::unordered_map<std::string, const EncounterDef*> room_maps;
+    for (const CampaignRoom& room : campaign.rooms) {
+      room_ids.insert(room.id);
+      auto found = pack.encounters_by_rel.find(room.encounter);
+      if (found == pack.encounters_by_rel.end()) {
+        bag.error(file, 1, 1, "unknown encounter: " + room.encounter, "rooms.encounter");
+        continue;
+      }
+      room_maps[room.id] = &found->second;
+      const EncounterDef& encounter = found->second;
+      for (const CampaignEntry& entry : room.entries) {
+        if (entry.x < 0 || entry.y < 0 || entry.x >= encounter.width || entry.y >= encounter.height) {
+          bag.error(file, 1, 1, "entry cell is outside the map", "rooms.entries");
+        }
+      }
+    }
+    for (const CampaignDoor& door : campaign.doors) {
+      auto from = room_maps.find(door.from_room);
+      if (from == room_maps.end()) {
+        continue;
+      }
+      for (const auto& cell : door.cells) {
+        if (cell.first < 0 || cell.second < 0 || cell.first >= from->second->width ||
+            cell.second >= from->second->height) {
+          bag.error(file, 1, 1, "door cell is outside the map", "doors.cells");
+        }
+      }
+    }
+  }
+
+  for (const auto& [id, quest] : pack.quests) {
+    if (id != quest.id) {
+      continue;
+    }
+    for (const QuestStage& stage : quest.stages) {
+      for (const QuestObjective& objective : stage.objectives) {
+        if (lower_copy(objective.kind) == "flag" && flags_set.count(objective.target) == 0) {
+          bag.error("quests/" + id, 1, 1, "quest objective can never be produced: " + objective.target,
+                    "objectives.target");
+        }
+      }
+    }
+  }
+
+  for (const std::string& flag : flags_read) {
+    if (flags_set.count(flag) == 0) {
+      bag.warning(flag_read_file[flag], 1, 1, "flag is read but never set: " + flag, "flag");
+    }
+  }
+}
+
+DiagnosticBag lint_layout(const PackLayout& layout, const LintOptions& options) {
+  DiagnosticBag bag;
+  if (!fs::exists(layout.pack_root)) {
+    bag.error(layout.input.string(), 1, 1, "content directory not found");
+    return bag;
+  }
+  if (!fs::exists(layout.schema_root)) {
+    bag.error(layout.schema_root.string(), 1, 1, "schema directory not found");
+    return bag;
+  }
+  LoadedPack pack;
+  pack.layout = layout;
+  if (!options.asset_root.empty()) {
+    pack.layout.asset_root = options.asset_root;
+  }
+  load_pack(pack, bag);
+  validate_cross_refs(pack, bag, options);
+  DiagnosticBag rewritten;
+  for (const Diagnostic& item : bag.items()) {
+    Diagnostic copy = item;
+    fs::path file_path(copy.file);
+    if (file_path.is_absolute()) {
+      copy.file = relative_to(layout.input, file_path);
+    }
+    rewritten.add(std::move(copy));
+  }
+  return rewritten;
+}
+
+}  // namespace
+
+std::string resolve_lint_root(const std::string& path) {
+  return resolve_layout(path).pack_root.string();
+}
+
+std::expected<DiagnosticBag, std::string> lint_path(const std::string& path, const LintOptions& options) {
+  if (path.empty()) {
+    return std::unexpected("usage: hexcore-lint <campaign-or-content-dir>");
+  }
+  if (!fs::exists(path)) {
+    return std::unexpected("path not found: " + path);
+  }
+  return lint_layout(resolve_layout(path), options);
+}
+
+DiagnosticBag validate_campaign_pack(const std::string& data_root,
+                                     const std::string& campaign_or_encounter_relative,
+                                     const LintOptions& options) {
+  (void)campaign_or_encounter_relative;
+  auto result = lint_path(data_root, options);
+  if (!result) {
+    DiagnosticBag bag;
+    bag.error(data_root, 1, 1, result.error());
+    return bag;
+  }
+  return *result;
+}
+
+}  // namespace hexcore

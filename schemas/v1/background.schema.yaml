@@ -6,3 +6,7 @@ required:
   name: string
   skills: seq
   feature: string
+optional:
+  languages: int
+  tools: seq
+  equipment: seq

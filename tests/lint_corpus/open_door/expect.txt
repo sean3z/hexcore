@@ -1,0 +1,1 @@
+quests/briarwatch.quest.west_gallery:1:1: error: unknown door id: missing_door [open_door.key]

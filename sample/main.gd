@@ -13,16 +13,7 @@ signal party_loaded(paths: PackedStringArray)
 signal character_spawned(actor_id: String)
 
 const CELL := 2.0
-const SPELL_NAMES := {
-	"srd51.fire_bolt": "Fire Bolt",
-	"srd51.magic_missile": "Magic Missile",
-	"srd51.cure_wounds": "Cure Wounds",
-	"srd51.burning_hands": "Burning Hands",
-	"srd51.sacred_flame": "Sacred Flame",
-	"srd51.bless": "Bless",
-	"srd51.shield": "Shield",
-	"srd51.detect_magic": "Detect Magic",
-}
+var spell_names: Dictionary = {}
 
 var encounter
 var state: Dictionary = {}
@@ -99,6 +90,7 @@ func _ready() -> void:
 	DisplayServer.window_set_title(str(ProjectSettings.get_setting("application/config/name", "Hexcore Sample")))
 	yaml_color = load("res://yaml_color.gd")
 	palette = load("res://ui/yaml_config.gd").load_map("res://ui/hud_palette.yaml")
+	_load_spell_names()
 	_parse_coop_args()
 	_parse_party_args()
 	if _wants_creation():
@@ -731,13 +723,14 @@ func _rebuild_hud() -> void:
 		_set_status(status_hold)
 	elif play_mode == "exploration":
 		_clear_status_hold()
-		_set_status("Exploration   Leader %s" % str(state.get("leader", "")))
+		_set_status("Exploration   Leader %s" % _actor_display_name(str(state.get("leader", ""))))
 	else:
 		_clear_status_hold()
+		var turn_caption := _actor_display_name(current)
 		_set_status("Round %s   %s" % [
 			state.get("round", 0),
 			"Victory" if state.get("winner", "") == "party" else (
-				"Defeat" if state.get("winner", "") == "enemy" else current
+				"Defeat" if state.get("winner", "") == "enemy" else turn_caption
 			)
 		])
 	_set_mode_caption("Mode: %s" % _mode_caption())
@@ -751,7 +744,7 @@ func _mode_caption() -> String:
 	if mode == "attack":
 		return selected_attack
 	if mode == "cast":
-		return str(SPELL_NAMES.get(selected_spell, selected_spell))
+		return _spell_name(selected_spell)
 	return "Move"
 
 func _rebuild_turn_bar() -> void:
@@ -791,18 +784,19 @@ func _rebuild_hotbar() -> void:
 		hotbar_panel.set_resources("Click ground to walk. Click a party member to lead. Darkvision shows in gray beyond torchlight.")
 		actions.append({"id": "short_rest", "label": "Short Rest"})
 		actions.append({"id": "long_rest", "label": "Long Rest"})
-		actions.append({"id": "spend_hit_die", "label": "Spend Hit Die"})
+		actions.append({"id": "spend_hit_die", "label": "Hit Die"})
 		actions.append({"id": "hide", "label": "Hide"})
+		var leads: Array = []
 		for actor in state.get("actors", []):
 			if str(actor.get("side", "")) == "party":
 				var captured := str(actor.get("id", ""))
-				actions.append({"id": "lead:" + captured, "label": "Lead " + str(actor.get("name", captured))})
-		hotbar_panel.set_actions(actions)
+				leads.append({"id": "lead:" + captured, "label": "Lead " + str(actor.get("name", captured))})
+		hotbar_panel.set_groups({"actions": actions, "spells": leads, "common": []}, false)
 		return
 	var current := _current_actor()
 	if current.is_empty():
 		hotbar_panel.set_resources("")
-		hotbar_panel.set_actions([])
+		hotbar_panel.set_groups({"actions": [], "spells": [], "common": []}, false)
 		return
 	hotbar_panel.set_resources("Action %s    Bonus %s    Move %s ft    Reaction %s" % [
 		"ready" if current.get("action", false) else "spent",
@@ -811,25 +805,13 @@ func _rebuild_hotbar() -> void:
 		"ready" if current.get("reaction", false) else "spent",
 	])
 	if str(current.get("side", "")) != "party" or state.get("finished", false):
-		hotbar_panel.set_actions([])
+		hotbar_panel.set_groups({"actions": [], "spells": [], "common": []}, false)
 		return
 	if coop and not _owns_actor(str(current.get("id", ""))):
 		hotbar_panel.set_resources("Waiting for %s" % str(current.get("name", current.get("id", ""))))
-		hotbar_panel.set_actions([])
+		hotbar_panel.set_groups({"actions": [], "spells": [], "common": []}, false)
 		return
-	actions.append({"id": "mode:move", "label": "Move"})
-	for info in current.get("attack_info", []):
-		var captured := str(info.get("name", ""))
-		actions.append({"id": "attack:" + captured, "label": captured})
-	for spell_id in current.get("spells", []):
-		var captured_spell := str(spell_id)
-		actions.append({"id": "cast:" + captured_spell, "label": str(SPELL_NAMES.get(captured_spell, captured_spell))})
-	for action_id in ["dash", "disengage", "dodge", "hide", "stand"]:
-		actions.append({"id": action_id, "label": action_id.capitalize()})
-	for feature_action in _feature_actions(current):
-		actions.append(feature_action)
-	actions.append({"id": "end_turn", "label": "End Turn"})
-	hotbar_panel.set_actions(actions)
+	hotbar_panel.set_groups(_hotbar_groups_for(current), true)
 
 func _actor_has_feature(actor: Dictionary, feature: String) -> bool:
 	for item in actor.get("features", []):
@@ -846,6 +828,57 @@ func _feature_actions(actor: Dictionary) -> Array:
 	if _actor_has_feature(actor, "channel_divinity") or _actor_has_feature(actor, "turn_undead"):
 		actions.append({"id": "channel_divinity", "label": "Turn Undead"})
 	return actions
+
+func _hotbar_groups_for(actor: Dictionary) -> Dictionary:
+	var actions: Array = [{"id": "mode:move", "label": "Move"}]
+	for info in actor.get("attack_info", []):
+		var captured := str(info.get("name", ""))
+		actions.append({"id": "attack:" + captured, "label": captured, "tooltip": captured})
+	for feature_action in _feature_actions(actor):
+		actions.append(feature_action)
+	var spells: Array = []
+	for spell_id in actor.get("spells", []):
+		var captured_spell := str(spell_id)
+		var label := _spell_name(captured_spell)
+		spells.append({"id": "cast:" + captured_spell, "label": label, "tooltip": label})
+	var common: Array = []
+	for action_id in ["dash", "disengage", "dodge", "hide", "stand"]:
+		common.append({"id": action_id, "label": action_id.capitalize()})
+	return {"actions": actions, "spells": spells, "common": common}
+
+func _load_spell_names() -> void:
+	spell_names.clear()
+	var dir := DirAccess.open(_data_root().path_join("srd51").path_join("spells"))
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() and file_name.ends_with(".yaml"):
+			var text := FileAccess.get_file_as_string(_data_root().path_join("srd51").path_join("spells").path_join(file_name))
+			var spell_id := ""
+			var spell_name := ""
+			for line in text.split("\n"):
+				var trimmed := line.strip_edges()
+				if trimmed.begins_with("id:"):
+					spell_id = trimmed.substr(trimmed.find(":") + 1).strip_edges()
+				elif trimmed.begins_with("name:"):
+					spell_name = trimmed.substr(trimmed.find(":") + 1).strip_edges()
+			if spell_id != "" and spell_name != "":
+				spell_names[spell_id] = spell_name
+		file_name = dir.get_next()
+	dir.list_dir_end()
+
+func _spell_name(spell_id: String) -> String:
+	if spell_names.has(spell_id):
+		return str(spell_names[spell_id])
+	return spell_id.replace("srd51.", "").replace("_", " ").capitalize()
+
+func _actor_display_name(actor_id: String) -> String:
+	var actor := _actor_in(state, actor_id)
+	if actor.is_empty():
+		return actor_id
+	return str(actor.get("name", actor_id))
 
 func _feature_action_ids(actor: Dictionary) -> Array:
 	var ids: Array = []
@@ -941,6 +974,8 @@ func _simple(action: String) -> void:
 
 func _rebuild_log() -> void:
 	if log_panel != null and log_panel.has_method("set_logs"):
+		if log_panel.has_method("set_spell_names"):
+			log_panel.set_spell_names(spell_names)
 		log_panel.set_logs(_combat_log(), _dice_log())
 	var dice := _dice_log()
 	if dice.size() > last_dice_count:
@@ -2260,6 +2295,8 @@ func _run_hud_layout_smoke() -> void:
 		if not _panel_inside_viewport(hud_root as Control, view):
 			failed = true
 	for id in ["status", "initiative", "hotbar", "log", "lobby", "party_select", "reaction"]:
+		if id == "hotbar":
+			continue
 		var panel: Node = hud_root.slot(id) if hud_root != null else null
 		if panel == null or not (panel is Control):
 			push_error("missing HUD panel %s" % id)
@@ -2271,10 +2308,130 @@ func _run_hud_layout_smoke() -> void:
 		if not _panel_inside_viewport(control, view):
 			push_error("HUD panel %s is outside the viewport: %s" % [id, rect])
 			failed = true
+	if lobby_panel != null:
+		lobby_panel.visible = false
+	if party_select != null:
+		party_select.visible = false
+	var hotbar_panel_check: Node = hud_root.slot("hotbar") if hud_root != null else null
+	if hotbar_panel_check is Control and not _panel_inside_viewport(hotbar_panel_check as Control, view):
+		push_error("exploration hotbar is outside the viewport: %s" % (hotbar_panel_check as Control).get_global_rect())
+		failed = true
+	if not _enter_combat_for_layout():
+		push_error("hud layout smoke never entered combat")
+		failed = true
+	elif not _assert_hotbar_fit("demo"):
+		failed = true
+	if not failed and not await _assert_level5_caster_hotbar():
+		failed = true
 	if failed:
 		print("HEXCORE_HUD_LAYOUT_FAILED")
 		get_tree().quit()
 		return
 	print("HEXCORE_HUD_LAYOUT_OK")
 	get_tree().quit()
+
+func _enter_combat_for_layout() -> bool:
+	if encounter == null:
+		return false
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 22.0, 12.5)
+	encounter.advance_exploration(0.4)
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 102.5, 32.5)
+	var guard := 0
+	while guard < 40:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+			break
+		guard += 1
+	guard = 0
+	while str(state.get("current_side", "")) != "party" and guard < 12:
+		if bool(state.get("pending_reaction", {}).get("active", false)):
+			var pending: Dictionary = state.get("pending_reaction", {})
+			encounter.submit_reaction(str(pending.get("reactor", "")), false)
+		else:
+			encounter.run_ai()
+		_refresh(false)
+		guard += 1
+	_rebuild_hotbar()
+	return str(state.get("mode", "")) == "combat" and str(state.get("current_side", "")) == "party"
+
+func _assert_hotbar_fit(label: String) -> bool:
+	if hotbar_panel == null:
+		return false
+	if hotbar_panel.has_method("end_turn_visible") and not bool(hotbar_panel.end_turn_visible()):
+		push_error("%s hotbar End Turn is not visible" % label)
+		return false
+	if hotbar_panel.has_method("has_horizontal_overflow") and bool(hotbar_panel.has_horizontal_overflow()):
+		push_error("%s hotbar overflowed horizontally" % label)
+		return false
+	var end_button: Control = hotbar_panel.get_node_or_null("%EndTurnButton")
+	if end_button == null:
+		end_button = hotbar_panel.find_child("EndTurnButton", true, false)
+	if end_button == null or not _panel_inside_viewport(end_button, get_viewport().get_visible_rect()):
+		push_error("%s End Turn is outside the viewport" % label)
+		return false
+	print("HEXCORE_HOTBAR_FIT_OK ", label)
+	return true
+
+func _assert_level5_caster_hotbar() -> bool:
+	_ensure_creator()
+	var draft := {
+		"name": "Level Five Mage",
+		"race": "human",
+		"class": "wizard",
+		"background": "acolyte",
+		"ability_method": "standard_array",
+		"abilities": {"str": 8, "dex": 14, "con": 13, "int": 15, "wis": 12, "cha": 10},
+		"skills": ["arcana", "history"],
+		"equipment_choices": [0, 1, 0, 0],
+		"cantrips": ["srd51.fire_bolt", "srd51.ray_of_frost", "srd51.mage_hand"],
+		"spells": ["srd51.magic_missile", "srd51.shield", "srd51.detect_magic", "srd51.mage_armor", "srd51.sleep", "srd51.burning_hands"],
+	}
+	var built: Dictionary = creator.build_character(draft)
+	if not built.get("ok", false):
+		push_error("level 5 caster build failed: %s" % str(built.get("errors", built.get("error", ""))))
+		return false
+	var sheet: Dictionary = built.get("sheet", built)
+	for _i in 4:
+		var next := int(sheet.get("level", 1)) + 1
+		var awarded: Dictionary = creator.award_xp(sheet, creator.xp_for_level(next) - int(sheet.get("xp", 0)))
+		if not awarded.get("ok", false):
+			return false
+		sheet = awarded.get("sheet", awarded)
+		var choice := {
+			"roll_hp": false,
+			"subclass": "evocation" if next == 2 else "",
+			"take_feat": false,
+			"asi_one": "int",
+			"asi_one_amount": 2 if next == 4 else 0,
+			"asi_two": "dex",
+			"asi_two_amount": 0,
+			"new_cantrips": ["srd51.prestidigitation"] if next == 4 else [],
+			"new_spells": [],
+		}
+		if next == 2:
+			choice["new_spells"] = ["srd51.charm_person", "srd51.thunderwave"]
+		elif next == 3:
+			choice["new_spells"] = ["srd51.scorching_ray", "srd51.misty_step"]
+		elif next == 4:
+			choice["new_spells"] = ["srd51.invisibility", "srd51.mirror_image"]
+		elif next == 5:
+			choice["new_spells"] = ["srd51.fireball", "srd51.counterspell"]
+		var leveled: Dictionary = creator.apply_level_up(sheet, choice)
+		if not leveled.get("ok", false):
+			push_error("level 5 caster level-up failed: %s" % str(leveled.get("error", "")))
+			return false
+		sheet = leveled.get("sheet", leveled)
+	var path := "user://layout_level5_wizard.json"
+	creator.save_sheet(sheet, path)
+	var applied: Dictionary = encounter.apply_party_sheets([path])
+	if not applied.get("ok", false):
+		push_error("level 5 caster load failed: %s" % applied.get("error", ""))
+		return false
+	_refresh(false)
+	var caster := _actor_in(state, "fighter")
+	if hotbar_panel != null and hotbar_panel.has_method("set_groups"):
+		hotbar_panel.set_groups(_hotbar_groups_for(caster), true)
+	await get_tree().process_frame
+	return _assert_hotbar_fit("level5")
 

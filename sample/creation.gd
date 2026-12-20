@@ -48,6 +48,7 @@ func _ready() -> void:
 	backgrounds = loaded.get("backgrounds", [])
 	_load_steps()
 	_reset_draft()
+	refresh_defaults(true)
 	_show_step()
 	print("HEXCORE_CREATION_READY")
 	if creation_smoke or (headless and not coop_mode):
@@ -135,8 +136,12 @@ func set_choice(key: String, value: Variant) -> void:
 	draft[key] = value
 	var step_id := str(steps[step].get("id", "")) if step < steps.size() else ""
 	choice_made.emit(step_id, key, value)
+	if key in ["race", "subrace", "class", "background", "abilities", "ability_method"]:
+		refresh_defaults(false)
 	_rebuild_figure()
 	_refresh_detail()
+	_refresh_current_step()
+	_clear_error_if_fixed()
 
 func readable_skill(skill: String) -> String:
 	var parts := skill.split("_")
@@ -151,14 +156,9 @@ func readable_skills(skills: Array) -> String:
 	return ", ".join(names)
 
 func apply_class_defaults(class_id: String) -> void:
-	set_choice("class", class_id)
+	draft["class"] = class_id
 	var info: Dictionary = creator.get_class(class_id)
-	var picks: Array = info.get("skill_choices", [])
-	var need := int(info.get("skill_choice_count", 0))
-	draft["skills"] = picks.slice(0, need)
 	draft["expertise"] = []
-	if int(info.get("expertise_count", 0)) > 0 and draft["skills"].size() >= 2:
-		draft["expertise"] = [draft["skills"][0], draft["skills"][1]]
 	draft["fighting_style"] = "defense" if class_id == "fighter" else ""
 	draft["subclass"] = "life" if class_id == "cleric" else ""
 	var bundles: Array = info.get("starting_equipment", [])
@@ -174,15 +174,180 @@ func apply_class_defaults(class_id: String) -> void:
 		draft["abilities"] = {"str": 8, "dex": 14, "con": 13, "int": 15, "wis": 12, "cha": 10}
 	elif class_id == "cleric":
 		draft["cantrips"] = ["srd51.sacred_flame", "srd51.guidance", "srd51.spare_the_dying"]
-		draft["spells"] = ["srd51.guiding_bolt", "srd51.healing_word", "srd51.shield_of_faith", "srd51.sanctuary"]
 		draft["abilities"] = {"str": 15, "dex": 10, "con": 13, "int": 8, "wis": 14, "cha": 12}
 		draft["ability_method"] = "standard_array"
 	elif class_id == "rogue":
 		draft["abilities"] = {"str": 8, "dex": 15, "con": 14, "int": 12, "wis": 10, "cha": 13}
 	else:
 		draft["abilities"] = {"str": 15, "dex": 14, "con": 13, "int": 8, "wis": 12, "cha": 10}
+	refresh_defaults(true)
 	_rebuild_figure()
 	_refresh_detail()
+	_refresh_current_step()
+	_clear_error_if_fixed()
+
+func apply_race_defaults(race_id: String) -> void:
+	draft["race"] = race_id
+	var race: Dictionary = creator.get_race(race_id)
+	var subs: Array = race.get("subraces", [])
+	draft["subrace"] = str(subs[0].get("id", "")) if subs.size() > 0 else ""
+	draft["racial_cantrip"] = "srd51.light" if str(draft.get("subrace", "")) == "high_elf" else ""
+	draft["flexible_abilities"] = ["str", "dex"] if race_id == "half_elf" else []
+	draft["racial_skills"] = []
+	if race_id == "dwarf":
+		draft["tool_choice"] = "smiths_tools"
+	refresh_defaults(true)
+	_rebuild_figure()
+	_refresh_detail()
+	_refresh_current_step()
+	_clear_error_if_fixed()
+
+func granted_skills() -> Array:
+	var granted: Array = []
+	var race: Dictionary = creator.get_race(str(draft.get("race", "human")))
+	for skill in race.get("skill_proficiencies", []):
+		if not granted.has(skill):
+			granted.append(skill)
+	var background: Dictionary = creator.get_background(str(draft.get("background", "acolyte")))
+	for skill in background.get("skills", []):
+		if not granted.has(skill):
+			granted.append(skill)
+	for skill in draft.get("racial_skills", []):
+		if not granted.has(skill):
+			granted.append(skill)
+	return granted
+
+func prepared_spell_max() -> int:
+	var info: Dictionary = creator.get_class(str(draft.get("class", "fighter")))
+	if str(info.get("spellcasting", "none")) != "full":
+		return 0
+	if str(draft.get("class", "")) == "wizard":
+		var books: Array = info.get("spellbook_spells", [6])
+		return int(books[0]) if books.size() > 0 else 6
+	var ability_key := str(info.get("spellcasting_ability", "wis"))
+	var score := int(draft.get("abilities", {}).get(ability_key, 10))
+	score += _racial_bonus(ability_key)
+	var modifier := int(floor(float(score - 10) / 2.0))
+	return max(1, modifier + 1)
+
+func _racial_bonus(ability_key: String) -> int:
+	var race: Dictionary = creator.get_race(str(draft.get("race", "human")))
+	var bonus := int(race.get("ability_bonuses", {}).get(ability_key, 0))
+	var sub_id := str(draft.get("subrace", ""))
+	for sub in race.get("subraces", []):
+		if str(sub.get("id", "")) == sub_id:
+			bonus += int(sub.get("ability_bonuses", {}).get(ability_key, 0))
+	if str(draft.get("race", "")) == "half_elf" and ability_key in draft.get("flexible_abilities", []):
+		bonus += 1
+	return bonus
+
+func refresh_defaults(reset_skills: bool) -> void:
+	var class_id := str(draft.get("class", "fighter"))
+	var info: Dictionary = creator.get_class(class_id)
+	var granted := granted_skills()
+	var available: Array = []
+	for skill in info.get("skill_choices", []):
+		if not granted.has(skill):
+			available.append(skill)
+	var need := int(info.get("skill_choice_count", 0))
+	var selected: Array = []
+	if not reset_skills:
+		for skill in draft.get("skills", []):
+			if available.has(skill) and not selected.has(skill):
+				selected.append(skill)
+	for skill in available:
+		if selected.size() >= need:
+			break
+		if not selected.has(skill):
+			selected.append(skill)
+	draft["skills"] = selected
+	_refresh_racial_skills()
+	if int(info.get("expertise_count", 0)) > 0:
+		var proficient: Array = granted.duplicate()
+		for skill in selected:
+			if not proficient.has(skill):
+				proficient.append(skill)
+		draft["expertise"] = proficient.slice(0, int(info.get("expertise_count", 0)))
+	else:
+		draft["expertise"] = []
+	_refresh_spell_defaults()
+
+func _refresh_racial_skills() -> void:
+	var race: Dictionary = creator.get_race(str(draft.get("race", "human")))
+	var need := int(race.get("skill_choice_count", 0))
+	if need <= 0:
+		draft["racial_skills"] = []
+		return
+	var blocked: Array = []
+	for skill in race.get("skill_proficiencies", []):
+		blocked.append(skill)
+	var background: Dictionary = creator.get_background(str(draft.get("background", "acolyte")))
+	for skill in background.get("skills", []):
+		blocked.append(skill)
+	for skill in draft.get("skills", []):
+		blocked.append(skill)
+	var picked: Array = []
+	for skill in draft.get("racial_skills", []):
+		if not blocked.has(skill) and not picked.has(skill):
+			picked.append(skill)
+	var pool := ["stealth", "perception", "persuasion", "insight", "investigation", "sleight_of_hand", "acrobatics", "deception"]
+	for skill in pool:
+		if picked.size() >= need:
+			break
+		if not blocked.has(skill) and not picked.has(skill):
+			picked.append(skill)
+	draft["racial_skills"] = picked
+
+func _refresh_spell_defaults() -> void:
+	var class_id := str(draft.get("class", "fighter"))
+	var info: Dictionary = creator.get_class(class_id)
+	if str(info.get("spellcasting", "none")) != "full":
+		draft["cantrips"] = []
+		draft["spells"] = []
+		return
+	var cantrip_need := 3
+	var known: Array = info.get("cantrips_known", [3])
+	if known.size() > 0:
+		cantrip_need = int(known[0])
+	var cantrips: Array = draft.get("cantrips", []).duplicate()
+	if cantrips.size() < cantrip_need:
+		for item in creator.list_spells(class_id, 0):
+			var spell_id := str(item.get("id", ""))
+			if not cantrips.has(spell_id):
+				cantrips.append(spell_id)
+			if cantrips.size() >= cantrip_need:
+				break
+	draft["cantrips"] = cantrips.slice(0, cantrip_need)
+	var need := prepared_spell_max()
+	var spells: Array = []
+	for spell_id in draft.get("spells", []):
+		if not spells.has(spell_id):
+			spells.append(spell_id)
+	if class_id == "cleric":
+		for domain in ["srd51.bless", "srd51.cure_wounds"]:
+			pass
+	for item in creator.list_spells(class_id, 1):
+		var spell_id := str(item.get("id", ""))
+		if spells.size() >= need:
+			break
+		if not spells.has(spell_id):
+			spells.append(spell_id)
+	draft["spells"] = spells.slice(0, need)
+
+func _refresh_current_step() -> void:
+	if current_step != null and current_step.has_method("refresh"):
+		if str(steps[step].get("id", "")) == "review" and current_step.has_method("refresh_summary"):
+			current_step.refresh_summary()
+		else:
+			current_step.refresh()
+
+func _clear_error_if_fixed() -> void:
+	if shell == null or creator == null:
+		return
+	var checked: Dictionary = creator.validate_draft(draft)
+	if checked.get("ok", false) and str(shell.error_label.text).begins_with("Created ") == false:
+		if str(shell.error_label.text) != "" and not str(shell.error_label.text).begins_with("Saved ") and not str(shell.error_label.text).begins_with("Loaded ") and not str(shell.error_label.text).begins_with("Now level"):
+			shell.error_label.text = ""
 
 func _setup_world() -> void:
 	stage = _load_stage()
@@ -391,6 +556,9 @@ func _refresh_detail() -> void:
 	for key in ["str", "dex", "con", "int", "wis", "cha"]:
 		text += "%s %s\n" % [key.to_upper(), abilities.get(key, 10)]
 	text += "\nSkills: %s\n" % readable_skills(draft.get("skills", []))
+	var spell_max := prepared_spell_max()
+	if spell_max > 0:
+		text += "Spells: %s / %s\n" % [draft.get("spells", []).size(), spell_max]
 	if sheet.has("max_hp"):
 		text += "\nHP %s  AC %s  PB +%s\nLevel %s" % [
 			sheet.get("max_hp", ""), sheet.get("armor_class", ""),
@@ -407,6 +575,7 @@ func _next() -> void:
 		step += 1
 		_show_step()
 		return
+	refresh_defaults(false)
 	_create_character()
 
 func _create_character() -> void:
@@ -534,6 +703,7 @@ func _run_smoke() -> void:
 	draft["class"] = "fighter"
 	draft["background"] = "acolyte"
 	draft["name"] = "Smoke Fighter"
+	refresh_defaults(true)
 	_rebuild_figure()
 	var preview_clip := ""
 	if figure != null and figure.has_method("current_animation_clip"):
@@ -594,5 +764,37 @@ func _run_smoke() -> void:
 		get_tree().quit()
 		return
 	print("HEXCORE_SAVE_EMPTY_NAME_OK")
+	if not _smoke_default_combos():
+		print("HEXCORE_CREATION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("HEXCORE_DEFAULT_COMBOS_OK")
 	print("HEXCORE_CREATION_SMOKE_OK")
 	get_tree().quit()
+
+func _smoke_default_combos() -> bool:
+	var races_list: Array = creator.list_races()
+	var classes_list: Array = creator.list_classes()
+	var backgrounds_list: Array = creator.list_backgrounds()
+	var checked := 0
+	for race_item in races_list:
+		for class_item in classes_list:
+			for background_item in backgrounds_list:
+				_reset_draft()
+				draft["name"] = "Combo"
+				apply_race_defaults(str(race_item.get("id", "")))
+				apply_class_defaults(str(class_item.get("id", "")))
+				draft["background"] = str(background_item.get("id", ""))
+				refresh_defaults(true)
+				var built: Dictionary = creator.validate_draft(draft)
+				if not built.get("ok", false):
+					push_error("default combo failed %s/%s/%s: %s" % [
+						race_item.get("id", ""),
+						class_item.get("id", ""),
+						background_item.get("id", ""),
+						str(built.get("errors", built.get("error", ""))),
+					])
+					return false
+				checked += 1
+	print("HEXCORE_DEFAULT_COMBOS ", checked)
+	return checked > 0

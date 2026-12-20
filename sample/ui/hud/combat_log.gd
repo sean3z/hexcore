@@ -5,10 +5,15 @@ extends PanelContainer
 @onready var log_scroll: ScrollContainer = %LogScroll
 @onready var dice_scroll: ScrollContainer = %DiceScroll
 
+var spell_names: Dictionary = {}
+
+func set_spell_names(names: Dictionary) -> void:
+	spell_names = names
+
 func set_logs(combat_lines: Array, dice_entries: Array) -> void:
 	var text := ""
 	for line in combat_lines:
-		text += str(line) + "\n"
+		text += _display_log_line(str(line)) + "\n"
 	log_box.text = text
 	log_box.custom_minimum_size.y = log_box.get_content_height()
 	var dice_text := ""
@@ -33,6 +38,16 @@ func scroll_to_end() -> void:
 	_scroll_now()
 	await get_tree().process_frame
 	_scroll_now()
+
+func _display_log_line(line: String) -> String:
+	var shown := line
+	for spell_id in spell_names.keys():
+		shown = shown.replace(str(spell_id), str(spell_names[spell_id]))
+	return shown
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		accept_event()
 
 func _scroll_now() -> void:
 	if log_scroll:

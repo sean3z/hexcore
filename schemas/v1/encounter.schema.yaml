@@ -47,6 +47,29 @@ optional:
         half_on_save: bool
         condition_on_fail: string
         scene_node: string
+  immersion:
+    type: map
+    optional:
+      ambient: string
+      music: string
+      read_aloud: string
+      camera:
+        type: map
+        optional:
+          enabled: bool
+          pan: bool
+          duration: float
+          skippable: bool
+      lighting:
+        type: map
+        optional:
+          ambient_color: string
+          ambient_energy: float
+          fog_enabled: bool
+          fog_color: string
+          fog_density: float
+          volumetric: bool
+          volumetric_density: float
   lair:
     type: map
     required:

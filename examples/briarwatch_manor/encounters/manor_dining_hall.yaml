@@ -78,3 +78,20 @@ triggers:
     y: 3
     width: 3
     height: 6
+immersion:
+  ambient: res://assets/audio/ambient_manor.ogg
+  music: res://assets/audio/music_manor.ogg
+  read_aloud: "A long table waits under a cold hearth. Something small watches from the west arch, and a wolf's nails click on the boards."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#1c1612"
+    ambient_energy: 0.2
+    fog_enabled: true
+    fog_color: "#100c0a"
+    fog_density: 0.026
+    volumetric: false
+    volumetric_density: 0.0

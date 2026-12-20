@@ -71,3 +71,20 @@ lair:
 triggers:
   - id: sanctum-notice
     kind: notice
+immersion:
+  ambient: res://assets/audio/ambient_crypt.ogg
+  music: res://assets/audio/music_combat.ogg
+  read_aloud: "The sanctum opens around a black brazier. The Briar Steward waits where the manor's last oath was sworn."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#1a1014"
+    ambient_energy: 0.15
+    fog_enabled: true
+    fog_color: "#0c080a"
+    fog_density: 0.036
+    volumetric: false
+    volumetric_density: 0.0

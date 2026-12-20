@@ -20,6 +20,7 @@ add_executable(hexcore_tests
   test_hazards.cpp
   test_pack.cpp
   test_class_features.cpp
+  test_immersion.cpp
 )
 
 target_link_libraries(hexcore_tests PRIVATE hexcore::core)
@@ -51,4 +52,5 @@ set_tests_properties(hexcore_lint_example_pack PROPERTIES ENVIRONMENT "HEXCORE_P
 add_test(NAME hexcore_lint_goblin_den COMMAND hexcore-lint ${CMAKE_SOURCE_DIR}/examples/goblin_den)
 set_tests_properties(hexcore_lint_goblin_den PROPERTIES ENVIRONMENT "HEXCORE_PACK_CACHE=/tmp/hexcore-pack-cache-den")
 add_test(NAME hexcore_lint_corpus COMMAND ${CMAKE_SOURCE_DIR}/tests/lint_corpus.sh)
+set_tests_properties(hexcore_lint_shipped PROPERTIES ENVIRONMENT "HEXCORE_PACK_CACHE=/tmp/hexcore-pack-cache-srd")
 set_tests_properties(hexcore_lint_corpus PROPERTIES ENVIRONMENT "LINT_BIN=$<TARGET_FILE:hexcore-lint>;HEXCORE_PACK_CACHE=/tmp/hexcore-pack-cache-corpus")

@@ -486,6 +486,8 @@ func _rebuild_figure() -> void:
 			figure.hp_bar.visible = false
 		if figure.hp_fill:
 			figure.hp_fill.visible = false
+		if figure.nameplate != null:
+			figure.nameplate.visible = false
 		if figure.ring:
 			figure.ring.visible = false
 		return

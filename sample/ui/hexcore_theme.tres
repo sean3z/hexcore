@@ -111,6 +111,22 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxFlat" id="status_hud"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+bg_color = Color(0.08, 0.07, 0.09, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.45, 0.28, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [sub_resource type="StyleBoxFlat" id="list_panel"]
 content_margin_left = 8.0
 content_margin_top = 8.0
@@ -209,3 +225,23 @@ HudDice/font_sizes/normal_font_size = 17
 HudDice/font_sizes/bold_font_size = 17
 HudDice/fonts/normal_font = ExtResource("1")
 HudDice/fonts/bold_font = ExtResource("1")
+ReadAloudLabel/base_type = &"Label"
+ReadAloudLabel/colors/font_color = Color(0.95, 0.9, 0.78, 1)
+ReadAloudLabel/font_sizes/font_size = 18
+HealthBar/base_type = &"Control"
+HealthBar/colors/backing_color = Color(0.08, 0.08, 0.1, 0.94)
+HealthBar/colors/border_color = Color(0.55, 0.45, 0.28, 1)
+HealthBar/colors/fill_high = Color(0.30, 0.82, 0.38, 1)
+HealthBar/colors/fill_mid = Color(0.92, 0.78, 0.22, 1)
+HealthBar/colors/fill_low = Color(0.86, 0.22, 0.18, 1)
+HealthBar/colors/temp_color = Color(0.45, 0.72, 0.95, 1)
+HealthBar/styles/panel = SubResource("chip")
+DiceFace/base_type = &"PanelContainer"
+DiceFace/styles/panel = SubResource("chip")
+DiceFaceLabel/base_type = &"Label"
+DiceFaceLabel/colors/font_color = Color(0.98, 0.92, 0.72, 1)
+DiceFaceLabel/font_sizes/font_size = 20
+PortraitFrame/base_type = &"PanelContainer"
+PortraitFrame/styles/panel = SubResource("chip")
+StatusHud/base_type = &"PanelContainer"
+StatusHud/styles/panel = SubResource("status_hud")

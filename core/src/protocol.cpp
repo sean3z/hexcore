@@ -234,6 +234,8 @@ void write_actor(Writer& out, const ViewActor& actor) {
   out.str(actor.class_name);
   out.i32(actor.darkvision);
   out.str(actor.model);
+  out.str(actor.portrait);
+  out.i32(actor.temp_hp);
   out.f32(actor.model_scale);
   out.f32(actor.model_width);
   out.str(actor.model_tint);
@@ -290,6 +292,8 @@ ViewActor read_actor(Reader& in) {
   actor.class_name = in.str();
   actor.darkvision = in.i32();
   actor.model = in.str();
+  actor.portrait = in.str();
+  actor.temp_hp = in.i32();
   actor.model_scale = in.f32();
   actor.model_width = in.f32();
   actor.model_tint = in.str();
@@ -432,6 +436,20 @@ void write_view(Writer& out, const ViewState& view) {
   for (const std::string& id : view.revealed_doors) {
     out.str(id);
   }
+  out.str(view.immersion_ambient);
+  out.str(view.immersion_music);
+  out.str(view.immersion_read_aloud);
+  out.boolean(view.immersion_camera_enabled);
+  out.boolean(view.immersion_camera_pan);
+  out.f32(view.immersion_camera_duration);
+  out.boolean(view.immersion_camera_skippable);
+  out.str(view.immersion_ambient_color);
+  out.f32(view.immersion_ambient_energy);
+  out.boolean(view.immersion_fog_enabled);
+  out.str(view.immersion_fog_color);
+  out.f32(view.immersion_fog_density);
+  out.boolean(view.immersion_volumetric);
+  out.f32(view.immersion_volumetric_density);
 }
 
 ViewState read_view(Reader& in) {
@@ -583,6 +601,20 @@ ViewState read_view(Reader& in) {
   for (std::uint16_t i = 0; i < revealed; ++i) {
     view.revealed_doors.push_back(in.str());
   }
+  view.immersion_ambient = in.str();
+  view.immersion_music = in.str();
+  view.immersion_read_aloud = in.str();
+  view.immersion_camera_enabled = in.boolean();
+  view.immersion_camera_pan = in.boolean();
+  view.immersion_camera_duration = in.f32();
+  view.immersion_camera_skippable = in.boolean();
+  view.immersion_ambient_color = in.str();
+  view.immersion_ambient_energy = in.f32();
+  view.immersion_fog_enabled = in.boolean();
+  view.immersion_fog_color = in.str();
+  view.immersion_fog_density = in.f32();
+  view.immersion_volumetric = in.boolean();
+  view.immersion_volumetric_density = in.f32();
   return view;
 }
 

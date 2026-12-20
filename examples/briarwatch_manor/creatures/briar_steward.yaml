@@ -36,6 +36,7 @@ challenge: "4"
 xp: 1100
 loot_table: srd51/loot/skeleton.yaml
 model: models/briar_steward.glb
+portrait: res://assets/portraits/steward.png
 model_scale: 0.72
 model_width: 1.1
 model_tint: "#6a4a3a"

@@ -42,6 +42,8 @@ flag that is read but never set, do not fail the lint by themselves.
   that name a missing base
 - Legendary action attacks, trap cells and DCs, lair creature ids, hidden-door
   Perception DCs, and ending boss spawns
+- Immersion audio paths, portrait files, lighting colors, and out-of-range
+  fog or camera values
 - Pack `theme` ids and pack-relative Theme `.tres` paths
 
 The shipped Briarwatch pack is lint-clean.

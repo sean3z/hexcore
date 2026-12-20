@@ -646,6 +646,13 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     check_tint(bag, FileLoc{"races/" + id + ".yaml", 1, 1}, race.model_tint, "model_tint");
   }
 
+  for (const auto& [id, character] : pack.characters) {
+    if (options.check_assets && !character.portrait.empty()) {
+      check_asset(bag, layout, FileLoc{"characters/" + id + ".yaml", 1, 1}, character.portrait,
+                  "portrait");
+    }
+  }
+
   for (const auto& [id, creature] : pack.creatures) {
     if (id != creature.id) {
       continue;
@@ -664,6 +671,10 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     check_model_ref(bag, layout, pack.models, loc_for(pack, "monster", id, "model:"), creature.model,
                     "model", options.check_assets);
     check_tint(bag, loc_for(pack, "monster", id, "model_tint:"), creature.model_tint, "model_tint");
+    if (options.check_assets && !creature.portrait.empty()) {
+      check_asset(bag, layout, loc_for(pack, "monster", id, creature.portrait), creature.portrait,
+                  "portrait");
+    }
     if (creature.legendary.count > 0) {
       for (const LegendaryOption& option : creature.legendary.options) {
         if (option.kind == "attack" && !option.attack.empty()) {
@@ -708,6 +719,9 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     check_model_ref(bag, layout, pack.models, loc_for(pack, "npc", id, "model:"), npc.model, "model",
                     options.check_assets);
     check_tint(bag, loc_for(pack, "npc", id, "model_tint:"), npc.model_tint, "model_tint");
+    if (options.check_assets && !npc.portrait.empty()) {
+      check_asset(bag, layout, loc_for(pack, "npc", id, npc.portrait), npc.portrait, "portrait");
+    }
   }
 
   std::unordered_set<std::string> flags_set;
@@ -811,6 +825,20 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     if (options.check_assets) {
       check_asset(bag, layout, loc_for(pack, "encounter", id, "scene:"), encounter.map_scene,
                   "map.scene");
+      if (!encounter.immersion.ambient.empty()) {
+        check_asset(bag, layout, loc_for(pack, "encounter", id, encounter.immersion.ambient),
+                    encounter.immersion.ambient, "immersion.ambient");
+      }
+      if (!encounter.immersion.music.empty()) {
+        check_asset(bag, layout, loc_for(pack, "encounter", id, encounter.immersion.music),
+                    encounter.immersion.music, "immersion.music");
+      }
+    }
+    if (!encounter.immersion.lighting.ambient_color.empty() &&
+        !valid_model_tint(encounter.immersion.lighting.ambient_color)) {
+      const FileLoc loc = loc_for(pack, "encounter", id, "ambient_color:");
+      bag.error(loc.file, loc.line, loc.col, "ambient_color must be #RGB, #RRGGBB, or #RRGGBBAA",
+                "immersion.lighting.ambient_color");
     }
     std::unordered_set<std::string> local_ids;
     auto take_spawn = [&](const std::string& spawn_id, const char* kind) {
@@ -1015,6 +1043,16 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
         continue;
       }
       room_maps[room.id] = &found->second;
+      if (options.check_assets) {
+        if (!room.immersion.ambient.empty()) {
+          check_asset(bag, layout, loc_for(pack, "campaign", id, room.immersion.ambient),
+                      room.immersion.ambient, "rooms.immersion.ambient");
+        }
+        if (!room.immersion.music.empty()) {
+          check_asset(bag, layout, loc_for(pack, "campaign", id, room.immersion.music),
+                      room.immersion.music, "rooms.immersion.music");
+        }
+      }
       const EncounterDef& encounter = found->second;
       for (const CampaignEntry& entry : room.entries) {
         if (entry.x < 0 || entry.y < 0 || entry.x >= encounter.width || entry.y >= encounter.height) {

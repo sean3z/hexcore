@@ -92,3 +92,20 @@ triggers:
     y: 3
     width: 4
     height: 6
+immersion:
+  ambient: res://assets/audio/ambient_manor.ogg
+  music: res://assets/audio/music_manor.ogg
+  read_aloud: "The doors of Briarwatch Manor stand unlatched. Dust hangs in the lantern light, and the house is quieter than any empty hall should be."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#1a1520"
+    ambient_energy: 0.22
+    fog_enabled: true
+    fog_color: "#0c0b10"
+    fog_density: 0.03
+    volumetric: false
+    volumetric_density: 0.0

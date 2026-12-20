@@ -64,3 +64,4 @@ equipped:
   main_hand: mace
 armor_proficiencies: [light, medium, heavy, shields]
 weapon_proficiencies: [simple]
+portrait: res://assets/portraits/cleric.png

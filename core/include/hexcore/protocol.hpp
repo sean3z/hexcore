@@ -10,7 +10,7 @@
 
 namespace hexcore {
 
-inline constexpr std::uint16_t kProtocolVersion = 4;
+inline constexpr std::uint16_t kProtocolVersion = 5;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
 inline constexpr const char* kGameVersion = "0.1.0";
 
@@ -113,6 +113,8 @@ struct ViewActor {
   std::string class_name;
   int darkvision = 0;
   std::string model;
+  std::string portrait;
+  int temp_hp = 0;
   float model_scale = 1.0f;
   float model_width = 1.0f;
   std::string model_tint;
@@ -239,6 +241,20 @@ struct ViewState {
   std::vector<ViewQuest> quests;
   std::vector<ViewTrap> traps;
   std::string current_room;
+  std::string immersion_ambient;
+  std::string immersion_music;
+  std::string immersion_read_aloud;
+  bool immersion_camera_enabled = true;
+  bool immersion_camera_pan = true;
+  float immersion_camera_duration = 1.4f;
+  bool immersion_camera_skippable = true;
+  std::string immersion_ambient_color;
+  float immersion_ambient_energy = 0.18f;
+  bool immersion_fog_enabled = true;
+  std::string immersion_fog_color;
+  float immersion_fog_density = 0.028f;
+  bool immersion_volumetric = false;
+  float immersion_volumetric_density = 0.0f;
   bool ending_complete = false;
   std::string ending_title;
   std::string ending_epilogue;

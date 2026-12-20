@@ -101,6 +101,9 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
         room.entries.push_back(std::move(entry));
       }
     }
+    if (yaml_io::has_child(child, "immersion")) {
+      room.immersion = parse_immersion(child["immersion"]);
+    }
     campaign.rooms.push_back(std::move(room));
   }
 
@@ -726,6 +729,15 @@ CampaignSave load_campaign_save_file(const std::string& path) {
 CampaignSession::CampaignSession(DiceEngine& dice, Encounter& encounter)
     : dice_(dice), encounter_(encounter) {}
 
+ImmersionDef CampaignSession::current_immersion() const {
+  ImmersionDef immersion = encounter_.immersion();
+  const CampaignRoom* room = find_room(current_room_);
+  if (room != nullptr) {
+    immersion = merge_immersion(immersion, room->immersion);
+  }
+  return immersion;
+}
+
 const CampaignRoom* CampaignSession::find_room(const std::string& id) const {
   for (const CampaignRoom& room : campaign_.rooms) {
     if (room.id == id) {
@@ -906,6 +918,7 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
     throw Error("unknown campaign room: " + room_id);
   }
   encounter_.load_from_data_root(data_root_, room->encounter);
+  encounter_.apply_immersion_overlay(room->immersion);
   current_room_ = room_id;
   if (!carried_party.empty()) {
     GridPos anchor{1, 1};

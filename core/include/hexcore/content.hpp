@@ -4,6 +4,7 @@
 #include "hexcore/ability.hpp"
 #include "hexcore/condition.hpp"
 #include "hexcore/damage.hpp"
+#include "hexcore/immersion.hpp"
 #include "hexcore/vision.hpp"
 
 #include <string>
@@ -134,6 +135,7 @@ struct Creature {
   std::string challenge;
   int xp = 0;
   std::string model;
+  std::string portrait;
   float model_scale = 1.0f;
   float model_width = 1.0f;
   std::string model_tint;
@@ -158,6 +160,7 @@ struct Character {
   std::string race;
   std::string class_name;
   std::string model;
+  std::string portrait;
   std::string subclass;
   int level = 1;
   std::string size;
@@ -385,6 +388,7 @@ struct EncounterDef {
   std::vector<EncounterNpc> npcs;
   std::vector<EncounterTrap> traps;
   EncounterLair lair;
+  ImmersionDef immersion;
 };
 
 inline constexpr const char* kDefaultSampleEncounter =

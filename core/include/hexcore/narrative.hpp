@@ -23,6 +23,7 @@ struct NpcDef {
   std::string id;
   std::string name;
   std::string model;
+  std::string portrait;
   float model_scale = 1.0f;
   float model_width = 1.0f;
   std::string model_tint;

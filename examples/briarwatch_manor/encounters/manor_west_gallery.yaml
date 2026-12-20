@@ -65,3 +65,20 @@ traps:
 triggers:
   - id: gallery-notice
     kind: notice
+immersion:
+  ambient: res://assets/audio/ambient_manor.ogg
+  music: res://assets/audio/music_crypt.ogg
+  read_aloud: "Portraits line the west gallery, their eyes dulled by dust. The corridor narrows toward the servants' wing."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#16141c"
+    ambient_energy: 0.18
+    fog_enabled: true
+    fog_color: "#0a0910"
+    fog_density: 0.032
+    volumetric: false
+    volumetric_density: 0.0

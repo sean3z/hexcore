@@ -140,6 +140,17 @@ var pck_warning_shot := false
 var picker_empty_shot := false
 var picker_broken_shot := false
 var corrupt_glb_smoke := false
+var immersion_smoke := false
+var immersion_shot := false
+var world_env: WorldEnvironment
+var immersion_audio: Node
+var read_aloud_screen: Node
+var dice_tray: Node
+var visited_read_aloud: Dictionary = {}
+var pending_dialogue_npc := ""
+var last_immersion_key := ""
+var last_dice_sequence := 0
+var volume_panel: PanelContainer
 var goblin_den_smoke := false
 var goblin_den_shot := false
 var goblin_den_guide_shots := false
@@ -183,6 +194,9 @@ func _ready() -> void:
 		_run_hud_layout_smoke()
 		return
 	if manor_smoke:
+		_start_solo_encounter()
+		return
+	if immersion_smoke or immersion_shot:
 		_start_solo_encounter()
 		return
 	if goblin_den_smoke or goblin_den_shot:
@@ -346,6 +360,7 @@ func _prepare_campaign_pack() -> void:
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
+	world_env = env
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = _pal("background")
@@ -594,6 +609,7 @@ func _build_hud() -> void:
 		title_screen.host_pressed.connect(_on_title_host)
 	if title_screen.has_signal("join_pressed"):
 		title_screen.join_pressed.connect(_on_title_join)
+	_setup_immersion_nodes()
 	if title_screen.has_signal("campaign_selected"):
 		title_screen.campaign_selected.connect(_on_campaign_selected)
 	coop_error_screen = get_node_or_null("ErrorLayer/CoopError")
@@ -728,6 +744,8 @@ func _refresh(animate: bool) -> void:
 	_update_zone_ring()
 	_sync_dialogue()
 	_sync_ending()
+	_sync_immersion()
+	_sync_dice_tray()
 	_rebuild_hud()
 	_update_reaction_prompt()
 	last_overlay_key = ""
@@ -1031,6 +1049,7 @@ func _play_log_vfx(before: Dictionary, after: Dictionary) -> void:
 		_cone_burst()
 	elif last.contains("HIT") or last.contains("attacks"):
 		_flash_current_target(_pal("vfx_hit"))
+	_spawn_damage_type_vfx(before, after)
 
 func _spawn_projectile(missile: bool) -> void:
 	var current := _current_actor()
@@ -1432,8 +1451,21 @@ func _process(delta: float) -> void:
 	_fade_occluders()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F8:
+		if volume_panel != null:
+			volume_panel.visible = not volume_panel.visible
+		return
 	if headless or busy or state.is_empty() or state.get("finished", false):
 		return
+	if camera_rig != null and bool(camera_rig.get("entry_panning")):
+		if event is InputEventMouseButton and event.pressed:
+			if camera_rig.has_method("skip_entry_pan"):
+				camera_rig.skip_entry_pan()
+			return
+		if event is InputEventKey and event.pressed:
+			if camera_rig.has_method("skip_entry_pan"):
+				camera_rig.skip_entry_pan()
+			return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if str(state.get("mode", "")) == "exploration":
 			_handle_explore_click()
@@ -2932,6 +2964,10 @@ func _parse_party_args() -> void:
 			coop_connect_smoke = true
 		elif arg == "--coop-connect-shot":
 			coop_connect_shot = true
+		elif arg == "--immersion-smoke":
+			immersion_smoke = true
+		elif arg == "--immersion-shot":
+			immersion_shot = true
 		elif arg.begins_with("--encounter="):
 			encounter_path = arg.get_slice("=", 1)
 		elif arg.begins_with("--party="):
@@ -3149,6 +3185,12 @@ func _start_solo_encounter() -> void:
 	print("HEXCORE_SAMPLE_READY")
 	if manor_smoke:
 		_run_manor_smoke()
+		return
+	if immersion_smoke:
+		_run_immersion_smoke()
+		return
+	if immersion_shot:
+		_run_immersion_shot()
 		return
 	if goblin_den_smoke:
 		_run_goblin_den_smoke()
@@ -3522,6 +3564,11 @@ func _run_manor_smoke() -> void:
 		return
 	if state.get("lights", []).size() < 2:
 		push_error("manor smoke missing light sources")
+		print("MANOR_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if str(state.get("immersion", {}).get("read_aloud", "")) == "":
+		push_error("manor smoke missing immersion read-aloud")
 		print("MANOR_SMOKE_FAILED")
 		get_tree().quit()
 		return
@@ -3986,6 +4033,12 @@ func _apply_campaign_theme() -> void:
 	theme_select.apply_active(self)
 	if hud_root != null:
 		hud_root.theme = theme_select.load_active_theme()
+	if read_aloud_screen is Control:
+		(read_aloud_screen as Control).theme = theme_select.load_active_theme()
+	if dice_tray is Control:
+		(dice_tray as Control).theme = theme_select.load_active_theme()
+	if volume_panel != null:
+		volume_panel.theme = theme_select.load_active_theme()
 
 func _on_campaign_selected(path: String) -> void:
 	campaign_pack_path = path
@@ -4080,6 +4133,22 @@ func _run_theme_smoke() -> void:
 		var applied := _theme_label_color(title_screen.theme)
 		if not applied.is_equal_approx(parchment_color):
 			push_error("title screen did not apply the parchment theme")
+			get_tree().quit(1)
+			return
+	for theme in [gothic, parchment]:
+		if not theme.has_stylebox("panel", "StatusHud"):
+			push_error("theme missing StatusHud panel")
+			get_tree().quit(1)
+			return
+		if not theme.has_color("fill_high", "HealthBar") or not theme.has_color("backing_color", "HealthBar"):
+			push_error("theme missing HealthBar colors")
+			get_tree().quit(1)
+			return
+	var parchment_mode := parchment.get_color("font_color", "ModeLabel")
+	if parchment_mode.r + parchment_mode.g + parchment_mode.b < 0.9:
+		var status_box := parchment.get_stylebox("panel", "StatusHud")
+		if not (status_box is StyleBoxFlat) or (status_box as StyleBoxFlat).bg_color.get_luminance() < 0.6:
+			push_error("parchment ModeLabel needs a light StatusHud backing")
 			get_tree().quit(1)
 			return
 	print("THEME_SMOKE_OK gothic=%s parchment=%s" % [str(manor.get("theme_path", "")), str(den.get("theme_path", ""))])
@@ -4452,15 +4521,28 @@ func _set_modal_hud(hidden: bool) -> void:
 func _sync_dialogue() -> void:
 	if dialogue_screen == null:
 		return
-	var talk: Dictionary = state.get("dialogue", {})
+	var talk: Dictionary = state.get("dialogue", {}).duplicate(true)
+	if str(talk.get("portrait", "")) == "":
+		var npc := _actor_in(state, str(talk.get("npc_id", "")))
+		if not npc.is_empty():
+			talk["portrait"] = str(npc.get("portrait", ""))
 	if bool(talk.get("active", false)):
+		if _read_aloud_blocking():
+			dialogue_screen.visible = false
+			return
 		dialogue_screen.show_dialogue(talk, player_id)
 		_set_modal_hud(true)
 	elif dialogue_screen.visible:
 		dialogue_screen.visible = false
 		_set_modal_hud(false)
 
+func _read_aloud_blocking() -> bool:
+	return read_aloud_screen != null and read_aloud_screen.visible
+
 func _start_dialogue(npc_id: String) -> void:
+	if _read_aloud_blocking():
+		pending_dialogue_npc = npc_id
+		return
 	var talker := _explore_actor_id()
 	if coop:
 		for actor in state.get("actors", []):
@@ -5619,6 +5701,293 @@ func _coop_campaign_smoke_client() -> void:
 		get_tree().quit()
 		return
 	await _coop_client_ack_and_finish("COOP_CAMPAIGN_SMOKE_OK")
+
+func _setup_immersion_nodes() -> void:
+	if immersion_audio == null:
+		immersion_audio = Node.new()
+		immersion_audio.name = "ImmersionAudio"
+		immersion_audio.set_script(load("res://immersion_audio.gd"))
+		add_child(immersion_audio)
+	read_aloud_screen = get_node_or_null("ReadAloudLayer/ReadAloud")
+	dice_tray = get_node_or_null("DiceLayer/DiceTray")
+	if read_aloud_screen != null and read_aloud_screen.has_signal("skipped"):
+		if not read_aloud_screen.skipped.is_connected(_on_read_aloud_skipped):
+			read_aloud_screen.skipped.connect(_on_read_aloud_skipped)
+	_build_volume_panel()
+
+func _build_volume_panel() -> void:
+	if volume_panel != null or hud == null:
+		return
+	volume_panel = PanelContainer.new()
+	volume_panel.name = "VolumePanel"
+	volume_panel.theme = load("res://ui/theme_select.gd").load_active_theme()
+	volume_panel.theme_type_variation = &"OpaquePanel"
+	volume_panel.visible = false
+	volume_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	volume_panel.offset_left = -260
+	volume_panel.offset_top = 16
+	volume_panel.offset_right = -16
+	volume_panel.offset_bottom = 168
+	var box := VBoxContainer.new()
+	volume_panel.add_child(box)
+	var title := Label.new()
+	title.theme_type_variation = &"HudTitle"
+	title.text = "Volume"
+	box.add_child(title)
+	box.add_child(_volume_slider("Master", "master"))
+	box.add_child(_volume_slider("Ambient", "ambient"))
+	box.add_child(_volume_slider("Music", "music"))
+	hud.add_child(volume_panel)
+
+func _volume_slider(caption: String, key: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = caption
+	label.custom_minimum_size = Vector2(72, 0)
+	row.add_child(label)
+	var slider := HSlider.new()
+	slider.min_value = 0
+	slider.max_value = 1
+	slider.step = 0.05
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if immersion_audio != null:
+		if key == "master":
+			slider.value = float(immersion_audio.get("master_volume"))
+		elif key == "ambient":
+			slider.value = float(immersion_audio.get("ambient_volume"))
+		else:
+			slider.value = float(immersion_audio.get("music_volume"))
+	slider.value_changed.connect(func(value: float):
+		if immersion_audio == null:
+			return
+		var master := float(immersion_audio.get("master_volume"))
+		var ambient := float(immersion_audio.get("ambient_volume"))
+		var music := float(immersion_audio.get("music_volume"))
+		if key == "master":
+			master = value
+		elif key == "ambient":
+			ambient = value
+		else:
+			music = value
+		immersion_audio.set_volumes(master, ambient, music)
+	)
+	row.add_child(slider)
+	return row
+
+func _on_read_aloud_skipped() -> void:
+	if camera_rig != null and camera_rig.has_method("skip_entry_pan"):
+		camera_rig.skip_entry_pan()
+	var npc_id := pending_dialogue_npc
+	pending_dialogue_npc = ""
+	if npc_id != "":
+		_start_dialogue(npc_id)
+	elif bool(state.get("dialogue", {}).get("active", false)):
+		_sync_dialogue()
+
+func _immersion_block() -> Dictionary:
+	return state.get("immersion", {})
+
+func _sync_immersion() -> void:
+	var room_key := str(state.get("current_room", ""))
+	if room_key == "":
+		room_key = str(state.get("encounter_id", ""))
+	if room_key == "" or room_key == last_immersion_key:
+		return
+	last_immersion_key = room_key
+	pending_dialogue_npc = ""
+	var block: Dictionary = _immersion_block()
+	_apply_room_lighting(block.get("lighting", {}))
+	if immersion_audio != null and immersion_audio.has_method("play_room") and not headless:
+		immersion_audio.play_room(str(block.get("ambient", "")), str(block.get("music", "")))
+	_maybe_show_read_aloud(room_key, block)
+	_maybe_play_entry_camera(block.get("camera", {}))
+
+func _apply_room_lighting(lighting: Dictionary) -> void:
+	if world_env == null or world_env.environment == null:
+		return
+	var environment := world_env.environment
+	var ambient_color := str(lighting.get("ambient_color", ""))
+	if ambient_color != "":
+		environment.ambient_light_color = yaml_color.parse(ambient_color, _pal("ambient"))
+	environment.ambient_light_energy = float(lighting.get("ambient_energy", 0.18))
+	environment.fog_enabled = bool(lighting.get("fog_enabled", true))
+	var fog_color := str(lighting.get("fog_color", ""))
+	if fog_color != "":
+		environment.fog_light_color = yaml_color.parse(fog_color, _pal("fog_light"))
+	environment.fog_density = float(lighting.get("fog_density", 0.028))
+	var renderer := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+	var allow_volumetric := renderer != "gl_compatibility" and bool(lighting.get("volumetric", false))
+	environment.volumetric_fog_enabled = allow_volumetric
+	if allow_volumetric:
+		environment.volumetric_fog_density = float(lighting.get("volumetric_density", 0.0))
+
+func _maybe_show_read_aloud(room_key: String, block: Dictionary) -> void:
+	if read_aloud_screen == null:
+		return
+	var text := str(block.get("read_aloud", ""))
+	if text == "" or visited_read_aloud.has(room_key) or headless:
+		if headless:
+			visited_read_aloud[room_key] = true
+		if read_aloud_screen.has_method("hide_text"):
+			read_aloud_screen.hide_text()
+		return
+	visited_read_aloud[room_key] = true
+	var title := str(state.get("encounter_name", room_key))
+	if read_aloud_screen.has_method("show_text"):
+		read_aloud_screen.show_text(title, text)
+
+func _maybe_play_entry_camera(camera: Dictionary) -> void:
+	if camera_rig == null or headless:
+		_frame_party_entry()
+		return
+	if not bool(camera.get("enabled", true)):
+		_frame_party_entry()
+		return
+	var dest := _party_centroid()
+	if dest == Vector3.ZERO:
+		return
+	if bool(camera.get("pan", true)) and camera_rig.has_method("play_entry_pan"):
+		var start := dest + Vector3(-6.0, 0.0, 4.0)
+		camera_rig.play_entry_pan(start, dest, float(camera.get("duration", 1.4)))
+	else:
+		_frame_party_entry()
+
+func _sync_dice_tray() -> void:
+	if dice_tray == null or not dice_tray.has_method("present_host_rolls"):
+		return
+	var entries: Array = _dice_log()
+	if entries.is_empty():
+		return
+	dice_tray.present_host_rolls(entries)
+
+func _spawn_damage_type_vfx(_before: Dictionary, _after: Dictionary) -> void:
+	if headless:
+		return
+	var lines: Array = _combat_log()
+	if lines.is_empty():
+		return
+	var last := str(lines.back())
+	if not last.contains(" takes ") or not last.contains(" damage"):
+		return
+	var damage_type := last.get_slice(" takes ", 1).get_slice(" damage", 0).get_slice(" ", 1)
+	var color := _damage_type_color(damage_type)
+	var target_name := last.get_slice(" takes ", 0)
+	var figure := _figure_named(target_name)
+	if figure == null:
+		return
+	var particles := GPUParticles3D.new()
+	particles.amount = 28
+	particles.lifetime = 0.45
+	particles.one_shot = true
+	particles.emitting = true
+	particles.position = figure.position + Vector3(0, 1.1, 0)
+	var mat := ParticleProcessMaterial.new()
+	mat.direction = Vector3(0, 1, 0)
+	mat.spread = 50.0
+	mat.initial_velocity_min = 1.2
+	mat.initial_velocity_max = 2.8
+	mat.color = color
+	particles.process_material = mat
+	var draw := SphereMesh.new()
+	draw.radius = 0.07
+	draw.height = 0.14
+	particles.draw_pass_1 = draw
+	vfx_root.add_child(particles)
+	get_tree().create_timer(0.7).timeout.connect(particles.queue_free)
+
+func _damage_type_color(damage_type: String) -> Color:
+	match damage_type:
+		"fire":
+			return _pal("vfx_bolt")
+		"cold":
+			return _pal("vfx_missile")
+		"lightning":
+			return _pal("vfx_holy")
+		"radiant":
+			return _pal("vfx_holy")
+		"necrotic":
+			return _pal("vfx_cone")
+		"poison":
+			return _pal("hp_fill")
+		"acid":
+			return _pal("torch_flame")
+		"thunder":
+			return _pal("vfx_hit")
+		"force":
+			return _pal("vfx_missile")
+		"psychic":
+			return _pal("overlay_aoe_friendly")
+		_:
+			return _pal("vfx_hit")
+
+func _run_immersion_smoke() -> void:
+	_refresh(false)
+	var block: Dictionary = state.get("immersion", {})
+	if str(block.get("read_aloud", "")) == "":
+		push_error("immersion smoke missing read_aloud")
+		print("IMMERSION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if str(block.get("ambient", "")) == "" or str(block.get("music", "")) == "":
+		push_error("immersion smoke missing audio paths")
+		print("IMMERSION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var lighting: Dictionary = block.get("lighting", {})
+	if str(lighting.get("ambient_color", "")) == "":
+		push_error("immersion smoke missing lighting preset")
+		print("IMMERSION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var saw_portrait := false
+	var saw_bar := false
+	for actor in state.get("actors", []):
+		if str(actor.get("portrait", "")) != "":
+			saw_portrait = true
+		var id := str(actor.get("id", ""))
+		if units.has(id):
+			var figure: Node3D = units[id]
+			var plate: Node = figure.get("nameplate")
+			if plate != null and plate.get_node_or_null("HpBillboard") != null:
+				saw_bar = true
+	if not saw_portrait:
+		push_error("immersion smoke missing portraits")
+		print("IMMERSION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if not saw_bar:
+		push_error("immersion smoke missing billboard health bars")
+		print("IMMERSION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var before_hp := {}
+	for actor in state.get("actors", []):
+		before_hp[str(actor.get("id", ""))] = int(actor.get("hp", 0))
+	var dice_before: Array = encounter.get_dice_log()
+	print("IMMERSION_SMOKE_OK")
+	get_tree().quit()
+
+func _run_immersion_shot() -> void:
+	DisplayServer.window_set_size(Vector2i(1440, 900))
+	if get_window() != null:
+		get_window().size = Vector2i(1440, 900)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_refresh(false)
+	if read_aloud_screen != null and read_aloud_screen.has_method("show_text"):
+		var block: Dictionary = state.get("immersion", {})
+		if not read_aloud_screen.visible:
+			read_aloud_screen.show_text(str(state.get("encounter_name", "Entry Hall")), str(block.get("read_aloud", "")))
+	_start_dialogue("pell")
+	_refresh(false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().create_timer(0.35).timeout
+	var image := get_viewport().get_texture().get_image()
+	if image != null:
+		image.save_png("/opt/cursor/artifacts/immersion_room_entry.png")
+		print("IMMERSION_SHOT /opt/cursor/artifacts/immersion_room_entry.png")
+	get_tree().quit()
 
 
 

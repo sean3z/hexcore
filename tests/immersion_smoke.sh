@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GODOT_BIN="${GODOT_BIN:-godot}"
+LOG="$(mktemp)"
+trap 'rm -f "$LOG"' EXIT
+
+"$GODOT_BIN" --headless --path "$ROOT/sample" -- --immersion-smoke --demo-party >"$LOG" 2>&1
+cat "$LOG"
+if grep -q "IMMERSION_SMOKE_OK" "$LOG"; then
+  echo "IMMERSION_SMOKE_OK"
+  exit 0
+fi
+echo "immersion smoke failed" >&2
+exit 1

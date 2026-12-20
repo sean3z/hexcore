@@ -180,7 +180,9 @@ doors, entry spawns, and locked or closed state. See
 dialogue, and quests are documented in
 [docs/npcs-dialogue-quests.md](docs/npcs-dialogue-quests.md). Traps, hidden
 doors, legendary actions, and the manor ending are documented in
-[docs/traps-legendary-ending.md](docs/traps-legendary-ending.md). Validate a pack
+[docs/traps-legendary-ending.md](docs/traps-legendary-ending.md). Room audio,
+read-aloud text, lighting, and portraits are documented in
+[docs/immersion.md](docs/immersion.md). Validate a pack
 with `hexcore-lint` before loading it; see
 [docs/content-lint.md](docs/content-lint.md). A 15-minute YAML walkthrough is
 [docs/your-first-campaign.md](docs/your-first-campaign.md).

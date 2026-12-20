@@ -109,6 +109,7 @@ Creature default_npc_stats(const NpcDef& npc) {
   creature.challenge = "0";
   creature.xp = 10;
   creature.model = npc.model;
+  creature.portrait = npc.portrait;
   creature.model_scale = npc.model_scale;
   creature.model_width = npc.model_width;
   creature.model_tint = npc.model_tint;
@@ -129,6 +130,7 @@ NpcDef npc_from_tree(ryml::ConstNodeRef root) {
   npc.id = yaml_io::require_string(root, "id");
   npc.name = yaml_io::require_string(root, "name");
   npc.model = yaml_io::optional_string(root, "model");
+  npc.portrait = yaml_io::optional_string(root, "portrait");
   npc.model_scale_set = yaml_io::has_child(root, "model_scale");
   npc.model_scale = yaml_io::optional_float(root, "model_scale", 1.0f);
   yaml_io::require_finite_positive(root, "model_scale", npc.model_scale);
@@ -436,6 +438,11 @@ NpcDef load_npc_file(const std::string& path, const std::string& schema_path,
     if (npc.stats.model.empty()) {
       npc.stats.model = npc.model;
     }
+    if (npc.portrait.empty()) {
+      npc.portrait = npc.stats.portrait;
+    } else if (npc.stats.portrait.empty()) {
+      npc.stats.portrait = npc.portrait;
+    }
     if (npc.stats.model_tint.empty()) {
       npc.stats.model_tint = npc.model_tint;
     }
@@ -615,6 +622,9 @@ Actor actor_from_npc(const NpcDef& npc, const std::string& instance_id, GridPos 
   actor.dialogue_id = npc.dialogue;
   actor.hostile_flag = npc.hostile_flag;
   actor.model = npc.model.empty() ? actor.model : npc.model;
+  if (!npc.portrait.empty()) {
+    actor.portrait = npc.portrait;
+  }
   actor.model_scale = npc.model_scale;
   actor.model_width = npc.model_width;
   if (!npc.model_tint.empty()) {

@@ -52,6 +52,7 @@ add_library(hexcore STATIC
   src/lint.cpp
   src/models.cpp
   src/hazards.cpp
+  src/immersion.cpp
   src/pack.cpp
   src/zip_io.cpp
 )

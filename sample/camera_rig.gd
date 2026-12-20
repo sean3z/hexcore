@@ -301,6 +301,30 @@ func _points_inside_safe(points: Array, safe: Rect2) -> bool:
 			return false
 	return true
 
+var entry_panning := false
+var entry_skip_requested := false
+
+func skip_entry_pan() -> void:
+	entry_skip_requested = true
+	entry_panning = false
+	snap_to_follow()
+
+func play_entry_pan(from_point: Vector3, to_point: Vector3, duration: float) -> void:
+	entry_skip_requested = false
+	entry_panning = true
+	follow_enabled = false
+	global_position = from_point
+	follow_point = to_point
+	_apply_camera()
+	var tween := create_tween()
+	tween.tween_property(self, "global_position", to_point, maxf(duration, 0.05))
+	tween.tween_callback(func():
+		if not entry_skip_requested:
+			entry_panning = false
+			follow_enabled = true
+			snap_to_follow()
+	)
+
 func snap_to_follow() -> void:
 	global_position = follow_point
 	follow_enabled = true

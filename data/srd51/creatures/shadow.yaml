@@ -44,6 +44,7 @@ condition_immunities:
 challenge: "1/2"
 xp: 100
 model: ghost
+portrait: res://assets/portraits/skeleton.png
 model_scale: 0.5
 model_width: 1.0
 model_tint: "#2a2a38"

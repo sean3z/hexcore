@@ -11,3 +11,20 @@ npcs:
   - {file: npcs/mira.yaml, id: mira, x: 3, y: 6}
 lights:
   - {id: mouth-torch, kind: torch, x: 4, y: 3, bright_feet: 20, dim_feet: 20}
+immersion:
+  ambient: res://assets/audio/ambient_den.ogg
+  music: res://assets/audio/music_den.ogg
+  read_aloud: "Torch smoke clings to the cave mouth. Goblin tracks braid through the mud toward the dark beyond the broken wall."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#12160f"
+    ambient_energy: 0.16
+    fog_enabled: true
+    fog_color: "#080a07"
+    fog_density: 0.033
+    volumetric: false
+    volumetric_density: 0.0

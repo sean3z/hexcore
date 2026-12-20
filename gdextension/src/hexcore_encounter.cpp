@@ -7,6 +7,7 @@
 #include "hexcore/error.hpp"
 #include "hexcore/cover.hpp"
 #include "hexcore/inventory.hpp"
+#include "hexcore/immersion.hpp"
 #include "hexcore/narrative.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/vision.hpp"
@@ -305,6 +306,30 @@ Dictionary HexcoreEncounter::get_state() const {
   state["encounter_name"] = String(encounter_->encounter_name().c_str());
   state["map_scene"] = String(encounter_->map_scene().c_str());
   state["current_room"] = campaign_ ? String(campaign_->current_room().c_str()) : String();
+  {
+    const hexcore::ImmersionDef immersion =
+        campaign_ ? campaign_->current_immersion() : encounter_->immersion();
+    Dictionary block;
+    block["ambient"] = String(immersion.ambient.c_str());
+    block["music"] = String(immersion.music.c_str());
+    block["read_aloud"] = String(immersion.read_aloud.c_str());
+    Dictionary camera;
+    camera["enabled"] = immersion.camera.enabled;
+    camera["pan"] = immersion.camera.pan;
+    camera["duration"] = immersion.camera.duration;
+    camera["skippable"] = immersion.camera.skippable;
+    block["camera"] = camera;
+    Dictionary lighting;
+    lighting["ambient_color"] = String(immersion.lighting.ambient_color.c_str());
+    lighting["ambient_energy"] = immersion.lighting.ambient_energy;
+    lighting["fog_enabled"] = immersion.lighting.fog_enabled;
+    lighting["fog_color"] = String(immersion.lighting.fog_color.c_str());
+    lighting["fog_density"] = immersion.lighting.fog_density;
+    lighting["volumetric"] = immersion.lighting.volumetric;
+    lighting["volumetric_density"] = immersion.lighting.volumetric_density;
+    block["lighting"] = lighting;
+    state["immersion"] = block;
+  }
   state["campaign_id"] = campaign_ ? String(campaign_->campaign_id().c_str()) : String();
   Array doors;
   if (campaign_) {
@@ -481,6 +506,8 @@ Dictionary HexcoreEncounter::get_state() const {
     entry["features"] = features;
     entry["size"] = String(actor.size.c_str());
     entry["model"] = String(actor.model.c_str());
+    entry["portrait"] = String(actor.portrait.c_str());
+    entry["temp_hp"] = actor.temp_hp;
     entry["model_scale"] = actor.model_scale;
     entry["model_width"] = actor.model_width;
     entry["model_tint"] = String(actor.model_tint.c_str());
@@ -548,6 +575,9 @@ Dictionary HexcoreEncounter::get_state() const {
   dialogue["active"] = talk.active;
   dialogue["npc_id"] = String(talk.npc_id.c_str());
   dialogue["npc_name"] = String(talk.npc_name.c_str());
+  if (const hexcore::Actor* npc = encounter_->find_actor(talk.npc_id)) {
+    dialogue["portrait"] = String(npc->portrait.c_str());
+  }
   dialogue["speaker"] = String(talk.speaker.c_str());
   dialogue["text"] = String(talk.text.c_str());
   dialogue["node_id"] = String(talk.node_id.c_str());

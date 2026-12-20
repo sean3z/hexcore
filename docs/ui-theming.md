@@ -15,7 +15,8 @@ replace the resource with a campaign theme that keeps the same type names:
 - `Label`, `Button`, `LineEdit`, `PanelContainer`, `RichTextLabel`
 - variations `TitleLabel`, `ErrorLabel`, and `OpaquePanel`
 - HUD variations `StatusLabel`, `ModeLabel`, `HudTitle`, `FloaterLabel`,
-  `InitiativeChip`, `HudLog`, and `HudDice`
+  `InitiativeChip`, `HudLog`, `HudDice`, `ReadAloudLabel`, `HealthBar`,
+  `DiceFace`, `DiceFaceLabel`, `PortraitFrame`, and `StatusHud`
 
 Do not call `add_theme_*_override` in screen scripts. Change the Theme
 resource instead.

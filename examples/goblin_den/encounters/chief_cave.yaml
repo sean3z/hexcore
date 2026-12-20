@@ -11,3 +11,21 @@ enemies:
   - {file: creatures/goblin.yaml, id: cave-goblin, x: 12, y: 4}
 containers:
   - {id: chief-chest, name: Chief Chest, loot_table: loot/chief_chest.yaml, x: 14, y: 10}
+immersion:
+  ambient: res://assets/audio/ambient_den.ogg
+  music: res://assets/audio/music_combat.ogg
+  read_aloud: "The chief cave opens around stolen crates. A bugbear waits beside a goblin guard and a locked chest."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#16120e"
+    ambient_energy: 0.18
+    fog_enabled: true
+    fog_color: "#0b0908"
+    fog_density: 0.03
+    volumetric: false
+    volumetric_density: 0.0
+

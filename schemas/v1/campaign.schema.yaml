@@ -5,7 +5,39 @@ required:
   id: string
   name: string
   start_room: string
-  rooms: seq
+  rooms:
+    type: seq
+    items:
+      type: map
+      required:
+        id: string
+        encounter: string
+      optional:
+        name: string
+        entries: seq
+        immersion:
+          type: map
+          optional:
+            ambient: string
+            music: string
+            read_aloud: string
+            camera:
+              type: map
+              optional:
+                enabled: bool
+                pan: bool
+                duration: float
+                skippable: bool
+            lighting:
+              type: map
+              optional:
+                ambient_color: string
+                ambient_energy: float
+                fog_enabled: bool
+                fog_color: string
+                fog_density: float
+                volumetric: bool
+                volumetric_density: float
   doors:
     type: seq
     items:

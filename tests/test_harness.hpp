@@ -62,3 +62,4 @@ void test_dialogue();
 void test_hazards();
 void test_pack();
 void test_class_features();
+void test_immersion();

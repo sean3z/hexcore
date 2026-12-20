@@ -8,6 +8,7 @@
 #include "hexcore/cover.hpp"
 #include "hexcore/dice.hpp"
 #include "hexcore/grid.hpp"
+#include "hexcore/immersion.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/modifier.hpp"
 #include "hexcore/narrative.hpp"
@@ -161,6 +162,8 @@ class Encounter {
   const std::string& encounter_id() const { return encounter_id_; }
   const std::string& encounter_name() const { return encounter_name_; }
   const std::string& map_scene() const { return map_scene_; }
+  const ImmersionDef& immersion() const { return immersion_; }
+  void apply_immersion_overlay(const ImmersionDef& overlay);
   int pending_xp_share() const { return pending_xp_share_; }
   bool xp_ready() const { return xp_ready_; }
   void mark_xp_claimed() { xp_ready_ = false; }
@@ -429,6 +432,7 @@ class Encounter {
   std::string encounter_id_;
   std::string encounter_name_;
   std::string map_scene_;
+  ImmersionDef immersion_;
   std::string data_root_;
   NarrativeState narrative_;
   std::unordered_map<std::string, DialogueDef> dialogues_;

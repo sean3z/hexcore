@@ -69,3 +69,32 @@ the authors are credited here. License texts are in `assets/licenses/`.
 
 These models are original KayKit or Quaternius work. They are not Wizards of
 the Coast art and they are not SRD product identity.
+
+## Loopable Dungeon Ambience
+
+- Author: JaggedStone
+- License: CC0 1.0 Universal
+- Source: https://opengameart.org/content/loopable-dungeon-ambience
+- Files: `audio/ambient_manor.ogg`, `audio/ambient_crypt.ogg`, `audio/ambient_den.ogg`
+  (re-encoded short loops)
+
+## Whispers in the Fog
+
+- Author: Ruhinre
+- License: CC0 1.0 Universal
+- Source: https://opengameart.org/content/whispers-in-the-fog
+- Files: `audio/music_manor.ogg` (re-encoded short loop)
+
+## Kenney Music Loops
+
+- Author: Kenney
+- License: CC0 1.0 Universal
+- Source: https://kenney.nl
+- Files: `audio/music_crypt.ogg` (Sad Descent), `audio/music_den.ogg` (Flowing Rocks),
+  `audio/music_combat.ogg` (Infinite Descent), re-encoded short loops
+
+## Hexcore portraits
+
+- Author: Hexcore contributors
+- License: CC0 1.0 Universal
+- Files: `portraits/*.png`

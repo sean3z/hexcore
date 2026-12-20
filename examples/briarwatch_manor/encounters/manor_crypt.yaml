@@ -54,3 +54,20 @@ traps:
 triggers:
   - id: crypt-notice
     kind: notice
+immersion:
+  ambient: res://assets/audio/ambient_crypt.ogg
+  music: res://assets/audio/music_crypt.ogg
+  read_aloud: "The crypt is colder than the chapel above. Niches hold old names, and the air tastes of iron and dust."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#10141a"
+    ambient_energy: 0.12
+    fog_enabled: true
+    fog_color: "#07090d"
+    fog_density: 0.04
+    volumetric: false
+    volumetric_density: 0.0

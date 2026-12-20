@@ -421,6 +421,28 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
   }
   state["traps"] = traps;
   state["current_room"] = String(view.current_room.c_str());
+  {
+    Dictionary block;
+    block["ambient"] = String(view.immersion_ambient.c_str());
+    block["music"] = String(view.immersion_music.c_str());
+    block["read_aloud"] = String(view.immersion_read_aloud.c_str());
+    Dictionary camera;
+    camera["enabled"] = view.immersion_camera_enabled;
+    camera["pan"] = view.immersion_camera_pan;
+    camera["duration"] = view.immersion_camera_duration;
+    camera["skippable"] = view.immersion_camera_skippable;
+    block["camera"] = camera;
+    Dictionary lighting;
+    lighting["ambient_color"] = String(view.immersion_ambient_color.c_str());
+    lighting["ambient_energy"] = view.immersion_ambient_energy;
+    lighting["fog_enabled"] = view.immersion_fog_enabled;
+    lighting["fog_color"] = String(view.immersion_fog_color.c_str());
+    lighting["fog_density"] = view.immersion_fog_density;
+    lighting["volumetric"] = view.immersion_volumetric;
+    lighting["volumetric_density"] = view.immersion_volumetric_density;
+    block["lighting"] = lighting;
+    state["immersion"] = block;
+  }
   state["ending_complete"] = view.ending_complete;
   state["ending_title"] = String(view.ending_title.c_str());
   state["ending_epilogue"] = String(view.ending_epilogue.c_str());
@@ -522,6 +544,8 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
     }
     entry["features"] = features;
     entry["model"] = String(actor.model.c_str());
+    entry["portrait"] = String(actor.portrait.c_str());
+    entry["temp_hp"] = actor.temp_hp;
     entry["model_scale"] = actor.model_scale;
     entry["model_width"] = actor.model_width;
     entry["model_tint"] = String(actor.model_tint.c_str());

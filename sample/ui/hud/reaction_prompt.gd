@@ -12,6 +12,12 @@ func _ready() -> void:
 	decline_button.pressed.connect(func(): declined.emit())
 	visible = false
 
+func set_prompt_text(text: String) -> void:
+	prompt_label.text = text
+
+func prompt_text() -> String:
+	return prompt_label.text
+
 func show_prompt(text: String) -> void:
 	prompt_label.text = text
 	visible = true

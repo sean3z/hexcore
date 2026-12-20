@@ -536,7 +536,13 @@ void Encounter::refresh_death_state(Actor& actor) {
 
 void Encounter::begin_turn() {
   check_finished();
-  if (finished_) {
+  if (finished_ || mode_ != PlayMode::Combat || turn_order_.empty()) {
+    return;
+  }
+  if (turn_index_ < 0 || turn_index_ >= static_cast<int>(turn_order_.size())) {
+    turn_index_ = 0;
+  }
+  if (turn_order_.empty()) {
     return;
   }
   Actor* actor = find_actor(turn_order_[static_cast<std::size_t>(turn_index_)]);
@@ -1591,7 +1597,11 @@ Actor* Encounter::nearest_hostile(const Actor& actor) {
 }
 
 bool Encounter::run_ai_if_needed() {
-  if (!started_ || finished_ || pending_.active) {
+  if (!started_ || finished_ || pending_.active || mode_ != PlayMode::Combat ||
+      turn_order_.empty()) {
+    return false;
+  }
+  if (turn_index_ < 0 || turn_index_ >= static_cast<int>(turn_order_.size())) {
     return false;
   }
   Actor* actor = find_actor(turn_order_[static_cast<std::size_t>(turn_index_)]);

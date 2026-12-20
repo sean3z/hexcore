@@ -383,6 +383,8 @@ void test_vision() {
   CHECK(ending.mode() == PlayMode::Exploration);
   CHECK(!ending.finished());
   CHECK(!ending.find_actor("wizard")->in_combat);
+  CHECK(ending.turn_order().empty());
+  CHECK(ending.current_actor() == nullptr);
 
   DiceEngine dice_split(11);
   Encounter split(dice_split);

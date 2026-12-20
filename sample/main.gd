@@ -85,6 +85,7 @@ var status_hold := ""
 var status_hold_until_ms := 0
 var hud_layout_smoke := false
 var manor_smoke := false
+var reaction_smoke := false
 var encounter_path := ""
 var host_sheet_paths: Dictionary = {}
 var shot_hold := false
@@ -113,6 +114,9 @@ func _ready() -> void:
 		return
 	if manor_smoke:
 		_start_solo_encounter()
+		return
+	if reaction_smoke:
+		_run_reaction_smoke()
 		return
 	if not headless and party_paths.is_empty() and not _wants_demo_party():
 		_show_party_select()
@@ -969,16 +973,7 @@ func _set_mode(next: String) -> void:
 	_rebuild_hud()
 	_update_overlays()
 
-func _update_reaction_prompt() -> void:
-	if reaction_panel == null:
-		return
-	var pending: Dictionary = state.get("pending_reaction", {})
-	var active := bool(pending.get("active", false))
-	if not active or headless:
-		if reaction_panel.has_method("hide_prompt"):
-			reaction_panel.hide_prompt()
-		last_reaction_key = ""
-		return
+func _reaction_prompt_text(pending: Dictionary) -> String:
 	var kind := str(pending.get("kind", "reaction"))
 	var reactor := str(pending.get("reactor", ""))
 	var trigger := str(pending.get("trigger", ""))
@@ -989,9 +984,28 @@ func _update_reaction_prompt() -> void:
 		text = "%s can make an opportunity attack against %s" % [reactor_name, trigger_name]
 	elif kind == "shield":
 		text = "%s can cast Shield" % reactor_name
+	return text
+
+func _update_reaction_prompt() -> void:
+	if reaction_panel == null:
+		return
+	var pending: Dictionary = state.get("pending_reaction", {})
+	var active := bool(pending.get("active", false))
+	var text := _reaction_prompt_text(pending)
+	if not active:
+		if reaction_panel.has_method("hide_prompt"):
+			reaction_panel.hide_prompt()
+		last_reaction_key = ""
+		return
+	if reaction_panel.has_method("set_prompt_text"):
+		reaction_panel.set_prompt_text(text)
+	if headless:
+		if reaction_panel.has_method("hide_prompt"):
+			reaction_panel.hide_prompt()
+		return
 	if reaction_panel.has_method("show_prompt"):
 		reaction_panel.show_prompt(text)
-	var key := "%s:%s:%s" % [kind, reactor, trigger]
+	var key := "%s:%s:%s" % [str(pending.get("kind", "")), str(pending.get("reactor", "")), str(pending.get("trigger", ""))]
 	if key != last_reaction_key:
 		last_reaction_key = key
 		reaction_offered.emit(pending)
@@ -1444,11 +1458,53 @@ func _fade_occluders() -> void:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			mat.albedo_color.a = 1.0
 
+func _hud_safe_rect() -> Rect2:
+	var view := get_viewport().get_visible_rect()
+	if view.size.x < 320.0 or view.size.y < 240.0:
+		return Rect2(view.size * 0.08, view.size * 0.84)
+	var top := 156.0
+	var bottom := view.size.y - 184.0
+	var left := 16.0
+	var right := view.size.x - 438.0
+	if turn_bar is Control:
+		top = maxf(top, (turn_bar as Control).get_global_rect().end.y)
+	if hotbar_panel is Control and (hotbar_panel as Control).visible:
+		bottom = minf(bottom, (hotbar_panel as Control).get_global_rect().position.y)
+	if log_panel is Control and (log_panel as Control).visible:
+		right = minf(right, (log_panel as Control).get_global_rect().position.x)
+	top = clampf(top, 0.0, view.size.y - 8.0)
+	bottom = clampf(bottom, top + 8.0, view.size.y)
+	left = clampf(left, 0.0, view.size.x - 8.0)
+	right = clampf(right, left + 8.0, view.size.x)
+	return Rect2(left, top, maxf(right - left, 1.0), maxf(bottom - top, 1.0))
+
+func _combatant_frame_points() -> Array:
+	var points: Array = []
+	for actor in state.get("actors", []):
+		if int(actor.get("hp", 0)) <= 0:
+			continue
+		if bool(state.get("combat_active", false)) and not bool(actor.get("in_combat", true)):
+			continue
+		if str(actor.get("side", "")) == "enemy" and not bool(actor.get("visible", true)):
+			continue
+		points.append(_actor_world_pos(actor))
+	return points
+
 func _follow_active() -> void:
+	if camera_rig == null:
+		return
+	if bool(state.get("combat_active", false)) and camera_rig.has_method("frame_combatants"):
+		if bool(camera_rig.get("follow_enabled")) or bool(camera_rig.get("framing_combat")):
+			camera_rig.frame_combatants(
+				_combatant_frame_points(),
+				get_viewport().get_visible_rect().size,
+				_hud_safe_rect()
+			)
+			return
 	var current := _current_actor()
 	if current.is_empty():
 		current = _actor_in(state, str(state.get("leader", "")))
-	if current.is_empty() or camera_rig == null:
+	if current.is_empty():
 		return
 	camera_rig.set_follow(_actor_world_pos(current))
 	if camera_rig.global_position == Vector3.ZERO:
@@ -2100,6 +2156,8 @@ func _parse_party_args() -> void:
 			hud_layout_smoke = true
 		elif arg == "--manor-smoke":
 			manor_smoke = true
+		elif arg == "--reaction-smoke":
+			reaction_smoke = true
 		elif arg.begins_with("--encounter="):
 			encounter_path = arg.get_slice("=", 1)
 		elif arg.begins_with("--party="):
@@ -2437,7 +2495,121 @@ func _run_manor_smoke() -> void:
 		print("MANOR_SMOKE_FAILED")
 		get_tree().quit()
 		return
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 42.5, 27.5)
+	var guard := 0
+	while str(state.get("mode", "")) != "combat" and guard < 24:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		guard += 1
+	if str(state.get("mode", "")) == "combat" and camera_rig != null and camera_rig.has_method("combatants_framed"):
+		_follow_active()
+		if not camera_rig.combatants_framed(_combatant_frame_points(), get_viewport().get_visible_rect().size, _hud_safe_rect()):
+			push_error("manor combat camera did not frame every combatant in the HUD safe area")
+			print("MANOR_SMOKE_FAILED")
+			get_tree().quit()
+			return
+		print("HEXCORE_COMBAT_FRAME_OK")
 	print("MANOR_SMOKE_OK")
+	get_tree().quit()
+
+func _run_reaction_smoke() -> void:
+	_ensure_creator()
+	var draft := {
+		"name": "Bram",
+		"race": "dwarf",
+		"subrace": "hill_dwarf",
+		"class": "cleric",
+		"background": "acolyte",
+		"subclass": "life",
+		"ability_method": "point_buy",
+		"abilities": {"str": 15, "dex": 8, "con": 14, "int": 10, "wis": 15, "cha": 8},
+		"skills": ["medicine", "persuasion"],
+		"equipment_choices": [0, 0, 1, 0, 0],
+		"cantrips": ["srd51.sacred_flame", "srd51.guidance", "srd51.spare_the_dying"],
+		"spells": ["srd51.guiding_bolt", "srd51.healing_word", "srd51.bless", "srd51.cure_wounds"],
+		"tool_choice": "smiths_tools",
+	}
+	var built: Dictionary = creator.build_character(draft)
+	if not built.get("ok", false):
+		push_error("reaction smoke could not build Bram")
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var sheet: Dictionary = built.get("sheet", built)
+	var path := "user://Bram.json"
+	creator.save_sheet(sheet, path)
+	encounter = HexcoreEncounter.new()
+	var started: Dictionary = encounter.start_combat_sample(_data_root(), seed_value)
+	if not started.get("ok", false):
+		push_error("reaction smoke failed to start combat")
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var applied: Dictionary = encounter.apply_party_sheets([path])
+	if not applied.get("ok", false):
+		push_error("reaction smoke failed to load Bram: %s" % applied.get("error", ""))
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_refresh(false)
+	var guard := 0
+	while guard < 48:
+		var bram_now := _actor_in(state, "fighter")
+		var goblin_now := _actor_in(state, "goblin-1")
+		var adjacent: bool = max(abs(int(goblin_now.get("x", 0)) - int(bram_now.get("x", 0))), abs(int(goblin_now.get("y", 0)) - int(bram_now.get("y", 0)))) <= 1
+		if adjacent and str(state.get("current", "")) == "goblin-1":
+			break
+		var current := str(state.get("current", ""))
+		if current == "":
+			break
+		if current == "goblin-1" and not adjacent:
+			var gx := int(goblin_now.get("x", 0))
+			var gy := int(goblin_now.get("y", 0))
+			var bx := int(bram_now.get("x", 0))
+			var by := int(bram_now.get("y", 0))
+			var nx := gx + (1 if bx > gx else (-1 if bx < gx else 0))
+			var ny := gy + (1 if by > gy else (-1 if by < gy else 0))
+			var moved: Dictionary = encounter.submit_move("goblin-1", nx, ny)
+			if not moved.get("ok", false):
+				encounter.submit_simple("goblin-1", "end_turn")
+		else:
+			encounter.submit_simple(current, "end_turn")
+		_refresh(false)
+		guard += 1
+	var goblin := _actor_in(state, "goblin-1")
+	var bram := _actor_in(state, "fighter")
+	if max(abs(int(goblin.get("x", 0)) - int(bram.get("x", 0))), abs(int(goblin.get("y", 0)) - int(bram.get("y", 0)))) > 1:
+		push_error("reaction smoke could not bring the goblin adjacent to Bram")
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var leave_x := int(goblin.get("x", 0)) + 1
+	var leave_y := int(goblin.get("y", 0))
+	var left: Dictionary = encounter.submit_move("goblin-1", leave_x, leave_y)
+	_refresh(false)
+	var pending: Dictionary = state.get("pending_reaction", {})
+	if not bool(pending.get("active", false)) or str(pending.get("kind", "")) != "opportunity_attack":
+		push_error("reaction smoke did not open an opportunity attack: %s / %s" % [left.get("error", ""), pending])
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var text := _reaction_prompt_text(pending)
+	if reaction_panel != null and reaction_panel.has_method("prompt_text"):
+		var shown := str(reaction_panel.prompt_text())
+		if shown != "":
+			text = shown
+	if text.find("Bram") < 0 or text.find("Goblin") < 0:
+		push_error("reaction prompt missing display names: %s" % text)
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if text.find("fighter") >= 0 or text.begins_with("fighter"):
+		push_error("reaction prompt still uses the slot id: %s" % text)
+		print("REACTION_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("HEXCORE_REACTION_PROMPT_OK ", text)
+	print("REACTION_SMOKE_OK")
 	get_tree().quit()
 
 func _hud_size_from_args() -> Vector2i:

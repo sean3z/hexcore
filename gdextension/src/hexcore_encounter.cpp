@@ -163,9 +163,15 @@ Dictionary HexcoreEncounter::start_combat_sample(const String& data_root, int64_
   try {
     dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
     encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
-    encounter_->load_from_data_root(std::string(data_root.utf8().get_data()));
+    data_root_ = std::string(data_root.utf8().get_data());
+    encounter_->load_from_data_root(data_root_);
     encounter_->start();
     encounter_->set_prompt_reactions(true);
+    const std::filesystem::path root(data_root_);
+    const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
+    const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
+    catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
+    catalog_loaded_ = true;
     Dictionary result;
     result["ok"] = true;
     result["state"] = get_state();

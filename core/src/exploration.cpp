@@ -874,6 +874,8 @@ void Encounter::enter_combat(const std::string& reason) {
     actor.legendary_remaining = actor.legendary_max;
   }
   lair_used_this_round_ = false;
+  legendary_window_open_ = false;
+  legendary_window_ended_id_.clear();
   log_line("Combat starts (" + reason + ")");
 
   std::vector<Actor*> seeds;

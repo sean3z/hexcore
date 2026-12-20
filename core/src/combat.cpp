@@ -767,6 +767,8 @@ void Encounter::start() {
     actor.legendary_remaining = actor.legendary_max;
   }
   lair_used_this_round_ = false;
+  legendary_window_open_ = false;
+  legendary_window_ended_id_.clear();
   begin_turn();
 }
 
@@ -803,6 +805,14 @@ void Encounter::begin_turn() {
   actor->movement_remaining = actor->speed;
   actor->shield_bonus = 0;
   actor->legendary_remaining = actor->legendary_max;
+  legendary_window_open_ = false;
+  legendary_window_ended_id_.clear();
+  if (turn_index_ == 0) {
+    maybe_lair_at_round_start();
+    if (finished_) {
+      return;
+    }
+  }
 
   if (!actor->alive()) {
     log_line(actor->name + " is dead and skips the turn");
@@ -868,18 +878,19 @@ void Encounter::end_turn() {
     return;
   }
   const Actor* ended = current_actor();
+  legendary_window_open_ = true;
+  legendary_window_ended_id_ = ended == nullptr ? std::string() : ended->id;
   maybe_legendary_actions(ended);
   maybe_lair_action(ended);
   if (finished_) {
+    legendary_window_open_ = false;
+    legendary_window_ended_id_.clear();
     return;
   }
-  turn_index_ += 1;
-  if (turn_index_ >= static_cast<int>(turn_order_.size())) {
-    turn_index_ = 0;
-    round_ += 1;
-    lair_used_this_round_ = false;
+  if (player_legendary_pending(ended)) {
+    return;
   }
-  begin_turn();
+  close_legendary_window_and_advance();
 }
 
 void Encounter::check_finished() {
@@ -1160,6 +1171,16 @@ IntentResult Encounter::submit(const Intent& intent) {
   }
   if (intent.type == IntentType::LegendaryAction) {
     return resolve_legendary_action(*actor, intent);
+  }
+  if (legendary_window_open_) {
+    if (intent.type == IntentType::EndTurn && actor->legendary_max > 0 &&
+        actor->control.is_player()) {
+      close_legendary_window_and_advance();
+      IntentResult result;
+      result.ok = true;
+      return result;
+    }
+    return reject("legendary actions resolve at the end of another creature's turn");
   }
   const Actor* current = current_actor();
   if (current == nullptr || current->id != actor->id) {
@@ -1814,6 +1835,7 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
             cover_from_obstacles(map_, actor.position, victim->position));
         save.success = save.total >= save.dc;
       }
+      apply_legendary_resistance(*victim, save);
       log_line(victim->name + " " + ability_abbrev(save_ability) + " save vs " +
                spell->name + ": " + std::to_string(save.total) + " vs DC " +
                std::to_string(save.dc) + (save.success ? " SUCCESS" : " FAIL"));
@@ -1909,7 +1931,7 @@ Actor* Encounter::nearest_hostile(const Actor& actor) {
 
 bool Encounter::run_ai_if_needed() {
   if (!started_ || finished_ || pending_.active || mode_ != PlayMode::Combat ||
-      turn_order_.empty()) {
+      turn_order_.empty() || legendary_window_open_) {
     return false;
   }
   if (turn_index_ < 0 || turn_index_ >= static_cast<int>(turn_order_.size())) {

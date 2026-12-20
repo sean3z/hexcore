@@ -39,14 +39,15 @@ model: res://assets/kaykit/skeletons/Skeleton_Warrior.glb
 model_scale: 0.72
 model_width: 1.1
 model_tint: "#6a4a3a"
+legendary_resistance: 3
 traits:
   - name: Legendary Resistance
-    text: The steward's will is bound to the manor stones. Legendary actions refresh at the start of its turn.
+    text: If the steward fails a saving throw, it can choose to succeed instead. It can do this 3 times per day.
 actions:
   - name: Graveblade
     text: "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 8 (1d10 + 3) slashing damage."
     attack_bonus: "+5"
-    damage: 1d8+3
+    damage: 1d10+3
   - name: Thorn Bolt
     text: "Ranged Weapon Attack: +4 to hit, range 60 ft., one target. Hit: 7 (1d8 + 3) piercing damage."
     attack_bonus: "+4"
@@ -54,9 +55,9 @@ actions:
 attacks:
   - name: Graveblade
     kind: melee
-    bonus: 4
+    bonus: 5
     reach: 5
-    damage: 1d4+1
+    damage: 1d10+3
     damage_type: slashing
   - name: Thorn Bolt
     kind: ranged

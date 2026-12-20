@@ -32,30 +32,45 @@ skill; thieves' tools grant proficiency when the searcher is not already
 proficient. Entering an armed cell triggers the save. Detected, disarmed, and
 triggered state is stored in campaign save version 4.
 
+Unknown `save`, `damage_type`, `disarm_skill`, or `condition_on_fail` values
+fail `hexcore-lint`. A natural 1 on disarm springs the trap only when
+`examples/rules.yaml` sets `optional.trap_crit_fail_springs: true`. The default
+is off.
+
 ## Hidden doors
 
-Campaign doors may set `hidden: true` and `perception_dc`. Until the door is
-found, walking onto its cells does not change rooms. Passive Perception can
-reveal it when a party member is nearby. Search also rolls Perception against
-the DC. Revealed state is saved.
+Campaign doors may set `hidden: true`. Hidden doors must also set
+`perception_dc`. Until the door is found, walking onto its cells does not
+change rooms. Passive Perception can reveal it when a party member is nearby.
+Search rolls Perception against the DC and logs the natural roll, total, and
+DC. The combat log uses the door `name` when one is present. Revealed state is
+saved.
 
 ## Legendary and lair actions
 
 Creature YAML may define `legendary_actions` with a count and options of kind
-`attack`, `move`, or `save`. After another creature's turn, a legendary
-creature that still has uses may take one option. Uses refresh at the start of
-its turn. The host resolves this in co-op the same way it resolves other AI.
+`attack`, `move`, or `save`. Legendary actions resolve only at the end of
+another creature's turn, including on the co-op host. Mid-turn
+`legendary_action` intents are rejected. Uses refresh at the start of the
+legendary creature's turn and never exceed the budget.
 
-Encounter YAML may define a `lair` with a creature id and actions. On
-initiative count 20, the lair uses one action and does not repeat the same
-action two rounds in a row.
+Creature YAML may also set `legendary_resistance` to a daily use count. After a
+failed saving throw, the creature spends one use and succeeds instead. Uses
+refresh on a long rest.
+
+Encounter YAML may define a `lair` with a creature id and actions. The lair
+acts on initiative count 20 and loses ties, so a creature with initiative 20
+acts first. If every combatant rolled below 20, the lair acts at the start of
+the round before anyone takes a turn. The same lair action is not used two
+rounds in a row.
 
 ## Ending
 
 Campaign YAML may define `ending` with the boss room, boss spawn id, title,
 and epilogue. When that boss falls, the core sets the victory flag, writes the
 outcome into the save, and the sample shows the editor-built ending screen
-`sample/ui/ending.tscn`.
+`sample/ui/ending.tscn`. Close hides the modal, and Continue does not reopen
+it.
 
 ## Saves and protocol
 

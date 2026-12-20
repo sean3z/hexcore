@@ -234,6 +234,10 @@ class Encounter {
   void detect_traps_passive();
   const EncounterLair& lair() const { return lair_; }
   int legendary_remaining_of(const std::string& actor_id) const;
+  bool legendary_window_open() const { return legendary_window_open_; }
+  const std::string& legendary_window_ended_id() const { return legendary_window_ended_id_; }
+  int initiative_of(const std::string& actor_id) const;
+  bool lair_used_this_round() const { return lair_used_this_round_; }
   void note(const std::string& text);
 
  private:
@@ -278,10 +282,15 @@ class Encounter {
   void trigger_traps_at(Actor& actor);
   void maybe_legendary_actions(const Actor* ended);
   void maybe_lair_action(const Actor* ended);
+  void maybe_lair_at_round_start();
+  void fire_lair_action();
+  void close_legendary_window_and_advance();
+  bool player_legendary_pending(const Actor* ended) const;
   bool take_legendary_option(Actor& actor, const LegendaryOption& option);
   void apply_save_effect(Actor& target, const std::string& save, int dc, const std::string& damage,
                          const std::string& damage_type, bool half_on_save,
                          const std::string& condition, const std::string& source);
+  bool apply_legendary_resistance(Actor& actor, CheckResult& save);
   int skill_bonus(const Actor& actor, const std::string& skill) const;
   bool actor_proficient_in_skill(const Actor& actor, const std::string& skill) const;
   void load_narrative_content(const std::string& data_root, const std::string& schema_root);
@@ -426,6 +435,8 @@ class Encounter {
   EncounterLair lair_;
   std::string last_lair_action_;
   bool lair_used_this_round_ = false;
+  bool legendary_window_open_ = false;
+  std::string legendary_window_ended_id_;
   bool trigger_enabled(const std::string& kind) const;
   void evaluate_region_triggers();
   void award_pending_xp();

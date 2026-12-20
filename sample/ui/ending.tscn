@@ -6,16 +6,16 @@
 [node name="EndingScreen" type="PanelContainer"]
 theme = ExtResource("2")
 theme_type_variation = &"OpaquePanel"
-anchors_preset = 8
-anchor_left = 0.5
+anchors_preset = 4
+anchor_left = 0.0
 anchor_top = 0.5
-anchor_right = 0.5
+anchor_right = 0.0
 anchor_bottom = 0.5
-offset_left = -320.0
+offset_left = 48.0
 offset_top = -180.0
-offset_right = 320.0
+offset_right = 688.0
 offset_bottom = 180.0
-grow_horizontal = 2
+grow_horizontal = 1
 grow_vertical = 2
 custom_minimum_size = Vector2(640, 360)
 script = ExtResource("1")

@@ -146,6 +146,7 @@ struct Creature {
   std::vector<Condition> condition_immunities;
   std::vector<Ability> save_proficiencies;
   LegendaryActions legendary;
+  int legendary_resistance = 0;
 };
 
 struct Character {

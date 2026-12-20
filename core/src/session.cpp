@@ -706,9 +706,18 @@ IntentResult HostSession::validate_intent(const std::string& player_id,
     }
   }
   if (intent.type == IntentType::LegendaryAction) {
+    if (!encounter_->legendary_window_open()) {
+      return reject("legendary actions can only be used at the end of another creature's turn");
+    }
+    if (actor->id == encounter_->legendary_window_ended_id()) {
+      return reject("a creature cannot take a legendary action at the end of its own turn");
+    }
     IntentResult ok;
     ok.ok = true;
     return ok;
+  }
+  if (encounter_->legendary_window_open()) {
+    return reject("legendary actions resolve at the end of another creature's turn");
   }
   if (encounter_->mode() == PlayMode::Combat && actor->in_combat &&
       intent.type != IntentType::ExploreMove) {

@@ -144,6 +144,7 @@ doors:
       - [15, 5]
       - [15, 6]
   - id: chapel_to_crypt
+    name: Hidden Crypt Door
     from_room: chapel
     to_room: crypt
     to_entry: from_chapel
@@ -155,6 +156,7 @@ doors:
       - [7, 0]
       - [8, 0]
   - id: crypt_to_chapel
+    name: Hidden Chapel Door
     from_room: crypt
     to_room: chapel
     to_entry: from_crypt

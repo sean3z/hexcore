@@ -1,0 +1,1 @@
+campaigns/briarwatch_manor.yaml:146:5: error: hidden doors require perception_dc [doors.perception_dc]

@@ -41,6 +41,7 @@ struct CampaignDoor {
   bool locked = false;
   bool hidden = false;
   int perception_dc = 15;
+  std::string name;
   std::vector<std::pair<int, int>> cells;
 };
 

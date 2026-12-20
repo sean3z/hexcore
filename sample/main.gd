@@ -118,6 +118,7 @@ var manor_campaign_smoke := false
 var manor_campaign_shot := false
 var coop_campaign_smoke := false
 var ending_screen: Node
+var ending_dismissed := false
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -133,6 +134,8 @@ func _ready() -> void:
 	_build_world()
 	_build_hud()
 	ending_screen = get_node_or_null("EndingLayer/EndingScreen")
+	if ending_screen != null and ending_screen.has_signal("closed"):
+		ending_screen.closed.connect(_on_ending_closed)
 	if coop:
 		_start_coop()
 		return
@@ -580,20 +583,32 @@ func _refresh(animate: bool) -> void:
 		_persist_campaign_save()
 	if bool(state.get("pending_reaction", {}).get("active", false)):
 		return
-	if not coop and str(state.get("current_side", "")) == "enemy" and not state.get("finished", false) and not headless:
+	if not coop and not manor_campaign_shot and str(state.get("current_side", "")) == "enemy" and not state.get("finished", false) and not headless:
 		call_deferred("_run_enemy")
+
+func _on_ending_closed() -> void:
+	ending_dismissed = true
+	if ending_screen != null and ending_screen.has_method("hide_ending"):
+		ending_screen.hide_ending()
 
 func _sync_ending() -> void:
 	if ending_screen == null:
 		ending_screen = get_node_or_null("EndingLayer/EndingScreen")
+		if ending_screen != null and ending_screen.has_signal("closed") and not ending_screen.closed.is_connected(_on_ending_closed):
+			ending_screen.closed.connect(_on_ending_closed)
 	if ending_screen == null:
 		return
 	if bool(state.get("ending_complete", false)):
+		if ending_dismissed:
+			if ending_screen.has_method("hide_ending"):
+				ending_screen.hide_ending()
+			return
 		if ending_screen.has_method("show_ending"):
 			ending_screen.show_ending(str(state.get("ending_title", "Victory")), str(state.get("ending_epilogue", "")), str(state.get("ending_outcome", "victory")))
 		if autosave_enabled and not coop:
 			_persist_campaign_save()
 	elif ending_screen.has_method("hide_ending"):
+		ending_dismissed = false
 		ending_screen.hide_ending()
 
 func _run_enemy() -> void:
@@ -1684,6 +1699,27 @@ func _separate_nameplates() -> void:
 				stack += 1
 		var side := -1.0 if stack % 2 == 0 else 1.0
 		a.set_nameplate_offset(Vector3(0.85 * side * float(stack), 1.25 * float(stack), 0.0))
+	_keep_nameplates_clear_of_log()
+
+func _keep_nameplates_clear_of_log() -> void:
+	if camera_rig == null:
+		return
+	var camera: Camera3D = camera_rig.get("camera")
+	if camera == null:
+		return
+	var safe := _hud_safe_rect()
+	for unit_id in units.keys():
+		var unit: Node3D = units[unit_id]
+		if unit == null or not unit.visible or not unit.has_method("set_nameplate_offset"):
+			continue
+		var plate: Node3D = unit.get("nameplate")
+		if plate == null:
+			continue
+		var screen := camera.unproject_position(plate.global_position + Vector3(0.0, 2.2, 0.0))
+		var overflow := screen.x - (safe.end.x - 24.0)
+		if overflow > 0.0:
+			var current: Vector3 = unit.get("nameplate_offset")
+			unit.set_nameplate_offset(current + Vector3(-0.08 * overflow, 0.0, 0.0))
 
 func _combat_focus_actors() -> Array:
 	var focus: Array = []
@@ -2343,18 +2379,26 @@ func _coop_wait_until(pred: Callable, frames: int) -> bool:
 
 func _coop_host_finish_after_ack(ok_token: String) -> void:
 	_coop_bind_smoke_handshake()
-	var acked := await _coop_wait_until(func() -> bool: return coop_smoke_acked, 600)
+	var waited := 0
+	while waited < 1800 and not coop_smoke_acked:
+		if session != null and session.is_playing():
+			session.tick(0.05)
+			_broadcast_views()
+		await get_tree().process_frame
+		waited += 1
+	var acked := coop_smoke_acked
 	if not acked:
 		push_error("coop smoke host never received the client ack")
 		get_tree().quit()
 		return
 	if session.is_playing():
 		print(ok_token)
-	transport.send_smoke_finish()
-	var gone := await _coop_wait_until(func() -> bool:
-		return multiplayer.get_peers().is_empty()
-	, 600)
-	if not gone:
+	var gone_wait := 0
+	while gone_wait < 1800 and not multiplayer.get_peers().is_empty():
+		transport.send_smoke_finish()
+		await get_tree().process_frame
+		gone_wait += 1
+	if not multiplayer.get_peers().is_empty():
 		push_error("coop smoke host client stayed connected after finish")
 	if not headless:
 		await _save_coop_shot("host")
@@ -2362,8 +2406,13 @@ func _coop_host_finish_after_ack(ok_token: String) -> void:
 
 func _coop_client_ack_and_finish(ok_token: String) -> void:
 	_coop_bind_smoke_handshake()
-	transport.send_smoke_ack()
-	var finished := await _coop_wait_until(func() -> bool: return coop_smoke_finished, 600)
+	var waited := 0
+	while waited < 1800 and not coop_smoke_finished:
+		if multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+			transport.send_smoke_ack()
+		await get_tree().process_frame
+		waited += 1
+	var finished := coop_smoke_finished
 	if not finished:
 		push_error("coop smoke client never received the host finish")
 		get_tree().quit()
@@ -2956,8 +3005,17 @@ func _run_continue_shot() -> void:
 
 func _save_manor_shot(label: String) -> void:
 	shot_hold = true
+	_rebuild_log()
+	await _scroll_logs_to_end()
+	await get_tree().process_frame
+	_rebuild_log()
+	await _scroll_logs_to_end()
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if log_panel != null:
+		var scroll: ScrollContainer = log_panel.get_node_or_null("Box/LogScroll")
+		if scroll != null:
+			scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
 	await get_tree().process_frame
 	var image := get_viewport().get_texture().get_image()
 	shot_hold = false
@@ -3397,6 +3455,7 @@ func _continue_from_save() -> void:
 			get_tree().quit(1)
 		return
 	_clear_board()
+	ending_dismissed = bool(state.get("ending_complete", false))
 	_refresh(false)
 	last_saved_room = str(state.get("current_room", ""))
 	game_started = true
@@ -4324,6 +4383,20 @@ func _search_until_hidden_door() -> bool:
 		_refresh(false)
 	return false
 
+func _search_hidden_door_with_roll() -> bool:
+	for _i in 20:
+		encounter.submit_simple("fighter", "search")
+		_refresh(false)
+		var rolled := false
+		for line in encounter.get_combat_log():
+			if str(line).find("Perception check:") >= 0 and str(line).find("vs DC 13") >= 0:
+				rolled = true
+		for door_id in state.get("revealed_doors", []):
+			if str(door_id) == "chapel_to_crypt" and rolled:
+				return true
+		encounter.advance_exploration(0.2)
+	return false
+
 func _play_manor_to_ending() -> bool:
 	if not _settle_room_after_entry():
 		print("CAMPAIGN_STEP_FAIL settle_entry room=", state.get("current_room", ""), " mode=", state.get("mode", ""))
@@ -4477,36 +4550,86 @@ func _run_manor_campaign_shot() -> void:
 	if not _walk_campaign_to(2.5, 27.5, "servants_hall") or not _walk_campaign_to(2.5, 27.5, "chapel"):
 		get_tree().quit()
 		return
-	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 42.5, 7.5)
-	for _i in 20:
-		encounter.advance_exploration(0.3)
-		_refresh(false)
-		await get_tree().process_frame
 	if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
 		_resolve_combat_for_smoke()
-	encounter.submit_select_leader("cleric", player_id)
-	_refresh(false)
-	encounter.submit_explore_move("cleric", player_id, 42.5, 2.5)
-	for _i in 36:
+	encounter.submit_select_leader("fighter", player_id)
+	encounter.submit_claim("cleric", player_id)
+	encounter.submit_claim("wizard", player_id)
+	encounter.submit_explore_move("cleric", player_id, 72.5, 32.5)
+	encounter.submit_explore_move("wizard", player_id, 72.5, 27.5)
+	for _park in 24:
 		encounter.advance_exploration(0.3)
-		_refresh(false)
 		await get_tree().process_frame
-	_search_until_hidden_door()
+	encounter.submit_explore_move("fighter", player_id, 42.5, 7.5)
+	for _i in 48:
+		encounter.advance_exploration(0.3)
+		await get_tree().process_frame
+		state = encounter.get_state()
+		var fighter_near := false
+		for actor in state.get("actors", []):
+			if str(actor.get("id", "")) == "fighter" and int(actor.get("y", 99)) <= 2:
+				fighter_near = true
+		if fighter_near:
+			break
+	_search_hidden_door_with_roll()
 	print("SHOT_DOORS ", state.get("revealed_doors", []))
 	_refresh(false)
+	_scroll_logs_to_end_now()
 	_follow_active()
 	await _save_manor_shot("hidden_door")
 	if not _walk_campaign_to(42.5, 2.5, "crypt") or not _walk_campaign_to(77.5, 27.5, "sanctum"):
 		get_tree().quit()
 		return
+	_ensure_living_leader()
+	encounter.submit_simple(str(state.get("leader", "fighter")), "long_rest")
+	_refresh(false)
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 22.5, 32.5)
+	for _approach in 48:
+		encounter.advance_exploration(0.3)
+		state = encounter.get_state()
+		if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+			break
+		await get_tree().process_frame
 	_follow_active()
 	await get_tree().process_frame
+	busy = true
+	var saw_legendary := false
+	for _fight in 48:
+		state = encounter.get_state()
+		if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+			if bool(state.get("pending_reaction", {}).get("active", false)):
+				var pending: Dictionary = state.get("pending_reaction", {})
+				encounter.submit_reaction(str(pending.get("reactor", "")), false)
+			elif str(state.get("current_side", "")) == "enemy":
+				encounter.run_ai()
+			else:
+				var current := str(state.get("current", "fighter"))
+				for actor in state.get("actors", []):
+					if str(actor.get("side", "")) == "enemy" and int(actor.get("hp", 0)) > 0:
+						encounter.submit_attack(current, str(actor.get("id", "")), "")
+						break
+				encounter.submit_simple(current, "end_turn")
+		for line in encounter.get_combat_log():
+			if str(line).find("legendary action") >= 0:
+				saw_legendary = true
+		if saw_legendary or bool(state.get("ending_complete", false)):
+			break
+	busy = false
+	_refresh(false)
+	_scroll_logs_to_end_now()
+	_follow_active()
 	await _save_manor_shot("boss_fight")
+	busy = true
 	if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
 		_resolve_combat_for_smoke()
+	busy = false
 	_refresh(false)
 	await get_tree().process_frame
 	await _save_manor_shot("ending")
+	_on_ending_closed()
+	_refresh(false)
+	await get_tree().process_frame
+	await _save_manor_shot("ending_closed")
 	get_tree().quit()
 
 func _coop_campaign_host_play() -> bool:

@@ -120,6 +120,10 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
     door.closed = yaml_io::optional_bool(child, "closed", false);
     door.locked = yaml_io::optional_bool(child, "locked", false);
     door.hidden = yaml_io::optional_bool(child, "hidden", false);
+    door.name = yaml_io::optional_string(child, "name", door.id);
+    if (door.hidden && !yaml_io::has_child(child, "perception_dc")) {
+      yaml_io::fail(child, "doors.perception_dc", "hidden doors require perception_dc");
+    }
     door.perception_dc = yaml_io::optional_int(child, "perception_dc", 15);
     if (door.perception_dc < 1 || door.perception_dc > 40) {
       yaml_io::fail(child, "doors.perception_dc", "perception_dc must be between 1 and 40");
@@ -1076,7 +1080,6 @@ void CampaignSession::reveal_hidden_doors(bool active_search, Actor* searcher) {
     if (state.revealed) {
       continue;
     }
-    bool near = false;
     std::vector<Actor*> searchers;
     if (searcher != nullptr) {
       searchers.push_back(searcher);
@@ -1092,6 +1095,7 @@ void CampaignSession::reveal_hidden_doors(bool active_search, Actor* searcher) {
       if (actor == nullptr || !actor->conscious()) {
         continue;
       }
+      bool near = false;
       for (const auto& cell : door.cells) {
         const int dx = std::abs(actor->position.x - cell.first);
         const int dy = std::abs(actor->position.y - cell.second);
@@ -1119,6 +1123,9 @@ void CampaignSession::reveal_hidden_doors(bool active_search, Actor* searcher) {
         CheckResult rolled = ability_check(dice_, request, nullptr);
         rolled.total = rolled.natural + actor->perception_bonus;
         rolled.success = rolled.total >= door.perception_dc;
+        encounter_.note(actor->name + " Perception check: d20=" + std::to_string(rolled.natural) +
+                        " total=" + std::to_string(rolled.total) + " vs DC " +
+                        std::to_string(door.perception_dc));
         if (rolled.success) {
           state.revealed = true;
           state.closed = false;
@@ -1128,7 +1135,8 @@ void CampaignSession::reveal_hidden_doors(bool active_search, Actor* searcher) {
       }
     }
     if (state.revealed) {
-      encounter_.note("Hidden door found: " + door.id);
+      const std::string door_name = door.name.empty() ? door.id : door.name;
+      encounter_.note("Hidden door found: " + door_name);
       for (const CampaignDoor& other : campaign_.doors) {
         if (other.from_room == door.to_room && other.to_room == door.from_room) {
           doors_[other.id].revealed = true;

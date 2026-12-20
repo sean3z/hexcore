@@ -218,6 +218,58 @@ WeaponAttack read_attack(ryml::ConstNodeRef node) {
   return attack;
 }
 
+bool known_skill_name(const std::string& skill) {
+  std::string key = skill;
+  for (char& ch : key) {
+    ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  }
+  return key == "athletics" || key == "acrobatics" || key == "sleight_of_hand" ||
+         key == "sleight of hand" || key == "stealth" || key == "arcana" || key == "history" ||
+         key == "investigation" || key == "nature" || key == "religion" ||
+         key == "animal_handling" || key == "animal handling" || key == "insight" ||
+         key == "medicine" || key == "perception" || key == "survival" || key == "deception" ||
+         key == "intimidation" || key == "performance" || key == "persuasion";
+}
+
+void require_known_save(ryml::ConstNodeRef node, const char* key, const std::string& save) {
+  try {
+    (void)parse_ability(save);
+  } catch (const std::exception&) {
+    const auto child = yaml_io::has_child(node, key) ? node[ryml::to_csubstr(key)] : node;
+    yaml_io::fail(child, key, "unknown save: " + save);
+  }
+}
+
+void require_known_damage_type(ryml::ConstNodeRef node, const char* key,
+                               const std::string& damage_type) {
+  try {
+    (void)parse_damage_type(damage_type);
+  } catch (const std::exception&) {
+    const auto child = yaml_io::has_child(node, key) ? node[ryml::to_csubstr(key)] : node;
+    yaml_io::fail(child, key, "unknown damage_type: " + damage_type);
+  }
+}
+
+void require_known_skill(ryml::ConstNodeRef node, const char* key, const std::string& skill) {
+  if (!known_skill_name(skill)) {
+    const auto child = yaml_io::has_child(node, key) ? node[ryml::to_csubstr(key)] : node;
+    yaml_io::fail(child, key, "unknown skill: " + skill);
+  }
+}
+
+void require_known_condition(ryml::ConstNodeRef node, const char* key,
+                             const std::string& condition) {
+  if (condition.empty()) {
+    return;
+  }
+  try {
+    (void)parse_condition(condition);
+  } catch (const std::exception&) {
+    const auto child = yaml_io::has_child(node, key) ? node[ryml::to_csubstr(key)] : node;
+    yaml_io::fail(child, key, "unknown condition: " + condition);
+  }
+}
+
 std::vector<WeaponAttack> read_attacks(ryml::ConstNodeRef root) {
   std::vector<WeaponAttack> attacks;
   if (!yaml_io::has_child(root, "attacks")) {
@@ -416,6 +468,13 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
           yaml_io::fail(option, "legendary_actions.save",
                         "save legendary actions need a save and DC");
         }
+        if (!entry.save.empty()) {
+          require_known_save(option, "save", entry.save);
+        }
+        if (!entry.damage_type.empty()) {
+          require_known_damage_type(option, "damage_type", entry.damage_type);
+        }
+        require_known_condition(option, "condition", entry.condition);
         creature.legendary.options.push_back(std::move(entry));
       }
     }
@@ -423,6 +482,11 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
       yaml_io::fail(legendary, "legendary_actions.options",
                     "legendary creatures need at least one option");
     }
+  }
+  creature.legendary_resistance = yaml_io::optional_int(root, "legendary_resistance", 0);
+  if (creature.legendary_resistance < 0 || creature.legendary_resistance > 5) {
+    yaml_io::fail(root, "legendary_resistance",
+                  "legendary_resistance must be between 0 and 5");
   }
   creature.model = yaml_io::optional_string(root, "model");
   creature.model_scale = yaml_io::optional_float(root, "model_scale", 1.0f);
@@ -986,18 +1050,23 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
         in_bounds(child, cell.first, cell.second, "trap cell");
       }
       trap.detect_skill = yaml_io::optional_string(child, "detect_skill", "perception");
+      require_known_skill(child, "detect_skill", trap.detect_skill);
       trap.detect_dc = yaml_io::optional_int(child, "detect_dc", 15);
       yaml_io::require_range(child, "detect_dc", trap.detect_dc, 1, yaml_io::kMaxDc);
       trap.disarm_skill = yaml_io::optional_string(child, "disarm_skill", "investigation");
+      require_known_skill(child, "disarm_skill", trap.disarm_skill);
       trap.disarm_dc = yaml_io::optional_int(child, "disarm_dc", 15);
       yaml_io::require_range(child, "disarm_dc", trap.disarm_dc, 1, yaml_io::kMaxDc);
       trap.save = yaml_io::optional_string(child, "save", "dex");
+      require_known_save(child, "save", trap.save);
       trap.save_dc = yaml_io::optional_int(child, "save_dc", 12);
       yaml_io::require_range(child, "save_dc", trap.save_dc, 1, yaml_io::kMaxDc);
       trap.damage = yaml_io::optional_string(child, "damage");
       trap.damage_type = yaml_io::optional_string(child, "damage_type", "piercing");
+      require_known_damage_type(child, "damage_type", trap.damage_type);
       trap.half_on_save = yaml_io::optional_bool(child, "half_on_save", false);
       trap.condition_on_fail = yaml_io::optional_string(child, "condition_on_fail");
+      require_known_condition(child, "condition_on_fail", trap.condition_on_fail);
       trap.scene_node = yaml_io::optional_string(child, "scene_node");
       if (!trap.damage.empty()) {
         require_content_dice(trap.damage, trap.id, "trap damage");
@@ -1028,12 +1097,15 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       action.name = yaml_io::optional_string(child, "name", action.id);
       action.text = yaml_io::optional_string(child, "text", action.name);
       action.save = yaml_io::optional_string(child, "save", "dex");
+      require_known_save(child, "save", action.save);
       action.dc = yaml_io::optional_int(child, "dc", 13);
       yaml_io::require_range(child, "dc", action.dc, 1, yaml_io::kMaxDc);
       action.damage = yaml_io::optional_string(child, "damage");
       action.damage_type = yaml_io::optional_string(child, "damage_type", "necrotic");
+      require_known_damage_type(child, "damage_type", action.damage_type);
       action.half_on_save = yaml_io::optional_bool(child, "half_on_save", true);
       action.condition = yaml_io::optional_string(child, "condition");
+      require_known_condition(child, "condition", action.condition);
       if (!action.damage.empty()) {
         require_content_dice(action.damage, action.id, "lair damage");
       }

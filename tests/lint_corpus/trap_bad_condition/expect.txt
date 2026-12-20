@@ -1,0 +1,1 @@
+encounters/manor_west_gallery.yaml:63:5: error: unknown condition: dizzy [condition_on_fail]

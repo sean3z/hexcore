@@ -10,6 +10,8 @@ optional:
   lingering_injuries: false
   massive_damage: false
   inspiration: true
+  # Natural 1 on a disarm check springs the trap. Off by default.
+  trap_crit_fail_springs: false
 combat_join_radius_feet: 30
 # Co-op session. Slot count is ready for up to 6 players; this slice tests 2.
 max_players: 6

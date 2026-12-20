@@ -34,6 +34,8 @@ RulesConfig load_rules_yaml(const std::string& yaml, const std::string& schema_y
         yaml_io::optional_bool(optional, "lingering_injuries", false);
     rules.massive_damage = yaml_io::optional_bool(optional, "massive_damage", false);
     rules.inspiration = yaml_io::optional_bool(optional, "inspiration", true);
+    rules.trap_crit_fail_springs =
+        yaml_io::optional_bool(optional, "trap_crit_fail_springs", false);
   }
   rules.combat_join_radius_feet =
       yaml_io::optional_int(root, "combat_join_radius_feet", 30);

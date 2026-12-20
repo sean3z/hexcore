@@ -124,6 +124,7 @@ void Encounter::check_concentration_after_damage(Actor& target, int applied) {
     save.total += dice_.roll("1d4").total;
     save.success = save.total >= save.dc;
   }
+  apply_legendary_resistance(target, save);
   log_line(target.name + " CON save to keep concentration: " + std::to_string(save.total) +
            " vs DC " + std::to_string(dc) + (save.success ? " SUCCESS" : " FAIL"));
   if (!save.success) {
@@ -143,7 +144,8 @@ void Encounter::apply_on_hit_rider(Actor& attacker, Actor& target, const WeaponA
   request.level = target.level;
   request.proficient = target.proficient_in_save(ability);
   request.source_id = target.id;
-  const CheckResult save = saving_throw(dice_, request, bus_);
+  CheckResult save = saving_throw(dice_, request, bus_);
+  apply_legendary_resistance(target, save);
   log_line(target.name + " " + ability_abbrev(ability) + " save vs " + attack.name + ": " +
            std::to_string(save.total) + " vs DC " + std::to_string(save.dc) +
            (save.success ? " SUCCESS" : " FAIL"));
@@ -470,7 +472,8 @@ IntentResult Encounter::resolve_channel_divinity(Actor& actor) {
     request.level = other.level;
     request.proficient = other.proficient_in_save(Ability::Wisdom);
     request.source_id = other.id;
-    const CheckResult save = saving_throw(dice_, request, bus_);
+    CheckResult save = saving_throw(dice_, request, bus_);
+    apply_legendary_resistance(other, save);
     log_line(other.name + " WIS save vs Turn Undead: " + std::to_string(save.total) +
              " vs DC " + std::to_string(dc) + (save.success ? " SUCCESS" : " FAIL"));
     if (!save.success) {
@@ -549,6 +552,7 @@ void Encounter::recharge_long_rest(Actor& actor) {
   actor.surprised = false;
   actor.turned = false;
   actor.shield_bonus = 0;
+  actor.legendary_resistance_remaining = actor.legendary_resistance_max;
   remove_condition(actor.conditions, Condition::Unconscious);
   remove_condition(actor.conditions, Condition::Prone);
   refresh_death_state(actor);

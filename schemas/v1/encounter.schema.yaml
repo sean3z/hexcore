@@ -26,5 +26,43 @@ optional:
   npcs: seq
   spawn_points: seq
   monsters: seq
-  traps: seq
-  lair: map
+  traps:
+    type: seq
+    items:
+      type: map
+      required:
+        id: string
+        cells: seq
+      optional:
+        name: string
+        kind: string
+        detect_skill: string
+        detect_dc: int
+        disarm_skill: string
+        disarm_dc: int
+        save: string
+        save_dc: int
+        damage: string
+        damage_type: string
+        half_on_save: bool
+        condition_on_fail: string
+        scene_node: string
+  lair:
+    type: map
+    required:
+      creature: string
+      actions:
+        type: seq
+        items:
+          type: map
+          required:
+            id: string
+          optional:
+            name: string
+            text: string
+            save: string
+            dc: int
+            damage: string
+            damage_type: string
+            half_on_save: bool
+            condition: string

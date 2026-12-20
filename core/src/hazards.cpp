@@ -127,12 +127,7 @@ void Encounter::apply_save_effect(Actor& target, const std::string& save, int dc
   if (!target.alive() || target.hp <= 0) {
     return;
   }
-  Ability ability = Ability::Dexterity;
-  try {
-    ability = parse_ability(save);
-  } catch (...) {
-    ability = Ability::Dexterity;
-  }
+  const Ability ability = parse_ability(save);
   CheckRequest request;
   request.scores = target.abilities;
   request.ability = ability;
@@ -140,7 +135,8 @@ void Encounter::apply_save_effect(Actor& target, const std::string& save, int dc
   request.level = target.level;
   request.proficient = target.proficient_in_save(ability);
   request.source_id = target.id;
-  const CheckResult rolled = saving_throw(dice_, request, bus_);
+  CheckResult rolled = saving_throw(dice_, request, bus_);
+  apply_legendary_resistance(target, rolled);
   log_line(target.name + " " + ability_name(ability) + " save vs DC " + std::to_string(dc) +
            ": " + std::to_string(rolled.total) + (rolled.success ? " success" : " failure"));
   if (!damage.empty()) {
@@ -309,7 +305,7 @@ IntentResult Encounter::resolve_disarm_trap(Actor& actor, const Intent& intent) 
   if (rolled.success) {
     trap->disarmed = true;
     log_line(trap->def.name + " is disarmed");
-  } else if (rolled.natural == 1) {
+  } else if (rolled.natural == 1 && rules_.trap_crit_fail_springs) {
     log_line(trap->def.name + " springs while being disarmed");
     trap->triggered = true;
     apply_save_effect(actor, trap->def.save, trap->def.save_dc, trap->def.damage,
@@ -393,7 +389,62 @@ bool Encounter::take_legendary_option(Actor& actor, const LegendaryOption& optio
   return false;
 }
 
+bool Encounter::apply_legendary_resistance(Actor& actor, CheckResult& save) {
+  if (save.success || actor.legendary_resistance_remaining <= 0) {
+    return false;
+  }
+  actor.legendary_resistance_remaining -= 1;
+  save.success = true;
+  log_line(actor.name + " uses Legendary Resistance (" +
+           std::to_string(actor.legendary_resistance_remaining) + " remaining)");
+  return true;
+}
+
+int Encounter::initiative_of(const std::string& actor_id) const {
+  auto found = initiative_totals_.find(actor_id);
+  return found == initiative_totals_.end() ? 0 : found->second;
+}
+
+bool Encounter::player_legendary_pending(const Actor* ended) const {
+  for (const Actor& actor : actors_) {
+    if (actor.legendary_max <= 0 || actor.legendary_remaining <= 0) {
+      continue;
+    }
+    if (ended != nullptr && actor.id == ended->id) {
+      continue;
+    }
+    if (!actor.conscious() || actor.hp <= 0) {
+      continue;
+    }
+    if (actor.control.is_player()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void Encounter::close_legendary_window_and_advance() {
+  legendary_window_open_ = false;
+  legendary_window_ended_id_.clear();
+  if (finished_ || turn_order_.empty()) {
+    return;
+  }
+  turn_index_ += 1;
+  if (turn_index_ >= static_cast<int>(turn_order_.size())) {
+    turn_index_ = 0;
+    round_ += 1;
+    lair_used_this_round_ = false;
+  }
+  begin_turn();
+}
+
 IntentResult Encounter::resolve_legendary_action(Actor& actor, const Intent& intent) {
+  if (!legendary_window_open_) {
+    return reject("legendary actions can only be used at the end of another creature's turn");
+  }
+  if (!legendary_window_ended_id_.empty() && actor.id == legendary_window_ended_id_) {
+    return reject("a creature cannot take a legendary action at the end of its own turn");
+  }
   const LegendaryOption* chosen = nullptr;
   for (const LegendaryOption& option : actor.legendary_options) {
     if (option.name == intent.action_id) {
@@ -408,6 +459,9 @@ IntentResult Encounter::resolve_legendary_action(Actor& actor, const Intent& int
     return reject("legendary action cannot be used");
   }
   check_finished();
+  if (!finished_ && !player_legendary_pending(find_actor(legendary_window_ended_id_))) {
+    close_legendary_window_and_advance();
+  }
   IntentResult result;
   result.ok = true;
   return result;
@@ -474,33 +528,13 @@ void Encounter::maybe_legendary_actions(const Actor* ended) {
   }
 }
 
-void Encounter::maybe_lair_action(const Actor* ended) {
-  if (lair_.creature.empty() || lair_.actions.empty() || mode_ != PlayMode::Combat || finished_) {
+void Encounter::fire_lair_action() {
+  if (lair_.creature.empty() || lair_.actions.empty() || mode_ != PlayMode::Combat || finished_ ||
+      lair_used_this_round_) {
     return;
   }
   Actor* boss = find_actor(lair_.creature);
   if (boss == nullptr || boss->hp <= 0 || !boss->alive()) {
-    return;
-  }
-  auto init_of = [&](const std::string& id) {
-    auto found = initiative_totals_.find(id);
-    return found == initiative_totals_.end() ? 0 : found->second;
-  };
-  const int ended_init = ended == nullptr ? 99 : init_of(ended->id);
-  int next_init = -1;
-  if (!turn_order_.empty()) {
-    int next_index = turn_index_ + 1;
-    if (next_index >= static_cast<int>(turn_order_.size())) {
-      next_init = -1;
-    } else {
-      next_init = init_of(turn_order_[static_cast<std::size_t>(next_index)]);
-    }
-  }
-  const bool crosses_twenty =
-      ended_init >= 20 && (next_init < 20) && !lair_used_this_round_;
-  const bool round_wrap_no_twenty =
-      next_init < 0 && !lair_used_this_round_ && ended_init < 20;
-  if (!crosses_twenty && !round_wrap_no_twenty) {
     return;
   }
   const LairAction* chosen = nullptr;
@@ -515,13 +549,44 @@ void Encounter::maybe_lair_action(const Actor* ended) {
   }
   last_lair_action_ = chosen->id;
   lair_used_this_round_ = true;
-  log_line("Lair action: " + chosen->name);
+  log_line("Lair action: " + chosen->name + " (initiative count 20)");
   for (Actor& actor : actors_) {
     if (actor.side != Side::Party || !actor.conscious() || actor.hp <= 0) {
       continue;
     }
     apply_save_effect(actor, chosen->save, chosen->dc, chosen->damage, chosen->damage_type,
                       chosen->half_on_save, chosen->condition, lair_.creature);
+  }
+}
+
+void Encounter::maybe_lair_at_round_start() {
+  if (lair_used_this_round_ || turn_order_.empty()) {
+    return;
+  }
+  for (const std::string& id : turn_order_) {
+    if (initiative_of(id) >= 20) {
+      return;
+    }
+  }
+  fire_lair_action();
+}
+
+void Encounter::maybe_lair_action(const Actor* ended) {
+  if (lair_.creature.empty() || lair_.actions.empty() || mode_ != PlayMode::Combat || finished_ ||
+      lair_used_this_round_) {
+    return;
+  }
+  const int ended_init = ended == nullptr ? 0 : initiative_of(ended->id);
+  int next_init = -1;
+  if (!turn_order_.empty()) {
+    const int next_index = turn_index_ + 1;
+    if (next_index < static_cast<int>(turn_order_.size())) {
+      next_init = initiative_of(turn_order_[static_cast<std::size_t>(next_index)]);
+    }
+  }
+  // Initiative count 20, losing ties: fire after the last creature with 20+.
+  if (ended_init >= 20 && next_init < 20) {
+    fire_lair_action();
   }
 }
 

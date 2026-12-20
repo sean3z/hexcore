@@ -33,7 +33,8 @@ if(NOT MSVC)
   target_link_options(hexcore_gdextension PRIVATE -static-libstdc++ -static-libgcc)
 endif()
 
-set_property(TARGET hexcore_gdextension PROPERTY CXX_STANDARD 20)
+set_property(TARGET hexcore_gdextension PROPERTY CXX_STANDARD 26)
+set_property(TARGET hexcore_gdextension PROPERTY CXX_STANDARD_REQUIRED ON)
 
 get_target_property(GODOTCPP_SUFFIX godot-cpp GODOTCPP_SUFFIX)
 if(NOT GODOTCPP_SUFFIX)

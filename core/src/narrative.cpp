@@ -337,11 +337,24 @@ NpcDef load_npc_file(const std::string& path, const std::string& schema_path,
   return npc;
 }
 
+std::expected<DialogueDef, std::string> try_load_dialogue_yaml(const std::string& yaml,
+                                                              const std::string& schema_yaml) {
+  try {
+    auto document = yaml_io::parse_yaml(yaml);
+    auto schema = yaml_io::parse_yaml(schema_yaml);
+    yaml_io::validate_against_schema(document.tree.rootref(), schema.tree.rootref());
+    return dialogue_from_tree(document.tree.rootref());
+  } catch (const std::exception& ex) {
+    return std::unexpected(std::string(ex.what()));
+  }
+}
+
 DialogueDef load_dialogue_yaml(const std::string& yaml, const std::string& schema_yaml) {
-  auto document = yaml_io::parse_yaml(yaml);
-  auto schema = yaml_io::parse_yaml(schema_yaml);
-  yaml_io::validate_against_schema(document.tree.rootref(), schema.tree.rootref());
-  return dialogue_from_tree(document.tree.rootref());
+  auto loaded = try_load_dialogue_yaml(yaml, schema_yaml);
+  if (!loaded) {
+    throw Error(loaded.error());
+  }
+  return std::move(*loaded);
 }
 
 DialogueDef load_dialogue_file(const std::string& path, const std::string& schema_path) {

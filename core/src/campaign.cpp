@@ -819,14 +819,12 @@ IntentResult CampaignSession::submit(const Intent& intent) {
   for (const std::string& door_id : encounter_.take_pending_door_unlocks()) {
     doors_[door_id] = DoorState{false, false};
     for (const CampaignDoor& door : campaign_.doors) {
-      if (door.to_room == current_room_ && door.from_room != current_room_) {
-        // Unlock the matching return door when its pair opens.
+      if (door.id != door_id) {
+        continue;
       }
-      if (door.id == door_id) {
-        for (const CampaignDoor& other : campaign_.doors) {
-          if (other.from_room == door.to_room && other.to_room == door.from_room) {
-            doors_[other.id] = DoorState{false, false};
-          }
+      for (const CampaignDoor& other : campaign_.doors) {
+        if (other.from_room == door.to_room && other.to_room == door.from_room) {
+          doors_[other.id] = DoorState{false, false};
         }
       }
     }

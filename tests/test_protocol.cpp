@@ -108,6 +108,24 @@ void test_protocol() {
   CHECK_EQ(snap_back.snapshot.log[0], "Exploration begins");
   CHECK_EQ(snap_back.snapshot.dice[0].total, 18);
   CHECK_EQ(snap_back.snapshot.lobby.slots[0].claimed[0], "fighter");
+  ViewQuest quest;
+  quest.id = "briarwatch.quest.west_gallery";
+  quest.name = "The West Gallery Key";
+  quest.status = "active";
+  quest.stage = "speak";
+  quest.description = "Speak with Pell in the entry hall.";
+  ViewQuestObjective objective;
+  objective.id = "talk_pell";
+  objective.kind = "talk";
+  objective.text = "Talk to Pell";
+  objective.count = 1;
+  objective.have = 0;
+  quest.objectives.push_back(objective);
+  snap.snapshot.quests.push_back(quest);
+  const NetMessage quest_back = decode_message(encode_message(snap));
+  CHECK_EQ(quest_back.snapshot.quests.size(), 1u);
+  CHECK_EQ(quest_back.snapshot.quests[0].objectives.size(), 1u);
+  CHECK_EQ(quest_back.snapshot.quests[0].objectives[0].text, "Talk to Pell");
 
   NetMessage intent_msg;
   intent_msg.type = MsgType::Intent;

@@ -8,7 +8,7 @@ Hexcore is a slim framework. It is not a game and not a campaign editor.
 
 ## Architecture
 
-- **`core/`** — C++20 rules engine with no Godot dependency. Deterministic and
+- **`core/`** — C++26 rules engine with no Godot dependency. Deterministic and
   covered by `ctest`.
 - **`gdextension/`** — thin GDExtension layer built with godot-cpp, pinned to
   Godot 4.5 (`godot-4.5-stable`).
@@ -43,8 +43,8 @@ data-driven from the SRD 5.1 YAML pack.
 
 ## Requirements
 
-- CMake 3.25 or newer
-- A C++20 compiler
+- CMake 3.30 or newer
+- A C++26 compiler
 - Python 3 (needed by godot-cpp)
 - Git
 - Network access on first configure, to fetch rapidyaml and godot-cpp

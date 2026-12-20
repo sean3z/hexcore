@@ -109,6 +109,7 @@ var dialogue_screen: Node
 var quest_log: Node
 var dialogue_smoke := false
 var dialogue_shot := false
+var dialogue_threat_shot := false
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -150,7 +151,7 @@ func _ready() -> void:
 	if inventory_shot:
 		_start_solo_encounter()
 		return
-	if dialogue_smoke or dialogue_shot:
+	if dialogue_smoke or dialogue_shot or dialogue_threat_shot:
 		_start_solo_encounter()
 		return
 	if reaction_smoke:
@@ -2288,6 +2289,30 @@ func _coop_smoke_host() -> void:
 		get_tree().quit()
 		return
 	session.submit_intent(player_id, {
+		"type": "start_dialogue",
+		"actor_id": "fighter",
+		"target_id": "pell",
+		"player_id": player_id,
+	})
+	session.tick(0.1)
+	_broadcast_views()
+	var quest_view: Dictionary = session.get_view_state(player_id)
+	var saw_objective := false
+	for quest in quest_view.get("quests", []):
+		if str(quest.get("id", "")) == "briarwatch.quest.west_gallery":
+			for objective in quest.get("objectives", []):
+				if str(objective.get("text", "")) != "":
+					saw_objective = true
+	if not saw_objective:
+		push_error("coop smoke host quest view is missing objectives")
+		get_tree().quit()
+		return
+	session.submit_intent(player_id, {
+		"type": "end_dialogue",
+		"actor_id": "fighter",
+		"player_id": player_id,
+	})
+	session.submit_intent(player_id, {
 		"type": "explore_move",
 		"actor_id": "fighter",
 		"dest_x_feet": 32.5,
@@ -2357,6 +2382,16 @@ func _coop_smoke_client() -> void:
 	while not bool(client_state.get("playing", false)) and waited < 80:
 		await get_tree().create_timer(0.1).timeout
 		waited += 1
+	waited = 0
+	while waited < 40:
+		var saw := false
+		for quest in client_state.get("quests", []):
+			if quest.get("objectives", []).size() > 0:
+				saw = true
+		if saw:
+			break
+		await get_tree().create_timer(0.1).timeout
+		waited += 1
 	transport.send_to_host(codec.encode_intent({
 		"type": "explore_move",
 		"actor_id": "wizard",
@@ -2374,8 +2409,16 @@ func _coop_smoke_client() -> void:
 				break
 		await get_tree().create_timer(0.1).timeout
 		waited += 1
-	if bool(client_state.get("playing", false)):
+	var client_objective := false
+	for quest in client_state.get("quests", []):
+		if str(quest.get("id", "")) == "briarwatch.quest.west_gallery":
+			for objective in quest.get("objectives", []):
+				if str(objective.get("text", "")) != "":
+					client_objective = true
+	if bool(client_state.get("playing", false)) and client_objective:
 		print("COOP_SMOKE_OK")
+	elif bool(client_state.get("playing", false)):
+		push_error("coop smoke client quest view is missing objectives")
 	if not headless:
 		await _save_coop_shot("client")
 	get_tree().quit()
@@ -2410,6 +2453,8 @@ func _parse_party_args() -> void:
 			dialogue_smoke = true
 		elif arg == "--dialogue-shot":
 			dialogue_shot = true
+		elif arg == "--dialogue-threat-shot":
+			dialogue_threat_shot = true
 		elif arg.begins_with("--encounter="):
 			encounter_path = arg.get_slice("=", 1)
 		elif arg.begins_with("--party="):
@@ -2516,6 +2561,9 @@ func _start_solo_encounter() -> void:
 		return
 	if dialogue_shot:
 		_run_dialogue_shot()
+		return
+	if dialogue_threat_shot:
+		_run_dialogue_threat_shot()
 		return
 	if manor_rooms_smoke:
 		_run_manor_rooms_smoke()
@@ -3851,6 +3899,65 @@ func _run_dialogue_smoke() -> void:
 		print("DIALOGUE_SMOKE_FAILED")
 		get_tree().quit()
 		return
+	print("DIALOGUE_SMOKE checked talk, persuasion, key, quest, door, save, continue")
+	encounter = HexcoreEncounter.new()
+	var restarted: Dictionary = encounter.start_campaign(_data_root(), "", seed_value)
+	if not restarted.get("ok", false):
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_refresh(false)
+	encounter.submit_select_leader("cleric", player_id)
+	encounter.submit_intent_dict({
+		"type": "start_dialogue",
+		"actor_id": "cleric",
+		"target_id": "pell",
+		"player_id": player_id,
+	})
+	_refresh(false)
+	var threatened: Dictionary = encounter.submit_intent_dict({
+		"type": "choose_dialogue",
+		"actor_id": "cleric",
+		"action_id": "threaten",
+		"player_id": player_id,
+	})
+	_refresh(false)
+	if not threatened.get("ok", false):
+		push_error("dialogue smoke could not threaten Pell: %s" % threatened.get("error", ""))
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if bool(state.get("dialogue", {}).get("active", false)):
+		push_error("dialogue smoke threat left the conversation open")
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if dialogue_screen != null and dialogue_screen.visible:
+		push_error("dialogue smoke threat left the dialogue panel open")
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if str(state.get("mode", "")) != "combat" and not bool(state.get("combat_active", false)):
+		push_error("dialogue smoke threat did not start combat")
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if hotbar_panel is CanvasItem and not (hotbar_panel as CanvasItem).visible:
+		push_error("dialogue smoke threat hid the hotbar")
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if log_panel is CanvasItem and not (log_panel as CanvasItem).visible:
+		push_error("dialogue smoke threat hid the combat log")
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if hud != null and not hud.visible:
+		push_error("dialogue smoke threat hid the HUD")
+		print("DIALOGUE_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("DIALOGUE_SMOKE checked threat closes dialogue, starts combat, HUD and hotbar visible")
 	print("DIALOGUE_SMOKE_OK")
 	get_tree().quit()
 
@@ -3911,6 +4018,31 @@ func _run_dialogue_shot() -> void:
 	_open_quest_log()
 	await get_tree().process_frame
 	await _save_manor_shot("quest_log")
+	get_tree().quit()
+
+func _run_dialogue_threat_shot() -> void:
+	DisplayServer.window_set_size(Vector2i(1440, 900))
+	if get_window() != null:
+		get_window().size = Vector2i(1440, 900)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	encounter.submit_select_leader("cleric", player_id)
+	encounter.submit_intent_dict({
+		"type": "start_dialogue",
+		"actor_id": "cleric",
+		"target_id": "pell",
+		"player_id": player_id,
+	})
+	encounter.submit_intent_dict({
+		"type": "choose_dialogue",
+		"actor_id": "cleric",
+		"action_id": "threaten",
+		"player_id": player_id,
+	})
+	_refresh(false)
+	_follow_active()
+	await get_tree().process_frame
+	await _save_manor_shot("threat_combat")
 	get_tree().quit()
 
 

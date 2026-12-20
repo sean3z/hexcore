@@ -319,6 +319,17 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
     entry["status"] = String(quest.status.c_str());
     entry["stage"] = String(quest.stage.c_str());
     entry["description"] = String(quest.description.c_str());
+    Array objectives;
+    for (const hexcore::ViewQuestObjective& objective : quest.objectives) {
+      Dictionary obj;
+      obj["id"] = String(objective.id.c_str());
+      obj["kind"] = String(objective.kind.c_str());
+      obj["text"] = String(objective.text.c_str());
+      obj["count"] = objective.count;
+      obj["have"] = objective.have;
+      objectives.push_back(obj);
+    }
+    entry["objectives"] = objectives;
     quests.push_back(entry);
   }
   state["quests"] = quests;

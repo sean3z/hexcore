@@ -165,12 +165,21 @@ struct ViewDialogue {
   std::vector<ViewDialogueResponse> responses;
 };
 
+struct ViewQuestObjective {
+  std::string id;
+  std::string kind;
+  std::string text;
+  int count = 1;
+  int have = 0;
+};
+
 struct ViewQuest {
   std::string id;
   std::string name;
   std::string status;
   std::string stage;
   std::string description;
+  std::vector<ViewQuestObjective> objectives;
 };
 
 struct ViewState {

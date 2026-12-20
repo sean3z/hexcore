@@ -28,6 +28,10 @@ void test_dialogue() {
   CHECK_THROWS(load_dialogue_yaml(
       "schema_version: 1\nid: broken\nstart: missing\nnodes:\n  - id: greet\n    text: Hi\n    responses:\n      - id: bye\n        text: Bye\n        next: nowhere\n",
       "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  start: string\n  nodes: seq\n"));
+  const auto broken = try_load_dialogue_yaml(
+      "schema_version: 1\nid: broken\nstart: missing\nnodes:\n  - id: greet\n    text: Hi\n    responses:\n      - id: bye\n        text: Bye\n        next: nowhere\n",
+      "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  start: string\n  nodes: seq\n");
+  CHECK(!broken.has_value());
 
   const NpcDef npc = load_npc_file(root + "/data/srd51/npcs/pell.yaml",
                                    root + "/schemas/v1/npc.schema.yaml",
@@ -170,4 +174,52 @@ void test_dialogue() {
   CHECK_EQ(encounter_d.find_actor("pell")->disposition, "hostile");
   CHECK(encounter_d.find_actor("pell")->side == Side::Enemy);
   CHECK(encounter_d.combat_active());
+  CHECK(!encounter_d.dialogue().active);
+
+  DiceEngine dice_e(5);
+  Encounter encounter_e(dice_e);
+  CampaignSession greet_session(dice_e, encounter_e);
+  greet_session.start(root + "/data", "srd51/campaigns/briarwatch_manor.yaml");
+  CHECK(greet_session.submit(talk).ok);
+  int started_logs = 0;
+  for (const CombatLogLine& line : encounter_e.combat_log()) {
+    if (line.text.find("Quest started") != std::string::npos) {
+      ++started_logs;
+    }
+  }
+  CHECK_EQ(started_logs, 1);
+  Intent story;
+  story.type = IntentType::ChooseDialogue;
+  story.actor_id = "cleric";
+  story.action_id = "ask_work";
+  story.player_id = "player-1";
+  CHECK(greet_session.submit(story).ok);
+  Intent back;
+  back.type = IntentType::ChooseDialogue;
+  back.actor_id = "cleric";
+  back.action_id = "back";
+  back.player_id = "player-1";
+  CHECK(greet_session.submit(back).ok);
+  started_logs = 0;
+  for (const CombatLogLine& line : encounter_e.combat_log()) {
+    if (line.text.find("Quest started") != std::string::npos) {
+      ++started_logs;
+    }
+  }
+  CHECK_EQ(started_logs, 1);
+
+  bool saw_key_name = false;
+  bool saw_xp_log = false;
+  for (const CombatLogLine& line : encounter.combat_log()) {
+    if (line.text.find("Briarwatch Iron Key") != std::string::npos) {
+      saw_key_name = true;
+    }
+    if (line.text.find("Each party member gains 50 XP") != std::string::npos) {
+      saw_xp_log = true;
+    }
+  }
+  CHECK(saw_key_name);
+  CHECK(saw_xp_log);
+  CHECK_EQ(encounter.find_actor("cleric")->xp, 50);
+  CHECK_EQ(encounter.find_actor("fighter")->xp, 50);
 }

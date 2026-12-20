@@ -85,8 +85,26 @@ void Encounter::restore_npc_runtime() {
   }
 }
 
+void Encounter::close_dialogue() {
+  if (!narrative_.dialogue.active) {
+    return;
+  }
+  narrative_.dialogue.active = false;
+  narrative_.dialogue.responses.clear();
+  log_line("The conversation ends");
+}
+
+std::string Encounter::item_display_name(const std::string& item_id) const {
+  const ItemDef* def = find_item(items_, item_id);
+  return def == nullptr ? item_id : def->name;
+}
+
 void Encounter::make_npc_hostile(Actor& npc, const std::string& reason) {
   if (!npc.is_npc) {
+    return;
+  }
+  close_dialogue();
+  if (npc.side == Side::Enemy && lower_copy(npc.disposition) == "hostile") {
     return;
   }
   npc.disposition = "hostile";
@@ -240,7 +258,7 @@ void Encounter::apply_dialogue_effects(Actor& actor, const std::vector<DialogueE
       refresh_npc_hostility();
     } else if (type == "give_item") {
       add_item(actor.inventory, items_, effect.key, effect.amount > 0 ? effect.amount : 1);
-      log_line(actor.name + " receives " + effect.key);
+      log_line(actor.name + " receives " + item_display_name(effect.key));
       refresh_collect_objectives();
     } else if (type == "take_item") {
       for (Actor& member : actors_) {
@@ -260,26 +278,19 @@ void Encounter::apply_dialogue_effects(Actor& actor, const std::vector<DialogueE
                            [](const ItemStack& stack) { return stack.quantity <= 0; }),
             member.inventory.items.end());
         if (found) {
-          log_line(member.name + " gives up " + effect.key);
+          log_line(member.name + " gives up " + item_display_name(effect.key));
           break;
         }
       }
       refresh_collect_objectives();
     } else if (type == "award_xp") {
       const int amount = effect.amount > 0 ? effect.amount : 0;
-      int party = 0;
-      for (const Actor& member : actors_) {
-        if (member.side == Side::Party) {
-          ++party;
-        }
-      }
-      const int share = party > 0 ? std::max(1, amount / party) : amount;
       for (Actor& member : actors_) {
         if (member.side == Side::Party) {
-          member.xp += share;
+          member.xp += amount;
         }
       }
-      log_line("The party gains " + std::to_string(amount) + " XP");
+      log_line("Each party member gains " + std::to_string(amount) + " XP");
     } else if (type == "start_quest") {
       start_quest(effect.key);
     } else if (type == "advance_quest") {
@@ -294,6 +305,7 @@ void Encounter::apply_dialogue_effects(Actor& actor, const std::vector<DialogueE
         make_npc_hostile(*npc, "dialogue");
       }
     } else if (type == "start_combat") {
+      close_dialogue();
       if (mode_ != PlayMode::Combat) {
         enter_combat("dialogue");
       }
@@ -303,9 +315,7 @@ void Encounter::apply_dialogue_effects(Actor& actor, const std::vector<DialogueE
 }
 void Encounter::enter_dialogue_node(Actor& actor, const std::string& node_id) {
   if (node_id.empty() || node_id == "end") {
-    narrative_.dialogue.active = false;
-    narrative_.dialogue.responses.clear();
-    log_line("The conversation ends");
+    close_dialogue();
     return;
   }
   Actor* npc = find_actor(narrative_.dialogue.npc_id);
@@ -327,10 +337,15 @@ void Encounter::enter_dialogue_node(Actor& actor, const std::string& node_id) {
   if (node == nullptr) {
     throw Error("unknown dialogue node: " + node_id);
   }
+  if (mode_ == PlayMode::Combat) {
+    close_dialogue();
+    return;
+  }
   narrative_.dialogue.active = true;
   narrative_.dialogue.node_id = node_id;
   apply_dialogue_effects(actor, node->effects);
-  if (!narrative_.dialogue.active) {
+  if (!narrative_.dialogue.active || mode_ == PlayMode::Combat) {
+    close_dialogue();
     return;
   }
   refresh_dialogue_view(actor);
@@ -342,7 +357,7 @@ void Encounter::start_quest(const std::string& quest_id) {
     throw Error("unknown quest: " + quest_id);
   }
   QuestProgress& progress = narrative_.quests[quest->id];
-  if (progress.status == "complete") {
+  if (progress.status == "complete" || progress.status == "active") {
     return;
   }
   progress.quest_id = quest->id;
@@ -713,6 +728,12 @@ IntentResult Encounter::resolve_choose_dialogue(Actor& actor, const Intent& inte
     log_line(narrative_.dialogue.last_check);
     next = rolled.success ? chosen->success : chosen->failure;
   }
+  if (!narrative_.dialogue.active || mode_ == PlayMode::Combat) {
+    close_dialogue();
+    IntentResult result;
+    result.ok = true;
+    return result;
+  }
   enter_dialogue_node(actor, next);
   IntentResult result;
   result.ok = true;
@@ -725,9 +746,7 @@ IntentResult Encounter::resolve_end_dialogue(Actor& actor, const Intent& intent)
   if (!narrative_.dialogue.active) {
     return reject("no conversation is open");
   }
-  narrative_.dialogue.active = false;
-  narrative_.dialogue.responses.clear();
-  log_line("The conversation ends");
+  close_dialogue();
   IntentResult result;
   result.ok = true;
   return result;

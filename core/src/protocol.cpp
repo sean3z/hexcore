@@ -399,6 +399,14 @@ void write_view(Writer& out, const ViewState& view) {
     out.str(quest.status);
     out.str(quest.stage);
     out.str(quest.description);
+    out.u16(static_cast<std::uint16_t>(quest.objectives.size()));
+    for (const ViewQuestObjective& objective : quest.objectives) {
+      out.str(objective.id);
+      out.str(objective.kind);
+      out.str(objective.text);
+      out.i32(objective.count);
+      out.i32(objective.have);
+    }
   }
 }
 
@@ -517,6 +525,16 @@ ViewState read_view(Reader& in) {
     quest.status = in.str();
     quest.stage = in.str();
     quest.description = in.str();
+    const std::uint16_t objectives = in.u16();
+    for (std::uint16_t o = 0; o < objectives; ++o) {
+      ViewQuestObjective objective;
+      objective.id = in.str();
+      objective.kind = in.str();
+      objective.text = in.str();
+      objective.count = in.i32();
+      objective.have = in.i32();
+      quest.objectives.push_back(std::move(objective));
+    }
     view.quests.push_back(std::move(quest));
   }
   return view;

@@ -2,6 +2,7 @@
 #include "hexcore/session.hpp"
 
 #include "hexcore/campaign.hpp"
+#include "hexcore/narrative.hpp"
 #include "hexcore/condition.hpp"
 #include "hexcore/creation.hpp"
 #include "hexcore/error.hpp"
@@ -451,6 +452,16 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
       for (const QuestStage& stage : found->second.stages) {
         if (stage.id == entry.second.stage_id) {
           quest.description = stage.description;
+          for (const QuestObjective& objective : stage.objectives) {
+            ViewQuestObjective shown;
+            shown.id = objective.id;
+            shown.kind = objective.kind;
+            shown.text = objective.text;
+            shown.count = objective.count;
+            auto have = entry.second.objectives.find(objective.id);
+            shown.have = have == entry.second.objectives.end() ? 0 : have->second;
+            quest.objectives.push_back(std::move(shown));
+          }
         }
       }
     }

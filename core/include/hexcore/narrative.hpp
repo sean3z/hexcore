@@ -5,6 +5,7 @@
 #include "hexcore/content.hpp"
 #include "hexcore/grid.hpp"
 
+#include <expected>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -157,6 +158,8 @@ NpcDef load_npc_file(const std::string& path, const std::string& schema_path,
 NpcDef load_npc_yaml(const std::string& yaml, const std::string& schema_yaml);
 DialogueDef load_dialogue_file(const std::string& path, const std::string& schema_path);
 DialogueDef load_dialogue_yaml(const std::string& yaml, const std::string& schema_yaml);
+std::expected<DialogueDef, std::string> try_load_dialogue_yaml(const std::string& yaml,
+                                                              const std::string& schema_yaml);
 QuestDef load_quest_file(const std::string& path, const std::string& schema_path);
 QuestDef load_quest_yaml(const std::string& yaml, const std::string& schema_yaml);
 

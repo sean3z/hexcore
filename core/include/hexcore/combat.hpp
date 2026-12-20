@@ -265,6 +265,8 @@ class Encounter {
   void advance_quest(const std::string& quest_id);
   void bump_objective(const std::string& kind, const std::string& target);
   void make_npc_hostile(Actor& npc, const std::string& reason);
+  void close_dialogue();
+  std::string item_display_name(const std::string& item_id) const;
   const DialogueDef* find_dialogue(const std::string& id) const;
   const QuestDef* find_quest(const std::string& id) const;
   const QuestStage* current_stage(const QuestDef& quest, const QuestProgress& progress) const;

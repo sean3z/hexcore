@@ -154,8 +154,9 @@ godot --path sample -- --demo-party
 ## UI
 
 Creation, level-up, and the combat/exploration HUD are themed and
-replaceable. See [docs/ui-theming.md](docs/ui-theming.md) and the standing
-rules in [docs/framework-principles.md](docs/framework-principles.md).
+replaceable. See [docs/theming.md](docs/theming.md),
+[docs/ui-theming.md](docs/ui-theming.md), and the standing rules in
+[docs/framework-principles.md](docs/framework-principles.md).
 
 ## License
 

@@ -6,9 +6,11 @@ the C++ rules core.
 ## Theme
 
 Creation, level-up, the title screen, and the combat/exploration HUD read
-fonts, colors, and StyleBoxes from `sample/ui/hexcore_theme.tres`. Assign that theme on the
-screen root, or replace the resource with a campaign theme that keeps the
-same type names:
+fonts, colors, and StyleBoxes from a Theme resource. The default is
+`sample/ui/hexcore_theme.tres` (`gothic`). `sample/ui/parchment_theme.tres`
+is the second shipped theme. A campaign pack picks one in `pack.yaml`.
+See [theming.md](theming.md). Assign that theme on the screen root, or
+replace the resource with a campaign theme that keeps the same type names:
 
 - `Label`, `Button`, `LineEdit`, `PanelContainer`, `RichTextLabel`
 - variations `TitleLabel`, `ErrorLabel`, and `OpaquePanel`

@@ -13,3 +13,4 @@ First playable Hexcore slice.
 - Player-facing co-op errors when no host answers, and for version mismatch
 - Linux and Windows player builds, author SDK zip, and SRD / KayKit credits
 - SRD 5.1 levels 1-5 content and the Goblin Den YAML campaign
+- Second shipped Theme (`parchment`) and pack.yaml theme selection

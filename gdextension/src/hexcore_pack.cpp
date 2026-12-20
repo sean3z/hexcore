@@ -23,6 +23,7 @@ Dictionary pack_dict(const hexcore::PackInfo& info) {
   out["path"] = String(info.path.c_str());
   out["campaign"] = String(info.campaign.c_str());
   out["pck"] = String(info.pck.c_str());
+  out["theme"] = String(info.theme.c_str());
   out["zip"] = info.zip;
   out["ok"] = info.ok;
   out["duplicate"] = info.duplicate;
@@ -43,6 +44,8 @@ Dictionary mount_dict(const hexcore::MountedPack& mount) {
   out["models_root"] = String(mount.models_root.c_str());
   out["pck_path"] = String(mount.pck_path.c_str());
   out["cache_root"] = String(mount.cache_root.c_str());
+  out["theme"] = String(mount.theme.c_str());
+  out["theme_path"] = String(mount.theme_path.c_str());
   return out;
 }
 

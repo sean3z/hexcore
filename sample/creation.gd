@@ -36,6 +36,7 @@ func _ready() -> void:
 	_parse_args()
 	_setup_world()
 	shell = $UI
+	load("res://ui/theme_select.gd").apply_active(self)
 	shell.back_button.pressed.connect(_back)
 	shell.next_button.pressed.connect(_next)
 	creator = HexcoreCreator.new()

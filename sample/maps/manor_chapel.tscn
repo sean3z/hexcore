@@ -854,7 +854,7 @@ metadata/occluder = true
 transform = Transform3D(1.3000, 0.0000, 0.0000, 0.0000, 1.3000, 0.0000, 0.0000, 0.0000, 1.3000, 16.0000, 0.0000, 4.0000)
 
 [node name="ChapelCandles" parent="Props" instance=ExtResource("10")]
-transform = Transform3D(1.8000, 0.0000, 0.0000, 0.0000, 1.8000, 0.0000, 0.0000, 0.0000, 1.8000, 16.0000, 0.0000, 8.0000)
+transform = Transform3D(1.4000, 0.0000, 0.0000, 0.0000, 1.4000, 0.0000, 0.0000, 0.0000, 1.4000, 10.0000, 0.0000, 14.0000)
 
 [node name="HiddenAlcove" parent="Props" instance=ExtResource("14")]
 transform = Transform3D(0.5500, 0.0000, 0.0000, 0.0000, 0.5500, 0.0000, 0.0000, 0.0000, 0.5500, 16.0000, 0.0000, 1.2000)

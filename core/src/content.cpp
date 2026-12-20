@@ -485,7 +485,10 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
   }
   creature.legendary_resistance = yaml_io::optional_int(root, "legendary_resistance", 0);
   if (creature.legendary_resistance < 0 || creature.legendary_resistance > 5) {
-    yaml_io::fail(root, "legendary_resistance",
+    const auto field = yaml_io::has_child(root, "legendary_resistance")
+                           ? root["legendary_resistance"]
+                           : root;
+    yaml_io::fail(field, "legendary_resistance",
                   "legendary_resistance must be between 0 and 5");
   }
   creature.model = yaml_io::optional_string(root, "model");

@@ -92,6 +92,7 @@ var reaction_smoke := false
 var encounter_path := ""
 var host_sheet_paths: Dictionary = {}
 var shot_hold := false
+var shot_camera_lock := false
 var loaded_map_scene := ""
 var title_screen: Node
 var manor_rooms_smoke := false
@@ -103,6 +104,7 @@ var autosave_enabled := false
 var game_started := false
 var last_camera_room := ""
 var continue_smoke := false
+var continue_ending_smoke := false
 var continue_save_smoke := false
 var inventory_smoke := false
 var inventory_shot := false
@@ -154,7 +156,7 @@ func _ready() -> void:
 	if continue_save_smoke:
 		_start_solo_encounter()
 		return
-	if continue_smoke:
+	if continue_smoke or continue_ending_smoke:
 		_continue_from_save()
 		return
 	if inventory_smoke:
@@ -1684,22 +1686,60 @@ func _hud_safe_rect() -> Rect2:
 func _separate_nameplates() -> void:
 	var ids: Array = units.keys()
 	ids.sort()
+	var assigned: Dictionary = {}
 	for i in ids.size():
 		var a_id := str(ids[i])
 		var a: Node3D = units[a_id]
 		if a == null or not a.visible or not a.has_method("set_nameplate_offset"):
 			continue
-		var stack := 0
-		for j in i:
-			var b_id := str(ids[j])
-			var b: Node3D = units[b_id]
-			if b == null or not b.visible:
+		var cluster: Array = [a_id]
+		for other_id in ids:
+			var other_key := str(other_id)
+			if other_key == a_id:
 				continue
-			if a.position.distance_to(b.position) < 3.2:
-				stack += 1
-		var side := -1.0 if stack % 2 == 0 else 1.0
-		a.set_nameplate_offset(Vector3(0.85 * side * float(stack), 1.25 * float(stack), 0.0))
+			var other: Node3D = units[other_key]
+			if other == null or not other.visible:
+				continue
+			if a.position.distance_to(other.position) < 4.4:
+				cluster.append(other_key)
+		cluster.sort()
+		var slot := cluster.find(a_id)
+		var count := cluster.size()
+		var x_off := (float(slot) - float(count - 1) * 0.5) * 1.55
+		var y_off := float(slot) * 0.72
+		a.set_nameplate_offset(Vector3(x_off, y_off, 0.0))
+		assigned[a_id] = true
 	_keep_nameplates_clear_of_log()
+	_separate_overlapping_nameplates()
+
+func _separate_overlapping_nameplates() -> void:
+	if camera_rig == null:
+		return
+	var camera: Camera3D = camera_rig.get("camera")
+	if camera == null:
+		return
+	var ids: Array = units.keys()
+	ids.sort()
+	for _pass in 4:
+		for i in ids.size():
+			var a: Node3D = units[str(ids[i])]
+			if a == null or not a.visible or a.get("nameplate") == null:
+				continue
+			var a_plate: Node3D = a.get("nameplate")
+			var a_screen := camera.unproject_position(a_plate.global_position + Vector3(0.0, 2.1, 0.0))
+			for j in range(i + 1, ids.size()):
+				var b: Node3D = units[str(ids[j])]
+				if b == null or not b.visible or b.get("nameplate") == null:
+					continue
+				var b_plate: Node3D = b.get("nameplate")
+				var b_screen := camera.unproject_position(b_plate.global_position + Vector3(0.0, 2.1, 0.0))
+				if a_screen.distance_to(b_screen) >= 78.0:
+					continue
+				var a_off: Vector3 = a.get("nameplate_offset")
+				var b_off: Vector3 = b.get("nameplate_offset")
+				a.set_nameplate_offset(a_off + Vector3(-0.55, 0.28, 0.0))
+				b.set_nameplate_offset(b_off + Vector3(0.55, 0.56, 0.0))
+				a_screen = camera.unproject_position(a_plate.global_position + Vector3(0.0, 2.1, 0.0))
 
 func _keep_nameplates_clear_of_log() -> void:
 	if camera_rig == null:
@@ -1719,7 +1759,7 @@ func _keep_nameplates_clear_of_log() -> void:
 		var overflow := screen.x - (safe.end.x - 24.0)
 		if overflow > 0.0:
 			var current: Vector3 = unit.get("nameplate_offset")
-			unit.set_nameplate_offset(current + Vector3(-0.08 * overflow, 0.0, 0.0))
+			unit.set_nameplate_offset(current + Vector3(-0.18 * overflow, 0.35, 0.0))
 
 func _combat_focus_actors() -> Array:
 	var focus: Array = []
@@ -1762,7 +1802,7 @@ func _combatant_unit_aabbs() -> Array:
 	return boxes
 
 func _follow_active() -> void:
-	if camera_rig == null:
+	if camera_rig == null or shot_camera_lock:
 		return
 	if bool(state.get("combat_active", false)) and camera_rig.has_method("frame_combatants"):
 		if bool(camera_rig.get("follow_enabled")) or bool(camera_rig.get("framing_combat")):
@@ -1793,6 +1833,31 @@ func _party_centroid() -> Vector3:
 	if count <= 0:
 		return Vector3.ZERO
 	return total / float(count)
+
+func _frame_trap_shot() -> void:
+	if camera_rig == null:
+		return
+	var points: Array = [Vector3(15.0, 0.0, 9.0)]
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) == "party" and int(actor.get("hp", 0)) > 0:
+			points.append(_actor_world_pos(actor))
+	if camera_rig.has_method("snap_to_party"):
+		camera_rig.snap_to_party(Vector3(15.0, 0.0, 9.0))
+	camera_rig.set("distance", 16.0)
+	camera_rig.set("pitch", -48.0)
+	if camera_rig.has_method("snap_to_follow"):
+		camera_rig.snap_to_follow()
+
+func _frame_hidden_door_shot() -> void:
+	if camera_rig == null:
+		return
+	if camera_rig.has_method("snap_to_party"):
+		camera_rig.snap_to_party(Vector3(16.0, 0.0, 11.0))
+	camera_rig.set("distance", 22.0)
+	camera_rig.set("yaw", 0.0)
+	camera_rig.set("pitch", -36.0)
+	if camera_rig.has_method("snap_to_follow"):
+		camera_rig.snap_to_follow()
 
 func _frame_party_entry() -> void:
 	if camera_rig == null:
@@ -2626,6 +2691,8 @@ func _parse_party_args() -> void:
 			continue_save_smoke = true
 		elif arg == "--continue-smoke":
 			continue_smoke = true
+		elif arg == "--continue-ending-smoke":
+			continue_ending_smoke = true
 		elif arg == "--inventory-smoke":
 			inventory_smoke = true
 		elif arg == "--inventory-shot":
@@ -3000,7 +3067,14 @@ func _run_title_shot() -> void:
 func _run_continue_shot() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
+	_refresh(false)
+	shot_camera_lock = true
+	_frame_party_entry()
+	_separate_nameplates()
+	_keep_nameplates_clear_of_log()
+	print("CONTINUE_ENDING modal=", ending_screen != null and ending_screen.visible, " dismissed=", ending_dismissed, " complete=", state.get("ending_complete", false))
 	await _save_manor_shot("after_continue")
+	shot_camera_lock = false
 	get_tree().quit()
 
 func _save_manor_shot(label: String) -> void:
@@ -3455,12 +3529,18 @@ func _continue_from_save() -> void:
 			get_tree().quit(1)
 		return
 	_clear_board()
+	state = encounter.get_state()
 	ending_dismissed = bool(state.get("ending_complete", false))
 	_refresh(false)
+	if ending_dismissed:
+		_on_ending_closed()
 	last_saved_room = str(state.get("current_room", ""))
 	game_started = true
 	autosave_enabled = true
 	print("HEXCORE_SAMPLE_READY")
+	if continue_ending_smoke:
+		_run_continue_ending_smoke()
+		return
 	if continue_smoke:
 		_run_continue_check_smoke()
 		return
@@ -3667,6 +3747,21 @@ func _run_continue_check_smoke() -> void:
 			get_tree().quit()
 			return
 	print("MANOR_CONTINUE_SMOKE_OK")
+	get_tree().quit()
+
+func _run_continue_ending_smoke() -> void:
+	_refresh(false)
+	var modal_visible: bool = ending_screen != null and ending_screen.visible
+	print("CONTINUE_ENDING modal=", modal_visible, " dismissed=", ending_dismissed, " complete=", state.get("ending_complete", false))
+	if not bool(state.get("ending_complete", false)):
+		print("MANOR_CONTINUE_ENDING_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	if modal_visible or not ending_dismissed:
+		print("MANOR_CONTINUE_ENDING_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("MANOR_CONTINUE_ENDING_SMOKE_OK")
 	get_tree().quit()
 
 func _party_actors() -> Array:
@@ -4545,8 +4640,27 @@ func _run_manor_campaign_shot() -> void:
 		encounter.advance_exploration(0.3)
 		_refresh(false)
 		await get_tree().process_frame
-	_follow_active()
+	encounter.submit_simple("cleric", "stand")
+	encounter.submit_select_leader("cleric", player_id)
+	encounter.submit_explore_move("cleric", player_id, 47.5, 32.5)
+	for _off in 28:
+		encounter.advance_exploration(0.3)
+		_refresh(false)
+		await get_tree().process_frame
+		var clear := true
+		for actor in state.get("actors", []):
+			if str(actor.get("side", "")) != "party":
+				continue
+			var dx: int = abs(int(actor.get("x", -9)) - 7)
+			var dy: int = abs(int(actor.get("y", -9)) - 4)
+			if dx <= 1 and dy <= 1:
+				clear = false
+		if clear:
+			break
+	shot_camera_lock = true
+	_frame_trap_shot()
 	await _save_manor_shot("trap")
+	shot_camera_lock = false
 	if not _walk_campaign_to(2.5, 27.5, "servants_hall") or not _walk_campaign_to(2.5, 27.5, "chapel"):
 		get_tree().quit()
 		return
@@ -4575,8 +4689,10 @@ func _run_manor_campaign_shot() -> void:
 	print("SHOT_DOORS ", state.get("revealed_doors", []))
 	_refresh(false)
 	_scroll_logs_to_end_now()
-	_follow_active()
+	shot_camera_lock = true
+	_frame_hidden_door_shot()
 	await _save_manor_shot("hidden_door")
+	shot_camera_lock = false
 	if not _walk_campaign_to(42.5, 2.5, "crypt") or not _walk_campaign_to(77.5, 27.5, "sanctum"):
 		get_tree().quit()
 		return
@@ -4630,6 +4746,8 @@ func _run_manor_campaign_shot() -> void:
 	_refresh(false)
 	await get_tree().process_frame
 	await _save_manor_shot("ending_closed")
+	_ensure_save_dir()
+	encounter.save_game(campaign_save_path)
 	get_tree().quit()
 
 func _coop_campaign_host_play() -> bool:

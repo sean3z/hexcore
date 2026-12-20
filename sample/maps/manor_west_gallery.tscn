@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/floor_wood_large_dark.gltf.glb" id="1"]
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/wall.gltf.glb" id="2"]
@@ -19,14 +19,23 @@
 size = Vector3(36.0, 0.3, 28.0)
 
 [sub_resource type="StandardMaterial3D" id="PitMaterial"]
-albedo_color = Color(0.07, 0.05, 0.04, 1)
-roughness = 0.95
+albedo_color = Color(0.01, 0.01, 0.01, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="PitRimMaterial"]
+albedo_color = Color(0.62, 0.52, 0.36, 1)
+roughness = 0.7
 
 [sub_resource type="CylinderMesh" id="PitMesh"]
 material = SubResource("PitMaterial")
-top_radius = 1.15
-bottom_radius = 0.95
-height = 0.28
+top_radius = 1.05
+bottom_radius = 0.85
+height = 0.55
+
+[sub_resource type="TorusMesh" id="PitRimMesh"]
+material = SubResource("PitRimMaterial")
+inner_radius = 1.02
+outer_radius = 1.55
 
 [node name="ManorWestGallery" type="Node3D"]
 
@@ -866,9 +875,16 @@ transform = Transform3D(0.6000, 0.0000, 0.0000, 0.0000, 0.6000, 0.0000, 0.0000, 
 [node name="GalleryCandles" parent="Props" instance=ExtResource("9")]
 transform = Transform3D(1.2000, 0.0000, 0.0000, 0.0000, 1.2000, 0.0000, 0.0000, 0.0000, 1.2000, 10.0000, 0.0000, 18.0000)
 
-[node name="PitMarker" type="MeshInstance3D" parent="Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.0000, -0.04, 9.0000)
+[node name="PitMarker" type="Node3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.0000, 0.0000, 9.0000)
+
+[node name="PitHole" type="MeshInstance3D" parent="Props/PitMarker"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, -0.22, 0.0000)
 mesh = SubResource("PitMesh")
+
+[node name="PitRim" type="MeshInstance3D" parent="Props/PitMarker"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, 0.06, 0.0000)
+mesh = SubResource("PitRimMesh")
 
 [node name="LightProps" type="Node3D" parent="."]
 

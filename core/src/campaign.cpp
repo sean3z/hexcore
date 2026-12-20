@@ -665,6 +665,9 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       NpcRuntime npc;
       npc.id = yaml_io::require_string(child, "id");
       npc.disposition = yaml_io::optional_string(child, "disposition", "neutral");
+      if (npc.disposition.empty()) {
+        npc.disposition = "neutral";
+      }
       npc.hp = yaml_io::optional_int(child, "hp", 1);
       if (npc.hp < 0) {
         throw Error("save NPC hp must be >= 0");
@@ -1243,12 +1246,19 @@ CampaignSave CampaignSession::capture_save() const {
     }
     NpcRuntime runtime = npc_state[actor.id];
     runtime.id = actor.id;
-    runtime.disposition = actor.disposition;
+    if (!actor.disposition.empty()) {
+      runtime.disposition = actor.disposition;
+    } else if (runtime.disposition.empty()) {
+      runtime.disposition = "neutral";
+    }
     runtime.hp = actor.hp;
     runtime.alive = actor.alive() && actor.hp > 0;
     npc_state[actor.id] = runtime;
   }
-  for (const auto& npc : npc_state) {
+  for (auto& npc : npc_state) {
+    if (npc.second.disposition.empty()) {
+      npc.second.disposition = "neutral";
+    }
     save.npcs.push_back(npc.second);
   }
   if (!current_room_.empty()) {
@@ -1401,6 +1411,9 @@ void CampaignSession::apply_save(const CampaignSave& save) {
   for (const NpcRuntime& npc : save.npcs) {
     if (npc.hp < 0) {
       throw Error("save NPC hp must be >= 0");
+    }
+    if (npc.disposition.empty()) {
+      continue;
     }
     if (npc.disposition != "friendly" && npc.disposition != "neutral" &&
         npc.disposition != "hostile") {

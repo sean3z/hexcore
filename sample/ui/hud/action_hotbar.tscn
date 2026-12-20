@@ -50,6 +50,12 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 
+[node name="SaveButton" type="Button" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(88, 36)
+text = "Save"
+
 [node name="EndTurnButton" type="Button" parent="Root"]
 unique_name_in_owner = true
 layout_mode = 2

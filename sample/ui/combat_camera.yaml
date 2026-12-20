@@ -11,8 +11,8 @@ combat_frame: true
 combat_min_distance: 12.0
 combat_max_distance: 42.0
 combat_distance_step: 1.4
-combat_fill: 0.74
-safe_padding: 10.0
+combat_fill: 0.65
+safe_padding: 8.0
 safe_top: 156.0
 safe_bottom: 184.0
 safe_left: 16.0

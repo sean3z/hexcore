@@ -140,32 +140,47 @@ func frame_combatants(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2
 	var center := (bounds_min + bounds_max) * 0.5
 	framing_combat = true
 	follow_enabled = true
-	follow_point = center + Vector3(-1.6, 0.0, 1.2)
+	follow_point = center
 	global_position = follow_point
 	var safe := safe_rect(view_size, hud_safe)
-	distance = combat_min_distance
-	var framed := false
-	for _i in 36:
-		_apply_camera()
-		if _points_inside_safe(points, safe):
-			framed = true
+	distance = clampf(distance, combat_min_distance, combat_max_distance)
+	_apply_camera()
+	for _i in 14:
+		_center_bounds_in_safe(points, safe)
+		var fill := _screen_fill_smaller(points, safe)
+		var inside := _points_inside_safe(points, safe)
+		if inside and fill >= combat_fill * 0.92 and fill <= combat_fill * 1.08:
 			break
-		if distance >= combat_max_distance:
-			break
-		distance = minf(combat_max_distance, distance + combat_distance_step)
-	if not framed:
-		distance = combat_max_distance
+		if not inside or fill > combat_fill:
+			distance = minf(combat_max_distance, distance + maxf(combat_distance_step * 0.5, 0.4))
+		else:
+			distance = maxf(combat_min_distance, distance - maxf(combat_distance_step * 0.5, 0.4))
+		global_position = follow_point
 		_apply_camera()
-		return
-	var step := maxf(combat_distance_step * 0.25, 0.15)
-	while distance - step >= combat_min_distance:
+		if distance <= combat_min_distance + 0.01 or distance >= combat_max_distance - 0.01:
+			_center_bounds_in_safe(points, safe)
+			if _points_inside_safe(points, safe):
+				break
+	# Keep every combatant inside even if the fill target cannot be reached.
+	var guard := 0
+	while not _points_inside_safe(points, safe) and distance < combat_max_distance and guard < 24:
+		distance = minf(combat_max_distance, distance + maxf(combat_distance_step * 0.35, 0.3))
+		_apply_camera()
+		_center_bounds_in_safe(points, safe)
+		guard += 1
+	# Prefer a closer camera when the group still fits and remains under the fill cap.
+	guard = 0
+	while distance > combat_min_distance and guard < 24:
 		var previous := distance
-		distance -= step
+		distance = maxf(combat_min_distance, distance - maxf(combat_distance_step * 0.35, 0.3))
 		_apply_camera()
-		if not _points_inside_safe(points, safe):
+		_center_bounds_in_safe(points, safe)
+		if not _points_inside_safe(points, safe) or _screen_fill_smaller(points, safe) > 0.70:
 			distance = previous
 			_apply_camera()
-			return
+			_center_bounds_in_safe(points, safe)
+			break
+		guard += 1
 	_apply_camera()
 
 func _center_bounds_in_safe(points: Array, safe: Rect2) -> void:
@@ -189,11 +204,12 @@ func _center_bounds_in_safe(points: Array, safe: Rect2) -> void:
 		if depth.length() < 0.001:
 			depth = Vector3.FORWARD
 		depth = depth.normalized()
-		var scale := clampf(distance * 0.0022, 0.02, 0.12)
-		follow_point += ground * delta.x * scale
-		follow_point += depth * delta.y * scale
-		follow_point.x = clampf(follow_point.x, -8.0, 48.0)
-		follow_point.z = clampf(follow_point.z, -8.0, 48.0)
+		var view_h := maxf(get_viewport().get_visible_rect().size.y, 1.0)
+		var world_per_px := (2.0 * distance * tan(deg_to_rad(camera.fov) * 0.5)) / view_h
+		follow_point += ground * delta.x * world_per_px
+		follow_point += depth * delta.y * world_per_px
+		follow_point.x = clampf(follow_point.x, -4.0, 40.0)
+		follow_point.z = clampf(follow_point.z, -4.0, 40.0)
 		global_position = follow_point
 		_apply_camera()
 
@@ -216,10 +232,26 @@ func _screen_fill(points: Array, safe: Rect2) -> float:
 		return 1.0
 	return maxf(screen.size.x / safe.size.x, screen.size.y / safe.size.y)
 
+func _screen_fill_smaller(points: Array, safe: Rect2) -> float:
+	var screen := _screen_bounds(points)
+	var smaller := minf(safe.size.x, safe.size.y)
+	if smaller <= 1.0:
+		return 1.0
+	return maxf(screen.size.x, screen.size.y) / smaller
+
 func combatants_framed(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2()) -> bool:
 	if camera == null or points.is_empty():
 		return false
 	return _points_inside_safe(points, safe_rect(view_size, hud_safe))
+
+func combatants_fill_safe(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2(), minimum: float = 0.40) -> bool:
+	if camera == null or points.is_empty():
+		return false
+	var safe := safe_rect(view_size, hud_safe)
+	if safe.size.x <= 1.0 or safe.size.y <= 1.0:
+		return false
+	var screen := _screen_bounds(points)
+	return screen.size.x / safe.size.x >= minimum or screen.size.y / safe.size.y >= minimum
 
 func _points_inside_safe(points: Array, safe: Rect2) -> bool:
 	for point in points:

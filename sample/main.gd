@@ -387,6 +387,8 @@ func _build_hud() -> void:
 	lobby_panel = hud_root.slot("lobby")
 	if hotbar_panel != null and hotbar_panel.has_signal("action_pressed"):
 		hotbar_panel.action_pressed.connect(_on_hotbar_action)
+	if hotbar_panel != null and hotbar_panel.has_signal("save_pressed"):
+		hotbar_panel.save_pressed.connect(_on_save_pressed)
 	if reaction_panel != null:
 		reaction_panel.accepted.connect(func(): _answer_reaction(true))
 		reaction_panel.declined.connect(func(): _answer_reaction(false))
@@ -407,8 +409,6 @@ func _build_hud() -> void:
 	hud.add_child(title_screen)
 	title_screen.continue_pressed.connect(_on_continue_game)
 	title_screen.new_game_pressed.connect(_on_new_game)
-	if status_bar != null and status_bar.has_signal("save_pressed"):
-		status_bar.save_pressed.connect(_on_save_pressed)
 	_set_hud_visible(false)
 	get_viewport().size_changed.connect(_scroll_logs_to_end)
 
@@ -1530,16 +1530,18 @@ func _hud_safe_rect() -> Rect2:
 	var view := get_viewport().get_visible_rect()
 	if view.size.x < 320.0 or view.size.y < 240.0:
 		return Rect2(view.size * 0.08, view.size * 0.84)
-	var top := float(camera_config.get("safe_top", 156.0))
-	var bottom := view.size.y - float(camera_config.get("safe_bottom", 184.0))
-	var left := float(camera_config.get("safe_left", 16.0))
-	var right := view.size.x - float(camera_config.get("safe_right", 438.0))
-	if turn_bar is Control:
-		top = maxf(top, (turn_bar as Control).get_global_rect().end.y)
+	var left := 8.0
+	var top := 8.0
+	var right := view.size.x - 8.0
+	var bottom := view.size.y - 8.0
+	if turn_bar is Control and (turn_bar as Control).visible:
+		top = (turn_bar as Control).get_global_rect().end.y
+	elif status_bar is Control and (status_bar as Control).visible:
+		top = (status_bar as Control).get_global_rect().end.y
 	if hotbar_panel is Control and (hotbar_panel as Control).visible:
-		bottom = minf(bottom, (hotbar_panel as Control).get_global_rect().position.y)
+		bottom = (hotbar_panel as Control).get_global_rect().position.y
 	if log_panel is Control and (log_panel as Control).visible:
-		right = minf(right, (log_panel as Control).get_global_rect().position.x)
+		right = (log_panel as Control).get_global_rect().position.x
 	top = clampf(top, 0.0, view.size.y - 8.0)
 	bottom = clampf(bottom, top + 8.0, view.size.y)
 	left = clampf(left, 0.0, view.size.x - 8.0)
@@ -2641,6 +2643,11 @@ func _run_review_shot() -> void:
 		guard += 1
 	_follow_active()
 	await get_tree().process_frame
+	_follow_active()
+	if not camera_rig.combatants_framed(_combatant_frame_points(), get_viewport().get_visible_rect().size, _hud_safe_rect()):
+		push_error("dining hall combat camera missed the HUD safe area")
+	if camera_rig.has_method("combatants_fill_safe") and not camera_rig.combatants_fill_safe(_combatant_frame_points(), get_viewport().get_visible_rect().size, _hud_safe_rect(), 0.40):
+		push_error("dining hall combat camera bbox did not cover 40% of the HUD safe area")
 	await _save_manor_shot("dining_hall_combat")
 	get_tree().quit()
 
@@ -2690,6 +2697,11 @@ func _run_manor_smoke() -> void:
 		_follow_active()
 		if not camera_rig.combatants_framed(_combatant_frame_points(), get_viewport().get_visible_rect().size, _hud_safe_rect()):
 			push_error("manor combat camera did not frame every combatant in the HUD safe area")
+			print("MANOR_SMOKE_FAILED")
+			get_tree().quit()
+			return
+		if camera_rig.has_method("combatants_fill_safe") and not camera_rig.combatants_fill_safe(_combatant_frame_points(), get_viewport().get_visible_rect().size, _hud_safe_rect(), 0.40):
+			push_error("manor combat camera bbox did not cover 40% of the HUD safe area")
 			print("MANOR_SMOKE_FAILED")
 			get_tree().quit()
 			return
@@ -2998,8 +3010,6 @@ func _resolved_save_path() -> String:
 func _set_hud_visible(shown: bool) -> void:
 	if hud_root != null:
 		hud_root.visible = shown
-	if status_bar != null and status_bar.has_method("set_save_visible"):
-		status_bar.set_save_visible(shown)
 
 func _show_title_screen() -> void:
 	_set_hud_visible(false)

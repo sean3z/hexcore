@@ -3,6 +3,7 @@ add_executable(hexcore_tests
   test_ability.cpp
   test_checks.cpp
   test_content.cpp
+  test_models.cpp
   test_combat.cpp
   test_dice.cpp
   test_initiative.cpp

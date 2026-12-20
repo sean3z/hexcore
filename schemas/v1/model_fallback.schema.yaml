@@ -4,3 +4,5 @@ required:
   schema_version: int
   id: string
   entries: seq
+optional:
+  models: seq

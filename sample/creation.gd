@@ -446,9 +446,9 @@ func _figure_actor() -> Dictionary:
 	var class_model := str(class_info.get("model", ""))
 	var race_model := str(race.get("model", ""))
 	var model := ""
-	if class_model != "" and ResourceLoader.exists(class_model):
+	if class_model != "" and _model_available(class_model):
 		model = class_model
-	elif race_model != "" and ResourceLoader.exists(race_model):
+	elif race_model != "" and _model_available(race_model):
 		model = race_model
 	var tint := str(race.get("model_tint", ""))
 	if tint == "":
@@ -812,3 +812,20 @@ func _smoke_default_combos() -> bool:
 				checked += 1
 	print("HEXCORE_DEFAULT_COMBOS ", checked)
 	return checked > 0
+
+func _model_available(path: String) -> bool:
+	if path == "":
+		return false
+	if ResourceLoader.exists(path):
+		return true
+	var rest := path.substr(6) if path.begins_with("res://") else path
+	var candidates: PackedStringArray = PackedStringArray()
+	if path.begins_with("res://"):
+		candidates.append(ProjectSettings.globalize_path(path))
+	candidates.append(OS.get_executable_path().get_base_dir().path_join(rest))
+	candidates.append(ProjectSettings.globalize_path("res://").path_join(rest).simplify_path())
+	candidates.append(ProjectSettings.globalize_path("res://").path_join("..").path_join(rest).simplify_path())
+	for candidate in candidates:
+		if candidate != "" and FileAccess.file_exists(candidate):
+			return true
+	return false

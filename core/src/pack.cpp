@@ -149,7 +149,8 @@ std::string materialize_pack_dir(const fs::path& pack_path, const fs::path& cach
     throw Error("campaign pack must be a folder or .zip: " + pack_path.string());
   }
   const fs::path dest = cache_root / "zip" / pack_path.stem();
-  fs::remove_all(dest);
+  std::error_code remove_ec;
+  fs::remove_all(dest, remove_ec);
   extract_zip_archive(pack_path.string(), dest.string());
   if (fs::exists(dest / "pack.yaml")) {
     return dest.string();
@@ -406,7 +407,8 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
     root = resolve_game_root(fs::current_path().string());
     mount.game_root = root.string();
   }
-  fs::remove_all(play);
+  std::error_code remove_ec;
+  fs::remove_all(play, remove_ec);
   fs::create_directories(play / "data" / "srd51");
   copy_tree(root / "data" / "srd51", play / "data" / "srd51");
   std::error_code pack_ec;

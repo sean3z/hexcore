@@ -29,6 +29,29 @@ Scale and width must be finite and positive.
 Packs can add bases under `model_bases/` and override
 `model_fallbacks.yaml`.
 
+## Paid KayKit extras
+
+`tools/package_release.sh` can fold the paid KayKit EXTRA zips into a
+release when they are already on disk:
+
+```bash
+HEXCORE_EXTRAS_DIR=/path/to/hexcore-extras tools/package_release.sh
+tools/package_release.sh --extras /path/to/hexcore-extras
+```
+
+The folder must contain `kaykit/KayKit_Adventurers_2.0_EXTRA.zip` and
+`kaykit/KayKit_Dungeon_Pack_1.1_EXTRA.zip`. Packaging extracts the Druid,
+Engineer, and large Barbarian bodies, alternate adventurer textures, and
+dungeon props that are not already shipped, into
+`assets/kaykit/extras/` in the release zip only. Those files stay out of
+git.
+
+Optional bases `druid`, `engineer`, `barbarian_large`, `dungeon_stool`,
+and `dungeon_bar` point at that extras path. `model_fallbacks.yaml` maps
+each one to a free base, so a missing extras mesh resolves to the current
+free body or prop. Without the extras folder, packaging matches the free
+release.
+
 ## Class bodies
 
 All 12 SRD classes share four KayKit adventurer bodies. Gear and color
@@ -39,7 +62,7 @@ live on the class YAML.
 | Barbarian | `barbarian` | `#8a4a32` | `2H_Axe` |
 | Bard | `rogue_hooded` | `#7a4a8a` | `Knife` |
 | Cleric | `knight` | `#e6d38a` | `1H_Sword`, `Badge_Shield` |
-| Druid | `mage` | `#4f7a3a` | `2H_Staff` |
+| Druid | `druid` | `#4f7a3a` | `2H_Staff` |
 | Fighter | `knight` | | `1H_Sword`, `Round_Shield` |
 | Monk | `rogue_hooded` | `#c4a15a` | `Knife` |
 | Paladin | `knight` | `#d8d0b0` | `1H_Sword`, `Badge_Shield` |

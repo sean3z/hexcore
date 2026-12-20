@@ -1,0 +1,7 @@
+schema_version: 1
+id: dungeon_bar
+name: Dungeon Bar
+path: res://assets/kaykit/extras/dungeon/bar_straight_A.gltf
+scale: 1.0
+width: 1.0
+role: prop

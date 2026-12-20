@@ -4,9 +4,42 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
 VERSION="0.1.0"
+EXTRAS="${HEXCORE_EXTRAS_DIR:-}"
 
-python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DIST/linux"
-python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DIST/windows"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --extras)
+      if [[ $# -lt 2 ]]; then
+        echo "usage: tools/package_release.sh [--extras <dir>]" >&2
+        exit 2
+      fi
+      EXTRAS="$2"
+      shift 2
+      ;;
+    --extras=*)
+      EXTRAS="${1#--extras=}"
+      shift
+      ;;
+    -h|--help)
+      echo "usage: tools/package_release.sh [--extras <dir>]"
+      echo "HEXCORE_EXTRAS_DIR is used when --extras is omitted."
+      exit 0
+      ;;
+    *)
+      echo "unknown argument: $1" >&2
+      echo "usage: tools/package_release.sh [--extras <dir>]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+STAGE_ARGS=()
+if [[ -n "$EXTRAS" ]]; then
+  STAGE_ARGS+=(--extras "$EXTRAS")
+fi
+
+python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DIST/linux" "${STAGE_ARGS[@]}"
+python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DIST/windows" "${STAGE_ARGS[@]}"
 
 # Player zips
 rm -f "$DIST/hexcore-player-linux-x86_64-${VERSION}.zip" "$DIST/hexcore-player-windows-x86_64-${VERSION}.zip"

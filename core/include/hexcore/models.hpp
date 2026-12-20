@@ -30,9 +30,16 @@ struct ModelFallback {
   std::string base;
 };
 
+struct ModelIdFallback {
+  std::string id;
+  std::string base;
+};
+
 struct ModelCatalog {
   std::unordered_map<std::string, ModelBase> bases;
   std::vector<ModelFallback> fallbacks;
+  std::vector<ModelIdFallback> id_fallbacks;
+  std::vector<std::string> asset_roots;
 };
 
 bool looks_like_model_path(const std::string& ref);
@@ -41,9 +48,15 @@ bool valid_model_tint(const std::string& tint);
 ModelBase load_model_base_file(const std::string& path, const std::string& schema_path);
 std::vector<ModelFallback> load_model_fallbacks_file(const std::string& path,
                                                      const std::string& schema_path);
+std::vector<ModelIdFallback> load_model_id_fallbacks_file(const std::string& path,
+                                                          const std::string& schema_path);
 ModelCatalog load_model_catalog(const std::string& pack_dir, const std::string& schema_root);
 
 const ModelBase* find_model_base(const ModelCatalog& catalog, const std::string& id);
+const ModelBase* resolve_available_base(const ModelCatalog& catalog, const std::string& id);
+std::string model_id_fallback(const ModelCatalog& catalog, const std::string& id);
+bool extras_model_id(const ModelBase& base);
+bool model_asset_exists(const ModelCatalog& catalog, const std::string& ref);
 std::string fallback_model_base(const ModelCatalog& catalog, const std::string& type,
                                 const std::string& size, const std::string& subtype);
 

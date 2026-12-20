@@ -31,8 +31,7 @@ func _bind() -> void:
 		bar_sprite = get_node_or_null("HpBillboard")
 
 func _ensure_theme() -> void:
-	if theme_res == null and ResourceLoader.exists("res://ui/hexcore_theme.tres"):
-		theme_res = load("res://ui/hexcore_theme.tres")
+	theme_res = load("res://ui/theme_select.gd").load_active_theme()
 
 func _ensure_sprite() -> void:
 	_bind()
@@ -105,11 +104,13 @@ func _theme_color(name: String, fallback: Color) -> Color:
 
 func _backing_color() -> Color:
 	_ensure_theme()
+	if theme_res != null and theme_res.has_color("backing_color", "HealthBar"):
+		return theme_res.get_color("backing_color", "HealthBar")
 	if theme_res != null and theme_res.has_stylebox("panel", "HealthBar"):
 		var box := theme_res.get_stylebox("panel", "HealthBar")
 		if box is StyleBoxFlat:
 			return (box as StyleBoxFlat).bg_color
-	return _theme_color("backing_color", Color(0.08, 0.08, 0.1, 0.92))
+	return Color(0.08, 0.08, 0.1, 0.92)
 
 func _fill_for_ratio(ratio: float) -> Color:
 	var high := _theme_color("fill_high", Color(0.30, 0.82, 0.38, 1))

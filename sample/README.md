@@ -46,7 +46,9 @@ per player unless `shared_party_vision` is enabled in `examples/rules.yaml`.
 After claiming, each player builds that character on the 3D creation screen.
 The host validates the draft before ready-up.
 
-Creation, level-up, and the combat HUD use `sample/ui/hexcore_theme.tres`.
+Creation, level-up, and the combat HUD use a Theme resource. The default is
+`sample/ui/hexcore_theme.tres`. Goblin Den selects `parchment`. See
+`docs/theming.md`.
 Creation steps are listed in `sample/ui/creation_steps.yaml`. HUD slots are
 listed in `sample/ui/hud_layout.yaml`. Restyle and replacement notes are in
 `docs/ui-theming.md`.

@@ -3,3 +3,4 @@ id: briarwatch_manor
 name: Briarwatch Manor
 version: 0.1.0
 campaign: campaigns/briarwatch_manor.yaml
+theme: gothic

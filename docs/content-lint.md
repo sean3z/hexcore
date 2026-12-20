@@ -44,6 +44,7 @@ flag that is read but never set, do not fail the lint by themselves.
   Perception DCs, and ending boss spawns
 - Immersion audio paths, portrait files, lighting colors, and out-of-range
   fog or camera values
+- Pack `theme` ids and pack-relative Theme `.tres` paths
 
 The shipped Briarwatch pack is lint-clean.
 

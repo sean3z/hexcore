@@ -45,15 +45,49 @@ void test_pack() {
   }
   CHECK(found_manor);
 
+  bool found_den = false;
+  for (const PackInfo& pack : packs) {
+    if (pack.id == "goblin_den") {
+      found_den = true;
+      CHECK(pack.ok);
+      CHECK_EQ(pack.theme, "parchment");
+    }
+    if (pack.id == "briarwatch_manor") {
+      CHECK_EQ(pack.theme, "gothic");
+    }
+  }
+  CHECK(found_den);
+
+  const auto omitted = resolve_campaign_theme(root, root + "/examples/briarwatch_manor", "");
+  CHECK(omitted.error.empty());
+  CHECK_EQ(omitted.id, "gothic");
+  const auto parchment = resolve_campaign_theme(root, root + "/examples/goblin_den", "parchment");
+  CHECK(parchment.error.empty());
+  CHECK_EQ(parchment.path, "res://ui/parchment_theme.tres");
+  const auto unknown = resolve_campaign_theme(root, root + "/examples/goblin_den", "neon");
+  CHECK(!unknown.error.empty());
+  const auto traversal = resolve_campaign_theme(root, root + "/examples/goblin_den", "../secret.tres");
+  CHECK(!traversal.error.empty());
+
   const auto cache = make_temp("pack-mount");
   const MountedPack mounted =
       mount_campaign_pack(root, root + "/examples/briarwatch_manor", cache.string());
   CHECK(std::filesystem::exists(mounted.data_root + "/srd51/campaigns/briarwatch_manor.yaml"));
   CHECK(std::filesystem::exists(mounted.data_root + "/srd51/creatures/briar_steward.yaml"));
   CHECK(std::filesystem::exists(mounted.models_root + "/briar_steward.glb"));
+  CHECK_EQ(mounted.theme, "gothic");
+  CHECK_EQ(mounted.theme_path, "res://ui/hexcore_theme.tres");
+
+  const auto den_cache = make_temp("pack-den-mount");
+  const MountedPack den_mounted =
+      mount_campaign_pack(root, root + "/examples/goblin_den", den_cache.string());
+  CHECK_EQ(den_mounted.theme, "parchment");
+  CHECK_EQ(den_mounted.theme_path, "res://ui/parchment_theme.tres");
 
   const DiagnosticBag lint = lint_campaign_pack(root, root + "/examples/briarwatch_manor");
   CHECK(!lint.has_errors());
+  const DiagnosticBag den_lint = lint_campaign_pack(root, root + "/examples/goblin_den");
+  CHECK(!den_lint.has_errors());
 
   const auto zip_dir = make_temp("pack-zip-src");
   const auto zip_path = zip_dir / "briarwatch_manor.zip";
@@ -135,4 +169,32 @@ void test_pack() {
     ratio_threw = std::string(ex.what()).find("compression ratio") != std::string::npos;
   }
   CHECK(ratio_threw);
+
+  const auto theme_dir = make_temp("pack-theme");
+  const auto theme_pack = theme_dir / "theme_pack";
+  std::filesystem::create_directories(theme_pack / "campaigns");
+  std::filesystem::create_directories(theme_pack / "ui");
+  write_text(theme_pack / "pack.yaml",
+             "schema_version: 1\nid: theme_pack\nname: Theme Pack\ncampaign: campaigns/mini.yaml\ntheme: ui/custom.tres\n");
+  write_text(theme_pack / "campaigns" / "mini.yaml",
+             "schema_version: 1\nid: theme.campaign\nname: Mini\nstart_room: hall\nrooms:\n  - id: hall\n    name: Hall\n    encounter: srd51/encounters/sample_skirmish.yaml\n    entries:\n      - id: start\n        x: 1\n        y: 1\ndoors: []\n");
+  std::filesystem::copy_file(root + "/sample/ui/parchment_theme.tres", theme_pack / "ui" / "custom.tres");
+  const auto theme_cache = make_temp("pack-theme-mount");
+  const MountedPack custom = mount_campaign_pack(root, theme_pack.string(), theme_cache.string());
+  CHECK_EQ(custom.theme, "ui/custom.tres");
+  CHECK(std::filesystem::exists(custom.theme_path));
+  const DiagnosticBag custom_lint = lint_campaign_pack(root, theme_pack.string());
+  CHECK(!custom_lint.has_errors());
+
+  write_text(theme_pack / "pack.yaml",
+             "schema_version: 1\nid: theme_pack\nname: Theme Pack\ncampaign: campaigns/mini.yaml\ntheme: missing_theme\n");
+  const DiagnosticBag bad_id = lint_campaign_pack(root, theme_pack.string());
+  CHECK(bad_id.has_errors());
+  CHECK(bad_id.format_all().find("unknown theme id") != std::string::npos);
+
+  write_text(theme_pack / "pack.yaml",
+             "schema_version: 1\nid: theme_pack\nname: Theme Pack\ncampaign: campaigns/mini.yaml\ntheme: ui/missing.tres\n");
+  const DiagnosticBag bad_path = lint_campaign_pack(root, theme_pack.string());
+  CHECK(bad_path.has_errors());
+  CHECK(bad_path.format_all().find("theme file missing") != std::string::npos);
 }

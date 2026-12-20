@@ -1,4 +1,4 @@
-extends VBoxContainer
+extends PanelContainer
 
 @onready var status_label: Label = %StatusLabel
 @onready var mode_label: Label = %ModeLabel

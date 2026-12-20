@@ -8,3 +8,4 @@ required:
 optional:
   version: string
   pck: string
+  theme: string

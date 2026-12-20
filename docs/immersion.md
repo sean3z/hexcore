@@ -54,6 +54,12 @@ The dice tray animates the latest host roll. It never rolls its own dice.
 Spell and attack particles use the damage type already written in the combat
 log.
 
+## HUD readability
+
+The top-left Round/Mode labels sit on a `StatusHud` Theme panel in both the
+gothic and parchment Themes. In-world health bars read `HealthBar` colors
+from the active Theme.
+
 ## Examples
 
 Briarwatch Manor and Goblin Den ship with immersion data, CC0 audio, and

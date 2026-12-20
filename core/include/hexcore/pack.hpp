@@ -9,6 +9,7 @@
 namespace hexcore {
 
 inline constexpr const char* kDefaultPackId = "briarwatch_manor";
+inline constexpr const char* kDefaultThemeId = "gothic";
 
 struct PackInfo {
   std::string id;
@@ -17,6 +18,7 @@ struct PackInfo {
   std::string path;
   std::string campaign;
   std::string pck;
+  std::string theme;
   bool zip = false;
   bool ok = true;
   bool duplicate = false;
@@ -34,6 +36,14 @@ struct MountedPack {
   std::string models_root;
   std::string pck_path;
   std::string cache_root;
+  std::string theme;
+  std::string theme_path;
+};
+
+struct ResolvedTheme {
+  std::string id;
+  std::string path;
+  std::string error;
 };
 
 // Game root holds data/srd51, schemas/v1, and examples/rules.yaml.
@@ -67,6 +77,10 @@ MountedPack active_mount();
 std::string play_data_root(const std::string& data_root);
 
 DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string& pack_path);
+
+// Resolve a pack.yaml theme id or pack-relative .tres path. Empty requested uses gothic.
+ResolvedTheme resolve_campaign_theme(const std::string& game_root, const std::string& pack_root,
+                                     const std::string& requested);
 
 // Empty when the Godot pack header, directory offset, file count, and entries are in range.
 std::string validate_resource_pack(const std::string& pck_path);

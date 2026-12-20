@@ -19,7 +19,7 @@ copy_linux_lib() {
   fi
   cp -f "$built" "$ROOT/sample/bin/libhexcore.linux.template_release.x86_64.so"
   cp -f "$built" "$ROOT/sample/bin/libhexcore.linux.template_debug.x86_64.so"
-  cp -f "$built" "$dest/bin/libhexcore.linux.template_release.x86_64.so"
+  cp -f "$built" "$dest/libhexcore.linux.template_release.x86_64.so"
 }
 
 copy_windows_lib() {
@@ -36,9 +36,7 @@ copy_windows_lib() {
   fi
   cp -f "$built" "$ROOT/sample/bin/libhexcore.windows.template_release.x86_64.dll"
   cp -f "$built" "$ROOT/sample/bin/libhexcore.windows.template_debug.x86_64.dll"
-  mkdir -p "$dest/bin"
-  cp -f "$built" "$dest/bin/libhexcore.windows.template_release.x86_64.dll"
-  cp -f "$built" "$dest/bin/libhexcore.windows.template_debug.x86_64.dll"
+  cp -f "$built" "$dest/libhexcore.windows.template_release.x86_64.dll"
 }
 
 if [[ "$PLATFORM" == "linux" ]]; then
@@ -48,7 +46,15 @@ if [[ "$PLATFORM" == "linux" ]]; then
   copy_linux_lib "$DEST"
   "$GODOT_BIN" --headless --path "$ROOT/sample" --export-release "Linux" "$DEST/Hexcore.x86_64"
   python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DEST"
-  cp -f "$ROOT/sample/hexcore.gdextension" "$DEST/hexcore.gdextension"
+  cat > "$DEST/hexcore.gdextension" <<'EOF'
+[configuration]
+entry_symbol = "hexcore_library_init"
+compatibility_minimum = "4.5"
+reloadable = false
+
+[libraries]
+linux.release.x86_64 = "res://libhexcore.linux.template_release.x86_64.so"
+EOF
   echo "LINUX_EXPORT_OK $DEST"
 elif [[ "$PLATFORM" == "windows" ]]; then
   DEST="$ROOT/dist/windows"
@@ -57,7 +63,15 @@ elif [[ "$PLATFORM" == "windows" ]]; then
   copy_windows_lib "$DEST"
   "$GODOT_BIN" --headless --path "$ROOT/sample" --export-release "Windows Desktop" "$DEST/Hexcore.exe"
   python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DEST"
-  cp -f "$ROOT/sample/hexcore.gdextension" "$DEST/hexcore.gdextension"
+  cat > "$DEST/hexcore.gdextension" <<'EOF'
+[configuration]
+entry_symbol = "hexcore_library_init"
+compatibility_minimum = "4.5"
+reloadable = false
+
+[libraries]
+windows.release.x86_64 = "res://libhexcore.windows.template_release.x86_64.dll"
+EOF
   echo "WINDOWS_EXPORT_OK $DEST"
 else
   echo "usage: tools/export_game.sh linux|windows" >&2

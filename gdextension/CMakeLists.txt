@@ -32,6 +32,17 @@ target_link_libraries(hexcore_gdextension PRIVATE
 # extension so windowed runs do not crash in locale/codecvt facets.
 if(NOT MSVC)
   target_link_options(hexcore_gdextension PRIVATE -static-libstdc++ -static-libgcc)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_options(hexcore_gdextension PRIVATE
+      -Wl,--undefined=__isoc23_strtol
+      -Wl,--undefined=__isoc23_strtoul
+      -Wl,--undefined=__isoc23_strtoll
+      -Wl,--undefined=__isoc23_strtoull)
+  endif()
+  if(MINGW OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    # Keep the GDExtension DLL free of MinGW runtime DLL dependencies.
+    target_link_options(hexcore_gdextension PRIVATE -static)
+  endif()
 endif()
 
 set_property(TARGET hexcore_gdextension PROPERTY CXX_STANDARD 26)

@@ -1005,7 +1005,9 @@ std::expected<DiagnosticBag, std::string> lint_path(const std::string& path, con
   }
   const fs::path input = fs::absolute(path);
   const bool zip = fs::is_regular_file(input) && input.extension() == ".zip";
-  const bool pack_folder = fs::is_directory(input) && fs::exists(input / "pack.yaml");
+  const bool pack_folder = fs::is_directory(input) &&
+                           (fs::exists(input / "pack.yaml") || fs::exists(input / "campaigns")) &&
+                           input.filename() != "srd51";
   if (zip || pack_folder) {
     DiagnosticBag bag = lint_campaign_pack(resolve_game_root(path), path);
     return bag;

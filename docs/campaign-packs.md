@@ -32,6 +32,9 @@ my_campaign/
   screens.pck      # optional Godot pack for custom screens
 ```
 
+Every campaign pack must include `pack.yaml`. A folder or zip without that
+manifest is rejected by both the game and `hexcore-lint`.
+
 `pack.yaml`:
 
 ```yaml

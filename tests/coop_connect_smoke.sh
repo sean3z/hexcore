@@ -11,7 +11,7 @@ timeout 20 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --coop-connect-smoke
 status=$?
 set -e
 cat "$LOG"
-if ! grep -Eq "Connection refused|timed out|Could not join" "$LOG"; then
+if ! grep -Eq "No host answered|Could not join" "$LOG"; then
   echo "co-op connect failure message missing" >&2
   exit 1
 fi

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -150,7 +151,7 @@ std::string materialize_pack_dir(const fs::path& pack_path, const fs::path& cach
   const fs::path dest = cache_root / "zip" / pack_path.stem();
   fs::remove_all(dest);
   extract_zip_archive(pack_path.string(), dest.string());
-  if (fs::exists(dest / "pack.yaml") || fs::exists(dest / "campaigns")) {
+  if (fs::exists(dest / "pack.yaml")) {
     return dest.string();
   }
   // Allow a zip that wraps a single top-level folder.
@@ -159,7 +160,7 @@ std::string materialize_pack_dir(const fs::path& pack_path, const fs::path& cach
     children.push_back(entry.path());
   }
   if (children.size() == 1 && fs::is_directory(children.front()) &&
-      (fs::exists(children.front() / "pack.yaml") || fs::exists(children.front() / "campaigns"))) {
+      fs::exists(children.front() / "pack.yaml")) {
     return children.front().string();
   }
   return dest.string();
@@ -188,17 +189,17 @@ PackInfo parse_pack_manifest(const fs::path& pack_root, const std::string& origi
       info.error = ex.what();
       return info;
     }
-  } else if (fs::exists(pack_root / "campaigns")) {
-    for (const auto& entry : fs::directory_iterator(pack_root / "campaigns")) {
-      if (entry.is_regular_file() && is_yaml(entry.path())) {
-        info.campaign = std::string("campaigns/") + entry.path().filename().string();
-        break;
-      }
-    }
+  } else {
+    info.ok = false;
+    info.error = "pack.yaml is required";
+    return info;
   }
   if (info.campaign.empty()) {
     info.ok = false;
     info.error = "pack has no campaign YAML";
+  } else if (!fs::exists(pack_root / info.campaign)) {
+    info.ok = false;
+    info.error = "campaign file missing: " + info.campaign;
   }
   if (info.pck.empty() && fs::exists(pack_root / "screens.pck")) {
     info.pck = "screens.pck";
@@ -284,10 +285,9 @@ PackInfo read_pack_info(const std::string& pack_path) {
       fs::remove_all(cache);
       extract_zip_archive(path.string(), cache.string());
       root = cache;
-      if (!fs::exists(root / "pack.yaml") && !fs::exists(root / "campaigns")) {
+      if (!fs::exists(root / "pack.yaml")) {
         for (const auto& entry : fs::directory_iterator(root)) {
-          if (entry.is_directory() &&
-              (fs::exists(entry.path() / "pack.yaml") || fs::exists(entry.path() / "campaigns"))) {
+          if (entry.is_directory() && fs::exists(entry.path() / "pack.yaml")) {
             root = entry.path();
             break;
           }
@@ -322,15 +322,15 @@ std::vector<PackInfo> discover_packs(const std::vector<std::string>& search_dirs
     std::sort(entries.begin(), entries.end());
     for (const fs::path& entry : entries) {
       const bool zip = fs::is_regular_file(entry) && lower_copy(entry.extension().string()) == ".zip";
-      const bool folder = fs::is_directory(entry) &&
-                          (fs::exists(entry / "pack.yaml") || fs::exists(entry / "campaigns"));
+      const bool folder = fs::is_directory(entry) && fs::exists(entry / "pack.yaml");
       if (!zip && !folder) {
         continue;
       }
       PackInfo info = read_pack_info(entry.string());
       const std::string key = lower_copy(info.id.empty() ? entry.filename().string() : info.id);
       if (!seen.insert(key).second) {
-        continue;
+        info.duplicate = true;
+        info.warning = "duplicate pack id: " + info.id + " (the first discovered pack is used)";
       }
       packs.push_back(std::move(info));
     }
@@ -499,6 +499,69 @@ DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string
     bag.error(pack_path, 1, 1, ex.what());
   }
   return bag;
+}
+
+bool pck_contains_scripts(const std::string& pck_path) {
+  std::ifstream in(pck_path, std::ios::binary);
+  if (!in) {
+    return false;
+  }
+  char magic[4] = {};
+  in.read(magic, 4);
+  if (!in || std::string(magic, 4) != "GDPC") {
+    return false;
+  }
+  auto read_u32 = [&]() -> std::uint32_t {
+    unsigned char bytes[4] = {};
+    in.read(reinterpret_cast<char*>(bytes), 4);
+    return static_cast<std::uint32_t>(bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24));
+  };
+  const std::uint32_t version = read_u32();
+  read_u32();
+  read_u32();
+  read_u32();
+  if (version >= 2) {
+    read_u32();  // pack flags
+    unsigned char skip[8] = {};
+    in.read(reinterpret_cast<char*>(skip), 8);  // file base
+  }
+  if (version >= 3) {
+    for (int i = 0; i < 16; ++i) {
+      read_u32();
+    }
+  }
+  const std::uint32_t file_count = read_u32();
+  if (!in || file_count > 100000) {
+    return false;
+  }
+  for (std::uint32_t i = 0; i < file_count; ++i) {
+    const std::uint32_t path_len = read_u32();
+    if (!in || path_len > 4096) {
+      return false;
+    }
+    std::string path(path_len, '\0');
+    in.read(path.data(), static_cast<std::streamsize>(path_len));
+    unsigned char rest[8 + 8 + 16] = {};
+    in.read(reinterpret_cast<char*>(rest), sizeof(rest));
+    if (version >= 2) {
+      unsigned char flags[4] = {};
+      in.read(reinterpret_cast<char*>(flags), 4);
+    }
+    if (!in) {
+      return false;
+    }
+    while (!path.empty() && path.back() == '\0') {
+      path.pop_back();
+    }
+    const auto lower = lower_copy(path);
+    if (lower.size() >= 3 && (lower.ends_with(".gd") || lower.ends_with(".cs"))) {
+      return true;
+    }
+    if (lower.size() >= 4 && lower.ends_with(".gdc")) {
+      return true;
+    }
+  }
+  return false;
 }
 
 }  // namespace hexcore

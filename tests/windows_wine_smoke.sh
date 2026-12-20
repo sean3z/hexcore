@@ -4,6 +4,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 EXE="$ROOT/dist/windows/Hexcore.exe"
 if [[ ! -f "$EXE" ]]; then
+  bash "$ROOT/tools/build_windows.sh"
+  bash "$ROOT/tools/export_game.sh" windows
+fi
+if [[ ! -f "$EXE" ]]; then
   echo "windows export missing: $EXE" >&2
   exit 1
 fi

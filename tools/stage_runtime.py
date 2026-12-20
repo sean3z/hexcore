@@ -18,7 +18,12 @@ LICENSE_FILES = [
 def copy_tree(src: Path, dst: Path) -> None:
     if dst.exists():
         shutil.rmtree(dst)
-    shutil.copytree(src, dst, symlinks=False)
+    shutil.copytree(
+        src,
+        dst,
+        symlinks=False,
+        ignore=shutil.ignore_patterns("*.import", "__pycache__"),
+    )
 
 
 def stage(repo: Path, dest: Path) -> None:

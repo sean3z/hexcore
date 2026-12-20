@@ -15,8 +15,10 @@ signal campaign_selected(path: String)
 @onready var join_address: LineEdit = %JoinAddress
 @onready var join_port: LineEdit = %JoinPort
 @onready var title_label: Label = %TitleLabel
+@onready var empty_label: Label = %EmptyLabel
 
 var _paths: PackedStringArray = PackedStringArray()
+var _ok: Array = []
 
 func _ready() -> void:
 	continue_button.pressed.connect(func(): continue_pressed.emit())
@@ -24,16 +26,21 @@ func _ready() -> void:
 	host_button.pressed.connect(func(): host_pressed.emit())
 	join_button.pressed.connect(_emit_join)
 	campaign_list.item_selected.connect(_on_campaign_selected)
+	campaign_list.focus_mode = Control.FOCUS_ALL
 	visible = false
 
 func show_title(can_continue: bool, packs: Array = []) -> void:
 	continue_button.disabled = not can_continue
 	_fill_campaigns(packs)
-	if can_continue:
+	if _paths.is_empty():
+		hint_label.text = "No campaigns found."
+	elif can_continue:
 		hint_label.text = "Choose a campaign, continue a save, or host and join co-op."
 	else:
 		hint_label.text = "Choose a campaign, start a new game, or host and join co-op."
 	visible = true
+	if campaign_list.item_count > 0:
+		campaign_list.grab_focus()
 
 func hide_title() -> void:
 	visible = false
@@ -61,28 +68,61 @@ func campaign_names() -> PackedStringArray:
 func _fill_campaigns(packs: Array) -> void:
 	campaign_list.clear()
 	_paths = PackedStringArray()
+	_ok = []
 	for pack in packs:
 		var name := str(pack.get("name", pack.get("id", "Campaign")))
 		var path := str(pack.get("path", ""))
 		if path == "":
 			continue
-		campaign_list.add_item(name)
+		var label := name
+		var usable := bool(pack.get("ok", true)) and not bool(pack.get("duplicate", false))
+		if not bool(pack.get("ok", true)):
+			label += " (broken)"
+			usable = false
+		elif bool(pack.get("duplicate", false)):
+			label += " (duplicate id)"
+		campaign_list.add_item(label)
 		_paths.append(path)
+		_ok.append(usable)
+	empty_label.visible = campaign_list.item_count == 0
+	campaign_list.visible = campaign_list.item_count > 0
 	if campaign_list.item_count > 0:
-		campaign_list.select(0)
-		_on_campaign_selected(0)
+		var pick := 0
+		for i in _ok.size():
+			if bool(_ok[i]):
+				pick = i
+				break
+		campaign_list.select(pick)
+		_on_campaign_selected(pick)
 	else:
 		title_label.text = "Hexcore"
 		new_game_button.disabled = true
 		host_button.disabled = true
+		empty_label.text = "No campaigns found. Put a pack folder or .zip in campaigns/ next to the game."
 
 func _on_campaign_selected(index: int) -> void:
 	if index < 0 or index >= _paths.size():
 		return
 	title_label.text = campaign_list.get_item_text(index)
-	new_game_button.disabled = false
-	host_button.disabled = false
-	campaign_selected.emit(_paths[index])
+	var usable := index < _ok.size() and bool(_ok[index])
+	new_game_button.disabled = not usable
+	host_button.disabled = not usable
+	if usable:
+		campaign_selected.emit(_paths[index])
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or campaign_list.item_count == 0:
+		return
+	if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up"):
+		var selected := campaign_list.get_selected_items()
+		var index := 0 if selected.is_empty() else int(selected[0])
+		if event.is_action_pressed("ui_down"):
+			index = mini(index + 1, campaign_list.item_count - 1)
+		else:
+			index = maxi(index - 1, 0)
+		campaign_list.select(index)
+		_on_campaign_selected(index)
+		campaign_list.accept_event()
 
 func _emit_join() -> void:
 	var address := join_address.text.strip_edges()

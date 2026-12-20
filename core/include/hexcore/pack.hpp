@@ -19,7 +19,9 @@ struct PackInfo {
   std::string pck;
   bool zip = false;
   bool ok = true;
+  bool duplicate = false;
   std::string error;
+  std::string warning;
 };
 
 struct MountedPack {
@@ -65,5 +67,8 @@ MountedPack active_mount();
 std::string play_data_root(const std::string& data_root);
 
 DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string& pack_path);
+
+// True when a Godot .pck directory lists a .gd, .gdc, or .cs file.
+bool pck_contains_scripts(const std::string& pck_path);
 
 }  // namespace hexcore

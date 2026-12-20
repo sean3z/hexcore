@@ -25,7 +25,9 @@ Dictionary pack_dict(const hexcore::PackInfo& info) {
   out["pck"] = String(info.pck.c_str());
   out["zip"] = info.zip;
   out["ok"] = info.ok;
+  out["duplicate"] = info.duplicate;
   out["error"] = String(info.error.c_str());
+  out["warning"] = String(info.warning.c_str());
   return out;
 }
 
@@ -58,6 +60,7 @@ void HexcorePack::_bind_methods() {
   ClassDB::bind_method(D_METHOD("game_version"), &HexcorePack::game_version);
   ClassDB::bind_method(D_METHOD("protocol_version"), &HexcorePack::protocol_version);
   ClassDB::bind_method(D_METHOD("resolve_model", "model_path"), &HexcorePack::resolve_model);
+  ClassDB::bind_method(D_METHOD("pck_contains_scripts", "pck_path"), &HexcorePack::pck_contains_scripts);
 }
 
 HexcorePack::HexcorePack() = default;
@@ -94,6 +97,7 @@ Dictionary HexcorePack::mount(const String& game_root, const String& pack_path,
     hexcore::ensure_default_mount(utf8(game_root), utf8(cache_dir));
     return mount_dict(mounted);
   } catch (const std::exception& ex) {
+    hexcore::set_active_campaign_pack("");
     UtilityFunctions::push_error(String("HexcorePack: ") + ex.what());
     return fail(String(ex.what()));
   }
@@ -118,7 +122,12 @@ String HexcorePack::get_active() const { return String(hexcore::active_campaign_
 Dictionary HexcorePack::get_mount() const { return mount_dict(hexcore::active_mount()); }
 
 String HexcorePack::play_data_root(const String& data_root) const {
-  return String(hexcore::play_data_root(utf8(data_root)).c_str());
+  try {
+    return String(hexcore::play_data_root(utf8(data_root)).c_str());
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcorePack: ") + ex.what());
+    return data_root;
+  }
 }
 
 String HexcorePack::game_version() const { return String(hexcore::kGameVersion); }
@@ -155,4 +164,8 @@ String HexcorePack::resolve_model(const String& model_path) const {
     }
   }
   return model_path;
+}
+
+bool HexcorePack::pck_contains_scripts(const String& pck_path) const {
+  return hexcore::pck_contains_scripts(utf8(pck_path));
 }

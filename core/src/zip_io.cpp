@@ -15,11 +15,19 @@ namespace {
 
 namespace fs = std::filesystem;
 
+constexpr std::uint64_t kMaxZipEntryBytes = 64ull * 1024ull * 1024ull;
+constexpr std::uint64_t kMaxZipTotalBytes = 256ull * 1024ull * 1024ull;
+constexpr std::uint64_t kMaxZipRatio = 100;
+constexpr std::uint64_t kZipRatioFloor = 1024ull * 1024ull;
+
 bool unsafe_zip_name(const std::string& name) {
   if (name.empty()) {
     return true;
   }
-  if (name[0] == '/' || name[0] == '\\') {
+  if (name.find('\\') != std::string::npos) {
+    return true;
+  }
+  if (name[0] == '/') {
     return true;
   }
   if (name.size() >= 2 && name[1] == ':') {
@@ -55,6 +63,7 @@ void extract_zip_archive(const std::string& zip_path, const std::string& dest_di
   try {
     fs::create_directories(dest_dir);
     const mz_uint count = mz_zip_reader_get_num_files(&zip);
+    std::uint64_t total_uncompressed = 0;
     for (mz_uint i = 0; i < count; ++i) {
       mz_zip_archive_file_stat stat{};
       if (!mz_zip_reader_file_stat(&zip, i, &stat)) {
@@ -69,10 +78,25 @@ void extract_zip_archive(const std::string& zip_path, const std::string& dest_di
         fs::create_directories(out_path);
         continue;
       }
+      if (stat.m_uncomp_size > kMaxZipEntryBytes) {
+        throw Error("zip pack entry is larger than the 64 MiB limit: " + name);
+      }
+      if (stat.m_comp_size > 0 && stat.m_uncomp_size > kZipRatioFloor &&
+          stat.m_uncomp_size / stat.m_comp_size > kMaxZipRatio) {
+        throw Error("zip pack entry compression ratio is too high: " + name);
+      }
+      total_uncompressed += stat.m_uncomp_size;
+      if (total_uncompressed > kMaxZipTotalBytes) {
+        throw Error("zip pack uncompressed size exceeds the 256 MiB limit");
+      }
       std::size_t size = 0;
       void* data = mz_zip_reader_extract_to_heap(&zip, i, &size, 0);
       if (data == nullptr) {
         throw Error("failed to extract zip entry: " + name);
+      }
+      if (size > kMaxZipEntryBytes) {
+        mz_free(data);
+        throw Error("zip pack entry is larger than the 64 MiB limit: " + name);
       }
       try {
         write_file(out_path, data, size);

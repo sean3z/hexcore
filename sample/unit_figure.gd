@@ -125,7 +125,7 @@ func _ensure_model(actor: Dictionary) -> void:
 		_apply_visuals(actor)
 		return
 	_clear_figure()
-	loaded_model = path
+	loaded_model = ""
 	var resolved := path
 	if path != "" and not path.begins_with("res://"):
 		var pack = HexcorePack.new()
@@ -133,6 +133,7 @@ func _ensure_model(actor: Dictionary) -> void:
 	if resolved != "" and resolved.begins_with("res://") and ResourceLoader.exists(resolved):
 		var packed: PackedScene = load(resolved)
 		if packed != null:
+			loaded_model = path
 			model_root = packed.instantiate()
 			add_child(model_root)
 			_hide_unused_gear(model_root, actor.get("model_keep", []))
@@ -145,6 +146,7 @@ func _ensure_model(actor: Dictionary) -> void:
 	if resolved != "" and (resolved.ends_with(".glb") or resolved.ends_with(".gltf")) and FileAccess.file_exists(resolved):
 		var runtime := _load_runtime_gltf(resolved)
 		if runtime != null:
+			loaded_model = path
 			model_root = runtime
 			add_child(model_root)
 			_hide_unused_gear(model_root, actor.get("model_keep", []))
@@ -160,7 +162,7 @@ func loaded_model_path() -> String:
 	return loaded_model
 
 func uses_runtime_gltf() -> bool:
-	return loaded_model.ends_with(".glb") or loaded_model.ends_with(".gltf") or loaded_model.contains("/models/")
+	return model_root != null and (loaded_model.ends_with(".glb") or loaded_model.ends_with(".gltf") or loaded_model.contains("/models/"))
 
 func _load_runtime_gltf(path: String) -> Node3D:
 	var document := GLTFDocument.new()

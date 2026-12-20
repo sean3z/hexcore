@@ -133,6 +133,13 @@ var coop_connect_shot := false
 var coop_connect_timeout_s := 8.0
 var coop_connect_started_ms := 0
 var coop_error_screen: Node
+var pack_code_warning: Node
+var allow_pack_scripts := false
+var pending_pck_path := ""
+var pck_warning_shot := false
+var picker_empty_shot := false
+var picker_broken_shot := false
+var corrupt_glb_smoke := false
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -142,6 +149,13 @@ func _ready() -> void:
 	_parse_coop_args()
 	_parse_party_args()
 	_prepare_campaign_pack()
+	if pending_pck_path != "" and not headless and not allow_pack_scripts and mounted_pack.get("lint_error", "") == "":
+		_build_world()
+		_build_hud()
+		_show_pack_code_warning()
+		if pck_warning_shot:
+			_run_named_shot("pck_warning")
+		return
 	_load_spell_names()
 	if _wants_creation():
 		get_tree().change_scene_to_file.call_deferred("res://creation.tscn")
@@ -187,16 +201,27 @@ func _ready() -> void:
 	if manor_campaign_smoke or manor_campaign_shot:
 		_start_solo_encounter()
 		return
-	if picker_smoke or picker_shot:
+	if picker_smoke or picker_shot or picker_empty_shot or picker_broken_shot:
 		_show_title_screen()
 		if picker_shot:
 			_run_picker_shot()
+		elif picker_empty_shot:
+			_run_named_shot("picker_empty")
+		elif picker_broken_shot:
+			_run_named_shot("picker_broken")
 		else:
 			_run_picker_smoke()
 		return
 	if broken_pack_shot:
 		_start_solo_encounter()
 		_run_broken_pack_shot()
+		return
+	if pck_warning_shot:
+		_show_pack_code_warning()
+		_run_named_shot("pck_warning")
+		return
+	if corrupt_glb_smoke:
+		_run_corrupt_glb_smoke()
 		return
 	if glb_smoke:
 		_start_solo_encounter()
@@ -255,6 +280,8 @@ func _campaign_search_dirs() -> PackedStringArray:
 	return dirs
 
 func _discovered_packs() -> Array:
+	if picker_empty_shot:
+		return []
 	if pack_api == null:
 		pack_api = HexcorePack.new()
 	return pack_api.discover(_campaign_search_dirs())
@@ -274,13 +301,21 @@ func _prepare_campaign_pack() -> void:
 	var cache := "/tmp/hexcore-pack-cache"
 	mounted_pack = pack_api.mount(_game_root(), campaign_pack_path, cache)
 	if not mounted_pack.get("ok", false):
+		pack_api.set_active("")
+		mounted_pack["lint_error"] = _player_pack_error(str(mounted_pack.get("error", "campaign pack failed to load")))
 		return
 	var pck := str(mounted_pack.get("pck_path", ""))
 	if pck != "" and FileAccess.file_exists(pck):
-		ProjectSettings.load_resource_pack(pck)
+		if pack_api.pck_contains_scripts(pck) and not allow_pack_scripts:
+			pending_pck_path = pck
+			if headless:
+				mounted_pack["lint_error"] = "This campaign contains code. Refusing to load scripts unless --allow-pack-scripts is set."
+				return
+		else:
+			ProjectSettings.load_resource_pack(pck)
 	var lint: Dictionary = pack_api.lint_pack(_game_root(), campaign_pack_path)
 	if not lint.get("ok", false):
-		mounted_pack["lint_error"] = str(lint.get("text", "campaign pack failed validation"))
+		mounted_pack["lint_error"] = _player_pack_error(str(lint.get("text", "campaign pack failed validation")))
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
@@ -537,6 +572,10 @@ func _build_hud() -> void:
 	coop_error_screen = get_node_or_null("ErrorLayer/CoopError")
 	if coop_error_screen != null and coop_error_screen.has_signal("closed"):
 		coop_error_screen.closed.connect(_on_coop_error_closed)
+	pack_code_warning = get_node_or_null("ErrorLayer/PackCodeWarning")
+	if pack_code_warning != null:
+		pack_code_warning.accepted.connect(_on_pack_code_accepted)
+		pack_code_warning.declined.connect(_on_pack_code_declined)
 	inventory_screen = load("res://ui/inventory.tscn").instantiate()
 	hud.add_child(inventory_screen)
 	inventory_screen.visible = false
@@ -2223,7 +2262,7 @@ func _start_coop() -> void:
 	transport.connection_failed.connect(_on_join_failed)
 	var join_err: int = transport.join_host(coop_address, coop_port)
 	if join_err != OK:
-		_show_coop_error("Connection refused by %s:%s." % [coop_address, coop_port])
+		_show_coop_error("No host answered at %s:%s." % [coop_address, coop_port])
 		return
 	coop_connect_started_ms = Time.get_ticks_msec()
 	_set_status("Connecting to %s:%s" % [coop_address, coop_port])
@@ -2347,10 +2386,7 @@ func _on_join_failed() -> void:
 	var elapsed := 0
 	if coop_connect_started_ms > 0:
 		elapsed = Time.get_ticks_msec() - coop_connect_started_ms
-	if elapsed >= int(coop_connect_timeout_s * 1000.0) - 250:
-		_show_coop_error("Connection to %s:%s timed out." % [coop_address, coop_port])
-	else:
-		_show_coop_error("Connection refused by %s:%s." % [coop_address, coop_port])
+	_show_coop_error("No host answered at %s:%s." % [coop_address, coop_port])
 
 func _on_peer_left(peer_id: int) -> void:
 	if not peer_players.has(peer_id):
@@ -2403,7 +2439,7 @@ func _on_client_bytes(peer_id: int, bytes: PackedByteArray) -> void:
 func _on_host_bytes(bytes: PackedByteArray) -> void:
 	var message: Dictionary = codec.decode_message(bytes)
 	if not message.get("ok", false):
-		_show_coop_error(str(message.get("error", "The host sent a message this game cannot read.")))
+		_show_coop_error(_player_protocol_error(str(message.get("error", "The host sent a message this game cannot read."))))
 		return
 	var kind := str(message.get("type", ""))
 	if kind == "welcome":
@@ -2840,6 +2876,16 @@ func _parse_party_args() -> void:
 			picker_smoke = true
 		elif arg == "--picker-shot":
 			picker_shot = true
+		elif arg == "--picker-empty-shot":
+			picker_empty_shot = true
+		elif arg == "--picker-broken-shot":
+			picker_broken_shot = true
+		elif arg == "--pck-warning-shot":
+			pck_warning_shot = true
+		elif arg == "--allow-pack-scripts":
+			allow_pack_scripts = true
+		elif arg == "--corrupt-glb-smoke":
+			corrupt_glb_smoke = true
 		elif arg == "--broken-pack-shot":
 			broken_pack_shot = true
 		elif arg == "--glb-smoke":
@@ -2910,7 +2956,84 @@ func _hide_party_select() -> void:
 	if panel != null:
 		panel.visible = false
 
+func _player_pack_error(message: String) -> String:
+	var text := message
+	var roots: PackedStringArray = PackedStringArray([
+		campaign_pack_path,
+		_game_root().path_join("campaigns"),
+		_game_root(),
+		"/tmp/hexcore-pack-cache",
+	])
+	for root in roots:
+		if root != "" and text.contains(root):
+			text = text.replace(root, root.get_file() if root == campaign_pack_path else "")
+	text = text.replace("//", "/")
+	return text.strip_edges()
+
+func _player_protocol_error(message: String) -> String:
+	if message.contains("protocol version mismatch"):
+		var local_protocol := "4"
+		var remote_protocol := "unknown"
+		var local_at := message.find("local ")
+		var remote_at := message.find("remote ")
+		if local_at >= 0:
+			local_protocol = message.substr(local_at + 6, remote_at - local_at - 7).strip_edges()
+		if remote_at >= 0:
+			remote_protocol = message.substr(remote_at + 7).strip_edges()
+		var local_game := str(pack_api.game_version()) if pack_api != null else "0.1.0"
+		return "Version mismatch: this game is %s (protocol %s), the other side uses protocol %s." % [local_game, local_protocol, remote_protocol]
+	return message
+
+func _show_pack_code_warning() -> void:
+	_set_hud_visible(false)
+	if title_screen != null and title_screen.has_method("hide_title"):
+		title_screen.hide_title()
+	if pack_code_warning != null and pack_code_warning.has_method("show_warning"):
+		pack_code_warning.show_warning()
+
+func _on_pack_code_accepted() -> void:
+	allow_pack_scripts = true
+	if pending_pck_path != "":
+		ProjectSettings.load_resource_pack(pending_pck_path)
+		pending_pck_path = ""
+	if pack_code_warning != null and pack_code_warning.has_method("hide_warning"):
+		pack_code_warning.hide_warning()
+	_show_title_screen()
+
+func _on_pack_code_declined() -> void:
+	pending_pck_path = ""
+	if pack_code_warning != null and pack_code_warning.has_method("hide_warning"):
+		pack_code_warning.hide_warning()
+	_show_title_screen()
+
+func _run_named_shot(label: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_manor_shot(label)
+	get_tree().quit()
+
+func _run_corrupt_glb_smoke() -> void:
+	var figure := Node3D.new()
+	figure.set_script(load("res://unit_figure.gd"))
+	add_child(figure)
+	var bad := "/tmp/hexcore-corrupt.glb"
+	var file := FileAccess.open(bad, FileAccess.WRITE)
+	file.store_string("not a glb")
+	file.close()
+	figure.setup("probe", "enemy", {"model": bad})
+	if figure.uses_runtime_gltf() or figure.loaded_model_path() != "":
+		push_error("corrupt glb was treated as a loaded model")
+		get_tree().quit(1)
+		return
+	if figure.model_root != null:
+		push_error("corrupt glb did not fall back to the capsule")
+		get_tree().quit(1)
+		return
+	print("CORRUPT_GLB_SMOKE_OK")
+	get_tree().quit()
+
 func _show_content_error(message: String) -> void:
+	message = _player_pack_error(message)
 	push_error("Failed to start: %s" % message)
 	print(message)
 	_set_hud_visible(false)
@@ -3698,7 +3821,7 @@ func _show_coop_error(message: String) -> void:
 	if coop_connect_smoke:
 		print("COOP_CONNECT_ERROR_OK")
 		print(message)
-		get_tree().quit(0 if message.contains("refused") or message.contains("timed out") or message.contains("mismatch") else 1)
+		get_tree().quit(0 if message.contains("No host answered") or message.contains("Version mismatch") or message.contains("mismatch") else 1)
 	elif coop_connect_shot:
 		call_deferred("_run_coop_connect_shot")
 	elif headless:
@@ -3711,7 +3834,7 @@ func _watch_coop_connect() -> void:
 			return
 		var elapsed := Time.get_ticks_msec() - coop_connect_started_ms
 		if elapsed >= int(coop_connect_timeout_s * 1000.0):
-			_show_coop_error("Connection to %s:%s timed out." % [coop_address, coop_port])
+			_show_coop_error("No host answered at %s:%s." % [coop_address, coop_port])
 			return
 
 func _run_picker_smoke() -> void:

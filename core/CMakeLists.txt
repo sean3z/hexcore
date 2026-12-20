@@ -13,8 +13,12 @@ set_target_properties(hexcore_miniz PROPERTIES
 if(NOT MSVC)
   target_compile_options(hexcore_miniz PRIVATE -w)
 endif()
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set_source_files_properties(src/glibc_compat.c PROPERTIES HEADER_FILE_ONLY TRUE)
+endif()
 
 add_library(hexcore STATIC
+  src/glibc_compat.c
   src/ability.cpp
   src/actor.cpp
   src/check.cpp

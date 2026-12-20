@@ -29,6 +29,7 @@ class HexcorePack : public RefCounted {
   String game_version() const;
   int protocol_version() const;
   String resolve_model(const String& model_path) const;
+  bool pck_contains_scripts(const String& pck_path) const;
 
  private:
   Dictionary fail(const String& error) const;

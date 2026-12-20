@@ -37,8 +37,7 @@ to the host computer. Allow the game through the host firewall:
 
 If the client cannot connect, the game shows a player-facing error:
 
-- **Connection refused** — nothing is listening on that address and port
-- **timed out** — the host did not answer
-- **Version mismatch** — the message names both game versions and protocol numbers
+- **No host answered** — nothing answered at that address and port
+- **Version mismatch** — the message names this game's version and both protocol numbers
 
 Both players need the same Hexcore version.

@@ -25,14 +25,13 @@ cp -f "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/CHANGELOG.md" "$SDK/"
 cp -f "$ROOT/assets/CREDITS.md" "$ROOT/assets/LICENSES.md" "$SDK/"
 if [[ -x "$ROOT/build-linux/hexcore-lint" ]]; then
   cp -f "$ROOT/build-linux/hexcore-lint" "$SDK/linux/hexcore-lint"
-  cp -f "$ROOT/build-linux/hexcore-lint" "$SDK/hexcore-lint"
 fi
 if [[ -f "$ROOT/build-windows/hexcore-lint.exe" ]]; then
   cp -f "$ROOT/build-windows/hexcore-lint.exe" "$SDK/windows/hexcore-lint.exe"
-  cp -f "$ROOT/build-windows/hexcore-lint.exe" "$SDK/hexcore-lint.exe"
 elif [[ -f "$ROOT/build-windows/hexcore-lint" ]]; then
   cp -f "$ROOT/build-windows/hexcore-lint" "$SDK/windows/hexcore-lint.exe"
 fi
+rm -f "$DIST/hexcore-author-sdk-${VERSION}.zip"
 ( cd "$SDK" && zip -qr "../hexcore-author-sdk-${VERSION}.zip" . )
 
 ls -l "$DIST"/hexcore-*.zip

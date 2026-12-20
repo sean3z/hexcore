@@ -2,6 +2,7 @@
 #include "test_harness.hpp"
 
 #include "hexcore/inventory.hpp"
+#include "hexcore/lint.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/zip_io.hpp"
 
@@ -92,4 +93,46 @@ void test_pack() {
              "schema_version: 1\nid: broken_pack\nname: Broken\ncampaign: campaigns/missing.yaml\n");
   const DiagnosticBag broken_lint = lint_campaign_pack(root, broken.string());
   CHECK(broken_lint.has_errors());
+
+  const auto no_manifest_dir = make_temp("pack-no-manifest");
+  const auto no_manifest = no_manifest_dir / "no_manifest";
+  std::filesystem::create_directories(no_manifest / "campaigns");
+  write_text(no_manifest / "campaigns" / "mini.yaml",
+             "schema_version: 1\nid: x\nname: X\nstart_room: hall\nrooms: []\ndoors: []\n");
+  const PackInfo missing = read_pack_info(no_manifest.string());
+  CHECK(!missing.ok);
+  const auto missing_lint = lint_path(no_manifest.string());
+  CHECK(missing_lint.has_value());
+  CHECK(missing_lint->has_errors());
+
+  const auto dup_dir = make_temp("pack-dup");
+  const auto first = dup_dir / "a_pack";
+  const auto second = dup_dir / "b_pack";
+  for (const auto& dir : {first, second}) {
+    std::filesystem::create_directories(dir);
+    write_text(dir / "pack.yaml",
+               "schema_version: 1\nid: same_id\nname: Same\ncampaign: campaigns/mini.yaml\n");
+  }
+  const auto dups = discover_packs({dup_dir.string()});
+  CHECK_EQ(dups.size(), 2u);
+  CHECK(!dups.front().duplicate);
+  CHECK(dups.back().duplicate);
+
+  const auto ratio_dir = make_temp("pack-ratio");
+  const auto ratio_src = ratio_dir / "src";
+  std::filesystem::create_directories(ratio_src);
+  {
+    std::ofstream zeros(ratio_src / "zeros.bin", std::ios::binary);
+    std::string block(2 * 1024 * 1024, '\0');
+    zeros.write(block.data(), static_cast<std::streamsize>(block.size()));
+  }
+  const auto ratio_zip = ratio_dir / "ratio.zip";
+  write_zip_archive(ratio_src.string(), ratio_zip.string());
+  bool ratio_threw = false;
+  try {
+    extract_zip_archive(ratio_zip.string(), (ratio_dir / "out").string());
+  } catch (const std::exception& ex) {
+    ratio_threw = std::string(ex.what()).find("compression ratio") != std::string::npos;
+  }
+  CHECK(ratio_threw);
 }

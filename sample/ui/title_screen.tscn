@@ -48,6 +48,16 @@ unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(600, 160)
 allow_reselect = true
+focus_mode = 2
+
+[node name="EmptyLabel" type="Label" parent="Box"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(600, 80)
+autowrap_mode = 3
+text = "No campaigns found. Put a pack folder or .zip in campaigns/ next to the game."
+horizontal_alignment = 1
+visible = false
 
 [node name="ContinueButton" type="Button" parent="Box"]
 unique_name_in_owner = true

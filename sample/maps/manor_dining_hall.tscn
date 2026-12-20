@@ -911,7 +911,7 @@ transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 
 [node name="DiningBanner" parent="Props" instance=ExtResource("9")]
 transform = Transform3D(0.6000, 0.0000, 0.0000, 0.0000, 0.6000, 0.0000, 0.0000, 0.0000, 0.6000, 16.0000, 0.0000, 23.2000)
 
-[node name="Sideboard" parent="Props" instance=ExtResource("10")]
+[node name="DiningChest" parent="Props" instance=ExtResource("10")]
 transform = Transform3D(0.5500, 0.0000, 0.0000, 0.0000, 0.5500, 0.0000, 0.0000, 0.0000, 0.5500, 28.0000, 0.0000, 4.0000)
 
 [node name="ColumnWest" parent="Props" instance=ExtResource("11")]

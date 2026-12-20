@@ -14,8 +14,8 @@ var follow_enabled := true
 var orbiting := false
 var camera: Camera3D
 var combat_frame := true
-var combat_min_distance := 12.0
-var combat_max_distance := 42.0
+var combat_min_distance := 8.0
+var combat_max_distance := 22.0
 var combat_distance_step := 1.4
 var combat_fill := 0.62
 var safe_padding := 14.0
@@ -25,6 +25,9 @@ var safe_left := 16.0
 var safe_right := 438.0
 var nameplate_height := 2.2
 var framing_combat := false
+var combat_focus_radius_feet := 40.0
+var min_unit_height_px := 70.0
+var reference_view_height := 900.0
 
 func _ready() -> void:
 	camera = get_node_or_null("Camera3D") as Camera3D
@@ -79,6 +82,12 @@ func _load_camera_config() -> void:
 			safe_right = float(value)
 		elif key == "nameplate_height":
 			nameplate_height = float(value)
+		elif key == "combat_focus_radius_feet":
+			combat_focus_radius_feet = float(value)
+		elif key == "min_unit_height_px":
+			min_unit_height_px = float(value)
+		elif key == "reference_view_height":
+			reference_view_height = float(value)
 
 func set_follow(point: Vector3) -> void:
 	framing_combat = false
@@ -124,7 +133,11 @@ func safe_rect(view_size: Vector2, hud_safe: Rect2 = Rect2()) -> Rect2:
 		maxf(view_size.y - top - bottom, 1.0)
 	)
 
-func frame_combatants(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2()) -> void:
+func recenter_combat() -> void:
+	follow_enabled = true
+	framing_combat = true
+
+func frame_combatants(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2(), aabbs: Array = []) -> void:
 	if not combat_frame or points.is_empty() or camera == null:
 		return
 	var bounds_min: Vector3 = points[0]
@@ -143,13 +156,13 @@ func frame_combatants(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2
 	follow_point = center
 	global_position = follow_point
 	var safe := safe_rect(view_size, hud_safe)
-	distance = clampf(distance, combat_min_distance, combat_max_distance)
+	distance = clampf(minf(distance, 14.0), combat_min_distance, combat_max_distance)
 	_apply_camera()
 	for _i in 14:
 		_center_bounds_in_safe(points, safe)
 		var fill := _screen_fill_smaller(points, safe)
 		var inside := _points_inside_safe(points, safe)
-		if inside and fill >= combat_fill * 0.92 and fill <= combat_fill * 1.08:
+		if inside and fill >= maxf(combat_fill, 0.55) * 0.92 and fill <= maxf(combat_fill, 0.55) * 1.12:
 			break
 		if not inside or fill > combat_fill:
 			distance = minf(combat_max_distance, distance + maxf(combat_distance_step * 0.5, 0.4))
@@ -168,19 +181,34 @@ func frame_combatants(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2
 		_apply_camera()
 		_center_bounds_in_safe(points, safe)
 		guard += 1
-	# Prefer a closer camera when the group still fits and remains under the fill cap.
+	# Prefer a closer camera so units meet the minimum on-screen height.
 	guard = 0
-	while distance > combat_min_distance and guard < 24:
+	while distance > combat_min_distance and guard < 36:
 		var previous := distance
-		distance = maxf(combat_min_distance, distance - maxf(combat_distance_step * 0.35, 0.3))
+		distance = maxf(combat_min_distance, distance - maxf(combat_distance_step * 0.35, 0.25))
 		_apply_camera()
 		_center_bounds_in_safe(points, safe)
-		if not _points_inside_safe(points, safe) or _screen_fill_smaller(points, safe) > 0.70:
+		var tall_enough := aabbs.is_empty() or framed_units_meet_min_height(aabbs, view_size)
+		if not _points_inside_safe(points, safe):
 			distance = previous
 			_apply_camera()
 			_center_bounds_in_safe(points, safe)
 			break
+		if tall_enough and _screen_fill_smaller(points, safe) >= maxf(combat_fill, 0.55):
+			break
 		guard += 1
+	if not aabbs.is_empty():
+		guard = 0
+		while not framed_units_meet_min_height(aabbs, view_size) and distance > combat_min_distance and guard < 36:
+			distance = maxf(combat_min_distance, distance - maxf(combat_distance_step * 0.3, 0.2))
+			_apply_camera()
+			_center_bounds_in_safe(points, safe)
+			if not _points_inside_safe(points, safe):
+				distance = minf(combat_max_distance, distance + maxf(combat_distance_step * 0.3, 0.2))
+				_apply_camera()
+				_center_bounds_in_safe(points, safe)
+				break
+			guard += 1
 	_apply_camera()
 
 func _center_bounds_in_safe(points: Array, safe: Rect2) -> void:
@@ -208,8 +236,8 @@ func _center_bounds_in_safe(points: Array, safe: Rect2) -> void:
 		var world_per_px := (2.0 * distance * tan(deg_to_rad(camera.fov) * 0.5)) / view_h
 		follow_point += ground * delta.x * world_per_px
 		follow_point += depth * delta.y * world_per_px
-		follow_point.x = clampf(follow_point.x, -4.0, 40.0)
-		follow_point.z = clampf(follow_point.z, -4.0, 40.0)
+		follow_point.x = clampf(follow_point.x, -8.0, 48.0)
+		follow_point.z = clampf(follow_point.z, -8.0, 48.0)
 		global_position = follow_point
 		_apply_camera()
 
@@ -244,14 +272,49 @@ func combatants_framed(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect
 		return false
 	return _points_inside_safe(points, safe_rect(view_size, hud_safe))
 
-func combatants_fill_safe(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2(), minimum: float = 0.40) -> bool:
+func scaled_min_unit_height_px(view_size: Vector2) -> float:
+	var scale := 1.0
+	if reference_view_height > 1.0:
+		scale = view_size.y / reference_view_height
+	return min_unit_height_px * scale
+
+func unit_aabb_screen_height(aabb: AABB) -> float:
+	if camera == null:
+		return 0.0
+	var min_y := INF
+	var max_y := -INF
+	for x in [aabb.position.x, aabb.position.x + aabb.size.x]:
+		for y in [aabb.position.y, aabb.position.y + aabb.size.y]:
+			for z in [aabb.position.z, aabb.position.z + aabb.size.z]:
+				var projected := camera.unproject_position(Vector3(x, y, z))
+				min_y = minf(min_y, projected.y)
+				max_y = maxf(max_y, projected.y)
+	return maxf(max_y - min_y, 0.0)
+
+func framed_units_meet_min_height(aabbs: Array, view_size: Vector2) -> bool:
+	if camera == null or aabbs.is_empty():
+		return false
+	var minimum := min_unit_height_px
+	var scale := 1.0
+	if view_size.y > 1.0 and reference_view_height > 1.0:
+		scale = reference_view_height / view_size.y
+	for item in aabbs:
+		var aabb: AABB = item
+		if unit_aabb_screen_height(aabb) * scale + 0.5 < minimum:
+			return false
+	return true
+
+func combatants_fill_safe(points: Array, view_size: Vector2, hud_safe: Rect2 = Rect2(), minimum: float = 0.55) -> bool:
 	if camera == null or points.is_empty():
 		return false
 	var safe := safe_rect(view_size, hud_safe)
 	if safe.size.x <= 1.0 or safe.size.y <= 1.0:
 		return false
 	var screen := _screen_bounds(points)
-	return screen.size.x / safe.size.x >= minimum or screen.size.y / safe.size.y >= minimum
+	var smaller := minf(safe.size.x, safe.size.y)
+	if smaller <= 1.0:
+		return false
+	return maxf(screen.size.x, screen.size.y) / smaller >= minimum
 
 func _points_inside_safe(points: Array, safe: Rect2) -> bool:
 	for point in points:
@@ -316,8 +379,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and orbiting:
 		yaw -= event.relative.x * 0.25
 		pitch = clampf(pitch - event.relative.y * 0.2, -75.0, -28.0)
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
-		follow_enabled = true
+	elif event is InputEventKey and event.pressed and (event.keycode == KEY_SPACE or event.keycode == KEY_HOME):
+		recenter_combat()
 
 func _apply_camera() -> void:
 	if camera == null:

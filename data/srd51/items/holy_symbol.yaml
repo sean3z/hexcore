@@ -1,0 +1,5 @@
+schema_version: 1
+id: holy_symbol
+name: Holy Symbol
+kind: gear
+quantity: 1

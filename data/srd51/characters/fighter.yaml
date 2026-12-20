@@ -48,3 +48,13 @@ features:
   - second_wind
   - action_surge
   - improved_critical
+equipment:
+  - chain_mail
+  - longsword
+  - longbow
+  - arrows_20
+equipped:
+  armor: chain_mail
+  main_hand: longsword
+armor_proficiencies: [light, medium, heavy, shields]
+weapon_proficiencies: [simple, martial]

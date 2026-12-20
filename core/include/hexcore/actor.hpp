@@ -6,6 +6,7 @@
 #include "hexcore/content.hpp"
 #include "hexcore/damage.hpp"
 #include "hexcore/grid.hpp"
+#include "hexcore/inventory.hpp"
 #include "hexcore/vision.hpp"
 
 #include <string>
@@ -56,6 +57,14 @@ struct Actor {
   GridPos position;
   WorldPos world;
   std::vector<WeaponAttack> attacks;
+  Inventory inventory;
+  std::vector<std::string> armor_proficiencies;
+  std::vector<std::string> weapon_proficiencies;
+  std::string fighting_style;
+  std::string armor_note;
+  bool armor_proficient = true;
+  bool stealth_disadvantage = false;
+  int base_speed = 30;
   Defenses defenses;
   std::vector<Condition> conditions;
   std::vector<Condition> condition_immunities;

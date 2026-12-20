@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/creation.hpp"
 
+#include "hexcore/actor.hpp"
 #include "hexcore/damage.hpp"
 #include "hexcore/error.hpp"
+#include "hexcore/inventory.hpp"
 #include "yaml_io.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <unordered_set>
 
 namespace hexcore {
@@ -383,46 +386,34 @@ std::vector<std::string> resolve_equipment(const CreationDraft& draft, const Cla
   return items;
 }
 
-int compute_ac(const CharacterSheet& sheet) {
-  const int dex = sheet.abilities.modifier(Ability::Dexterity);
-  int ac = 10 + dex;
-  std::string note = "unarmored";
-  bool wearing_armor = false;
-  if (contains(sheet.equipment, "chain_mail")) {
-    ac = 16;
-    note = "chain mail";
-    wearing_armor = true;
-  } else if (contains(sheet.equipment, "scale_mail")) {
-    ac = 14 + std::min(dex, 2);
-    note = "scale mail";
-    wearing_armor = true;
-  } else if (contains(sheet.equipment, "leather_armor")) {
-    ac = 11 + dex;
-    note = "leather armor";
-    wearing_armor = true;
-  }
-  if (contains(sheet.equipment, "shield")) {
-    ac += 2;
-    note += ", shield";
-  }
-  if (wearing_armor && sheet.fighting_style == "defense") {
-    ac += 1;
-  }
-  (void)note;
-  return ac;
+Actor sheet_as_actor(const CharacterSheet& sheet) {
+  Actor actor;
+  actor.id = sheet.id;
+  actor.name = sheet.name;
+  actor.is_pc = true;
+  actor.level = sheet.level;
+  actor.abilities = sheet.abilities;
+  actor.race = sheet.race;
+  actor.class_name = sheet.class_id;
+  actor.armor_proficiencies = sheet.armor_proficiencies;
+  actor.weapon_proficiencies = sheet.weapon_proficiencies;
+  actor.fighting_style = sheet.fighting_style;
+  actor.speed = sheet.speed;
+  actor.base_speed = sheet.speed;
+  actor.inventory = sheet.inventory;
+  return actor;
 }
 
-std::string compute_armor_note(const CharacterSheet& sheet) {
-  if (contains(sheet.equipment, "chain_mail")) {
-    return contains(sheet.equipment, "shield") ? "chain mail, shield" : "chain mail";
+void sync_sheet_loadout(CharacterSheet& sheet, const CreationCatalog& catalog) {
+  if (sheet.inventory.items.empty() && !sheet.equipment.empty()) {
+    sheet.inventory = inventory_from_item_ids(sheet.equipment, catalog.items);
+    auto_equip(sheet.inventory, catalog.items);
   }
-  if (contains(sheet.equipment, "scale_mail")) {
-    return contains(sheet.equipment, "shield") ? "scale mail, shield" : "scale mail";
-  }
-  if (contains(sheet.equipment, "leather_armor")) {
-    return contains(sheet.equipment, "shield") ? "leather armor, shield" : "leather armor";
-  }
-  return contains(sheet.equipment, "shield") ? "shield" : "none";
+  Actor actor = sheet_as_actor(sheet);
+  recompute_loadout(actor, catalog.items, nullptr);
+  sheet.armor_class = actor.armor_class;
+  sheet.armor_note = actor.armor_note;
+  sheet.inventory = actor.inventory;
 }
 
 int hp_per_level_bonus(const RaceDef& race, const SubraceDef* subrace) {
@@ -432,8 +423,7 @@ int hp_per_level_bonus(const RaceDef& race, const SubraceDef* subrace) {
 void refresh_derived(CharacterSheet& sheet, const CreationCatalog& catalog) {
   const ClassDef* class_def = find_class(catalog, sheet.class_id);
   sheet.proficiency_bonus = proficiency_bonus(sheet.level);
-  sheet.armor_class = compute_ac(sheet);
-  sheet.armor_note = compute_armor_note(sheet);
+  sync_sheet_loadout(sheet, catalog);
   if (class_def != nullptr) {
     sheet.spell_slots = spell_slots_for_class(*class_def, sheet.level);
     sheet.hit_die = class_def->hit_die;
@@ -620,6 +610,7 @@ CreationCatalog load_creation_catalog(const std::string& data_root, const std::s
       catalog.spells[spell.id] = std::move(spell);
     }
   }
+  catalog.items = load_item_catalog(data_root, schema_root);
   return catalog;
 }
 
@@ -950,8 +941,13 @@ CreationResult build_character(const CreationDraft& draft, const CreationCatalog
   sheet.hp = sheet.max_hp;
   sheet.hp_rolls.push_back(class_def.hit_die);
   sheet.speed = race.speed;
-  if (contains(sheet.equipment, "chain_mail") && sheet.abilities.strength < 13) {
-    sheet.speed = std::max(0, sheet.speed - 10);
+  {
+    const ItemDef* mail = find_item(catalog.items, "chain_mail");
+    if (contains(sheet.equipment, "chain_mail") && mail != nullptr &&
+        sheet.abilities.strength < mail->strength_requirement &&
+        lower_copy(sheet.race).find("dwarf") == std::string::npos) {
+      sheet.speed = std::max(0, sheet.speed - 10);
+    }
   }
   sheet.darkvision_feet = race.darkvision_feet;
   sheet.size = race.size;
@@ -1162,6 +1158,7 @@ CreationResult validate_sheet(CharacterSheet sheet, const CreationCatalog& catal
   if (!result.errors.empty()) {
     return result;
   }
+  sync_sheet_loadout(sheet, catalog);
   if (sheet.hp > sheet.max_hp) {
     sheet.hp = sheet.max_hp;
   }
@@ -1208,6 +1205,7 @@ std::string sheet_to_json(const CharacterSheet& sheet) {
   write_string_array(out, sheet.languages);
   out += ",\"equipment\":";
   write_string_array(out, sheet.equipment);
+  out += ",\"inventory\":" + inventory_to_json(sheet.inventory);
   out += ",\"fighting_style\":" + json_escape(sheet.fighting_style) + ",";
   out += "\"features\":";
   write_string_array(out, sheet.features);
@@ -1271,6 +1269,11 @@ CharacterSheet sheet_from_json(const std::string& json) {
   }
   if (yaml_io::has_child(root, "equipment")) {
     sheet.equipment = read_json_strings(root["equipment"]);
+  }
+  if (yaml_io::has_child(root, "inventory")) {
+    std::ostringstream inventory_json;
+    inventory_json << root["inventory"];
+    sheet.inventory = inventory_from_json(inventory_json.str());
   }
   sheet.fighting_style = yaml_io::optional_string(root, "fighting_style");
   if (yaml_io::has_child(root, "features")) {
@@ -1434,6 +1437,22 @@ Character character_from_sheet(const CharacterSheet& sheet, const CreationCatalo
   character.size = sheet.size;
   character.armor_class = sheet.armor_class;
   character.armor_note = sheet.armor_note;
+  character.equipment = sheet.equipment;
+  character.armor_proficiencies = sheet.armor_proficiencies;
+  character.weapon_proficiencies = sheet.weapon_proficiencies;
+  character.fighting_style = sheet.fighting_style;
+  character.equipped_main_hand.clear();
+  character.equipped_off_hand.clear();
+  character.equipped_armor.clear();
+  if (const ItemStack* main = find_stack(sheet.inventory, sheet.inventory.equipped.main_hand)) {
+    character.equipped_main_hand = main->item_id;
+  }
+  if (const ItemStack* off = find_stack(sheet.inventory, sheet.inventory.equipped.off_hand)) {
+    character.equipped_off_hand = off->item_id;
+  }
+  if (const ItemStack* armor = find_stack(sheet.inventory, sheet.inventory.equipped.armor)) {
+    character.equipped_armor = armor->item_id;
+  }
   character.hit_points = sheet.max_hp;
   character.hit_dice = std::to_string(sheet.level) + "d" + std::to_string(sheet.hit_die);
   character.speed_walk = sheet.speed;
@@ -1455,35 +1474,11 @@ Character character_from_sheet(const CharacterSheet& sheet, const CreationCatalo
     character.stealth_bonus += prof;
   }
   character.passive_perception = 10 + character.perception_bonus;
-  for (const std::string& item : sheet.equipment) {
-    if (!is_weapon(item)) {
-      continue;
-    }
-    const WeaponInfo info = weapon_info(item);
-    WeaponAttack attack;
-    attack.name = info.name;
-    attack.kind = info.kind;
-    attack.finesse = info.finesse;
-    attack.range_normal = info.range_normal;
-    attack.range_long = info.range_long;
-    attack.proficient = true;
-    Ability ability = Ability::Strength;
-    if (info.kind == "ranged") {
-      ability = Ability::Dexterity;
-    } else if (info.finesse &&
-               sheet.abilities.modifier(Ability::Dexterity) >
-                   sheet.abilities.modifier(Ability::Strength)) {
-      ability = Ability::Dexterity;
-    }
-    attack.ability = ability;
-    attack.ability_set = true;
-    const int mod = sheet.abilities.modifier(ability);
-    attack.bonus = mod + prof;
-    attack.bonus_set = true;
-    attack.damage = info.damage + (mod >= 0 ? "+" : "") + std::to_string(mod);
-    attack.damage_type = info.damage_type;
-    character.attacks.push_back(attack);
-  }
+  Actor loadout = sheet_as_actor(sheet);
+  recompute_loadout(loadout, catalog.items, nullptr);
+  character.attacks = loadout.attacks;
+  character.armor_class = loadout.armor_class;
+  character.armor_note = loadout.armor_note;
   if (!sheet.spellcasting_ability.empty()) {
     character.spellcasting.present = true;
     character.spellcasting.ability = parse_ability(sheet.spellcasting_ability);

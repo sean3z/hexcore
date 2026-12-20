@@ -50,3 +50,9 @@ spellcasting:
     - srd51.detect_magic
 features:
   - arcane_recovery
+equipment:
+  - dagger
+equipped:
+  main_hand: dagger
+armor_proficiencies: []
+weapon_proficiencies: [dagger, dart, sling, quarterstaff, light_crossbow]

@@ -1,0 +1,6 @@
+schema_version: 1
+id: shield
+name: Shield
+kind: shield
+armor_category: shield
+ac_bonus: 2

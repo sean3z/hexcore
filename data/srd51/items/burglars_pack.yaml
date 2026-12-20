@@ -1,0 +1,5 @@
+schema_version: 1
+id: burglars_pack
+name: Burglar's Pack
+kind: gear
+quantity: 1

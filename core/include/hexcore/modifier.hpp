@@ -14,7 +14,8 @@ enum class EventType {
   AbilityCheck,
   SavingThrow,
   DamageRoll,
-  InitiativeRoll
+  InitiativeRoll,
+  ArmorClass
 };
 
 struct GameEvent {

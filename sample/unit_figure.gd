@@ -164,6 +164,8 @@ func _place_overlays() -> void:
 			height = aabb.position.y + aabb.size.y - global_position.y
 	elif body != null:
 		height = body.position.y + 0.7 * body.scale.y
+	if nameplate != null:
+		nameplate.position = nameplate_offset
 	if nameplate != null and nameplate.has_method("place"):
 		nameplate.place(height)
 	else:
@@ -221,6 +223,22 @@ func _ground_model(node: Node3D) -> void:
 	if aabb.size.y <= 0.001:
 		return
 	node.position.y -= aabb.position.y
+
+var nameplate_offset := Vector3.ZERO
+
+func set_nameplate_offset(offset: Vector3) -> void:
+	nameplate_offset = offset
+	_place_overlays()
+
+func unit_aabb() -> AABB:
+	if model_root != null:
+		var aabb := _world_aabb(model_root)
+		if aabb.size.y > 0.05:
+			return aabb
+	var height := 1.7
+	if body != null:
+		height = maxf(1.5, body.position.y + 0.7 * body.scale.y)
+	return AABB(global_position + Vector3(-0.4, 0.0, -0.4), Vector3(0.8, height, 0.8))
 
 func _world_aabb(node: Node) -> AABB:
 	var boxes: Array[AABB] = []

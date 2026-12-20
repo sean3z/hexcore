@@ -1,0 +1,5 @@
+schema_version: 1
+id: arcane_focus
+name: Arcane Focus
+kind: gear
+quantity: 1

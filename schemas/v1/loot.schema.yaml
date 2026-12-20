@@ -1,0 +1,8 @@
+schema_version: 1
+kind: loot
+required:
+  schema_version: int
+  id: string
+optional:
+  fixed: seq
+  rolls: seq

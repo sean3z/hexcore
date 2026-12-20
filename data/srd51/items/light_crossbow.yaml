@@ -1,0 +1,12 @@
+schema_version: 1
+id: light_crossbow
+name: Light Crossbow
+kind: weapon
+category: simple
+weapon_kind: ranged
+damage: 1d8
+damage_type: piercing
+properties: [ammunition, loading, two_handed]
+range_normal: 80
+range_long: 320
+ammunition: bolts

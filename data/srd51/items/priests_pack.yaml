@@ -1,0 +1,5 @@
+schema_version: 1
+id: priests_pack
+name: Priest's Pack
+kind: gear
+quantity: 1

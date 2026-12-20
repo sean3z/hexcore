@@ -25,6 +25,7 @@ languages:
   - understands the languages it knew in life but can't speak
 challenge: "1/4"
 xp: 50
+loot_table: srd51/loot/zombie.yaml
 model: res://assets/kaykit/skeletons/Skeleton_Warrior.glb
 model_scale: 0.64
 model_width: 1.05

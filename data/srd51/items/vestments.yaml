@@ -1,0 +1,5 @@
+schema_version: 1
+id: vestments
+name: Vestments
+kind: gear
+quantity: 1

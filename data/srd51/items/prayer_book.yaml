@@ -1,0 +1,5 @@
+schema_version: 1
+id: prayer_book
+name: Prayer Book
+kind: gear
+quantity: 1

@@ -1,0 +1,5 @@
+schema_version: 1
+id: thieves_tools
+name: Thieves' Tools
+kind: gear
+quantity: 1

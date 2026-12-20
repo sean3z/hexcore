@@ -1,0 +1,9 @@
+schema_version: 1
+id: scimitar
+name: Scimitar
+kind: weapon
+category: martial
+weapon_kind: melee
+damage: 1d6
+damage_type: slashing
+properties: [finesse, light]

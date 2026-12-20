@@ -1,0 +1,5 @@
+schema_version: 1
+id: sling_bullets
+name: Sling Bullets
+kind: ammunition
+quantity: 20

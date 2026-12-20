@@ -1,0 +1,12 @@
+schema_version: 1
+id: longbow
+name: Longbow
+kind: weapon
+category: martial
+weapon_kind: ranged
+damage: 1d8
+damage_type: piercing
+properties: [ammunition, heavy, two_handed]
+range_normal: 150
+range_long: 600
+ammunition: arrows

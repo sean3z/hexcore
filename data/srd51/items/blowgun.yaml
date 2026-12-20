@@ -1,0 +1,12 @@
+schema_version: 1
+id: blowgun
+name: Blowgun
+kind: weapon
+category: martial
+weapon_kind: ranged
+damage: 1
+damage_type: piercing
+properties: [ammunition, loading]
+range_normal: 25
+range_long: 100
+ammunition: needles

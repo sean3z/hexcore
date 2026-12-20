@@ -101,6 +101,10 @@ var game_started := false
 var last_camera_room := ""
 var continue_smoke := false
 var continue_save_smoke := false
+var inventory_smoke := false
+var inventory_shot := false
+var inventory_screen: Node
+var chest_panel: Node
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -135,6 +139,12 @@ func _ready() -> void:
 		return
 	if continue_smoke:
 		_continue_from_save()
+		return
+	if inventory_smoke:
+		_start_solo_encounter()
+		return
+	if inventory_shot:
+		_start_solo_encounter()
 		return
 	if reaction_smoke:
 		_run_reaction_smoke()
@@ -409,6 +419,25 @@ func _build_hud() -> void:
 	hud.add_child(title_screen)
 	title_screen.continue_pressed.connect(_on_continue_game)
 	title_screen.new_game_pressed.connect(_on_new_game)
+	inventory_screen = load("res://ui/inventory.tscn").instantiate()
+	hud.add_child(inventory_screen)
+	inventory_screen.visible = false
+	inventory_screen.closed.connect(func():
+		inventory_screen.visible = false
+		_set_modal_hud(false)
+	)
+	inventory_screen.equip_requested.connect(_on_inventory_equip)
+	inventory_screen.unequip_requested.connect(_on_inventory_unequip)
+	inventory_screen.use_requested.connect(_on_inventory_use)
+	inventory_screen.transfer_requested.connect(_on_inventory_transfer)
+	chest_panel = load("res://ui/chest_panel.tscn").instantiate()
+	hud.add_child(chest_panel)
+	chest_panel.visible = false
+	chest_panel.closed.connect(func():
+		chest_panel.visible = false
+		_set_modal_hud(false)
+	)
+	chest_panel.take_all_requested.connect(_on_chest_take_all)
 	_set_hud_visible(false)
 	get_viewport().size_changed.connect(_scroll_logs_to_end)
 
@@ -481,6 +510,8 @@ func _refresh(animate: bool) -> void:
 		last_turn = current
 		if current != "":
 			turn_started.emit(current)
+			if camera_rig != null and camera_rig.has_method("recenter_combat"):
+				camera_rig.recenter_combat()
 	var play_mode := str(state.get("mode", ""))
 	if play_mode == "combat" and last_mode != "combat":
 		combat_started.emit()
@@ -495,6 +526,7 @@ func _refresh(animate: bool) -> void:
 	if not coop and encounter != null and current != "":
 		reachable = encounter.get_reachable(current)
 	_sync_units(previous, animate)
+	_separate_nameplates()
 	_update_fog()
 	_update_zone_ring()
 	_rebuild_hud()
@@ -840,6 +872,7 @@ func _cone_burst() -> void:
 func _rebuild_hud() -> void:
 	var current := str(state.get("current", ""))
 	var play_mode := str(state.get("mode", "combat"))
+	var modal_open: bool = (inventory_screen != null and inventory_screen.visible) or (chest_panel != null and chest_panel.visible)
 	if status_hold != "" and Time.get_ticks_msec() < status_hold_until_ms:
 		_set_status(status_hold)
 	elif play_mode == "exploration":
@@ -858,6 +891,8 @@ func _rebuild_hud() -> void:
 	_rebuild_turn_bar()
 	_rebuild_hotbar()
 	_rebuild_log()
+	if modal_open:
+		_set_modal_hud(true)
 
 func _mode_caption() -> String:
 	if str(state.get("mode", "")) == "exploration":
@@ -907,6 +942,8 @@ func _rebuild_hotbar() -> void:
 		actions.append({"id": "long_rest", "label": "Long Rest"})
 		actions.append({"id": "spend_hit_die", "label": "Hit Die"})
 		actions.append({"id": "hide", "label": "Hide"})
+		actions.append({"id": "inventory", "label": "Inventory"})
+		actions.append({"id": "recenter", "label": "Recenter"})
 		var leads: Array = []
 		for actor in state.get("actors", []):
 			if str(actor.get("side", "")) == "party":
@@ -965,6 +1002,8 @@ func _hotbar_groups_for(actor: Dictionary) -> Dictionary:
 	var common: Array = []
 	for action_id in ["dash", "disengage", "dodge", "hide", "stand"]:
 		common.append({"id": action_id, "label": action_id.capitalize()})
+	common.append({"id": "inventory", "label": "Inventory"})
+	common.append({"id": "recenter", "label": "Recenter"})
 	return {"actions": actions, "spells": spells, "common": common}
 
 func _load_spell_names() -> void:
@@ -1028,6 +1067,14 @@ func _on_hotbar_action(action_id: String) -> void:
 		return
 	if action_id == "mode:move":
 		_set_mode("move")
+		return
+	if action_id == "inventory":
+		_open_inventory()
+		return
+	if action_id == "recenter":
+		if camera_rig != null and camera_rig.has_method("recenter_combat"):
+			camera_rig.recenter_combat()
+		_follow_active()
 		return
 	if str(state.get("mode", "")) == "exploration":
 		_submit_simple(_explore_actor_id(), action_id)
@@ -1183,6 +1230,16 @@ func _update_hover() -> void:
 func _handle_explore_click() -> void:
 	var hit := _raycast()
 	if hit.is_empty():
+		return
+	var cell: Vector2i = hit.get("cell", Vector2i(-1, -1))
+	var container := _container_at(cell)
+	if not container.is_empty():
+		_open_container(container)
+		return
+	var drop := _drop_at(cell)
+	if not drop.is_empty():
+		_submit_inventory_intent({"type": "pickup_drop", "actor_id": _explore_actor_id(), "target_id": str(drop.get("id", ""))})
+		_refresh(false)
 		return
 	var actor_id := str(hit.get("actor_id", ""))
 	if actor_id != "":
@@ -1548,8 +1605,34 @@ func _hud_safe_rect() -> Rect2:
 	right = clampf(right, left + 8.0, view.size.x)
 	return Rect2(left, top, maxf(right - left, 1.0), maxf(bottom - top, 1.0))
 
-func _combatant_frame_points() -> Array:
-	var points: Array = []
+func _separate_nameplates() -> void:
+	var ids: Array = units.keys()
+	ids.sort()
+	for i in ids.size():
+		var a_id := str(ids[i])
+		var a: Node3D = units[a_id]
+		if a == null or not a.visible or not a.has_method("set_nameplate_offset"):
+			continue
+		var stack := 0
+		for j in i:
+			var b_id := str(ids[j])
+			var b: Node3D = units[b_id]
+			if b == null or not b.visible:
+				continue
+			if a.position.distance_to(b.position) < 3.2:
+				stack += 1
+		var side := -1.0 if stack % 2 == 0 else 1.0
+		a.set_nameplate_offset(Vector3(0.85 * side * float(stack), 1.25 * float(stack), 0.0))
+
+func _combat_focus_actors() -> Array:
+	var focus: Array = []
+	var active := _current_actor()
+	if active.is_empty():
+		active = _actor_in(state, str(state.get("leader", "")))
+	var radius := 40.0
+	if camera_rig != null:
+		radius = float(camera_rig.get("combat_focus_radius_feet"))
+	var origin := Vector2(float(active.get("world_x_feet", 0.0)), float(active.get("world_y_feet", 0.0)))
 	for actor in state.get("actors", []):
 		if int(actor.get("hp", 0)) <= 0:
 			continue
@@ -1557,8 +1640,29 @@ func _combatant_frame_points() -> Array:
 			continue
 		if str(actor.get("side", "")) == "enemy" and not bool(actor.get("visible", true)):
 			continue
+		var here := Vector2(float(actor.get("world_x_feet", 0.0)), float(actor.get("world_y_feet", 0.0)))
+		if active.is_empty() or here.distance_to(origin) <= radius or str(actor.get("id", "")) == str(active.get("id", "")):
+			focus.append(actor)
+	if focus.is_empty() and not active.is_empty():
+		focus.append(active)
+	return focus
+
+func _combatant_frame_points() -> Array:
+	var points: Array = []
+	for actor in _combat_focus_actors():
 		points.append(_actor_world_pos(actor))
 	return points
+
+func _combatant_unit_aabbs() -> Array:
+	var boxes: Array = []
+	for actor in _combat_focus_actors():
+		var id := str(actor.get("id", ""))
+		if units.has(id) and units[id].has_method("unit_aabb"):
+			boxes.append(units[id].unit_aabb())
+		else:
+			var feet := _actor_world_pos(actor)
+			boxes.append(AABB(feet + Vector3(-0.4, 0.0, -0.4), Vector3(0.8, 1.7, 0.8)))
+	return boxes
 
 func _follow_active() -> void:
 	if camera_rig == null:
@@ -1568,7 +1672,8 @@ func _follow_active() -> void:
 			camera_rig.frame_combatants(
 				_combatant_frame_points(),
 				get_viewport().get_visible_rect().size,
-				_hud_safe_rect()
+				_hud_safe_rect(),
+				_combatant_unit_aabbs()
 			)
 			return
 	var current := _current_actor()
@@ -2269,6 +2374,10 @@ func _parse_party_args() -> void:
 			continue_save_smoke = true
 		elif arg == "--continue-smoke":
 			continue_smoke = true
+		elif arg == "--inventory-smoke":
+			inventory_smoke = true
+		elif arg == "--inventory-shot":
+			inventory_shot = true
 		elif arg.begins_with("--encounter="):
 			encounter_path = arg.get_slice("=", 1)
 		elif arg.begins_with("--party="):
@@ -2363,6 +2472,12 @@ func _start_solo_encounter() -> void:
 	print("HEXCORE_SAMPLE_READY")
 	if manor_smoke:
 		_run_manor_smoke()
+		return
+	if inventory_smoke:
+		_run_inventory_smoke()
+		return
+	if inventory_shot:
+		_run_inventory_shot()
 		return
 	if manor_rooms_smoke:
 		_run_manor_rooms_smoke()
@@ -2646,12 +2761,18 @@ func _run_review_shot() -> void:
 	_follow_active()
 	if not camera_rig.combatants_framed(_combatant_frame_points(), get_viewport().get_visible_rect().size, _hud_safe_rect()):
 		push_error("dining hall combat camera missed the HUD safe area")
-	if camera_rig.has_method("combatants_fill_safe") and not camera_rig.combatants_fill_safe(_combatant_frame_points(), get_viewport().get_visible_rect().size, _hud_safe_rect(), 0.40):
-		push_error("dining hall combat camera bbox did not cover 40% of the HUD safe area")
+	if camera_rig.has_method("framed_units_meet_min_height") and not camera_rig.framed_units_meet_min_height(_combatant_unit_aabbs(), get_viewport().get_visible_rect().size):
+		push_error("dining hall combat camera unit AABBs are shorter than the minimum on-screen height")
 	await _save_manor_shot("dining_hall_combat")
 	get_tree().quit()
 
 func _run_manor_smoke() -> void:
+	DisplayServer.window_set_size(Vector2i(1440, 900))
+	if get_window() != null:
+		get_window().size = Vector2i(1440, 900)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_refresh(false)
 	if str(state.get("encounter_id", "")) != "hexcore.encounter.manor_entry_hall":
 		push_error("manor smoke loaded %s" % state.get("encounter_id", ""))
 		print("MANOR_SMOKE_FAILED")
@@ -2696,12 +2817,12 @@ func _run_manor_smoke() -> void:
 	if str(state.get("mode", "")) == "combat" and camera_rig != null and camera_rig.has_method("combatants_framed"):
 		_follow_active()
 		if not camera_rig.combatants_framed(_combatant_frame_points(), get_viewport().get_visible_rect().size, _hud_safe_rect()):
-			push_error("manor combat camera did not frame every combatant in the HUD safe area")
+			push_error("manor combat camera did not frame the active group in the HUD safe area")
 			print("MANOR_SMOKE_FAILED")
 			get_tree().quit()
 			return
-		if camera_rig.has_method("combatants_fill_safe") and not camera_rig.combatants_fill_safe(_combatant_frame_points(), get_viewport().get_visible_rect().size, _hud_safe_rect(), 0.40):
-			push_error("manor combat camera bbox did not cover 40% of the HUD safe area")
+		if camera_rig.has_method("framed_units_meet_min_height") and not camera_rig.framed_units_meet_min_height(_combatant_unit_aabbs(), get_viewport().get_visible_rect().size):
+			push_error("manor combat camera unit AABBs are shorter than the minimum on-screen height")
 			print("MANOR_SMOKE_FAILED")
 			get_tree().quit()
 			return
@@ -3238,5 +3359,300 @@ func _run_continue_check_smoke() -> void:
 			return
 	print("MANOR_CONTINUE_SMOKE_OK")
 	get_tree().quit()
+
+func _party_actors() -> Array:
+	var out: Array = []
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) == "party":
+			out.append(actor)
+	return out
+
+func _container_at(cell: Vector2i) -> Dictionary:
+	for container in state.get("containers", []):
+		if int(container.get("x", -1)) == cell.x and int(container.get("y", -1)) == cell.y:
+			return container
+	return {}
+
+func _drop_at(cell: Vector2i) -> Dictionary:
+	for drop in state.get("drops", []):
+		if int(drop.get("x", -1)) == cell.x and int(drop.get("y", -1)) == cell.y:
+			return drop
+	return {}
+
+func _set_modal_hud(hidden: bool) -> void:
+	if log_panel is CanvasItem:
+		(log_panel as CanvasItem).visible = not hidden
+		(log_panel as CanvasItem).modulate.a = 0.18 if hidden else 1.0
+		if hidden:
+			(log_panel as CanvasItem).visible = false
+	if hotbar_panel is CanvasItem:
+		(hotbar_panel as CanvasItem).visible = not hidden
+
+func _open_inventory() -> void:
+	if inventory_screen == null:
+		return
+	var selected := _explore_actor_id()
+	if str(state.get("mode", "")) != "exploration":
+		selected = str(state.get("current", selected))
+	inventory_screen.set_party(_party_actors(), selected, str(state.get("mode", "")) == "combat")
+	inventory_screen.visible = true
+	_set_modal_hud(true)
+
+func _open_container(container: Dictionary) -> void:
+	if str(state.get("mode", "")) == "combat":
+		_set_error_status("Chests can only be opened outside initiative.")
+		return
+	var result := _submit_inventory_intent({
+		"type": "open_container",
+		"actor_id": _explore_actor_id(),
+		"target_id": str(container.get("id", "")),
+	})
+	if not result.get("ok", false):
+		_set_error_status(str(result.get("error", "failed")))
+		return
+	_refresh(false)
+	var opened := {}
+	for entry in state.get("containers", []):
+		if str(entry.get("id", "")) == str(container.get("id", "")):
+			opened = entry
+			break
+	if chest_panel != null and chest_panel.has_method("show_container"):
+		chest_panel.show_container(opened)
+		_set_modal_hud(true)
+
+func _on_chest_take_all(container_id: String) -> void:
+	_submit_inventory_intent({
+		"type": "take_item",
+		"actor_id": _explore_actor_id(),
+		"target_id": container_id,
+		"action_id": "all",
+	})
+	if chest_panel != null:
+		chest_panel.visible = false
+	_set_modal_hud(false)
+	_refresh(false)
+
+func _submit_inventory_intent(intent: Dictionary) -> Dictionary:
+	if not coop:
+		return encounter.submit_intent_dict(intent)
+	return _send_or_submit(intent)
+
+func _on_inventory_equip(actor_id: String, instance_id: String, slot: String) -> void:
+	_submit_inventory_intent({
+		"type": "equip_item",
+		"actor_id": actor_id,
+		"item_instance": instance_id,
+		"slot": slot,
+	})
+	_refresh(false)
+	_open_inventory()
+
+func _on_inventory_unequip(actor_id: String, slot: String) -> void:
+	_submit_inventory_intent({
+		"type": "unequip_item",
+		"actor_id": actor_id,
+		"slot": slot,
+	})
+	_refresh(false)
+	_open_inventory()
+
+func _on_inventory_use(actor_id: String, instance_id: String) -> void:
+	_submit_inventory_intent({
+		"type": "use_item",
+		"actor_id": actor_id,
+		"item_instance": instance_id,
+		"target_id": actor_id,
+	})
+	_refresh(false)
+	_open_inventory()
+
+func _on_inventory_transfer(actor_id: String, target_id: String, instance_id: String) -> void:
+	_submit_inventory_intent({
+		"type": "transfer_item",
+		"actor_id": actor_id,
+		"target_id": target_id,
+		"item_instance": instance_id,
+	})
+	_refresh(false)
+	_open_inventory()
+
+func _run_inventory_smoke() -> void:
+	var fighter := _actor_in(state, "fighter")
+	var start_ac := int(fighter.get("ac", 0))
+	encounter.submit_explore_move("fighter", player_id, 12.5, 52.5)
+	var walk_guard := 0
+	while walk_guard < 80:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		var leader := _actor_in(state, "fighter")
+		if int(leader.get("x", -1)) == 2 and int(leader.get("y", -1)) == 10:
+			break
+		var dx := float(leader.get("world_x_feet", 0.0)) - 12.5
+		var dy := float(leader.get("world_y_feet", 0.0)) - 52.5
+		if dx * dx + dy * dy <= 25.0:
+			break
+		if str(state.get("mode", "")) == "combat":
+			print("INVENTORY_SMOKE_FAILED")
+			get_tree().quit()
+			return
+		walk_guard += 1
+	_refresh(false)
+	var opened: Dictionary = encounter.submit_intent_dict({
+		"type": "open_container",
+		"actor_id": "fighter",
+		"target_id": "entry-chest",
+	})
+	if not opened.get("ok", false):
+		push_error("inventory smoke could not open the entry chest: %s" % opened.get("error", ""))
+		print("INVENTORY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_refresh(false)
+	var taken: Dictionary = encounter.submit_intent_dict({
+		"type": "take_item",
+		"actor_id": "fighter",
+		"target_id": "entry-chest",
+		"action_id": "all",
+	})
+	if not taken.get("ok", false):
+		print("INVENTORY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_refresh(false)
+	fighter = _actor_in(state, "fighter")
+	var shield_id := ""
+	for item in fighter.get("inventory", {}).get("items", []):
+		if str(item.get("item_id", "")) == "shield":
+			shield_id = str(item.get("instance_id", ""))
+			break
+	if shield_id == "":
+		push_error("inventory smoke did not find the chest shield")
+		print("INVENTORY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var equipped: Dictionary = encounter.submit_intent_dict({
+		"type": "equip_item",
+		"actor_id": "fighter",
+		"item_instance": shield_id,
+		"slot": "off_hand",
+	})
+	if not equipped.get("ok", false):
+		push_error("inventory smoke could not equip the shield: %s" % equipped.get("error", ""))
+		print("INVENTORY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_refresh(false)
+	fighter = _actor_in(state, "fighter")
+	var potion_id := ""
+	for item in fighter.get("inventory", {}).get("items", []):
+		if str(item.get("item_id", "")) == "potion_of_healing":
+			potion_id = str(item.get("instance_id", ""))
+			break
+	if potion_id == "":
+		push_error("inventory smoke did not find the Potion of Healing")
+		print("INVENTORY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var drank: Dictionary = encounter.submit_intent_dict({
+		"type": "use_item",
+		"actor_id": "fighter",
+		"item_instance": potion_id,
+		"target_id": "fighter",
+	})
+	if not drank.get("ok", false):
+		push_error("inventory smoke could not drink the Potion of Healing: %s" % drank.get("error", ""))
+		print("INVENTORY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_refresh(false)
+	fighter = _actor_in(state, "fighter")
+	var potion_left := false
+	for item in fighter.get("inventory", {}).get("items", []):
+		if str(item.get("item_id", "")) == "potion_of_healing":
+			potion_left = true
+	if potion_left:
+		push_error("inventory smoke potion was not consumed")
+		print("INVENTORY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	var geared_ac := int(fighter.get("ac", 0))
+	if geared_ac < start_ac + 2:
+		push_error("inventory smoke AC did not rise after equipping a shield: %s -> %s" % [start_ac, geared_ac])
+		print("INVENTORY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_ensure_save_dir()
+	var saved: Dictionary = encounter.save_game(campaign_save_path)
+	if not saved.get("ok", false):
+		print("INVENTORY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	encounter = HexcoreEncounter.new()
+	var continued: Dictionary = encounter.continue_game(_data_root(), campaign_save_path, seed_value)
+	if not continued.get("ok", false):
+		print("INVENTORY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_refresh(false)
+	fighter = _actor_in(state, "fighter")
+	if int(fighter.get("ac", 0)) != geared_ac:
+		push_error("inventory smoke AC changed after Continue: %s vs %s" % [fighter.get("ac", 0), geared_ac])
+		print("INVENTORY_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("INVENTORY_SMOKE_OK")
+	get_tree().quit()
+
+func _run_inventory_shot() -> void:
+	encounter.submit_explore_move("fighter", player_id, 12.5, 52.5)
+	var walk_guard := 0
+	while walk_guard < 80:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		await get_tree().process_frame
+		var leader := _actor_in(state, "fighter")
+		var dx := float(leader.get("world_x_feet", 0.0)) - 12.5
+		var dy := float(leader.get("world_y_feet", 0.0)) - 52.5
+		if dx * dx + dy * dy <= 25.0:
+			break
+		walk_guard += 1
+	var opened: Dictionary = encounter.submit_intent_dict({
+		"type": "open_container",
+		"actor_id": "fighter",
+		"target_id": "entry-chest",
+	})
+	_refresh(false)
+	if opened.get("ok", false):
+		for entry in state.get("containers", []):
+			if str(entry.get("id", "")) == "entry-chest" and chest_panel != null:
+				chest_panel.show_container(entry)
+	await _save_manor_shot("opened_chest")
+	encounter.submit_intent_dict({
+		"type": "take_item",
+		"actor_id": "fighter",
+		"target_id": "entry-chest",
+		"action_id": "all",
+	})
+	if chest_panel != null:
+		chest_panel.visible = false
+	_refresh(false)
+	_open_inventory()
+	await _save_manor_shot("inventory_screen")
+	if inventory_screen != null:
+		inventory_screen.visible = false
+	_set_modal_hud(false)
+	encounter.submit_explore_move("fighter", player_id, 67.5, 27.5)
+	var combat_guard := 0
+	while str(state.get("mode", "")) != "combat" and combat_guard < 36:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		await get_tree().process_frame
+		combat_guard += 1
+	_follow_active()
+	await get_tree().process_frame
+	_follow_active()
+	await _save_manor_shot("combat_framing")
+	get_tree().quit()
+
 
 

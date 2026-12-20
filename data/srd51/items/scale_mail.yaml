@@ -1,0 +1,9 @@
+schema_version: 1
+id: scale_mail
+name: Scale Mail
+kind: armor
+armor_category: medium
+category: medium
+ac_base: 14
+dex_cap: 2
+stealth_disadvantage: true

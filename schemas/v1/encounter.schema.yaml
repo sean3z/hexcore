@@ -12,5 +12,6 @@ optional:
   join_radius_feet: int
   lights: seq
   triggers: seq
+  containers: seq
   spawn_points: seq
   monsters: seq

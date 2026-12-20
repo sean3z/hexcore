@@ -16,6 +16,7 @@ int main() {
   test_creation();
   test_encounter();
   test_campaign();
+  test_inventory();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";
   return g_failures == 0 ? 0 : 1;

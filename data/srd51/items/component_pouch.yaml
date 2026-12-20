@@ -1,0 +1,5 @@
+schema_version: 1
+id: component_pouch
+name: Component Pouch
+kind: gear
+quantity: 1

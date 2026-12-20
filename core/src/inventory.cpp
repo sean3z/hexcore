@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/inventory.hpp"
+#include "hexcore/pack.hpp"
 
 #include "hexcore/actor.hpp"
 #include "hexcore/damage.hpp"
@@ -253,9 +254,10 @@ LootTable load_loot_table_file(const std::string& path, const std::string& schem
 }
 
 ItemCatalog load_item_catalog(const std::string& data_root, const std::string& schema_root) {
+  const std::string play_root = play_data_root(data_root);
   ItemCatalog catalog;
   const std::string item_schema = schema_root + "/item.schema.yaml";
-  const std::filesystem::path item_dir = std::filesystem::path(data_root) / "srd51" / "items";
+  const std::filesystem::path item_dir = std::filesystem::path(play_root) / "srd51" / "items";
   if (std::filesystem::exists(item_dir) && std::filesystem::exists(item_schema)) {
     for (const auto& entry : std::filesystem::directory_iterator(item_dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".yaml") {
@@ -270,7 +272,7 @@ ItemCatalog load_item_catalog(const std::string& data_root, const std::string& s
     }
   }
   const std::string loot_schema = schema_root + "/loot.schema.yaml";
-  const std::filesystem::path loot_dir = std::filesystem::path(data_root) / "srd51" / "loot";
+  const std::filesystem::path loot_dir = std::filesystem::path(play_root) / "srd51" / "loot";
   if (std::filesystem::exists(loot_dir) && std::filesystem::exists(loot_schema)) {
     for (const auto& entry : std::filesystem::directory_iterator(loot_dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".yaml") {

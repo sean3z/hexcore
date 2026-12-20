@@ -63,7 +63,7 @@ void test_hazards() {
   const std::string root = HEXCORE_SOURCE_DIR;
 
   const Creature steward = load_creature_file(
-      root + "/data/srd51/creatures/briar_steward.yaml",
+      root + "/examples/briarwatch_manor/creatures/briar_steward.yaml",
       root + "/schemas/v1/creature.schema.yaml");
   CHECK_EQ(steward.legendary.count, 2);
   CHECK(steward.legendary.options.size() >= 3u);

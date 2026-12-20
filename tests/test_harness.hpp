@@ -60,3 +60,4 @@ void test_campaign();
 void test_inventory();
 void test_dialogue();
 void test_hazards();
+void test_pack();

@@ -4,6 +4,7 @@
 #include "hexcore_creator.h"
 #include "hexcore_dice.h"
 #include "hexcore_encounter.h"
+#include "hexcore_pack.h"
 #include "hexcore_session.h"
 
 #include <gdextension_interface.h>
@@ -20,6 +21,7 @@ void initialize_hexcore_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(HexcoreEncounter);
   GDREGISTER_CLASS(HexcoreSession);
   GDREGISTER_CLASS(HexcoreCreator);
+  GDREGISTER_CLASS(HexcorePack);
 }
 
 void uninitialize_hexcore_module(ModuleInitializationLevel level) {

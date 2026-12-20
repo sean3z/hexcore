@@ -6,6 +6,23 @@ turn-based party campaigns, including paid campaigns.
 
 Hexcore is a slim framework. It is not a game and not a campaign editor.
 
+## Quickstart
+
+Players: download a player zip, unzip it, and run `Hexcore.x86_64` or
+`Hexcore.exe`. See [docs/playing.md](docs/playing.md).
+
+Authors: download the author SDK, copy `examples/briarwatch_manor`, edit YAML,
+run `hexcore-lint`, then launch with `--campaign`. See
+[docs/getting-started-authors.md](docs/getting-started-authors.md).
+
+From a source checkout:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-16
+cmake --build build
+godot --path sample
+```
+
 ## Architecture
 
 - **`core/`** — C++26 rules engine with no Godot dependency. Deterministic and

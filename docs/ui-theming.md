@@ -34,8 +34,9 @@ Each creation step is an editor-built scene:
 - `sample/ui/steps/review_step.tscn`
 
 Level-up is `sample/ui/level_up.tscn`. The chrome is
-`sample/ui/creation_shell.tscn`. Continue and New Game live on
-`sample/ui/title_screen.tscn`. Named nodes such as `%OptionList`,
+`sample/ui/creation_shell.tscn`. Continue, New Game, the campaign picker,
+and co-op Host/Join live on `sample/ui/title_screen.tscn`. Co-op connect
+failures use `sample/ui/coop_error.tscn`. Named nodes such as `%OptionList`,
 `%Detail`, and `%CloseButton` are the slots a replacement scene should keep
 if it wants to reuse the sample scripts.
 

@@ -3,6 +3,7 @@
 
 #include "hexcore/ability.hpp"
 #include "hexcore/error.hpp"
+#include "hexcore/pack.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -102,10 +103,11 @@ Dictionary HexcoreCreator::fail(const String& error) const {
 
 Dictionary HexcoreCreator::load_catalog(const String& data_root, int64_t seed) {
   try {
-    const std::filesystem::path root(utf8(data_root));
+    const std::string play_root = hexcore::play_data_root(utf8(data_root));
+    const std::filesystem::path root(play_root);
     const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
     const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
-    catalog_ = hexcore::load_creation_catalog(utf8(data_root), schema_root, rules_path);
+    catalog_ = hexcore::load_creation_catalog(play_root, schema_root, rules_path);
     dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
     loaded_ = true;
     Dictionary result;

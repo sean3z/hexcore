@@ -17,6 +17,7 @@ add_executable(hexcore_tests
   test_inventory.cpp
   test_dialogue.cpp
   test_hazards.cpp
+  test_pack.cpp
 )
 
 target_link_libraries(hexcore_tests PRIVATE hexcore::core)
@@ -33,6 +34,8 @@ else()
 endif()
 
 add_test(NAME hexcore_tests COMMAND hexcore_tests)
+set_tests_properties(hexcore_tests PROPERTIES ENVIRONMENT "HEXCORE_PACK_CACHE=/tmp/hexcore-pack-cache")
 add_test(NAME hexcore_lint_shipped COMMAND hexcore-lint ${CMAKE_SOURCE_DIR}/data/srd51)
+add_test(NAME hexcore_lint_example_pack COMMAND hexcore-lint ${CMAKE_SOURCE_DIR}/examples/briarwatch_manor)
 add_test(NAME hexcore_lint_corpus COMMAND ${CMAKE_SOURCE_DIR}/tests/lint_corpus.sh)
 set_tests_properties(hexcore_lint_corpus PROPERTIES ENVIRONMENT "LINT_BIN=$<TARGET_FILE:hexcore-lint>")

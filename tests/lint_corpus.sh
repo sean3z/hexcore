@@ -7,11 +7,18 @@ if [[ ! -x "$LINT_BIN" ]]; then
   LINT_BIN="$ROOT/build/hexcore-lint"
 fi
 
-echo "== shipped Briarwatch content =="
+echo "== shipped SRD content =="
 SHIPPED="$("$LINT_BIN" "$ROOT/data/srd51")"
 echo "$SHIPPED"
 if ! grep -q "0 errors" <<<"$SHIPPED"; then
   echo "shipped content is not lint-clean" >&2
+  exit 1
+fi
+echo "== example Briarwatch pack =="
+PACK="$("$LINT_BIN" "$ROOT/examples/briarwatch_manor")"
+echo "$PACK"
+if ! grep -q "0 errors" <<<"$PACK"; then
+  echo "example pack is not lint-clean" >&2
   exit 1
 fi
 
@@ -20,12 +27,16 @@ for case_dir in "$ROOT/tests/lint_corpus"/*; do
   [[ -d "$case_dir" ]] || continue
   name="$(basename "$case_dir")"
   tmp="$(mktemp -d)"
-  mkdir -p "$tmp/data"
+  mkdir -p "$tmp/data" "$tmp/examples"
   cp -a "$ROOT/data/srd51" "$tmp/data/srd51"
+  cp -a "$ROOT/examples/briarwatch_manor" "$tmp/examples/briarwatch_manor"
+  cp -a "$ROOT/examples/rules.yaml" "$tmp/examples/rules.yaml"
+  # Manor content now lives in the example pack; merge it so corpus overlays still apply.
+  cp -a "$ROOT/examples/briarwatch_manor/." "$tmp/data/srd51/"
+  rm -f "$tmp/data/srd51/pack.yaml"
   ln -s "$ROOT/schemas" "$tmp/schemas"
   ln -s "$ROOT/sample" "$tmp/sample"
   ln -s "$ROOT/assets" "$tmp/assets"
-  ln -s "$ROOT/examples" "$tmp/examples"
   if [[ -d "$case_dir/overlay" ]]; then
     cp -a "$case_dir/overlay/." "$tmp/data/srd51/"
   fi

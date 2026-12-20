@@ -1,0 +1,84 @@
+# Campaign packs
+
+A campaign is a folder or `.zip` loaded at runtime. The game does not need a
+recompile or a new export when a pack changes.
+
+## Where packs live
+
+The game looks for packs in `campaigns/` next to the game executable. You can
+also pass one pack directly:
+
+```bash
+./Hexcore --campaign /path/to/my_campaign
+./Hexcore --campaign /path/to/my_campaign.zip
+```
+
+Each discovered pack appears on the title screen picker.
+
+## Pack layout
+
+```
+my_campaign/
+  pack.yaml
+  campaigns/my_campaign.yaml
+  encounters/
+  creatures/
+  items/
+  loot/
+  npcs/
+  dialogue/
+  quests/
+  models/          # optional .glb files loaded at runtime
+  screens.pck      # optional Godot pack for custom screens
+```
+
+`pack.yaml`:
+
+```yaml
+schema_version: 1
+id: my_campaign
+name: My Campaign
+version: 0.1.0
+campaign: campaigns/my_campaign.yaml
+# pck: screens.pck
+```
+
+## Merge rules
+
+1. The game loads the shipped SRD 5.1 base pack first.
+2. The campaign pack is applied on top.
+3. A pack file **adds** a new entry when its `id` is new.
+4. A pack file **overrides** a base entry when the `id` matches. The override
+   replaces the whole document. Fields are not merged key by key.
+5. A pack file with the same relative path as a base file replaces that file.
+6. Duplicate ids inside one pack are errors.
+7. A pack cannot delete a base entry. Override it if you need different data.
+
+Encounter spawn paths such as `creatures/goblin.yaml` resolve against the
+merged pack. Base SRD files stay available unless the campaign overrides them.
+
+## Models and screens
+
+YAML `model` values may be:
+
+- `res://assets/...` paths shipped with the game
+- pack-relative paths such as `models/briar_steward.glb`
+
+Pack `.glb` files load at runtime through `GLTFDocument`. No import step is
+required.
+
+If `pack.yaml` names a `.pck`, or the pack contains `screens.pck`, the game
+calls `ProjectSettings.load_resource_pack`. A `.pck` can replace editor-built
+screens. **A `.pck` that contains scripts can run arbitrary code.** Only load
+packs from authors you trust.
+
+## Validation
+
+The game runs the same C++ loaders as `hexcore-lint` before a pack starts.
+A broken pack shows the themed error screen. A headless run prints the errors
+and exits non-zero.
+
+```bash
+hexcore-lint ./my_campaign
+hexcore-lint ./my_campaign.zip
+```

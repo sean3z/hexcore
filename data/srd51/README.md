@@ -2,8 +2,9 @@
 
 This directory holds SRD 5.1 content used by the loader tests and the
 sample: creatures, spells, class tables, races, backgrounds, lights, three
-level-3 player characters, a skirmish encounter, a darker exploration
-ambush, and the Briarwatch Manor entry hall. Encounter YAML names a map
+level-3 player characters, a skirmish encounter, and a darker exploration
+ambush. Briarwatch Manor lives in `examples/briarwatch_manor` as a runtime
+campaign pack. Encounter YAML names a map
 scene, spawn points, monsters, lights, triggers, and the initiative radius. Spell YAML records ritual, concentration, upcasting, and cantrip
 scaling. Class tables include level features, skill lists, and starting
 equipment for Fighter, Wizard, Cleric, and Rogue. SRD 5.1 publishes only

@@ -7,6 +7,7 @@
 #include "hexcore/grid.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/lint.hpp"
+#include "hexcore/pack.hpp"
 #include "hexcore/save.hpp"
 #include "hexcore/vision.hpp"
 #include "yaml_io.hpp"
@@ -933,16 +934,25 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
 void CampaignSession::continue_from_save(const std::string& data_root,
                                          const std::string& campaign_relative,
                                          const std::string& save_path) {
-  const DiagnosticBag lint = validate_campaign_pack(data_root, campaign_relative);
+  const std::string play_root = play_data_root(data_root);
+  const DiagnosticBag lint = validate_campaign_pack(play_root, campaign_relative);
   if (lint.has_errors()) {
     throw Error(lint.format_all());
   }
   const CampaignSave save = load_campaign_save_file(save_path);
-  data_root_ = data_root;
+  data_root_ = play_root;
   const std::string schema_root =
-      (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
-  campaign_ = load_campaign_file(join_path(data_root, campaign_relative),
-                                 join_path(schema_root, "campaign.schema.yaml"));
+      (std::filesystem::path(play_root).parent_path() / "schemas" / "v1").string();
+  std::string campaign_path = join_path(play_root, campaign_relative);
+  if (!std::filesystem::exists(campaign_path)) {
+    const MountedPack mount = ensure_default_mount(play_root);
+    campaign_path = join_path(mount.data_root, mount.campaign_relative);
+    data_root_ = mount.data_root;
+  }
+  campaign_ = load_campaign_file(
+      campaign_path,
+      join_path((std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string(),
+                "campaign.schema.yaml"));
   campaign_active_ = true;
   doors_.clear();
   for (const CampaignDoor& door : campaign_.doors) {
@@ -960,15 +970,23 @@ void CampaignSession::continue_from_save(const std::string& data_root,
 }
 
 void CampaignSession::start(const std::string& data_root, const std::string& campaign_relative) {
-  const DiagnosticBag lint = validate_campaign_pack(data_root, campaign_relative);
+  const std::string play_root = play_data_root(data_root);
+  const DiagnosticBag lint = validate_campaign_pack(play_root, campaign_relative);
   if (lint.has_errors()) {
     throw Error(lint.format_all());
   }
-  data_root_ = data_root;
+  data_root_ = play_root;
   const std::string schema_root =
-      (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
-  campaign_ = load_campaign_file(join_path(data_root, campaign_relative),
-                                 join_path(schema_root, "campaign.schema.yaml"));
+      (std::filesystem::path(play_root).parent_path() / "schemas" / "v1").string();
+  std::string campaign_path = join_path(play_root, campaign_relative);
+  if (!std::filesystem::exists(campaign_path)) {
+    const MountedPack mount = ensure_default_mount(play_root);
+    data_root_ = mount.data_root;
+    campaign_path = join_path(mount.data_root, mount.campaign_relative);
+  }
+  campaign_ = load_campaign_file(campaign_path,
+                                 join_path((std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string(),
+                                           "campaign.schema.yaml"));
   campaign_active_ = true;
   doors_.clear();
   for (const CampaignDoor& door : campaign_.doors) {
@@ -987,18 +1005,19 @@ void CampaignSession::start(const std::string& data_root, const std::string& cam
 
 void CampaignSession::start_single_encounter(const std::string& data_root,
                                              const std::string& encounter_relative) {
-  const DiagnosticBag lint = validate_campaign_pack(data_root, encounter_relative);
+  const std::string play_root = play_data_root(data_root);
+  const DiagnosticBag lint = validate_campaign_pack(play_root, encounter_relative);
   if (lint.has_errors()) {
     throw Error(lint.format_all());
   }
-  data_root_ = data_root;
+  data_root_ = play_root;
   campaign_ = CampaignDef{};
   campaign_active_ = false;
   current_room_ = encounter_relative;
   doors_.clear();
   cleared_.clear();
   room_enemy_hp_.clear();
-  encounter_.load_from_data_root(data_root, encounter_relative);
+  encounter_.load_from_data_root(play_root, encounter_relative);
   encounter_.start_exploration();
   encounter_.setup_single_player(player_id_, leader_id_);
   encounter_.set_prompt_reactions(true);

@@ -39,3 +39,8 @@ CMakeUserPresets.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Runtime pack cache and local distribution output
+.hexcore-cache/
+/dist/
+/sample/campaigns/

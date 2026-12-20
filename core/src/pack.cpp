@@ -1,0 +1,504 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "hexcore/pack.hpp"
+
+#include "hexcore/error.hpp"
+#include "hexcore/lint.hpp"
+#include "hexcore/zip_io.hpp"
+#include "yaml_io.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <system_error>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace hexcore {
+namespace {
+
+namespace fs = std::filesystem;
+
+std::string g_active_pack;
+MountedPack g_active_mount;
+std::string g_active_mount_key;
+
+std::string lower_copy(std::string text) {
+  for (char& ch : text) {
+    ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  }
+  return text;
+}
+
+bool is_yaml(const fs::path& path) {
+  const auto ext = path.extension().string();
+  return ext == ".yaml" || ext == ".yml";
+}
+
+std::string peek_id(const fs::path& path) {
+  std::ifstream in(path);
+  std::string line;
+  while (std::getline(in, line)) {
+    const auto pos = line.find("id:");
+    if (pos == std::string::npos) {
+      continue;
+    }
+    std::string value = line.substr(pos + 3);
+    while (!value.empty() && (value.front() == ' ' || value.front() == '\t')) {
+      value.erase(value.begin());
+    }
+    if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
+      value = value.substr(1, value.size() - 2);
+    }
+    return value;
+  }
+  return path.stem().string();
+}
+
+void copy_tree(const fs::path& from, const fs::path& to) {
+  if (!fs::exists(from)) {
+    return;
+  }
+  fs::create_directories(to);
+  for (const auto& entry : fs::recursive_directory_iterator(from)) {
+    const fs::path rel = fs::relative(entry.path(), from);
+    const fs::path dest = to / rel;
+    if (entry.is_directory()) {
+      fs::create_directories(dest);
+    } else if (entry.is_regular_file() || entry.is_symlink()) {
+      fs::create_directories(dest.parent_path());
+      fs::copy_file(entry.path(), dest, fs::copy_options::overwrite_existing);
+    }
+  }
+}
+
+void link_or_copy(const fs::path& from, const fs::path& to) {
+  if (!fs::exists(from)) {
+    return;
+  }
+  std::error_code ec;
+  fs::remove_all(to, ec);
+  fs::create_directories(to.parent_path());
+  if (fs::is_directory(from)) {
+    copy_tree(from, to);
+  } else {
+    fs::copy_file(from, to, fs::copy_options::overwrite_existing);
+  }
+}
+
+fs::path find_game_root_from(fs::path start) {
+  start = fs::absolute(start);
+  if (fs::is_regular_file(start)) {
+    start = start.parent_path();
+  }
+  fs::path walk = start;
+  while (true) {
+    if (fs::exists(walk / "data" / "srd51") && fs::exists(walk / "schemas" / "v1")) {
+      return walk;
+    }
+    if (walk.filename() == "data" && fs::exists(walk / "srd51") &&
+        fs::exists(walk.parent_path() / "schemas" / "v1")) {
+      return walk.parent_path();
+    }
+    if (walk.filename() == "srd51" && walk.parent_path().filename() == "data" &&
+        fs::exists(walk.parent_path().parent_path() / "schemas" / "v1")) {
+      return walk.parent_path().parent_path();
+    }
+    if (!walk.has_parent_path() || walk == walk.parent_path()) {
+      break;
+    }
+    walk = walk.parent_path();
+  }
+  const fs::path cwd = fs::current_path();
+  if (cwd != start) {
+    fs::path walk_cwd = cwd;
+    while (true) {
+      if (fs::exists(walk_cwd / "data" / "srd51") && fs::exists(walk_cwd / "schemas" / "v1")) {
+        return walk_cwd;
+      }
+      if (!walk_cwd.has_parent_path() || walk_cwd == walk_cwd.parent_path()) {
+        break;
+      }
+      walk_cwd = walk_cwd.parent_path();
+    }
+  }
+  return start;
+}
+
+fs::path default_cache_dir(const fs::path& game_root) {
+  if (const char* env = std::getenv("HEXCORE_PACK_CACHE")) {
+    if (env[0] != '\0') {
+      return fs::path(env);
+    }
+  }
+  (void)game_root;
+  return fs::temp_directory_path() / "hexcore-pack-cache";
+}
+
+std::string materialize_pack_dir(const fs::path& pack_path, const fs::path& cache_root) {
+  if (fs::is_directory(pack_path)) {
+    return fs::absolute(pack_path).string();
+  }
+  if (!fs::is_regular_file(pack_path)) {
+    throw Error("campaign pack not found: " + pack_path.string());
+  }
+  const auto ext = lower_copy(pack_path.extension().string());
+  if (ext != ".zip") {
+    throw Error("campaign pack must be a folder or .zip: " + pack_path.string());
+  }
+  const fs::path dest = cache_root / "zip" / pack_path.stem();
+  fs::remove_all(dest);
+  extract_zip_archive(pack_path.string(), dest.string());
+  if (fs::exists(dest / "pack.yaml") || fs::exists(dest / "campaigns")) {
+    return dest.string();
+  }
+  // Allow a zip that wraps a single top-level folder.
+  std::vector<fs::path> children;
+  for (const auto& entry : fs::directory_iterator(dest)) {
+    children.push_back(entry.path());
+  }
+  if (children.size() == 1 && fs::is_directory(children.front()) &&
+      (fs::exists(children.front() / "pack.yaml") || fs::exists(children.front() / "campaigns"))) {
+    return children.front().string();
+  }
+  return dest.string();
+}
+
+PackInfo parse_pack_manifest(const fs::path& pack_root, const std::string& original_path, bool zip) {
+  PackInfo info;
+  info.path = original_path;
+  info.zip = zip;
+  info.id = pack_root.filename().string();
+  info.name = info.id;
+  const fs::path manifest = pack_root / "pack.yaml";
+  if (fs::exists(manifest)) {
+    try {
+      yaml_io::SourceScope scope(manifest.string(), {});
+      auto document = yaml_io::parse_yaml_file(manifest.string());
+      const auto root = document.tree.rootref();
+      yaml_io::require_schema_version(root, 1);
+      info.id = yaml_io::require_string(root, "id");
+      info.name = yaml_io::require_string(root, "name");
+      info.campaign = yaml_io::require_string(root, "campaign");
+      info.version = yaml_io::optional_string(root, "version");
+      info.pck = yaml_io::optional_string(root, "pck");
+    } catch (const std::exception& ex) {
+      info.ok = false;
+      info.error = ex.what();
+      return info;
+    }
+  } else if (fs::exists(pack_root / "campaigns")) {
+    for (const auto& entry : fs::directory_iterator(pack_root / "campaigns")) {
+      if (entry.is_regular_file() && is_yaml(entry.path())) {
+        info.campaign = std::string("campaigns/") + entry.path().filename().string();
+        break;
+      }
+    }
+  }
+  if (info.campaign.empty()) {
+    info.ok = false;
+    info.error = "pack has no campaign YAML";
+  }
+  if (info.pck.empty() && fs::exists(pack_root / "screens.pck")) {
+    info.pck = "screens.pck";
+  }
+  return info;
+}
+
+const std::vector<std::string> kContentDirs = {
+    "items",     "loot",      "creatures", "characters", "spells", "classes", "races",
+    "backgrounds", "lights",  "dialogue",  "quests",     "npcs",   "encounters", "campaigns"};
+
+void overlay_content_dir(const fs::path& pack_root, const fs::path& merged_pack, const std::string& dir) {
+  const fs::path src = pack_root / dir;
+  if (!fs::exists(src) || !fs::is_directory(src)) {
+    return;
+  }
+  fs::create_directories(merged_pack / dir);
+  std::unordered_map<std::string, fs::path> base_by_id;
+  if (fs::exists(merged_pack / dir)) {
+    for (const auto& entry : fs::directory_iterator(merged_pack / dir)) {
+      if (entry.is_regular_file() && is_yaml(entry.path())) {
+        base_by_id[lower_copy(peek_id(entry.path()))] = entry.path();
+      }
+    }
+  }
+  std::unordered_set<std::string> seen;
+  for (const auto& entry : fs::directory_iterator(src)) {
+    if (!entry.is_regular_file() || !is_yaml(entry.path())) {
+      continue;
+    }
+    const std::string id = lower_copy(peek_id(entry.path()));
+    if (!seen.insert(id).second) {
+      throw Error(entry.path().string() + ":1:1: error: duplicate " + dir + " id in pack: " + id +
+                  " [id]");
+    }
+    fs::path dest = merged_pack / dir / entry.path().filename();
+    auto found = base_by_id.find(id);
+    if (found != base_by_id.end()) {
+      dest = found->second;
+    }
+    fs::copy_file(entry.path(), dest, fs::copy_options::overwrite_existing);
+  }
+}
+
+}  // namespace
+
+std::string resolve_game_root(const std::string& hint) {
+  if (hint.empty()) {
+    return find_game_root_from(fs::current_path()).string();
+  }
+  return find_game_root_from(hint).string();
+}
+
+std::vector<std::string> default_campaign_search_dirs(const std::string& game_root,
+                                                      const std::string& executable_dir) {
+  std::vector<std::string> dirs;
+  auto add = [&](const fs::path& path) {
+    if (path.empty()) {
+      return;
+    }
+    const std::string text = path.string();
+    if (std::find(dirs.begin(), dirs.end(), text) == dirs.end()) {
+      dirs.push_back(text);
+    }
+  };
+  if (!executable_dir.empty()) {
+    add(fs::path(executable_dir) / "campaigns");
+  }
+  const fs::path root = resolve_game_root(game_root);
+  add(root / "campaigns");
+  add(root / "examples");
+  add(root / "sample" / "campaigns");
+  return dirs;
+}
+
+PackInfo read_pack_info(const std::string& pack_path) {
+  const fs::path path = fs::absolute(pack_path);
+  const bool zip = fs::is_regular_file(path) && lower_copy(path.extension().string()) == ".zip";
+  try {
+    fs::path root = path;
+    if (zip) {
+      const fs::path cache = fs::temp_directory_path() / "hexcore-pack-preview" / path.stem();
+      fs::remove_all(cache);
+      extract_zip_archive(path.string(), cache.string());
+      root = cache;
+      if (!fs::exists(root / "pack.yaml") && !fs::exists(root / "campaigns")) {
+        for (const auto& entry : fs::directory_iterator(root)) {
+          if (entry.is_directory() &&
+              (fs::exists(entry.path() / "pack.yaml") || fs::exists(entry.path() / "campaigns"))) {
+            root = entry.path();
+            break;
+          }
+        }
+      }
+    }
+    return parse_pack_manifest(root, pack_path, zip);
+  } catch (const std::exception& ex) {
+    PackInfo info;
+    info.path = pack_path;
+    info.zip = zip;
+    info.id = path.stem().string();
+    info.name = info.id;
+    info.ok = false;
+    info.error = ex.what();
+    return info;
+  }
+}
+
+std::vector<PackInfo> discover_packs(const std::vector<std::string>& search_dirs) {
+  std::vector<PackInfo> packs;
+  std::unordered_set<std::string> seen;
+  for (const std::string& dir : search_dirs) {
+    const fs::path root(dir);
+    if (!fs::exists(root) || !fs::is_directory(root)) {
+      continue;
+    }
+    std::vector<fs::path> entries;
+    for (const auto& entry : fs::directory_iterator(root)) {
+      entries.push_back(entry.path());
+    }
+    std::sort(entries.begin(), entries.end());
+    for (const fs::path& entry : entries) {
+      const bool zip = fs::is_regular_file(entry) && lower_copy(entry.extension().string()) == ".zip";
+      const bool folder = fs::is_directory(entry) &&
+                          (fs::exists(entry / "pack.yaml") || fs::exists(entry / "campaigns"));
+      if (!zip && !folder) {
+        continue;
+      }
+      PackInfo info = read_pack_info(entry.string());
+      const std::string key = lower_copy(info.id.empty() ? entry.filename().string() : info.id);
+      if (!seen.insert(key).second) {
+        continue;
+      }
+      packs.push_back(std::move(info));
+    }
+  }
+  return packs;
+}
+
+void extract_zip_pack(const std::string& zip_path, const std::string& dest_dir) {
+  extract_zip_archive(zip_path, dest_dir);
+}
+
+MountedPack mount_campaign_pack(const std::string& game_root, const std::string& pack_path,
+                                const std::string& cache_dir) {
+  MountedPack mount;
+  mount.game_root = resolve_game_root(game_root);
+  const fs::path root = mount.game_root;
+  const fs::path cache = cache_dir.empty() ? default_cache_dir(root) : fs::path(cache_dir);
+  fs::create_directories(cache);
+  mount.cache_root = cache.string();
+  mount.pack_root = materialize_pack_dir(fs::absolute(pack_path), cache);
+  const PackInfo info = parse_pack_manifest(mount.pack_root, pack_path, false);
+  if (!info.ok) {
+    throw Error(info.error.empty() ? "invalid campaign pack" : info.error);
+  }
+  mount.pack_id = info.id;
+  mount.pack_name = info.name;
+  const fs::path play = cache / "mount" / info.id;
+  fs::remove_all(play);
+  fs::create_directories(play / "data" / "srd51");
+  copy_tree(root / "data" / "srd51", play / "data" / "srd51");
+  std::error_code pack_ec;
+  fs::remove(play / "data" / "srd51" / "pack.yaml", pack_ec);
+  for (const std::string& dir : kContentDirs) {
+    overlay_content_dir(mount.pack_root, play / "data" / "srd51", dir);
+  }
+  fs::remove(play / "data" / "srd51" / "pack.yaml", pack_ec);
+  if (fs::exists(fs::path(mount.pack_root) / "models")) {
+    copy_tree(fs::path(mount.pack_root) / "models", play / "data" / "srd51" / "models");
+    copy_tree(fs::path(mount.pack_root) / "models", play / "models");
+  }
+  if (fs::exists(fs::path(mount.pack_root) / "maps")) {
+    copy_tree(fs::path(mount.pack_root) / "maps", play / "maps");
+  }
+  if (fs::exists(root / "maps")) {
+    copy_tree(root / "maps", play / "maps");
+    copy_tree(root / "maps", play / "sample" / "maps");
+  }
+  if (fs::exists(root / "sample" / "maps")) {
+    copy_tree(root / "sample" / "maps", play / "maps");
+    copy_tree(root / "sample" / "maps", play / "sample" / "maps");
+  }
+  link_or_copy(root / "schemas", play / "schemas");
+  link_or_copy(root / "examples", play / "examples");
+  if (fs::exists(root / "sample")) {
+    link_or_copy(root / "sample", play / "sample");
+  }
+  if (fs::exists(root / "assets")) {
+    link_or_copy(root / "assets", play / "assets");
+  }
+  mount.data_root = (play / "data").string();
+  mount.campaign_relative = "srd51/" + info.campaign;
+  if (info.campaign.rfind("srd51/", 0) == 0) {
+    mount.campaign_relative = info.campaign;
+  }
+  mount.models_root = (play / "models").string();
+  if (!info.pck.empty()) {
+    const fs::path pck = fs::path(mount.pack_root) / info.pck;
+    if (fs::exists(pck)) {
+      mount.pck_path = pck.string();
+    }
+  }
+  return mount;
+}
+
+MountedPack ensure_default_mount(const std::string& game_root_or_data_root,
+                                 const std::string& cache_dir) {
+  if (!g_active_pack.empty()) {
+    const std::string key = resolve_game_root(game_root_or_data_root) + "|" + g_active_pack;
+    if (g_active_mount_key == key && !g_active_mount.data_root.empty()) {
+      return g_active_mount;
+    }
+    g_active_mount = mount_campaign_pack(game_root_or_data_root, g_active_pack, cache_dir);
+    g_active_mount_key = key;
+    return g_active_mount;
+  }
+  const fs::path game_root = resolve_game_root(game_root_or_data_root);
+  const std::vector<fs::path> candidates = {
+      game_root / "campaigns" / kDefaultPackId,
+      game_root / "examples" / kDefaultPackId,
+      game_root / "campaigns" / (std::string(kDefaultPackId) + ".zip"),
+  };
+  for (const fs::path& candidate : candidates) {
+    if (fs::exists(candidate)) {
+      const std::string key = game_root.string() + "|" + candidate.string();
+      if (g_active_mount_key == key && !g_active_mount.data_root.empty()) {
+        return g_active_mount;
+      }
+      g_active_mount = mount_campaign_pack(game_root.string(), candidate.string(), cache_dir);
+      g_active_mount_key = key;
+      return g_active_mount;
+    }
+  }
+  MountedPack fallback;
+  fallback.game_root = game_root.string();
+  fallback.data_root = (game_root / "data").string();
+  fallback.campaign_relative = "srd51/campaigns/briarwatch_manor.yaml";
+  return fallback;
+}
+
+void set_active_campaign_pack(const std::string& pack_path) {
+  g_active_pack = pack_path;
+  g_active_mount = {};
+  g_active_mount_key.clear();
+}
+
+std::string active_campaign_pack() { return g_active_pack; }
+
+MountedPack active_mount() { return g_active_mount; }
+
+std::string play_data_root(const std::string& data_root) {
+  if (!g_active_pack.empty()) {
+    if (!g_active_mount.data_root.empty() && fs::exists(fs::path(g_active_mount.data_root) / "srd51")) {
+      return g_active_mount.data_root;
+    }
+    return ensure_default_mount(data_root).data_root;
+  }
+  const fs::path campaign =
+      fs::path(data_root) / "srd51" / "campaigns" / "briarwatch_manor.yaml";
+  if (fs::exists(campaign)) {
+    return data_root;
+  }
+  try {
+    const MountedPack mount = ensure_default_mount(data_root);
+    if (!mount.data_root.empty()) {
+      return mount.data_root;
+    }
+  } catch (...) {
+  }
+  return data_root;
+}
+
+DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string& pack_path) {
+  DiagnosticBag bag;
+  try {
+    const MountedPack mount = mount_campaign_pack(game_root, pack_path);
+    LintOptions options;
+    if (fs::exists(fs::path(mount.game_root) / "sample")) {
+      options.asset_root = (fs::path(mount.game_root) / "sample").string();
+    } else {
+      options.asset_root = mount.game_root;
+    }
+    auto result = lint_path(mount.data_root, options);
+    if (!result) {
+      bag.error(pack_path, 1, 1, result.error());
+      return bag;
+    }
+    bag = *result;
+    const fs::path campaign = fs::path(mount.data_root) / mount.campaign_relative;
+    if (!fs::exists(campaign)) {
+      bag.error(pack_path, 1, 1, "campaign file missing after merge: " + mount.campaign_relative);
+    }
+    if (!mount.pck_path.empty() && !fs::exists(mount.pck_path)) {
+      bag.error(pack_path, 1, 1, "pack pck is missing: " + mount.pck_path);
+    }
+  } catch (const std::exception& ex) {
+    bag.error(pack_path, 1, 1, ex.what());
+  }
+  return bag;
+}
+
+}  // namespace hexcore

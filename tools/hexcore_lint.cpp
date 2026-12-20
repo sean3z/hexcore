@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
     return 0;
   }
   if (argc != 2) {
-    std::cerr << "usage: hexcore-lint <campaign-or-content-dir>\n";
+    std::cerr << "usage: hexcore-lint <campaign-pack-or-content-dir>\n";
     std::cerr << "       hexcore-lint --save <save.json>\n";
     return 2;
   }

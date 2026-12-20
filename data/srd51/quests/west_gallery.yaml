@@ -18,10 +18,6 @@ stages:
         target: manor_key
         text: Obtain the iron key
     effects:
-      - type: open_door
-        key: dining_to_gallery
-      - type: open_door
-        key: gallery_to_dining
       - type: set_flag
         key: west_gallery_open
         value: "true"

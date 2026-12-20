@@ -711,11 +711,14 @@ Dictionary HexcoreSession::message_dict(const hexcore::NetMessage& message) cons
     out["display_name"] = String(message.hello.display_name.c_str());
     out["rejoin_token"] = String(message.hello.rejoin_token.c_str());
     out["protocol_version"] = message.hello.protocol_version;
+    out["game_version"] = String(message.hello.game_version.c_str());
   } else if (message.type == hexcore::MsgType::Welcome) {
     out["player_id"] = String(message.welcome.player_id.c_str());
     out["slot"] = message.welcome.slot;
     out["rejoin_token"] = String(message.welcome.rejoin_token.c_str());
     out["max_players"] = message.welcome.max_players;
+    out["protocol_version"] = message.welcome.protocol_version;
+    out["game_version"] = String(message.welcome.game_version.c_str());
   } else if (message.type == hexcore::MsgType::Claim) {
     out["actor_id"] = String(message.claim.actor_id.c_str());
   } else if (message.type == hexcore::MsgType::SubmitCharacter) {

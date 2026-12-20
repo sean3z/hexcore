@@ -34,7 +34,12 @@ id: my_den
 name: My Den
 version: 0.1.0
 campaign: campaigns/goblin_den.yaml
+theme: parchment
 ```
+
+Goblin Den uses the parchment Theme. Omit `theme`, or set `theme: gothic`,
+to keep the default dark gothic look. A pack can also ship its own Theme
+`.tres`. See [theming.md](theming.md).
 
 The title screen lists every pack it finds:
 
@@ -124,5 +129,6 @@ README.
 - [models.md](models.md) — shared monster and class bases
 - [maps-and-encounters.md](maps-and-encounters.md) — rooms, doors, and encounter YAML
 - [npcs-dialogue-quests.md](npcs-dialogue-quests.md) — NPCs, dialogue, and quests
+- [theming.md](theming.md) — shipped Themes, pack selection, and custom Themes
 - [content-lint.md](content-lint.md) — lint errors and save checks
 - [../examples/briarwatch_manor](../examples/briarwatch_manor) — the larger example pack

@@ -34,3 +34,11 @@ Sample 3D figures
 
 Default sample figures are KayKit models by Kay Lousberg, released under
 CC0 1.0. See assets/CREDITS.md and assets/LICENSES.md.
+
+-------------------------------------------------------------------------------
+Sample UI fonts
+-------------------------------------------------------------------------------
+
+The gothic and parchment Theme resources use Cinzel, Source Sans 3, and
+EB Garamond under the SIL Open Font License 1.1. See
+sample/ui/fonts/CREDITS.md and the OFL texts in that folder.

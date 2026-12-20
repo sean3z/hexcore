@@ -143,6 +143,8 @@ var corrupt_glb_smoke := false
 var goblin_den_smoke := false
 var goblin_den_shot := false
 var goblin_den_guide_shots := false
+var theme_smoke := false
+var theme_shot := false
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -214,6 +216,13 @@ func _ready() -> void:
 		return
 	if manor_campaign_smoke or manor_campaign_shot:
 		_start_solo_encounter()
+		return
+	if theme_smoke:
+		_run_theme_smoke()
+		return
+	if theme_shot:
+		_show_title_screen()
+		_run_theme_shot()
 		return
 	if picker_smoke or picker_shot or picker_empty_shot or picker_broken_shot:
 		_show_title_screen()
@@ -626,6 +635,7 @@ func _build_hud() -> void:
 		_set_modal_hud(false)
 	)
 	_set_hud_visible(false)
+	_apply_campaign_theme()
 	get_viewport().size_changed.connect(_scroll_logs_to_end)
 
 func _set_status(text: String) -> void:
@@ -2896,8 +2906,12 @@ func _parse_party_args() -> void:
 			pass
 		elif arg.begins_with("--campaign="):
 			campaign_pack_path = arg.get_slice("=", 1)
+		elif arg == "--theme-smoke":
+			theme_smoke = true
 		elif arg == "--picker-smoke":
 			picker_smoke = true
+		elif arg == "--theme-shot":
+			theme_shot = true
 		elif arg == "--picker-shot":
 			picker_shot = true
 		elif arg == "--picker-empty-shot":
@@ -3967,9 +3981,16 @@ func _show_title_screen() -> void:
 	if title_screen != null and title_screen.has_method("show_title"):
 		title_screen.show_title(_save_exists(), _discovered_packs())
 
+func _apply_campaign_theme() -> void:
+	var theme_select := load("res://ui/theme_select.gd")
+	theme_select.apply_active(self)
+	if hud_root != null:
+		hud_root.theme = theme_select.load_active_theme()
+
 func _on_campaign_selected(path: String) -> void:
 	campaign_pack_path = path
 	_prepare_campaign_pack()
+	_apply_campaign_theme()
 
 func _on_title_host() -> void:
 	if title_screen != null and title_screen.has_method("selected_campaign_path"):
@@ -4021,6 +4042,77 @@ func _watch_coop_connect() -> void:
 		if elapsed >= int(coop_connect_timeout_s * 1000.0):
 			_show_coop_error("No host answered at %s:%s." % [coop_address, coop_port])
 			return
+
+func _theme_label_color(theme: Theme) -> Color:
+	if theme == null:
+		return Color(0, 0, 0, 0)
+	return theme.get_color("font_color", "Label")
+
+func _run_theme_smoke() -> void:
+	await get_tree().process_frame
+	var gothic: Theme = load("res://ui/hexcore_theme.tres")
+	var parchment: Theme = load("res://ui/parchment_theme.tres")
+	if gothic == null or parchment == null:
+		push_error("failed to load shipped themes")
+		get_tree().quit(1)
+		return
+	var gothic_color := _theme_label_color(gothic)
+	var parchment_color := _theme_label_color(parchment)
+	if gothic_color.is_equal_approx(parchment_color):
+		push_error("gothic and parchment Label colors should differ")
+		get_tree().quit(1)
+		return
+	if pack_api == null:
+		pack_api = HexcorePack.new()
+	var manor: Dictionary = pack_api.mount(_game_root(), _game_root().path_join("examples").path_join("briarwatch_manor"), "/tmp/hexcore-pack-cache")
+	if str(manor.get("theme", "")) != "gothic":
+		push_error("Briarwatch Manor should use the gothic theme")
+		get_tree().quit(1)
+		return
+	_apply_campaign_theme()
+	var den: Dictionary = pack_api.mount(_game_root(), _game_root().path_join("examples").path_join("goblin_den"), "/tmp/hexcore-pack-cache")
+	if str(den.get("theme", "")) != "parchment":
+		push_error("Goblin Den should use the parchment theme")
+		get_tree().quit(1)
+		return
+	_apply_campaign_theme()
+	if title_screen != null and title_screen.theme != null:
+		var applied := _theme_label_color(title_screen.theme)
+		if not applied.is_equal_approx(parchment_color):
+			push_error("title screen did not apply the parchment theme")
+			get_tree().quit(1)
+			return
+	print("THEME_SMOKE_OK gothic=%s parchment=%s" % [str(manor.get("theme_path", "")), str(den.get("theme_path", ""))])
+	get_tree().quit()
+
+func _run_theme_shot() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if pack_api == null:
+		pack_api = HexcorePack.new()
+	campaign_pack_path = _game_root().path_join("examples").path_join("briarwatch_manor")
+	_prepare_campaign_pack()
+	_apply_campaign_theme()
+	if title_screen != null and title_screen.has_method("show_title"):
+		title_screen.show_title(_save_exists(), _discovered_packs())
+	await get_tree().process_frame
+	await _save_manor_shot("theme_gothic_picker")
+	campaign_pack_path = _game_root().path_join("examples").path_join("goblin_den")
+	_prepare_campaign_pack()
+	_apply_campaign_theme()
+	if title_screen != null and title_screen.has_method("show_title"):
+		title_screen.show_title(_save_exists(), _discovered_packs())
+		# Keep Goblin Den selected so the parchment picker is visible.
+		if title_screen.has_method("campaign_names"):
+			var names: PackedStringArray = title_screen.campaign_names()
+			for i in names.size():
+				if str(names[i]).contains("Goblin"):
+					title_screen.campaign_list.select(i)
+					title_screen._on_campaign_selected(i)
+					break
+	await get_tree().process_frame
+	await _save_manor_shot("theme_parchment_picker")
+	get_tree().quit()
 
 func _run_picker_smoke() -> void:
 	await get_tree().process_frame

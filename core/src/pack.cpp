@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <system_error>
 #include <unordered_map>
 #include <unordered_set>
@@ -184,6 +185,7 @@ PackInfo parse_pack_manifest(const fs::path& pack_root, const std::string& origi
       info.campaign = yaml_io::require_string(root, "campaign");
       info.version = yaml_io::optional_string(root, "version");
       info.pck = yaml_io::optional_string(root, "pck");
+      info.theme = yaml_io::optional_string(root, "theme");
     } catch (const std::exception& ex) {
       info.ok = false;
       info.error = ex.what();
@@ -243,6 +245,100 @@ void overlay_content_dir(const fs::path& pack_root, const fs::path& merged_pack,
     }
     fs::copy_file(entry.path(), dest, fs::copy_options::overwrite_existing);
   }
+}
+
+bool theme_is_path(const std::string& value) {
+  return value.find('/') != std::string::npos || value.find('\\') != std::string::npos ||
+         lower_copy(value).ends_with(".tres");
+}
+
+bool unsafe_theme_path(const std::string& value) {
+  if (value.empty() || value.front() == '/' || value.front() == '\\') {
+    return true;
+  }
+  if (value.find('\\') != std::string::npos || value.find(':') != std::string::npos) {
+    return true;
+  }
+  const fs::path path(value);
+  if (path.is_absolute()) {
+    return true;
+  }
+  for (const auto& part : path) {
+    if (part == "..") {
+      return true;
+    }
+  }
+  return false;
+}
+
+std::string shipped_theme_res_path(const std::string& theme_id) {
+  if (theme_id == "gothic" || theme_id == "default" || theme_id.empty()) {
+    return "res://ui/hexcore_theme.tres";
+  }
+  if (theme_id == "parchment") {
+    return "res://ui/parchment_theme.tres";
+  }
+  return {};
+}
+
+bool theme_resource_looks_valid(const fs::path& path) {
+  std::ifstream in(path);
+  if (!in) {
+    return false;
+  }
+  std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  return text.find("type=\"Theme\"") != std::string::npos;
+}
+
+std::vector<std::string> theme_ext_paths(const fs::path& theme_file) {
+  std::vector<std::string> paths;
+  std::ifstream in(theme_file);
+  std::string line;
+  while (std::getline(in, line)) {
+    const auto pos = line.find("path=\"");
+    if (pos == std::string::npos) {
+      continue;
+    }
+    const auto start = pos + 6;
+    const auto end = line.find('"', start);
+    if (end == std::string::npos) {
+      continue;
+    }
+    paths.push_back(line.substr(start, end - start));
+  }
+  return paths;
+}
+
+fs::path stage_pack_theme(const fs::path& pack_root, const fs::path& play, const std::string& theme_path) {
+  const fs::path source(theme_path);
+  if (!fs::exists(source)) {
+    return {};
+  }
+  const fs::path dest_root = play / "theme";
+  fs::create_directories(dest_root);
+  std::error_code rel_ec;
+  fs::path relative = fs::relative(source, pack_root, rel_ec);
+  if (rel_ec || relative.empty() || relative.string().rfind("..", 0) == 0) {
+    relative = source.filename();
+  }
+  const fs::path dest = dest_root / relative;
+  fs::create_directories(dest.parent_path());
+  fs::copy_file(source, dest, fs::copy_options::overwrite_existing);
+  const fs::path source_dir = source.parent_path();
+  const fs::path dest_dir = dest.parent_path();
+  for (const std::string& ext : theme_ext_paths(source)) {
+    if (ext.rfind("res://", 0) == 0 || unsafe_theme_path(ext)) {
+      continue;
+    }
+    const fs::path from = source_dir / ext;
+    if (!fs::exists(from) || !fs::is_regular_file(from)) {
+      continue;
+    }
+    const fs::path to = dest_dir / ext;
+    fs::create_directories(to.parent_path());
+    fs::copy_file(from, to, fs::copy_options::overwrite_existing);
+  }
+  return dest;
 }
 
 }  // namespace
@@ -401,6 +497,7 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
   }
   mount.pack_id = info.id;
   mount.pack_name = info.name;
+  mount.theme = info.theme.empty() ? kDefaultThemeId : info.theme;
   const fs::path play = cache / "mount" / info.id;
   if (root == play || root.string().rfind(play.string(), 0) == 0) {
     root = resolve_game_root(fs::current_path().string());
@@ -458,6 +555,19 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
       mount.pck_path = pck.string();
     }
   }
+  const ResolvedTheme resolved = resolve_campaign_theme(mount.game_root, mount.pack_root, info.theme);
+  if (resolved.error.empty()) {
+    mount.theme = resolved.id;
+    mount.theme_path = resolved.path;
+    if (!resolved.path.empty() && resolved.path.rfind("res://", 0) != 0) {
+      const fs::path staged = stage_pack_theme(fs::path(mount.pack_root), play, resolved.path);
+      if (!staged.empty()) {
+        mount.theme_path = staged.string();
+      }
+    }
+  } else {
+    mount.theme_path = "res://ui/hexcore_theme.tres";
+  }
   return mount;
 }
 
@@ -493,7 +603,47 @@ MountedPack ensure_default_mount(const std::string& game_root_or_data_root,
   fallback.game_root = game_root.string();
   fallback.data_root = (game_root / "data").string();
   fallback.campaign_relative = "srd51/campaigns/briarwatch_manor.yaml";
+  fallback.theme = kDefaultThemeId;
+  fallback.theme_path = "res://ui/hexcore_theme.tres";
   return fallback;
+}
+
+ResolvedTheme resolve_campaign_theme(const std::string& game_root, const std::string& pack_root,
+                                     const std::string& requested) {
+  (void)game_root;
+  ResolvedTheme resolved;
+  const std::string value = requested;
+  if (value.empty() || value == "default") {
+    resolved.id = kDefaultThemeId;
+    resolved.path = shipped_theme_res_path(kDefaultThemeId);
+    return resolved;
+  }
+  if (!theme_is_path(value)) {
+    const std::string shipped = shipped_theme_res_path(value);
+    if (shipped.empty()) {
+      resolved.error = "unknown theme id: " + value;
+      return resolved;
+    }
+    resolved.id = value;
+    resolved.path = shipped;
+    return resolved;
+  }
+  if (unsafe_theme_path(value) || !lower_copy(value).ends_with(".tres")) {
+    resolved.error = "theme path must be a pack-relative .tres file: " + value;
+    return resolved;
+  }
+  const fs::path theme_file = fs::path(pack_root) / value;
+  if (!fs::exists(theme_file) || !fs::is_regular_file(theme_file)) {
+    resolved.error = "theme file missing: " + value;
+    return resolved;
+  }
+  if (!theme_resource_looks_valid(theme_file)) {
+    resolved.error = "theme file is not a Godot Theme resource: " + value;
+    return resolved;
+  }
+  resolved.id = value;
+  resolved.path = fs::absolute(theme_file).string();
+  return resolved;
 }
 
 void set_active_campaign_pack(const std::string& pack_path) {
@@ -547,6 +697,11 @@ DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string
     const fs::path campaign = fs::path(mount.data_root) / mount.campaign_relative;
     if (!fs::exists(campaign)) {
       bag.error(pack_path, 1, 1, "campaign file missing after merge: " + mount.campaign_relative);
+    }
+    const PackInfo info = read_pack_info(pack_path);
+    const ResolvedTheme theme = resolve_campaign_theme(mount.game_root, mount.pack_root, info.theme);
+    if (!theme.error.empty()) {
+      bag.error(pack_path, 1, 1, theme.error);
     }
     if (!mount.pck_path.empty() && !fs::exists(mount.pck_path)) {
       bag.error(pack_path, 1, 1, "pack pck is missing: " + mount.pck_path);

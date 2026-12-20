@@ -29,9 +29,12 @@ func slot(id: String) -> Node:
 func _load_layout() -> void:
 	var yaml := load("res://ui/yaml_config.gd")
 	var layout: Dictionary = yaml.load_map(layout_config)
-	var theme_path := str(layout.get("theme", "res://ui/hexcore_theme.tres"))
-	if ResourceLoader.exists(theme_path):
-		theme = load(theme_path)
+	var theme_select := load("res://ui/theme_select.gd")
+	theme = theme_select.load_active_theme()
+	if theme == null:
+		var theme_path := str(layout.get("theme", "res://ui/hexcore_theme.tres"))
+		if ResourceLoader.exists(theme_path):
+			theme = load(theme_path)
 	var palette_path := str(layout.get("palette", "res://ui/hud_palette.yaml"))
 	palette = yaml.load_map(palette_path)
 	for entry in yaml.load_slots(layout_config):

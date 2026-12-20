@@ -47,8 +47,13 @@ id: my_campaign
 name: My Campaign
 version: 0.1.0
 campaign: campaigns/my_campaign.yaml
+# theme: gothic
 # pck: screens.pck
 ```
+
+`theme` may name a shipped id (`gothic` or `parchment`) or a pack-relative
+`.tres` Theme. If the field is omitted, the game uses `gothic`. See
+[theming.md](theming.md).
 
 ## Merge rules
 

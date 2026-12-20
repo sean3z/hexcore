@@ -5915,6 +5915,9 @@ func _maybe_play_entry_camera(camera: Dictionary) -> void:
 func _sync_dice_tray() -> void:
 	if dice_tray == null or not dice_tray.has_method("present_host_rolls"):
 		return
+	if dice_tray.has_method("place_above_controls"):
+		var hotbar: Control = hotbar_panel as Control if hotbar_panel is Control else null
+		dice_tray.place_above_controls(hotbar)
 	var entries: Array = _dice_log()
 	if entries.is_empty():
 		return

@@ -59,8 +59,9 @@ log.
 
 The top-left Round/Mode labels sit on a `StatusHud` Theme panel in both the
 gothic and parchment Themes. In-world unit names read `Nameplate` font,
-color, and outline from the active Theme. Health bars read `HealthBar`
-colors from the same Theme. Name labels and health bars draw on top of
+color, and outline from the active Theme. HP numbers read `NameplateHp`.
+Both stay light with a dark outline over the 3D world in gothic and
+parchment. Health bars read `HealthBar` colors from the same Theme. Name labels and health bars draw on top of
 walls and door frames so they stay readable, and they stay hidden for
 units the viewing player cannot see. Each plate stays centered on its
 unit's model AABB, a short gap above the head, and only nudges vertically

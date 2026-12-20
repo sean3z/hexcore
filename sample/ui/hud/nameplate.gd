@@ -1,10 +1,14 @@
 extends Node3D
 
-const BAR_WIDTH := 1.12
-const BAR_HEIGHT := 0.14
-const TEX_W := 112
-const TEX_H := 14
+const BAR_WIDTH_PX := 72.0
+const BAR_HEIGHT_PX := 5.0
+const TEX_W := 144
+const TEX_H := 10
 const OVERLAY_PRIORITY := 16
+const NAME_FONT_SIZE := 17
+const HP_FONT_SIZE := 13
+const NAME_OUTLINE := 4
+const HP_OUTLINE := 3
 
 var caption: Label3D
 var hp_text: Label3D
@@ -12,6 +16,7 @@ var hp_bar: MeshInstance3D
 var hp_fill: MeshInstance3D
 var bar_sprite: Sprite3D
 var theme_res: Theme
+var plate_font: Font
 var last_hp := 1
 var last_max_hp := 1
 var last_temp_hp := 0
@@ -38,40 +43,59 @@ func _bind() -> void:
 
 func _ensure_theme() -> void:
 	theme_res = load("res://ui/theme_select.gd").load_active_theme()
+	plate_font = _crisp_font()
+
+func _crisp_font() -> Font:
+	var base: Font = null
+	if theme_res != null and theme_res.has_font("font", "Nameplate"):
+		base = theme_res.get_font("font", "Nameplate")
+	if base == null and ResourceLoader.exists("res://ui/fonts/SourceSans3-Variable.ttf"):
+		base = load("res://ui/fonts/SourceSans3-Variable.ttf")
+	if base is FontFile:
+		var font := (base as FontFile).duplicate() as FontFile
+		font.multichannel_signed_distance_field = true
+		font.msdf_pixel_range = 16
+		font.msdf_size = 64
+		return font
+	return base
+
+func _style_label(label: Label3D, font_size: int, outline: int) -> void:
+	if label == null:
+		return
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.shaded = false
+	label.double_sided = true
+	label.no_depth_test = true
+	label.fixed_size = true
+	label.render_priority = OVERLAY_PRIORITY + 1
+	label.sorting_offset = 8.0
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.width = 2048.0
+	label.pixel_size = 0.001
+	label.font_size = font_size
+	label.outline_size = outline
+	if plate_font != null:
+		label.font = plate_font
+	label.modulate = _theme_label_color("font_color", Color(0.98, 0.97, 0.93, 1))
+	label.outline_modulate = _theme_label_color("font_outline_color", Color(0.02, 0.02, 0.03, 1))
 
 func _draw_on_top() -> void:
 	_bind()
 	_ensure_sprite()
-	if caption != null:
-		caption.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		caption.shaded = false
-		caption.double_sided = true
-		caption.no_depth_test = true
-		caption.render_priority = OVERLAY_PRIORITY + 1
-		caption.sorting_offset = 8.0
-		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		caption.autowrap_mode = TextServer.AUTOWRAP_OFF
-		caption.width = 2048.0
 	_ensure_hp_text()
-	if hp_text != null:
-		hp_text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		hp_text.shaded = false
-		hp_text.double_sided = true
-		hp_text.no_depth_test = true
-		hp_text.render_priority = OVERLAY_PRIORITY + 1
-		hp_text.sorting_offset = 8.0
-		hp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		hp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		hp_text.autowrap_mode = TextServer.AUTOWRAP_OFF
-		hp_text.width = 2048.0
+	_style_label(caption, _theme_font_size("Nameplate", NAME_FONT_SIZE), _theme_outline("Nameplate", NAME_OUTLINE))
+	_style_label(hp_text, _theme_font_size("NameplateHp", HP_FONT_SIZE), _theme_outline("NameplateHp", HP_OUTLINE))
 	if bar_sprite != null:
 		bar_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		bar_sprite.shaded = false
 		bar_sprite.double_sided = true
 		bar_sprite.no_depth_test = true
+		bar_sprite.fixed_size = true
 		bar_sprite.render_priority = OVERLAY_PRIORITY
 		bar_sprite.sorting_offset = 8.0
+		bar_sprite.centered = true
 
 func draws_on_top() -> bool:
 	_bind()
@@ -106,9 +130,10 @@ func _ensure_sprite() -> void:
 	bar_sprite.shaded = false
 	bar_sprite.double_sided = true
 	bar_sprite.no_depth_test = true
+	bar_sprite.fixed_size = true
 	bar_sprite.render_priority = OVERLAY_PRIORITY
 	bar_sprite.sorting_offset = 8.0
-	bar_sprite.pixel_size = BAR_WIDTH / float(TEX_W)
+	bar_sprite.pixel_size = 0.001
 	bar_sprite.centered = true
 
 func _theme_label_color(name: String, fallback: Color) -> Color:
@@ -117,32 +142,25 @@ func _theme_label_color(name: String, fallback: Color) -> Color:
 		return theme_res.get_color(name, "Nameplate")
 	return fallback
 
+func _theme_font_size(variation: String, fallback: int) -> int:
+	_ensure_theme()
+	if theme_res != null and theme_res.has_font_size("font_size", variation):
+		return theme_res.get_font_size("font_size", variation)
+	return fallback
+
+func _theme_outline(variation: String, fallback: int) -> int:
+	_ensure_theme()
+	if theme_res != null and theme_res.has_constant("outline_size", variation):
+		return theme_res.get_constant("outline_size", variation)
+	return fallback
+
 func _apply_theme_caption() -> void:
 	_bind()
 	_ensure_theme()
-	if caption == null:
-		return
-	if theme_res != null and theme_res.has_font("font", "Nameplate"):
-		caption.font = theme_res.get_font("font", "Nameplate")
-	if theme_res != null and theme_res.has_font_size("font_size", "Nameplate"):
-		caption.font_size = theme_res.get_font_size("font_size", "Nameplate")
-	if theme_res != null and theme_res.has_constant("outline_size", "Nameplate"):
-		caption.outline_size = theme_res.get_constant("outline_size", "Nameplate")
-	caption.modulate = _theme_label_color("font_color", Color(0.95, 0.93, 0.86, 1))
-	caption.outline_modulate = _theme_label_color("font_outline_color", Color(0.04, 0.03, 0.05, 1))
-	_ensure_hp_text()
-	if hp_text != null:
-		if theme_res != null and theme_res.has_font("font", "Nameplate"):
-			hp_text.font = theme_res.get_font("font", "Nameplate")
-		hp_text.font_size = 28
-		hp_text.outline_size = 6
-		hp_text.modulate = _theme_label_color("font_color", Color(0.95, 0.93, 0.86, 1))
-		hp_text.outline_modulate = _theme_label_color("font_outline_color", Color(0.04, 0.03, 0.05, 1))
-		hp_text.pixel_size = 0.008
+	_draw_on_top()
 
 func apply_caption(text: String) -> void:
 	_bind()
-	_draw_on_top()
 	_apply_theme_caption()
 	if caption != null:
 		caption.text = text
@@ -166,8 +184,7 @@ func apply_vitals(hp: int, max_hp: int, temp_hp: int = 0) -> void:
 func set_footprint(width: float) -> void:
 	footprint = clampf(width, 0.7, 1.6)
 	_ensure_sprite()
-	if bar_sprite != null:
-		bar_sprite.pixel_size = (BAR_WIDTH * footprint) / float(TEX_W)
+	_paint_bar()
 
 func place(height: float) -> void:
 	_bind()
@@ -176,7 +193,7 @@ func place(height: float) -> void:
 	if caption != null:
 		caption.position = Vector3(0.0, height + 0.42, 0.0)
 	if bar_sprite != null:
-		bar_sprite.position = Vector3(0.0, height + 0.16, 0.0)
+		bar_sprite.position = Vector3(0.0, height + 0.18, 0.0)
 	_ensure_hp_text()
 	if hp_text != null:
 		hp_text.position = Vector3(0.0, height + 0.02, 0.0)
@@ -184,12 +201,15 @@ func place(height: float) -> void:
 		hp_bar.visible = false
 	if hp_fill != null:
 		hp_fill.visible = false
+	_paint_bar()
 
 func apply_colors(label_color: Color, _bar_color: Color, _fill_color: Color) -> void:
 	_bind()
 	_apply_theme_caption()
 	if caption != null and (theme_res == null or not theme_res.has_color("font_color", "Nameplate")):
 		caption.modulate = label_color
+		if hp_text != null:
+			hp_text.modulate = label_color
 	_paint_bar()
 
 func set_bar_visible(shown: bool) -> void:
@@ -258,3 +278,5 @@ func _paint_bar() -> void:
 			for x in range(start, mini(TEX_W - 2, start + temp_w)):
 				image.set_pixel(x, y, temp)
 	bar_sprite.texture = ImageTexture.create_from_image(image)
+	bar_sprite.scale = Vector3.ONE
+	bar_sprite.pixel_size = (BAR_HEIGHT_PX / float(TEX_H)) * 0.0012

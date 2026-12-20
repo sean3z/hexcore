@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.protection_from_energy
+name: Protection from Energy
+level: 3
+school: abjuration
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S
+duration: Concentration, up to 1 hour
+description: "For the duration, the willing creature you touch has resistance to one damage type of your choice: acid, cold, fire, lightning, or thunder."
+resolution: buff
+concentration: true
+ritual: false

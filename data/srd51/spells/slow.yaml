@@ -1,0 +1,19 @@
+schema_version: 1
+id: srd51.slow
+name: Slow
+level: 3
+school: transmutation
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S, M
+duration: Concentration, up to 1 minute
+description: You alter time around up to six creatures of your choice in a 40-foot cube within range. Each target must succeed on a Wisdom saving throw or be affected by this spell for the duration. An affected target's speed is halved, it takes a -2 penalty to AC and Dexterity saving throws, and it can't use reactions.
+resolution: save
+save_ability: wis
+area: cube
+half_on_save: false
+concentration: true
+ritual: false
+area_size_feet: 40
+max_targets: 6

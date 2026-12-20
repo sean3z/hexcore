@@ -1,0 +1,54 @@
+schema_version: 1
+id: srd51.ogre
+name: Ogre
+size: Large
+type: giant
+alignment: chaotic evil
+armor_class: 11
+armor_note: hide armor
+hit_points: 59
+hit_dice: 7d10+21
+speed:
+  walk: 40
+abilities:
+  str: 19
+  dex: 8
+  con: 16
+  int: 5
+  wis: 7
+  cha: 7
+senses:
+  darkvision: 60
+  view_distance: 120
+passive_perception: 8
+languages:
+  - Common
+  - Giant
+challenge: "2"
+xp: 450
+model: ogre
+model_scale: 0.7
+model_width: 1.5
+actions:
+  - name: Greatclub
+    text: "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 13 (2d8 + 4) bludgeoning damage."
+    attack_bonus: "+6"
+    damage: 2d8+4
+  - name: Javelin
+    text: "Melee or Ranged Weapon Attack: +6 to hit, reach 5 ft. or range 30/120 ft., one target. Hit: 11 (2d6 + 4) piercing damage."
+    attack_bonus: "+6"
+    damage: 2d6+4
+attacks:
+  - name: Greatclub
+    kind: melee
+    bonus: 6
+    reach: 5
+    damage: 2d8+4
+    damage_type: bludgeoning
+  - name: Javelin
+    kind: ranged
+    bonus: 6
+    range_normal: 30
+    range_long: 120
+    damage: 2d6+4
+    damage_type: piercing

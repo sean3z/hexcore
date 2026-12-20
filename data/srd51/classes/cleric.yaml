@@ -78,6 +78,7 @@ spell_list:
     - srd51.spare_the_dying
     - srd51.light
     - srd51.thaumaturgy
+    - srd51.resistance
   1:
     - srd51.bless
     - srd51.cure_wounds
@@ -86,13 +87,22 @@ spell_list:
     - srd51.shield_of_faith
     - srd51.sanctuary
     - srd51.detect_magic
+    - srd51.bane
+    - srd51.command
+    - srd51.inflict_wounds
   2:
     - srd51.spiritual_weapon
     - srd51.lesser_restoration
     - srd51.hold_person
     - srd51.aid
+    - srd51.prayer_of_healing
+    - srd51.silence
+    - srd51.magic_weapon
   3:
     - srd51.spirit_guardians
     - srd51.revivify
     - srd51.beacon_of_hope
     - srd51.dispel_magic
+    - srd51.animate_dead
+    - srd51.remove_curse
+    - srd51.protection_from_energy

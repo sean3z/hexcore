@@ -1,0 +1,5 @@
+schema_version: 1
+id: goblin_den.loot.chief_chest
+fixed:
+  - {item: potion_of_healing, quantity: 2}
+  - {item: longsword_plus_1, quantity: 1}

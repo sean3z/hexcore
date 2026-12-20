@@ -1,0 +1,13 @@
+schema_version: 1
+id: goblin_den.encounter.den_mouth
+name: Den Mouth
+map: {scene: "res://maps/sample_skirmish.tscn", width: 16, height: 12}
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
+  - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}
+  - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
+enemies: []
+npcs:
+  - {file: npcs/mira.yaml, id: mira, x: 3, y: 6}
+lights:
+  - {id: mouth-torch, kind: torch, x: 4, y: 3, bright_feet: 20, dim_feet: 20}

@@ -15,12 +15,17 @@ enum class EventType {
   SavingThrow,
   DamageRoll,
   InitiativeRoll,
-  ArmorClass
+  ArmorClass,
+  DamageTaken,
+  Healing,
+  Speed
 };
 
 struct GameEvent {
   EventType type = EventType::AttackRoll;
   std::string source_id;
+  std::string target_id;
+  std::string tag;
   int value = 0;
   DiceEngine* dice = nullptr;
 };

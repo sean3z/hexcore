@@ -1,0 +1,56 @@
+schema_version: 1
+id: srd51.gray_ooze
+name: Gray Ooze
+size: Medium
+type: ooze
+alignment: unaligned
+armor_class: 8
+hit_points: 22
+hit_dice: 3d8+9
+speed:
+  walk: 10
+abilities:
+  str: 12
+  dex: 6
+  con: 16
+  int: 1
+  wis: 6
+  cha: 2
+skills:
+  stealth: 2
+senses:
+  blindsight: 60
+  view_distance: 60
+passive_perception: 8
+damage_resistances:
+  - acid
+  - cold
+  - fire
+condition_immunities:
+  - frightened
+  - prone
+challenge: "1/2"
+xp: 100
+model: ooze
+model_scale: 0.45
+model_width: 1.1
+model_tint: "#8a8a8a"
+traits:
+  - name: Amorphous
+    text: The ooze can move through a space as narrow as 1 inch wide without squeezing.
+  - name: Corrode Metal
+    text: Any nonmagical weapon made of metal that hits the ooze corrodes.
+  - name: False Appearance
+    text: While the ooze remains motionless, it is indistinguishable from an oily pool or wet rock.
+actions:
+  - name: Pseudopod
+    text: "Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) bludgeoning damage plus 7 (2d6) acid damage."
+    attack_bonus: "+3"
+    damage: 1d6+1
+attacks:
+  - name: Pseudopod
+    kind: melee
+    bonus: 3
+    reach: 5
+    damage: 1d6+1
+    damage_type: bludgeoning

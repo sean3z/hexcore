@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.fear
+name: Fear
+level: 3
+school: illusion
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S, M
+duration: Concentration, up to 1 minute
+description: You project a phantasmal image of a creature's worst fears. Each creature in a 30-foot cone must succeed on a Wisdom saving throw or drop whatever it is holding and become frightened for the duration.
+resolution: save
+save_ability: wis
+area: cone
+half_on_save: false
+concentration: true
+ritual: false
+area_size_feet: 30

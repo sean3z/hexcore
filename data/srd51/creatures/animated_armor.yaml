@@ -1,0 +1,52 @@
+schema_version: 1
+id: srd51.animated_armor
+name: Animated Armor
+size: Medium
+type: construct
+alignment: unaligned
+armor_class: 18
+armor_note: natural armor
+hit_points: 33
+hit_dice: 6d8+6
+speed:
+  walk: 25
+abilities:
+  str: 14
+  dex: 11
+  con: 13
+  int: 1
+  wis: 3
+  cha: 1
+senses:
+  blindsight: 60
+  view_distance: 60
+passive_perception: 6
+damage_immunities:
+  - poison
+  - psychic
+condition_immunities:
+  - frightened
+  - poisoned
+challenge: "1"
+xp: 200
+model: guard
+model_scale: 0.55
+model_width: 1.05
+model_tint: "#8a8a90"
+traits:
+  - name: Antimagic Susceptibility
+    text: The armor is incapacitated while in the area of an antimagic field.
+  - name: False Appearance
+    text: While the armor remains motionless, it is indistinguishable from a normal suit of armor.
+actions:
+  - name: Slam
+    text: "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) bludgeoning damage."
+    attack_bonus: "+4"
+    damage: 1d6+2
+attacks:
+  - name: Slam
+    kind: melee
+    bonus: 4
+    reach: 5
+    damage: 1d6+2
+    damage_type: bludgeoning

@@ -1,0 +1,14 @@
+schema_version: 1
+id: goblin_den.encounter.trapped_tunnel
+name: Trapped Tunnel
+ambient: dim
+map: {scene: "res://maps/sample_exploration.tscn", width: 24, height: 14, ambient: dim}
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 1, y: 6}
+  - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}
+  - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
+enemies:
+  - {file: creatures/goblin.yaml, id: goblin-1, x: 16, y: 5}
+  - {file: creatures/goblin.yaml, id: goblin-2, x: 16, y: 8}
+traps:
+  - {id: tunnel-snare, name: Goblin Snare, kind: snare, cells: [[10, 6]], detect_skill: perception, detect_dc: 12, disarm_skill: investigation, disarm_dc: 12, save: dex, save_dc: 12, damage: 1d6, damage_type: piercing}

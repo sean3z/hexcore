@@ -61,7 +61,12 @@ enum class IntentType {
   EndDialogue,
   Search,
   DisarmTrap,
-  LegendaryAction
+  LegendaryAction,
+  Rage,
+  RecklessAttack,
+  LayOnHands,
+  BardicInspiration,
+  StunningStrike
 };
 
 // Client-submitted intent. The host validates and resolves it.

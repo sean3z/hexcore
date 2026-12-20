@@ -1,0 +1,54 @@
+schema_version: 1
+id: srd51.brown_bear
+name: Brown Bear
+size: Large
+type: beast
+alignment: unaligned
+armor_class: 11
+armor_note: natural armor
+hit_points: 34
+hit_dice: 4d10+12
+speed:
+  walk: 40
+abilities:
+  str: 19
+  dex: 10
+  con: 16
+  int: 2
+  wis: 13
+  cha: 7
+skills:
+  perception: 3
+senses:
+  view_distance: 120
+passive_perception: 13
+challenge: "1"
+xp: 200
+model: bear
+model_scale: 0.5
+model_width: 1.4
+traits:
+  - name: Keen Smell
+    text: The bear has advantage on Wisdom (Perception) checks that rely on smell.
+actions:
+  - name: Bite
+    text: "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 8 (1d8 + 4) piercing damage."
+    attack_bonus: "+6"
+    damage: 1d8+4
+  - name: Claws
+    text: "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 11 (2d6 + 4) slashing damage."
+    attack_bonus: "+6"
+    damage: 2d6+4
+attacks:
+  - name: Bite
+    kind: melee
+    bonus: 6
+    reach: 5
+    damage: 1d8+4
+    damage_type: piercing
+  - name: Claws
+    kind: melee
+    bonus: 6
+    reach: 5
+    damage: 2d6+4
+    damage_type: slashing

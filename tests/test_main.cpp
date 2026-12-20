@@ -19,6 +19,7 @@ int main() {
   test_inventory();
   test_dialogue();
   test_hazards();
+  test_class_features();
   test_pack();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";

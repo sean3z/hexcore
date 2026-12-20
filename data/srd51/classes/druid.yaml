@@ -44,7 +44,30 @@ starting_equipment:
     options:
       - [leather_armor, explorers_pack]
 spell_list:
-  0: [srd51.guidance, srd51.druidcraft, srd51.produce_flame]
-  1: [srd51.cure_wounds, srd51.detect_magic, srd51.healing_word, srd51.thunderwave, srd51.detect_magic]
-  2: [srd51.lesser_restoration, srd51.hold_person]
-  3: [srd51.dispel_magic]
+  0:
+    - srd51.guidance
+    - srd51.druidcraft
+    - srd51.produce_flame
+    - srd51.resistance
+    - srd51.shillelagh
+    - srd51.poison_spray
+  1:
+    - srd51.cure_wounds
+    - srd51.detect_magic
+    - srd51.healing_word
+    - srd51.thunderwave
+    - srd51.faerie_fire
+    - srd51.fog_cloud
+    - srd51.grease
+  2:
+    - srd51.lesser_restoration
+    - srd51.hold_person
+    - srd51.moonbeam
+    - srd51.flaming_sphere
+    - srd51.heat_metal
+    - srd51.pass_without_trace
+    - srd51.darkness
+  3:
+    - srd51.dispel_magic
+    - srd51.call_lightning
+    - srd51.protection_from_energy

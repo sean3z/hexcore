@@ -2,7 +2,7 @@ schema_version: 1
 id: srd51.class.warlock
 name: Warlock
 hit_die: 8
-spellcasting: full
+spellcasting: pact
 spellcasting_ability: cha
 spell_prepare: known
 model: mage
@@ -20,11 +20,11 @@ asi_levels: [4, 8, 12, 16, 19]
 cantrips_known: [2, 2, 2, 3, 3]
 spells_prepared_formula: cha_plus_level
 slots_by_level:
-  - [2, 0, 0, 0, 0, 0, 0, 0, 0]
-  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
-  - [4, 2, 0, 0, 0, 0, 0, 0, 0]
-  - [4, 3, 0, 0, 0, 0, 0, 0, 0]
-  - [4, 3, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 1, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 2, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 0, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 0, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 0, 0, 2, 0, 0, 0, 0, 0]
 features_by_level:
   1: [otherworldly_patron, pact_magic, fiend]
   2: [eldritch_invocations]
@@ -48,7 +48,34 @@ starting_equipment:
     options:
       - [leather_armor, simple_weapon, dagger, dagger]
 spell_list:
-  0: [srd51.mage_hand, srd51.minor_illusion, srd51.prestidigitation]
-  1: [srd51.charm_person, srd51.detect_magic, srd51.mage_armor, srd51.burning_hands]
-  2: [srd51.invisibility, srd51.misty_step, srd51.hold_person]
-  3: [srd51.counterspell, srd51.fly, srd51.dispel_magic]
+  0:
+    - srd51.mage_hand
+    - srd51.minor_illusion
+    - srd51.prestidigitation
+    - srd51.eldritch_blast
+    - srd51.chill_touch
+    - srd51.poison_spray
+  1:
+    - srd51.charm_person
+    - srd51.detect_magic
+    - srd51.mage_armor
+    - srd51.burning_hands
+    - srd51.hex
+    - srd51.hellish_rebuke
+    - srd51.armor_of_agathys
+    - srd51.witch_bolt
+  2:
+    - srd51.invisibility
+    - srd51.misty_step
+    - srd51.hold_person
+    - srd51.shatter
+    - srd51.darkness
+    - srd51.mirror_image
+  3:
+    - srd51.counterspell
+    - srd51.fly
+    - srd51.dispel_magic
+    - srd51.fear
+    - srd51.hypnotic_pattern
+    - srd51.vampiric_touch
+    - srd51.remove_curse

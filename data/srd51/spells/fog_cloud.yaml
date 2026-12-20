@@ -1,0 +1,16 @@
+schema_version: 1
+id: srd51.fog_cloud
+name: Fog Cloud
+level: 1
+school: conjuration
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S
+duration: Concentration, up to 1 hour
+description: You create a 20-foot-radius sphere of fog centered on a point within range. The sphere spreads around corners, and its area is heavily obscured.
+resolution: buff
+area: sphere
+concentration: true
+ritual: false
+area_size_feet: 20

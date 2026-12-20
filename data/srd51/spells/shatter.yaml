@@ -1,0 +1,21 @@
+schema_version: 1
+id: srd51.shatter
+name: Shatter
+level: 2
+school: evocation
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S, M
+duration: Instantaneous
+description: A sudden loud ringing noise, painfully intense, erupts from a point of your choice within range. Each creature in a 10-foot-radius sphere centered on that point must make a Constitution saving throw. A creature takes 3d8 thunder damage on a failed save, or half as much damage on a successful one.
+damage: 3d8
+damage_type: thunder
+resolution: save
+save_ability: con
+area: sphere
+upcast_damage: 1d8
+half_on_save: true
+concentration: false
+ritual: false
+area_size_feet: 10

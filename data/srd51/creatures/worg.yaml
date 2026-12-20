@@ -1,0 +1,48 @@
+schema_version: 1
+id: srd51.worg
+name: Worg
+size: Large
+type: monstrosity
+alignment: neutral evil
+armor_class: 13
+armor_note: natural armor
+hit_points: 26
+hit_dice: 4d10+4
+speed:
+  walk: 50
+abilities:
+  str: 16
+  dex: 13
+  con: 13
+  int: 7
+  wis: 11
+  cha: 8
+skills:
+  perception: 4
+senses:
+  darkvision: 60
+  view_distance: 120
+passive_perception: 14
+languages:
+  - Goblin
+  - Worg
+challenge: "1/2"
+xp: 100
+model: worg
+model_scale: 0.32
+model_width: 1.3
+traits:
+  - name: Keen Hearing and Smell
+    text: The worg has advantage on Wisdom (Perception) checks that rely on hearing or smell.
+actions:
+  - name: Bite
+    text: "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 10 (2d6 + 3) piercing damage."
+    attack_bonus: "+5"
+    damage: 2d6+3
+attacks:
+  - name: Bite
+    kind: melee
+    bonus: 5
+    reach: 5
+    damage: 2d6+3
+    damage_type: piercing

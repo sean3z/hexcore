@@ -71,6 +71,9 @@ spell_list:
     - srd51.light
     - srd51.prestidigitation
     - srd51.minor_illusion
+    - srd51.acid_splash
+    - srd51.chill_touch
+    - srd51.poison_spray
   1:
     - srd51.magic_missile
     - srd51.burning_hands
@@ -81,13 +84,33 @@ spell_list:
     - srd51.charm_person
     - srd51.thunderwave
     - srd51.identify
+    - srd51.chromatic_orb
+    - srd51.witch_bolt
+    - srd51.grease
+    - srd51.fog_cloud
+    - srd51.hideous_laughter
   2:
     - srd51.scorching_ray
     - srd51.misty_step
     - srd51.invisibility
     - srd51.mirror_image
+    - srd51.shatter
+    - srd51.web
+    - srd51.darkness
+    - srd51.blur
+    - srd51.magic_weapon
+    - srd51.flaming_sphere
   3:
     - srd51.fireball
     - srd51.counterspell
     - srd51.fly
     - srd51.lightning_bolt
+    - srd51.haste
+    - srd51.hypnotic_pattern
+    - srd51.animate_dead
+    - srd51.fear
+    - srd51.slow
+    - srd51.vampiric_touch
+    - srd51.protection_from_energy
+    - srd51.remove_curse
+    - srd51.dispel_magic

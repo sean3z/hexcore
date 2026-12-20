@@ -1,0 +1,17 @@
+schema_version: 1
+id: srd51.prayer_of_healing
+name: Prayer of Healing
+level: 2
+school: evocation
+casting_time: 10 minutes
+range: 30 feet
+range_feet: 30
+components: V
+duration: Instantaneous
+description: Up to six creatures of your choice that you can see within range each regain hit points equal to 2d8 + your spellcasting ability modifier. This spell has no effect on undead or constructs.
+resolution: heal
+healing: 2d8
+upcast_healing: 1d8
+concentration: false
+ritual: false
+max_targets: 6

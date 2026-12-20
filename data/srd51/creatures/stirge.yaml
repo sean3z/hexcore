@@ -1,0 +1,41 @@
+schema_version: 1
+id: srd51.stirge
+name: Stirge
+size: Tiny
+type: beast
+alignment: unaligned
+armor_class: 14
+armor_note: natural armor
+hit_points: 2
+hit_dice: 1d4
+speed:
+  walk: 10
+abilities:
+  str: 4
+  dex: 16
+  con: 11
+  int: 2
+  wis: 8
+  cha: 6
+senses:
+  darkvision: 60
+  view_distance: 120
+passive_perception: 9
+challenge: "1/8"
+xp: 25
+model: bat
+model_scale: 0.18
+model_width: 0.6
+model_tint: "#6a3030"
+actions:
+  - name: Blood Drain
+    text: "Melee Weapon Attack: +5 to hit, reach 5 ft., one creature. Hit: 5 (1d4 + 3) piercing damage, and the stirge attaches to the target."
+    attack_bonus: "+5"
+    damage: 1d4+3
+attacks:
+  - name: Blood Drain
+    kind: melee
+    bonus: 5
+    reach: 5
+    damage: 1d4+3
+    damage_type: piercing

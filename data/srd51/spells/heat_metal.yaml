@@ -1,0 +1,17 @@
+schema_version: 1
+id: srd51.heat_metal
+name: Heat Metal
+level: 2
+school: transmutation
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S, M
+duration: Concentration, up to 1 minute
+description: Choose a manufactured metal object, such as a metal weapon or a suit of heavy or medium metal armor, that you can see within range. Any creature in physical contact with the object takes 2d8 fire damage when you cast the spell.
+damage: 2d8
+damage_type: fire
+resolution: auto
+upcast_damage: 1d8
+concentration: true
+ritual: false

@@ -2,7 +2,10 @@ schema_version: 1
 id: srd51.class.ranger
 name: Ranger
 hit_die: 10
-spellcasting: none
+spellcasting: half
+spellcasting_ability: wis
+spell_prepare: prepared
+spells_prepared_formula: wis_plus_half_level
 model: rogue_hooded
 model_tint: "#3f6a3a"
 model_keep: [1H_Crossbow]
@@ -18,10 +21,10 @@ fighting_styles: [archery, defense, dueling, two_weapon_fighting]
 asi_levels: [4, 8, 12, 16, 19]
 slots_by_level:
   - [0, 0, 0, 0, 0, 0, 0, 0, 0]
-  - [2, 0, 0, 0, 0, 0, 0, 0, 0]
-  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
-  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
-  - [4, 2, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 2, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 3, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 3, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 2, 0, 0, 0, 0, 0, 0]
 features_by_level:
   1: [favored_enemy, natural_explorer]
   2: [fighting_style, spellcasting]
@@ -44,3 +47,14 @@ starting_equipment:
   - choose: 1
     options:
       - [longbow, arrows_20]
+spell_list:
+  1:
+    - srd51.cure_wounds
+    - srd51.hunters_mark
+    - srd51.detect_magic
+    - srd51.fog_cloud
+  2:
+    - srd51.lesser_restoration
+    - srd51.pass_without_trace
+    - srd51.silence
+    - srd51.darkness

@@ -1,0 +1,63 @@
+schema_version: 1
+id: srd51.ghost
+name: Ghost
+size: Medium
+type: undead
+alignment: any alignment
+armor_class: 11
+hit_points: 45
+hit_dice: 10d8
+speed:
+  walk: 40
+abilities:
+  str: 7
+  dex: 13
+  con: 10
+  int: 10
+  wis: 12
+  cha: 17
+senses:
+  darkvision: 60
+  view_distance: 120
+passive_perception: 11
+languages:
+  - any languages it knew in life
+damage_resistances:
+  - acid
+  - fire
+  - lightning
+  - thunder
+  - bludgeoning
+  - piercing
+  - slashing
+damage_immunities:
+  - cold
+  - necrotic
+  - poison
+condition_immunities:
+  - frightened
+  - poisoned
+  - prone
+  - restrained
+challenge: "4"
+xp: 1100
+model: ghost
+model_scale: 0.55
+model_width: 1.05
+traits:
+  - name: Ethereal Sight
+    text: The ghost can see 60 feet into the Ethereal Plane when it is on the Material Plane, and vice versa.
+  - name: Incorporeal Movement
+    text: The ghost can move through other creatures and objects as if they were difficult terrain.
+actions:
+  - name: Withering Touch
+    text: "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 17 (4d6 + 3) necrotic damage."
+    attack_bonus: "+5"
+    damage: 4d6+3
+attacks:
+  - name: Withering Touch
+    kind: melee
+    bonus: 5
+    reach: 5
+    damage: 4d6+3
+    damage_type: necrotic

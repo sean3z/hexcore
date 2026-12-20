@@ -1,0 +1,63 @@
+schema_version: 1
+id: srd51.imp
+name: Imp
+size: Tiny
+type: fiend
+subtype: devil
+alignment: lawful evil
+armor_class: 13
+hit_points: 10
+hit_dice: 3d4+3
+speed:
+  walk: 20
+abilities:
+  str: 6
+  dex: 17
+  con: 13
+  int: 11
+  wis: 12
+  cha: 14
+skills:
+  deception: 4
+  insight: 3
+  persuasion: 4
+  stealth: 5
+senses:
+  darkvision: 120
+  view_distance: 120
+passive_perception: 11
+languages:
+  - Infernal
+  - Common
+damage_resistances:
+  - cold
+  - bludgeoning
+  - piercing
+  - slashing
+damage_immunities:
+  - fire
+  - poison
+condition_immunities:
+  - poisoned
+challenge: "1"
+xp: 200
+model: imp
+model_scale: 0.28
+model_width: 0.7
+traits:
+  - name: Devil's Sight
+    text: Magical darkness doesn't impede the imp's darkvision.
+  - name: Magic Resistance
+    text: The imp has advantage on saving throws against spells and other magical effects.
+actions:
+  - name: Sting
+    text: "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 5 (1d4 + 3) piercing damage, and the target must make a DC 11 Constitution saving throw, taking 10 (3d6) poison damage on a failed save, or half as much on a successful one."
+    attack_bonus: "+5"
+    damage: 1d4+3
+attacks:
+  - name: Sting
+    kind: melee
+    bonus: 5
+    reach: 5
+    damage: 1d4+3
+    damage_type: piercing

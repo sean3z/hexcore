@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.inflict_wounds
+name: Inflict Wounds
+level: 1
+school: necromancy
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S
+duration: Instantaneous
+description: Make a melee spell attack against a creature you can reach. On a hit, the target takes 3d10 necrotic damage.
+damage: 3d10
+damage_type: necrotic
+resolution: spell_attack
+attack_kind: melee
+upcast_damage: 1d10
+concentration: false
+ritual: false

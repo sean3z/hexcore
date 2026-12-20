@@ -1,0 +1,16 @@
+schema_version: 1
+id: srd51.hideous_laughter
+name: Hideous Laughter
+level: 1
+school: enchantment
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: Concentration, up to 1 minute
+description: A creature of your choice that you can see within range perceives everything as hilariously funny and falls into fits of laughter if this spell affects it. The target must succeed on a Wisdom saving throw or fall prone, becoming incapacitated and unable to stand up for the duration.
+resolution: save
+save_ability: wis
+half_on_save: false
+concentration: true
+ritual: false

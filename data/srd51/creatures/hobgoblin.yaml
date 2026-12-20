@@ -1,0 +1,59 @@
+schema_version: 1
+id: srd51.hobgoblin
+name: Hobgoblin
+size: Medium
+type: humanoid
+subtype: goblinoid
+alignment: lawful evil
+armor_class: 18
+armor_note: chain mail, shield
+hit_points: 11
+hit_dice: 2d8+2
+speed:
+  walk: 30
+abilities:
+  str: 13
+  dex: 12
+  con: 12
+  int: 10
+  wis: 10
+  cha: 9
+senses:
+  darkvision: 60
+  view_distance: 120
+passive_perception: 10
+languages:
+  - Common
+  - Goblin
+challenge: "1/2"
+xp: 100
+model: hobgoblin
+model_scale: 0.55
+model_width: 1.05
+model_tint: "#8a3a28"
+traits:
+  - name: Martial Advantage
+    text: Once per turn, the hobgoblin can deal an extra 7 (2d6) damage to a creature it hits with a weapon attack if that creature is within 5 feet of an ally of the hobgoblin that isn't incapacitated.
+actions:
+  - name: Longsword
+    text: "Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 5 (1d8 + 1) slashing damage."
+    attack_bonus: "+3"
+    damage: 1d8+1
+  - name: Longbow
+    text: "Ranged Weapon Attack: +3 to hit, range 150/600 ft., one target. Hit: 5 (1d8 + 1) piercing damage."
+    attack_bonus: "+3"
+    damage: 1d8+1
+attacks:
+  - name: Longsword
+    kind: melee
+    bonus: 3
+    reach: 5
+    damage: 1d8+1
+    damage_type: slashing
+  - name: Longbow
+    kind: ranged
+    bonus: 3
+    range_normal: 150
+    range_long: 600
+    damage: 1d8+1
+    damage_type: piercing

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.heroism
+name: Heroism
+level: 1
+school: enchantment
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S
+duration: Concentration, up to 1 minute
+description: A willing creature you touch is imbued with bravery. Until the spell ends, the creature is immune to being frightened and gains temporary hit points equal to your spellcasting ability modifier at the start of each of its turns.
+resolution: buff
+concentration: true
+ritual: false

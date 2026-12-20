@@ -1,7 +1,9 @@
 # Examples
 
 The playable Godot combat sample lives in `sample/`. This folder keeps the
-campaign rules example.
+campaign rules example and two runtime packs: `briarwatch_manor/` and
+`goblin_den/`. See [docs/your-first-campaign.md](../docs/your-first-campaign.md)
+to build Goblin Den from YAML.
 
 `rules.yaml` is a per-campaign optional-rules file using only 2014 optional
 rules. Homebrew is out of scope for v1.

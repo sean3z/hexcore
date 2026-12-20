@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.witch_bolt
+name: Witch Bolt
+level: 1
+school: evocation
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: Concentration, up to 1 minute
+description: A beam of crackling, blue energy lances out toward a creature within range, forming a sustained arc of lightning between you and the target. Make a ranged spell attack against that creature. On a hit, the target takes 1d12 lightning damage, and on each of your turns for the duration, you can use your action to deal 1d12 lightning damage to the target automatically.
+damage: 1d12
+damage_type: lightning
+resolution: spell_attack
+attack_kind: ranged
+upcast_damage: 1d12
+concentration: true
+ritual: false

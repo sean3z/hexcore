@@ -159,8 +159,15 @@ func apply_class_defaults(class_id: String) -> void:
 	draft["class"] = class_id
 	var info: Dictionary = creator.get_class(class_id)
 	draft["expertise"] = []
-	draft["fighting_style"] = "defense" if class_id == "fighter" else ""
-	draft["subclass"] = "life" if class_id == "cleric" else ""
+	draft["fighting_style"] = "defense" if class_id in ["fighter", "paladin", "ranger"] else ""
+	if class_id == "cleric":
+		draft["subclass"] = "life"
+	elif class_id == "sorcerer":
+		draft["subclass"] = "draconic"
+	elif class_id == "warlock":
+		draft["subclass"] = "fiend"
+	else:
+		draft["subclass"] = ""
 	var bundles: Array = info.get("starting_equipment", [])
 	var choices: Array = []
 	for _i in bundles.size():
@@ -176,8 +183,12 @@ func apply_class_defaults(class_id: String) -> void:
 		draft["cantrips"] = ["srd51.sacred_flame", "srd51.guidance", "srd51.spare_the_dying"]
 		draft["abilities"] = {"str": 15, "dex": 10, "con": 13, "int": 8, "wis": 14, "cha": 12}
 		draft["ability_method"] = "standard_array"
-	elif class_id == "rogue":
+	elif class_id == "rogue" or class_id == "monk" or class_id == "ranger":
 		draft["abilities"] = {"str": 8, "dex": 15, "con": 14, "int": 12, "wis": 10, "cha": 13}
+	elif class_id == "bard" or class_id == "sorcerer" or class_id == "warlock":
+		draft["abilities"] = {"str": 8, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 15}
+	elif class_id == "druid":
+		draft["abilities"] = {"str": 8, "dex": 14, "con": 13, "int": 12, "wis": 15, "cha": 10}
 	else:
 		draft["abilities"] = {"str": 15, "dex": 14, "con": 13, "int": 8, "wis": 12, "cha": 10}
 	refresh_defaults(true)

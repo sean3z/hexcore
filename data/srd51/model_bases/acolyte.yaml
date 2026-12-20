@@ -1,0 +1,9 @@
+schema_version: 1
+id: acolyte
+name: Acolyte
+path: res://assets/kaykit/adventurers/Mage.glb
+scale: 0.62
+width: 1.0
+role: monster
+tint: "#d8c48a"
+keep: [Spellbook]

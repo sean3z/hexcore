@@ -1,0 +1,119 @@
+schema_version: 1
+id: srd51.model_fallbacks
+entries:
+  - type: humanoid
+    size: Small
+    subtype: goblinoid
+    base: goblin
+  - type: humanoid
+    size: Small
+    base: kobold
+  - type: humanoid
+    size: Medium
+    subtype: goblinoid
+    base: bugbear
+  - type: humanoid
+    size: Medium
+    base: bandit
+  - type: humanoid
+    size: Large
+    base: ogre
+  - type: undead
+    size: Medium
+    base: skeleton
+  - type: undead
+    size: Small
+    base: skeleton
+  - type: undead
+    size: Large
+    base: skeleton_warrior
+  - type: beast
+    size: Tiny
+    base: bat
+  - type: beast
+    size: Small
+    base: giant_rat
+  - type: beast
+    size: Medium
+    base: wolf
+  - type: beast
+    size: Large
+    base: bear
+  - type: monstrosity
+    size: Small
+    base: spider
+  - type: monstrosity
+    size: Medium
+    base: lizardfolk
+  - type: monstrosity
+    size: Large
+    base: ogre
+  - type: ooze
+    size: Tiny
+    base: ooze
+  - type: ooze
+    size: Small
+    base: ooze
+  - type: ooze
+    size: Medium
+    base: ooze
+  - type: ooze
+    size: Large
+    base: ooze
+  - type: giant
+    size: Large
+    base: ogre
+  - type: giant
+    size: Huge
+    base: ogre
+  - type: fiend
+    size: Tiny
+    base: imp
+  - type: fiend
+    size: Medium
+    base: imp
+  - type: fey
+    size: Small
+    base: kobold
+  - type: fey
+    size: Medium
+    base: bandit
+  - type: dragon
+    size: Medium
+    base: lizardfolk
+  - type: elemental
+    size: Medium
+    base: ooze
+  - type: plant
+    size: Medium
+    base: ooze
+  - type: construct
+    size: Medium
+    base: guard
+  - type: celestial
+    size: Medium
+    base: knight_npc
+  - type: aberration
+    size: Medium
+    base: ghost
+  - type: "*"
+    size: Tiny
+    base: bat
+  - type: "*"
+    size: Small
+    base: goblin
+  - type: "*"
+    size: Medium
+    base: bandit
+  - type: "*"
+    size: Large
+    base: ogre
+  - type: "*"
+    size: Huge
+    base: ogre
+  - type: "*"
+    size: Gargantuan
+    base: ogre
+  - type: "*"
+    size: "*"
+    base: bandit

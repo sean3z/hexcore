@@ -492,8 +492,10 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
                   "legendary_resistance must be between 0 and 5");
   }
   creature.model = yaml_io::optional_string(root, "model");
+  creature.model_scale_set = yaml_io::has_child(root, "model_scale");
   creature.model_scale = yaml_io::optional_float(root, "model_scale", 1.0f);
   yaml_io::require_finite_positive(root, "model_scale", creature.model_scale);
+  creature.model_width_set = yaml_io::has_child(root, "model_width");
   creature.model_width = yaml_io::optional_float(root, "model_width", 1.0f);
   yaml_io::require_finite_positive(root, "model_width", creature.model_width);
   creature.model_tint = yaml_io::optional_string(root, "model_tint");

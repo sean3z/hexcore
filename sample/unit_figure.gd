@@ -88,7 +88,7 @@ func set_moving(is_moving: bool) -> void:
 		play_idle()
 
 func play_idle() -> void:
-	_play_clip(["Idle", "Idle_Combat", "Unarmed_Idle"], true)
+	_play_clip(["Idle", "Idle_Combat", "Unarmed_Idle", "Idle_A", "Rat_Idle", "Spider_Idle", "Bat_Flying", "Flying", "Slime_Idle"], true)
 
 func current_animation_clip() -> String:
 	return current_clip
@@ -99,7 +99,7 @@ func is_standing_idle_clip(clip_name: String = "") -> bool:
 	return leaf == "Idle" or leaf == "Idle_Combat" or leaf == "Unarmed_Idle" or leaf == "Idle_A"
 
 func play_move() -> void:
-	_play_clip(["Walking_A", "Walking_B", "Running_A", "Walking", "Walk"], true)
+	_play_clip(["Walking_A", "Walking_B", "Running_A", "Walking", "Walk", "Rat_Walk", "Spider_Walk", "Rat_Run", "Slime_Walk"], true)
 
 func play_attack() -> void:
 	_play_clip(["1H_Melee_Attack_Chop", "1H_Melee_Attack_Stab", "Unarmed_Melee_Attack_Punch_A"], false)
@@ -143,8 +143,11 @@ func _ensure_model(actor: Dictionary) -> void:
 			_apply_visuals(actor)
 			play_idle()
 			return
-	if resolved != "" and (resolved.ends_with(".glb") or resolved.ends_with(".gltf")) and FileAccess.file_exists(resolved):
-		var runtime := _load_runtime_gltf(resolved)
+	var runtime_path := resolved
+	if runtime_path.begins_with("res://"):
+		runtime_path = ProjectSettings.globalize_path(runtime_path)
+	if runtime_path != "" and (runtime_path.ends_with(".glb") or runtime_path.ends_with(".gltf")) and FileAccess.file_exists(runtime_path):
+		var runtime := _load_runtime_gltf(runtime_path)
 		if runtime != null:
 			loaded_model = path
 			model_root = runtime
@@ -336,7 +339,7 @@ func _play_clip(candidates: Array, loop: bool) -> bool:
 	for candidate in candidates:
 		for clip in names:
 			var clip_name := str(clip)
-			if clip_name == str(candidate) or clip_name.ends_with("/" + str(candidate)):
+			if clip_name == str(candidate) or clip_name.ends_with("/" + str(candidate)) or clip_name.ends_with("|" + str(candidate)):
 				if current_clip == clip_name and anim.is_playing() and loop:
 					return true
 				var animation := anim.get_animation(clip_name)

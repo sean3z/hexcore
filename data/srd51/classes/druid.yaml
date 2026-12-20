@@ -1,0 +1,50 @@
+schema_version: 1
+id: srd51.class.druid
+name: Druid
+hit_die: 8
+spellcasting: full
+spellcasting_ability: wis
+spell_prepare: prepared
+model: mage
+model_tint: "#4f7a3a"
+model_keep: [2H_Staff]
+primary_abilities: [wis]
+saving_throws: [int, wis]
+armor_proficiencies: [light, medium, shields]
+weapon_proficiencies: [club, dagger, dart, javelin, mace, quarterstaff, scimitar, sickle, sling, spear]
+skill_choices: [arcana, animal_handling, insight, medicine, nature, perception, religion, survival]
+skill_choice_count: 2
+subclass_level: 2
+subclasses: [land]
+asi_levels: [4, 8, 12, 16, 19]
+cantrips_known: [2, 2, 2, 3, 3]
+spells_prepared_formula: wis_plus_level
+slots_by_level:
+  - [2, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 2, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 2, 0, 0, 0, 0, 0, 0]
+features_by_level:
+  1: [druidic, spellcasting]
+  2: [wild_shape, druid_circle]
+  3: []
+  4: [ability_score_improvement, wild_shape]
+  5: []
+starting_equipment:
+  - choose: 1
+    options:
+      - [shield]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [scimitar]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [leather_armor, explorers_pack]
+spell_list:
+  0: [srd51.guidance, srd51.druidcraft, srd51.produce_flame]
+  1: [srd51.cure_wounds, srd51.detect_magic, srd51.healing_word, srd51.thunderwave, srd51.detect_magic]
+  2: [srd51.lesser_restoration, srd51.hold_person]
+  3: [srd51.dispel_magic]

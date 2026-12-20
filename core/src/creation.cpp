@@ -5,6 +5,7 @@
 #include "hexcore/damage.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/inventory.hpp"
+#include "hexcore/models.hpp"
 #include "hexcore/pack.hpp"
 #include "yaml_io.hpp"
 
@@ -473,6 +474,9 @@ int prepared_count(const ClassDef& class_def, const AbilityScores& scores, int l
   if (class_def.spells_prepared_formula == "wis_plus_level") {
     return std::max(1, scores.modifier(Ability::Wisdom) + level);
   }
+  if (class_def.spells_prepared_formula == "cha_plus_level") {
+    return std::max(1, scores.modifier(Ability::Charisma) + level);
+  }
   return 0;
 }
 
@@ -587,8 +591,13 @@ CreationCatalog load_creation_catalog(const std::string& data_root, const std::s
   if (std::filesystem::exists(play_rules)) {
     catalog.rules = load_rules_file(play_rules, rules_schema);
   }
+  const ModelCatalog models =
+      load_model_catalog((std::filesystem::path(play_root) / "srd51").string(), play_schema);
   load_yaml_dir_races(catalog, std::filesystem::path(play_root) / "srd51" / "races",
                       play_schema + "/race.schema.yaml");
+  for (auto& entry : catalog.races) {
+    resolve_race_model(entry.second, models);
+  }
   const auto backgrounds = std::filesystem::path(play_root) / "srd51" / "backgrounds";
   if (std::filesystem::exists(backgrounds)) {
     for (const auto& entry : std::filesystem::directory_iterator(backgrounds)) {
@@ -607,6 +616,7 @@ CreationCatalog load_creation_catalog(const std::string& data_root, const std::s
         continue;
       }
       ClassDef class_def = load_class_file(entry.path().string(), play_schema + "/class.schema.yaml");
+      resolve_class_model(class_def, models);
       catalog.classes[class_key(class_def)] = std::move(class_def);
     }
   }

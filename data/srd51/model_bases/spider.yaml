@@ -1,0 +1,7 @@
+schema_version: 1
+id: spider
+name: Spider
+path: res://assets/quaternius/Spider.glb
+scale: 0.3
+width: 1.0
+role: monster

@@ -26,6 +26,8 @@ struct NpcDef {
   float model_scale = 1.0f;
   float model_width = 1.0f;
   std::string model_tint;
+  bool model_scale_set = false;
+  bool model_width_set = false;
   Disposition disposition = Disposition::Neutral;
   std::string dialogue;
   std::string stat_block;

@@ -12,9 +12,9 @@ the Acolyte background; the pack also includes original-setting backgrounds
 that use SRD skills and equipment. Hexcore does not import the
 5e-bits/5e-database project in this revision.
 
-Race, class, and creature YAML may set an optional `model` path under
-`assets/`. Race files also carry figure scale, width, and tint. See
-`assets/CREDITS.md` for the CC0 packs.
+Race, class, and creature YAML may set an optional `model` base id or
+path. Bases live in `model_bases/`. A creature with no model uses
+`model_fallbacks.yaml`. See `docs/models.md` and `assets/CREDITS.md`.
 
 Weapons, armor, shields, and consumables live in `items/`. Encounter YAML
 can place `containers` that reference `loot/` tables. Creatures may name a

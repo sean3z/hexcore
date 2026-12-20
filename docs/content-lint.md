@@ -38,6 +38,8 @@ flag that is read but never set, do not fail the lint by themselves.
 - Quests whose objective target does not exist or can never be produced
 - Flags that conditions read but no effect sets
 - Referenced assets that are missing
+- Unknown model base ids, invalid `model_tint` values, and fallback rows
+  that name a missing base
 - Legendary action attacks, trap cells and DCs, lair creature ids, hidden-door
   Perception DCs, and ending boss spawns
 

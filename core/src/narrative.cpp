@@ -129,8 +129,10 @@ NpcDef npc_from_tree(ryml::ConstNodeRef root) {
   npc.id = yaml_io::require_string(root, "id");
   npc.name = yaml_io::require_string(root, "name");
   npc.model = yaml_io::optional_string(root, "model");
+  npc.model_scale_set = yaml_io::has_child(root, "model_scale");
   npc.model_scale = yaml_io::optional_float(root, "model_scale", 1.0f);
   yaml_io::require_finite_positive(root, "model_scale", npc.model_scale);
+  npc.model_width_set = yaml_io::has_child(root, "model_width");
   npc.model_width = yaml_io::optional_float(root, "model_width", 1.0f);
   yaml_io::require_finite_positive(root, "model_width", npc.model_width);
   npc.model_tint = yaml_io::optional_string(root, "model_tint");
@@ -437,7 +439,14 @@ NpcDef load_npc_file(const std::string& path, const std::string& schema_path,
     if (npc.stats.model_tint.empty()) {
       npc.stats.model_tint = npc.model_tint;
     }
-    npc.stats.model_scale = npc.model_scale;
+    if (npc.model_scale_set) {
+      npc.stats.model_scale = npc.model_scale;
+      npc.stats.model_scale_set = true;
+    }
+    if (npc.model_width_set) {
+      npc.stats.model_width = npc.model_width;
+      npc.stats.model_width_set = true;
+    }
     npc.stats.name = npc.name;
   }
   return npc;

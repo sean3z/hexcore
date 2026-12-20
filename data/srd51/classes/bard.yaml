@@ -1,0 +1,51 @@
+schema_version: 1
+id: srd51.class.bard
+name: Bard
+hit_die: 8
+spellcasting: full
+spellcasting_ability: cha
+spell_prepare: known
+model: rogue_hooded
+model_tint: "#7a4a8a"
+model_keep: [Knife]
+primary_abilities: [cha]
+saving_throws: [dex, cha]
+armor_proficiencies: [light]
+weapon_proficiencies: [simple, hand_crossbow, longsword, rapier, shortsword]
+skill_choices: [acrobatics, animal_handling, arcana, athletics, deception, history, insight, intimidation, investigation, medicine, nature, perception, performance, persuasion, religion, sleight_of_hand, stealth, survival]
+skill_choice_count: 3
+subclass_level: 3
+subclasses: [lore]
+asi_levels: [4, 8, 12, 16, 19]
+cantrips_known: [2, 2, 2, 3, 3]
+spells_prepared_formula: cha_plus_level
+slots_by_level:
+  - [2, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 2, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 2, 0, 0, 0, 0, 0, 0]
+features_by_level:
+  1: [spellcasting, bardic_inspiration]
+  2: [jack_of_all_trades, song_of_rest]
+  3: [bard_college, expertise]
+  4: [ability_score_improvement]
+  5: [bardic_inspiration, font_of_inspiration]
+starting_equipment:
+  - choose: 1
+    options:
+      - [rapier]
+      - [longsword]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [leather_armor, dagger]
+  - choose: 1
+    options:
+      - [explorers_pack]
+      - [scholars_pack]
+spell_list:
+  0: [srd51.mage_hand, srd51.minor_illusion, srd51.prestidigitation, srd51.light]
+  1: [srd51.charm_person, srd51.cure_wounds, srd51.detect_magic, srd51.healing_word, srd51.sleep, srd51.thunderwave]
+  2: [srd51.invisibility, srd51.lesser_restoration, srd51.thunderwave]
+  3: [srd51.dispel_magic]

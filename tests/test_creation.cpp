@@ -158,6 +158,10 @@ void test_creation() {
   CHECK_EQ(pack.classes.at("wizard").model, "res://assets/kaykit/adventurers/Mage.glb");
   CHECK_EQ(pack.classes.at("cleric").model, "res://assets/kaykit/adventurers/Knight.glb");
   CHECK_EQ(pack.classes.at("rogue").model, "res://assets/kaykit/adventurers/Rogue_Hooded.glb");
+  CHECK(pack.classes.size() >= 12);
+  CHECK_EQ(pack.classes.at("barbarian").model, "res://assets/kaykit/adventurers/Barbarian.glb");
+  CHECK_EQ(pack.classes.at("paladin").model, "res://assets/kaykit/adventurers/Knight.glb");
+  CHECK_EQ(pack.classes.at("sorcerer").model, "res://assets/kaykit/adventurers/Mage.glb");
   const RaceDef modeled = load_race_yaml(
       "schema_version: 1\nid: srd51.race.human\nname: Human\nsize: Medium\nspeed: 30\nmodel: res://models/human.glb\n",
       "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  name: string\n  size: string\n  speed: int\noptional:\n  model: string\n");

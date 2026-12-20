@@ -26,7 +26,7 @@ passive_perception: 13
 challenge: "1/4"
 xp: 50
 loot_table: srd51/loot/wolf.yaml
-model: res://assets/quaternius/Wolf.glb
+model: wolf
 model_scale: 0.22
 model_width: 1.0
 traits:

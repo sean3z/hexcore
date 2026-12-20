@@ -1,0 +1,46 @@
+schema_version: 1
+id: srd51.class.paladin
+name: Paladin
+hit_die: 10
+spellcasting: none
+model: knight
+model_tint: "#d8d0b0"
+model_keep: [1H_Sword, Badge_Shield]
+primary_abilities: [str, cha]
+saving_throws: [wis, cha]
+armor_proficiencies: [light, medium, heavy, shields]
+weapon_proficiencies: [simple, martial]
+skill_choices: [athletics, insight, intimidation, medicine, persuasion, religion]
+skill_choice_count: 2
+subclass_level: 3
+subclasses: [devotion]
+fighting_styles: [defense, dueling, great_weapon_fighting, protection]
+asi_levels: [4, 8, 12, 16, 19]
+slots_by_level:
+  - [0, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [2, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 2, 0, 0, 0, 0, 0, 0, 0]
+features_by_level:
+  1: [divine_sense, lay_on_hands]
+  2: [fighting_style, spellcasting, divine_smite]
+  3: [divine_health, sacred_oath, devotion]
+  4: [ability_score_improvement]
+  5: [extra_attack]
+starting_equipment:
+  - choose: 1
+    options:
+      - [martial_weapon, shield]
+      - [martial_weapon, martial_weapon]
+  - choose: 1
+    options:
+      - [javelin, javelin, javelin, javelin, javelin]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [chain_mail, priests_pack]
+      - [explorers_pack]
+  - choose: 1
+    options:
+      - [holy_symbol]

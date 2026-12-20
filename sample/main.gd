@@ -160,6 +160,9 @@ func _ready() -> void:
 	if _wants_creation():
 		get_tree().change_scene_to_file.call_deferred("res://creation.tscn")
 		return
+	if OS.get_cmdline_user_args().has("--gallery") or OS.get_cmdline_user_args().has("--gallery-shot"):
+		get_tree().change_scene_to_file.call_deferred("res://gallery.tscn")
+		return
 	_build_world()
 	_build_hud()
 	ending_screen = get_node_or_null("EndingLayer/EndingScreen")

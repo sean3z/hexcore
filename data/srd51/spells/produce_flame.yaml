@@ -1,0 +1,17 @@
+schema_version: 1
+id: srd51.produce_flame
+name: Produce Flame
+level: 0
+school: conjuration
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S
+duration: 10 minutes
+description: A flickering flame appears in your hand. You can hurl it at a creature within 30 feet.
+damage: 1d8
+damage_type: fire
+resolution: spell_attack
+attack_kind: ranged
+concentration: false
+ritual: false

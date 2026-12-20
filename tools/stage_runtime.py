@@ -155,6 +155,8 @@ def stage(repo: Path, dest: Path, extras_dir: Path | None = None) -> None:
     shutil.copy2(repo / "examples" / "rules.yaml", dest / "examples" / "rules.yaml")
     copy_tree(repo / "examples" / "briarwatch_manor", dest / "examples" / "briarwatch_manor")
     copy_tree(repo / "examples" / "briarwatch_manor", dest / "campaigns" / "briarwatch_manor")
+    copy_tree(repo / "examples" / "goblin_den", dest / "examples" / "goblin_den")
+    copy_tree(repo / "examples" / "goblin_den", dest / "campaigns" / "goblin_den")
     copy_tree(repo / "assets", dest / "assets")
     leftover_extras = dest / "assets" / "kaykit" / "extras"
     if leftover_extras.exists() and extras_dir is None:

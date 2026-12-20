@@ -408,6 +408,11 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       member.level = yaml_io::optional_int(child, "level", 1);
       if (yaml_io::has_child(child, "slots_remaining")) {
         member.slots_remaining = read_int_seq(child["slots_remaining"]);
+        for (int slot : member.slots_remaining) {
+          if (slot < 0) {
+            throw Error("save slots_remaining values must be >= 0");
+          }
+        }
       }
       member.second_wind_available = yaml_io::optional_bool(child, "second_wind_available", false);
       member.action_surge_available = yaml_io::optional_bool(child, "action_surge_available", false);
@@ -440,6 +445,20 @@ CampaignSave campaign_save_from_json(const std::string& json) {
               parsed.items.push_back(std::move(stack));
             }
           }
+          auto require_equipped = [&](const std::string& instance) {
+            if (instance.empty()) {
+              return;
+            }
+            for (const ItemStack& stack : parsed.items) {
+              if (stack.instance_id == instance) {
+                return;
+              }
+            }
+            throw Error("save equipped slot points at missing instance: " + instance);
+          };
+          require_equipped(parsed.equipped.main_hand);
+          require_equipped(parsed.equipped.off_hand);
+          require_equipped(parsed.equipped.armor);
           member.inventory_json = inventory_to_json(parsed);
         }
         (void)dumped;
@@ -469,8 +488,11 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       std::unordered_map<std::string, int> hp;
       if (room.is_map()) {
         for (ryml::ConstNodeRef enemy : room.children()) {
-          hp[yaml_io::as_string(enemy.key())] =
-              yaml_io::parse_int_text(yaml_io::as_string(enemy.val()), "hp");
+          const int value = yaml_io::parse_int_text(yaml_io::as_string(enemy.val()), "hp");
+          if (value < 0) {
+            throw Error("save enemy hp must be >= 0");
+          }
+          hp[yaml_io::as_string(enemy.key())] = value;
         }
       }
       save.room_enemy_hp[yaml_io::as_string(room.key())] = std::move(hp);
@@ -544,6 +566,9 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       QuestProgress quest;
       quest.quest_id = yaml_io::require_string(child, "id");
       quest.status = yaml_io::optional_string(child, "status", "inactive");
+      if (quest.status != "inactive" && quest.status != "active" && quest.status != "complete") {
+        throw Error("save quest status must be inactive, active, or complete");
+      }
       quest.stage_id = yaml_io::optional_string(child, "stage");
       if (yaml_io::has_child(child, "objectives") && child["objectives"].is_map()) {
         for (ryml::ConstNodeRef objective : child["objectives"].children()) {
@@ -560,6 +585,13 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       npc.id = yaml_io::require_string(child, "id");
       npc.disposition = yaml_io::optional_string(child, "disposition", "neutral");
       npc.hp = yaml_io::optional_int(child, "hp", 1);
+      if (npc.hp < 0) {
+        throw Error("save NPC hp must be >= 0");
+      }
+      if (npc.disposition != "friendly" && npc.disposition != "neutral" &&
+          npc.disposition != "hostile") {
+        throw Error("save NPC disposition must be friendly, neutral, or hostile");
+      }
       npc.talked = yaml_io::optional_bool(child, "talked", false);
       npc.alive = yaml_io::optional_bool(child, "alive", true);
       save.npcs.push_back(std::move(npc));
@@ -989,6 +1021,9 @@ void CampaignSession::apply_save(const CampaignSave& save) {
     }
   }
   if (campaign_active_) {
+    if (!save.campaign_id.empty() && save.campaign_id != campaign_.id) {
+      throw Error("save campaign_id is unknown: " + save.campaign_id);
+    }
     if (find_room(save.current_room) == nullptr) {
       throw Error("save current_room is unknown: " + save.current_room);
     }
@@ -1026,6 +1061,45 @@ void CampaignSession::apply_save(const CampaignSave& save) {
   } else {
     apply_party_records(save.party);
     restore_room_enemies();
+  }
+  for (const PartySaveRecord& member : save.party) {
+    const Actor* actor = encounter_.find_actor(member.id);
+    if (actor == nullptr || actor->side != Side::Party) {
+      throw Error("save party id is unknown: " + member.id);
+    }
+    if (!member.slots_remaining.empty() &&
+        member.slots_remaining.size() != actor->slots_remaining.size()) {
+      throw Error("save slots_remaining length does not match the character");
+    }
+  }
+  for (const auto& room : save.room_enemy_hp) {
+    for (const auto& enemy : room.second) {
+      if (enemy.second < 0) {
+        throw Error("save enemy hp must be >= 0");
+      }
+    }
+  }
+  if (campaign_active_ || true) {
+    for (const auto& room : save.room_enemy_hp) {
+      if (room.first != current_room_ && room.first != encounter_.encounter_id()) {
+        continue;
+      }
+      for (const auto& enemy : room.second) {
+        const Actor* actor = encounter_.find_actor(enemy.first);
+        if (actor == nullptr || actor->side != Side::Enemy) {
+          throw Error("save enemy id is unknown: " + enemy.first);
+        }
+      }
+    }
+  }
+  for (const NpcRuntime& npc : save.npcs) {
+    if (npc.hp < 0) {
+      throw Error("save NPC hp must be >= 0");
+    }
+    if (npc.disposition != "friendly" && npc.disposition != "neutral" &&
+        npc.disposition != "hostile") {
+      throw Error("save NPC disposition must be friendly, neutral, or hostile");
+    }
   }
   for (const PartySaveRecord& member : save.party) {
     if (member.inventory_json.empty()) {

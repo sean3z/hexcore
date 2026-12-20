@@ -296,7 +296,11 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
   creature.hit_points = yaml_io::require_int(root, "hit_points");
   yaml_io::require_range(root, "hit_points", creature.hit_points, 1, 100000);
   creature.hit_dice = yaml_io::require_string(root, "hit_dice");
-  parse_hit_die_count(creature.hit_dice);
+  try {
+    parse_hit_die_count(creature.hit_dice);
+  } catch (const Error& ex) {
+    yaml_io::fail(root["hit_dice"], "hit_dice", ex.detail().empty() ? ex.what() : ex.detail());
+  }
   const auto speed = yaml_io::require_child(root, "speed");
   creature.speed_walk = yaml_io::require_int(speed, "walk");
   if (creature.speed_walk < 0) {
@@ -628,6 +632,11 @@ Character character_from_tree(ryml::ConstNodeRef root) {
   character.hit_points = yaml_io::require_int(root, "hit_points");
   yaml_io::require_range(root, "hit_points", character.hit_points, 1, 100000);
   character.hit_dice = yaml_io::require_string(root, "hit_dice");
+  try {
+    parse_hit_die_count(character.hit_dice);
+  } catch (const Error& ex) {
+    yaml_io::fail(root["hit_dice"], "hit_dice", ex.detail().empty() ? ex.what() : ex.detail());
+  }
   parse_hit_die_count(character.hit_dice);
   const auto speed = yaml_io::require_child(root, "speed");
   character.speed_walk = yaml_io::require_int(speed, "walk");
@@ -773,22 +782,46 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
   } else {
     throw Error("encounter needs enemies or monsters");
   }
-  auto in_bounds = [&](int x, int y, const char* what) {
+  auto in_bounds = [&](ryml::ConstNodeRef node, int x, int y, const char* what) {
     if (x < 0 || y < 0 || x >= encounter.width || y >= encounter.height) {
-      throw Error(std::string(what) + " is outside the map");
+      yaml_io::fail(node, what, std::string(what) + " is outside the map");
     }
   };
-  for (const auto& cell : encounter.blocked) {
-    in_bounds(cell.first, cell.second, "blocked cell");
+  if (yaml_io::has_child(map, "blocked")) {
+    for (ryml::ConstNodeRef cell : map["blocked"].children()) {
+      const int x = yaml_io::parse_int_text(yaml_io::as_string(cell[0].val()), "cell");
+      const int y = yaml_io::parse_int_text(yaml_io::as_string(cell[1].val()), "cell");
+      in_bounds(cell, x, y, "blocked cell");
+    }
   }
-  for (const auto& cell : encounter.difficult) {
-    in_bounds(cell.first, cell.second, "difficult cell");
+  if (yaml_io::has_child(map, "difficult")) {
+    for (ryml::ConstNodeRef cell : map["difficult"].children()) {
+      const int x = yaml_io::parse_int_text(yaml_io::as_string(cell[0].val()), "cell");
+      const int y = yaml_io::parse_int_text(yaml_io::as_string(cell[1].val()), "cell");
+      in_bounds(cell, x, y, "difficult cell");
+    }
   }
-  for (const EncounterSpawn& spawn : encounter.party) {
-    in_bounds(spawn.x, spawn.y, "party spawn");
+  auto check_spawn_seq = [&](ryml::ConstNodeRef seq, const char* what) {
+    if (!seq.readable() || !seq.is_seq()) {
+      return;
+    }
+    for (ryml::ConstNodeRef child : seq.children()) {
+      const int x = yaml_io::require_int(child, "x");
+      const int y = yaml_io::require_int(child, "y");
+      if (x < 0 || y < 0 || x >= encounter.width || y >= encounter.height) {
+        yaml_io::fail(child["x"], what, std::string(what) + " is outside the map");
+      }
+    }
+  };
+  if (yaml_io::has_child(root, "party")) {
+    check_spawn_seq(root["party"], "party spawn");
+  } else if (yaml_io::has_child(root, "spawn_points")) {
+    check_spawn_seq(root["spawn_points"], "party spawn");
   }
-  for (const EncounterSpawn& spawn : encounter.enemies) {
-    in_bounds(spawn.x, spawn.y, "enemy spawn");
+  if (yaml_io::has_child(root, "enemies")) {
+    check_spawn_seq(root["enemies"], "enemy spawn");
+  } else if (yaml_io::has_child(root, "monsters")) {
+    check_spawn_seq(root["monsters"], "enemy spawn");
   }
   if (yaml_io::has_child(root, "lights")) {
     const auto lights = root["lights"];
@@ -804,7 +837,7 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       light.y = yaml_io::require_int(child, "y");
       light.bright_feet = yaml_io::optional_int(child, "bright_feet", 0);
       light.dim_feet = yaml_io::optional_int(child, "dim_feet", 0);
-      in_bounds(light.x, light.y, "light");
+      in_bounds(child, light.x, light.y, "light");
       if (light.bright_feet < 0 || light.dim_feet < 0) {
         throw Error("light ranges must be non-negative");
       }
@@ -831,8 +864,9 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
         if (trigger.width <= 0 || trigger.height <= 0) {
           throw Error("region trigger needs positive width and height");
         }
-        in_bounds(trigger.x, trigger.y, "region trigger");
-        in_bounds(trigger.x + trigger.width - 1, trigger.y + trigger.height - 1, "region trigger");
+        in_bounds(child, trigger.x, trigger.y, "region trigger");
+        in_bounds(child, trigger.x + trigger.width - 1, trigger.y + trigger.height - 1,
+                  "region trigger");
       }
       encounter.triggers.push_back(std::move(trigger));
     }
@@ -850,7 +884,7 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       container.scene_node = yaml_io::optional_string(child, "scene_node");
       container.x = yaml_io::require_int(child, "x");
       container.y = yaml_io::require_int(child, "y");
-      in_bounds(container.x, container.y, "container");
+      in_bounds(child, container.x, container.y, "container");
       encounter.containers.push_back(std::move(container));
     }
   }
@@ -865,27 +899,37 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       npc.instance_id = yaml_io::optional_string(child, "id");
       npc.x = yaml_io::require_int(child, "x");
       npc.y = yaml_io::require_int(child, "y");
-      in_bounds(npc.x, npc.y, "npc spawn");
+      in_bounds(child, npc.x, npc.y, "npc spawn");
       encounter.npcs.push_back(std::move(npc));
     }
   }
   std::unordered_set<std::string> spawn_ids;
-  auto remember_spawn = [&](const std::string& id, const char* what) {
-    if (id.empty()) {
+  auto remember_spawn_seq = [&](ryml::ConstNodeRef seq) {
+    if (!seq.readable() || !seq.is_seq()) {
       return;
     }
-    if (!spawn_ids.insert(id).second) {
-      throw Error(std::string("duplicate ") + what + " id: " + id);
+    for (ryml::ConstNodeRef child : seq.children()) {
+      const std::string id = yaml_io::optional_string(child, "id");
+      if (id.empty()) {
+        continue;
+      }
+      if (!spawn_ids.insert(id).second) {
+        yaml_io::fail(child, "id", "duplicate spawn id: " + id);
+      }
     }
   };
-  for (const EncounterSpawn& spawn : encounter.party) {
-    remember_spawn(spawn.instance_id, "spawn");
+  if (yaml_io::has_child(root, "party")) {
+    remember_spawn_seq(root["party"]);
+  } else if (yaml_io::has_child(root, "spawn_points")) {
+    remember_spawn_seq(root["spawn_points"]);
   }
-  for (const EncounterSpawn& spawn : encounter.enemies) {
-    remember_spawn(spawn.instance_id, "spawn");
+  if (yaml_io::has_child(root, "enemies")) {
+    remember_spawn_seq(root["enemies"]);
+  } else if (yaml_io::has_child(root, "monsters")) {
+    remember_spawn_seq(root["monsters"]);
   }
-  for (const EncounterNpc& spawn : encounter.npcs) {
-    remember_spawn(spawn.instance_id, "spawn");
+  if (yaml_io::has_child(root, "npcs")) {
+    remember_spawn_seq(root["npcs"]);
   }
   return encounter;
 }

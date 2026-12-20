@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
+#include <fstream>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -188,13 +189,53 @@ bool asset_exists(const PackLayout& layout, const std::string& ref) {
   return false;
 }
 
-void check_asset(DiagnosticBag& bag, const PackLayout& layout, const std::string& file,
+struct FileLoc {
+  std::string file;
+  int line = 1;
+  int col = 1;
+};
+
+FileLoc locate_text(const fs::path& abs, const std::string& rel, const std::string& needle) {
+  std::ifstream in(abs);
+  std::string line;
+  int number = 0;
+  while (std::getline(in, line)) {
+    ++number;
+    const auto pos = line.find(needle);
+    if (pos != std::string::npos) {
+      return FileLoc{rel, number, static_cast<int>(pos) + 1};
+    }
+  }
+  return FileLoc{rel, 1, 1};
+}
+
+std::string peek_id(const fs::path& path) {
+  std::ifstream in(path);
+  std::string line;
+  while (std::getline(in, line)) {
+    const auto pos = line.find("id:");
+    if (pos == std::string::npos) {
+      continue;
+    }
+    std::string value = line.substr(pos + 3);
+    while (!value.empty() && (value.front() == ' ' || value.front() == '\t')) {
+      value.erase(value.begin());
+    }
+    if (!value.empty() && value.front() == '"' && value.back() == '"') {
+      value = value.substr(1, value.size() - 2);
+    }
+    return value;
+  }
+  return path.stem().string();
+}
+
+void check_asset(DiagnosticBag& bag, const PackLayout& layout, const FileLoc& loc,
                  const std::string& ref, const std::string& key_path) {
   if (ref.empty()) {
     return;
   }
   if (!asset_exists(layout, ref)) {
-    bag.error(file, 1, 1, "missing asset: " + ref, key_path);
+    bag.error(loc.file, loc.line, loc.col, "missing asset: " + ref, key_path);
   }
 }
 
@@ -210,6 +251,12 @@ struct LoadedPack {
   std::unordered_map<std::string, QuestDef> quests;
   std::unordered_map<std::string, CampaignDef> campaigns;
   std::unordered_map<std::string, std::string> files_by_id;
+  std::unordered_map<std::string, fs::path> abs_by_id;
+  std::unordered_set<std::string> failed_dialogues;
+  std::unordered_set<std::string> failed_quests;
+  std::unordered_set<std::string> failed_encounters;
+  bool dialogue_failed = false;
+  bool quest_failed = false;
 };
 
 void remember_id(DiagnosticBag& bag, LoadedPack& pack, const std::string& id, const std::string& file,
@@ -223,6 +270,22 @@ void remember_id(DiagnosticBag& bag, LoadedPack& pack, const std::string& id, co
   pack.files_by_id[key] = file;
 }
 
+void remember_path(LoadedPack& pack, const std::string& id, const std::string& kind,
+                   const fs::path& path) {
+  pack.abs_by_id[kind + ":" + lower_copy(id)] = path;
+}
+
+FileLoc loc_for(const LoadedPack& pack, const std::string& kind, const std::string& id,
+                const std::string& needle) {
+  const std::string key = kind + ":" + lower_copy(id);
+  const std::string file = pack.files_by_id.count(key) ? pack.files_by_id.at(key) : kind;
+  auto abs = pack.abs_by_id.find(key);
+  if (abs == pack.abs_by_id.end()) {
+    return FileLoc{file, 1, 1};
+  }
+  return locate_text(abs->second, file, needle);
+}
+
 void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
   const PackLayout& layout = pack.layout;
   const std::string schema = layout.schema_root.string();
@@ -232,6 +295,7 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
     catch_load(bag, file, [&] {
       ItemDef item = load_item_file(path.string(), schema + "/item.schema.yaml");
       remember_id(bag, pack, item.id, file, "item");
+      remember_path(pack, item.id, "item", path);
       pack.items.items[lower_copy(item.id)] = std::move(item);
     });
   }
@@ -240,6 +304,7 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
     catch_load(bag, file, [&] {
       LootTable table = load_loot_table_file(path.string(), schema + "/loot.schema.yaml");
       remember_id(bag, pack, table.id, file, "loot");
+      remember_path(pack, table.id, "loot", path);
       pack.items.loot_tables[table.id] = table;
       pack.items.loot_tables[path.stem().string()] = std::move(table);
     });
@@ -249,6 +314,7 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
     catch_load(bag, file, [&] {
       Creature creature = load_creature_file(path.string(), schema + "/creature.schema.yaml");
       remember_id(bag, pack, creature.id, file, "monster");
+      remember_path(pack, creature.id, "monster", path);
       pack.creatures[creature.id] = creature;
       pack.creatures[path.stem().string()] = std::move(creature);
     });
@@ -284,21 +350,32 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
   }
   for (const fs::path& path : list_yaml(layout.pack_root / "dialogue")) {
     const std::string file = relative_to(layout.input, path);
-    catch_load(bag, file, [&] {
+    try {
       DialogueDef dialogue = load_dialogue_file(path.string(), schema + "/dialogue.schema.yaml");
       remember_id(bag, pack, dialogue.id, file, "dialogue");
+      remember_path(pack, dialogue.id, "dialogue", path);
       pack.dialogues[dialogue.id] = dialogue;
       pack.dialogues[path.stem().string()] = std::move(dialogue);
-    });
+    } catch (const std::exception& ex) {
+      bag.add_from_exception(file, ex);
+      pack.dialogue_failed = true;
+      pack.failed_dialogues.insert(peek_id(path));
+      pack.failed_dialogues.insert(path.stem().string());
+    }
   }
   for (const fs::path& path : list_yaml(layout.pack_root / "quests")) {
     const std::string file = relative_to(layout.input, path);
-    catch_load(bag, file, [&] {
+    try {
       QuestDef quest = load_quest_file(path.string(), schema + "/quest.schema.yaml");
       remember_id(bag, pack, quest.id, file, "quest");
+      remember_path(pack, quest.id, "quest", path);
       pack.quests[quest.id] = quest;
       pack.quests[path.stem().string()] = std::move(quest);
-    });
+    } catch (const std::exception& ex) {
+      bag.add_from_exception(file, ex);
+      pack.quest_failed = true;
+      pack.failed_quests.insert(peek_id(path));
+    }
   }
   for (const fs::path& path : list_yaml(layout.pack_root / "npcs")) {
     const std::string file = relative_to(layout.input, path);
@@ -306,26 +383,33 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
       NpcDef npc = load_npc_file(path.string(), schema + "/npc.schema.yaml",
                                  schema + "/creature.schema.yaml", layout.data_root.string());
       remember_id(bag, pack, npc.id, file, "npc");
+      remember_path(pack, npc.id, "npc", path);
       pack.npcs[npc.id] = npc;
       pack.npcs[path.stem().string()] = std::move(npc);
     });
   }
   for (const fs::path& path : list_yaml(layout.pack_root / "encounters")) {
     const std::string file = relative_to(layout.input, path);
-    catch_load(bag, file, [&] {
+    try {
       EncounterDef encounter = load_encounter_file(path.string(), schema + "/encounter.schema.yaml");
       remember_id(bag, pack, encounter.id, file, "encounter");
+      remember_path(pack, encounter.id, "encounter", path);
       pack.encounters[encounter.id] = encounter;
       const std::string rel = layout.pack_name + "/encounters/" + path.filename().string();
       pack.encounters_by_rel[rel] = encounter;
       pack.encounters_by_rel["encounters/" + path.filename().string()] = std::move(encounter);
-    });
+    } catch (const std::exception& ex) {
+      bag.add_from_exception(file, ex);
+      pack.failed_encounters.insert(layout.pack_name + "/encounters/" + path.filename().string());
+      pack.failed_encounters.insert("encounters/" + path.filename().string());
+    }
   }
   for (const fs::path& path : list_yaml(layout.pack_root / "campaigns")) {
     const std::string file = relative_to(layout.input, path);
     catch_load(bag, file, [&] {
       CampaignDef campaign = load_campaign_file(path.string(), schema + "/campaign.schema.yaml");
       remember_id(bag, pack, campaign.id, file, "campaign");
+      remember_path(pack, campaign.id, "campaign", path);
       pack.campaigns[campaign.id] = std::move(campaign);
     });
   }
@@ -367,16 +451,19 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     if (id != table.id) {
       continue;
     }
-    const std::string file = "loot/" + id;
     for (const LootEntry& entry : table.fixed) {
       if (!has_item(pack, entry.item_id)) {
-        bag.error(file, 1, 1, "loot table references unknown item: " + entry.item_id, "fixed.item");
+        const FileLoc loc = loc_for(pack, "loot", id, entry.item_id);
+        bag.error(loc.file, loc.line, loc.col, "loot table references unknown item: " + entry.item_id,
+                  "fixed.item");
       }
     }
     for (const LootRoll& roll : table.rolls) {
       for (const LootEntry& entry : roll.entries) {
         if (!has_item(pack, entry.item_id)) {
-          bag.error(file, 1, 1, "loot table references unknown item: " + entry.item_id, "rolls.item");
+          const FileLoc loc = loc_for(pack, "loot", id, entry.item_id);
+          bag.error(loc.file, loc.line, loc.col,
+                    "loot table references unknown item: " + entry.item_id, "rolls.item");
         }
       }
     }
@@ -387,10 +474,11 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
       continue;
     }
     if (!creature.loot_table.empty() && !has_loot(pack, creature.loot_table)) {
-      bag.error("creatures/" + id, 1, 1, "unknown loot table: " + creature.loot_table, "loot_table");
+      const FileLoc loc = loc_for(pack, "monster", id, "loot_table:");
+      bag.error(loc.file, loc.line, loc.col, "unknown loot table: " + creature.loot_table, "loot_table");
     }
     if (options.check_assets) {
-      check_asset(bag, layout, "creatures/" + id, creature.model, "model");
+      check_asset(bag, layout, loc_for(pack, "monster", id, "model:"), creature.model, "model");
     }
   }
 
@@ -399,16 +487,24 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
       continue;
     }
     if (!npc.dialogue.empty() && pack.dialogues.count(npc.dialogue) == 0) {
-      bag.error("npcs/" + id, 1, 1, "unknown dialogue id: " + npc.dialogue, "dialogue");
+      const FileLoc loc = loc_for(pack, "npc", id, "dialogue:");
+      if (pack.failed_dialogues.count(npc.dialogue) != 0 || pack.dialogue_failed) {
+        bag.note(loc.file, loc.line, loc.col,
+                 "dialogue id not checked because dialogue failed to load: " + npc.dialogue,
+                 "dialogue");
+      } else {
+        bag.error(loc.file, loc.line, loc.col, "unknown dialogue id: " + npc.dialogue, "dialogue");
+      }
     }
     if (!npc.stat_block.empty()) {
       const fs::path stat = layout.data_root / npc.stat_block;
       if (!fs::exists(stat) && !fs::exists(layout.pack_root / npc.stat_block)) {
-        bag.error("npcs/" + id, 1, 1, "unknown stat_block: " + npc.stat_block, "stat_block");
+        const FileLoc loc = loc_for(pack, "npc", id, "stat_block:");
+        bag.error(loc.file, loc.line, loc.col, "unknown stat_block: " + npc.stat_block, "stat_block");
       }
     }
     if (options.check_assets) {
-      check_asset(bag, layout, "npcs/" + id, npc.model, "model");
+      check_asset(bag, layout, loc_for(pack, "npc", id, "model:"), npc.model, "model");
     }
   }
 
@@ -416,18 +512,26 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
   std::unordered_set<std::string> flags_read;
   std::unordered_map<std::string, std::string> flag_read_file;
 
-  auto note_effects = [&](const std::vector<DialogueEffect>& effects, const std::string& file) {
+  auto note_effects = [&](const std::vector<DialogueEffect>& effects, const std::string& kind,
+                          const std::string& id) {
     for (const DialogueEffect& effect : effects) {
       const std::string type = lower_copy(effect.type);
       if (type == "set_flag") {
         flags_set.insert(effect.key);
       } else if (type == "give_item" || type == "take_item") {
         if (!has_item(pack, effect.key)) {
-          bag.error(file, 1, 1, "unknown item id: " + effect.key, type + ".key");
+          const FileLoc loc = loc_for(pack, kind, id, effect.key);
+          bag.error(loc.file, loc.line, loc.col, "unknown item id: " + effect.key, type + ".key");
         }
       } else if (type == "start_quest" || type == "advance_quest") {
         if (pack.quests.count(effect.key) == 0) {
-          bag.error(file, 1, 1, "unknown quest id: " + effect.key, type + ".key");
+          const FileLoc loc = loc_for(pack, kind, id, effect.key);
+          if (pack.failed_quests.count(effect.key) != 0 || pack.quest_failed) {
+            bag.note(loc.file, loc.line, loc.col,
+                     "quest id not checked because quest failed to load: " + effect.key, type + ".key");
+          } else {
+            bag.error(loc.file, loc.line, loc.col, "unknown quest id: " + effect.key, type + ".key");
+          }
         }
       } else if (type == "open_door") {
         bool found = false;
@@ -439,7 +543,8 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
           }
         }
         if (!found) {
-          bag.error(file, 1, 1, "unknown door id: " + effect.key, type + ".key");
+          const FileLoc loc = loc_for(pack, kind, id, effect.key);
+          bag.error(loc.file, loc.line, loc.col, "unknown door id: " + effect.key, type + ".key");
         }
       }
     }
@@ -449,33 +554,36 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     if (id != dialogue.id) {
       continue;
     }
-    const std::string file = "dialogue/" + id;
     for (const DialogueNode& node : dialogue.nodes) {
-      note_effects(node.effects, file);
+      note_effects(node.effects, "dialogue", id);
       for (const DialogueResponse& response : node.responses) {
-        note_effects(response.effects, file);
+        note_effects(response.effects, "dialogue", id);
         if (response.check.present && !response.check.skill.empty() &&
             std::string(skill_ability(response.check.skill)).empty()) {
-          bag.error(file, 1, 1, "unknown skill: " + response.check.skill, "check.skill");
+          const FileLoc loc = loc_for(pack, "dialogue", id, response.check.skill);
+          bag.error(loc.file, loc.line, loc.col, "unknown skill: " + response.check.skill,
+                    "check.skill");
         }
         for (const DialogueCondition& condition : response.conditions) {
           const std::string kind = lower_copy(condition.kind);
           if (kind == "flag") {
             flags_read.insert(condition.key);
-            flag_read_file[condition.key] = file;
+            flag_read_file[condition.key] = loc_for(pack, "dialogue", id, condition.key).file;
           } else if (kind == "item" && !has_item(pack, condition.key.empty() ? condition.value
                                                                             : condition.key)) {
-            bag.error(file, 1, 1, "unknown item id: " + (condition.key.empty() ? condition.value
-                                                                              : condition.key),
-                      "conditions.item");
+            const std::string item = condition.key.empty() ? condition.value : condition.key;
+            const FileLoc loc = loc_for(pack, "dialogue", id, item);
+            bag.error(loc.file, loc.line, loc.col, "unknown item id: " + item, "conditions.item");
           } else if (kind == "quest" && pack.quests.count(condition.key) == 0) {
-            bag.error(file, 1, 1, "unknown quest id: " + condition.key, "conditions.quest");
+            const FileLoc loc = loc_for(pack, "dialogue", id, condition.key);
+            bag.error(loc.file, loc.line, loc.col, "unknown quest id: " + condition.key,
+                      "conditions.quest");
           } else if (kind == "skill" &&
                      std::string(skill_ability(condition.key.empty() ? condition.value : condition.key))
                          .empty()) {
-            bag.error(file, 1, 1,
-                      "unknown skill: " + (condition.key.empty() ? condition.value : condition.key),
-                      "conditions.skill");
+            const std::string skill = condition.key.empty() ? condition.value : condition.key;
+            const FileLoc loc = loc_for(pack, "dialogue", id, skill);
+            bag.error(loc.file, loc.line, loc.col, "unknown skill: " + skill, "conditions.skill");
           }
         }
       }
@@ -492,9 +600,9 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     if (id != encounter.id) {
       continue;
     }
-    const std::string file = "encounters/" + id;
     if (options.check_assets) {
-      check_asset(bag, layout, file, encounter.map_scene, "map.scene");
+      check_asset(bag, layout, loc_for(pack, "encounter", id, "scene:"), encounter.map_scene,
+                  "map.scene");
     }
     std::unordered_set<std::string> local_ids;
     auto take_spawn = [&](const std::string& spawn_id, const char* kind) {
@@ -502,7 +610,8 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
         return;
       }
       if (!local_ids.insert(spawn_id).second) {
-        bag.error(file, 1, 1, std::string("duplicate spawn id: ") + spawn_id, kind);
+        const FileLoc loc = loc_for(pack, "encounter", id, "id: " + spawn_id);
+        bag.error(loc.file, loc.line, loc.col, std::string("duplicate spawn id: ") + spawn_id, kind);
       }
       spawn_ids.insert(spawn_id);
     };
@@ -510,9 +619,10 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
       take_spawn(spawn.instance_id, "party.id");
       const fs::path character = layout.pack_root / spawn.file;
       if (!fs::exists(character)) {
-        bag.error(file, 1, 1, "unknown character file: " + spawn.file, "party.file");
+        const FileLoc loc = loc_for(pack, "encounter", id, spawn.file);
+        bag.error(loc.file, loc.line, loc.col, "unknown character file: " + spawn.file, "party.file");
       } else {
-        catch_load(bag, file, [&] {
+        catch_load(bag, loc_for(pack, "encounter", id, spawn.file).file, [&] {
           Character pc = load_character_file(character.string(),
                                              layout.schema_root.string() + "/character.schema.yaml");
           for (const std::string& item : pc.equipment) {
@@ -526,7 +636,8 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
       monster_spawns.insert(spawn.instance_id);
       const fs::path creature = layout.pack_root / spawn.file;
       if (!fs::exists(creature)) {
-        bag.error(file, 1, 1, "unknown monster file: " + spawn.file, "enemies.file");
+        const FileLoc loc = loc_for(pack, "encounter", id, spawn.file);
+        bag.error(loc.file, loc.line, loc.col, "unknown monster file: " + spawn.file, "enemies.file");
       }
     }
     for (const EncounterNpc& spawn : encounter.npcs) {
@@ -534,17 +645,22 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
       npc_spawns.insert(spawn.instance_id);
       const fs::path npc_file = layout.pack_root / spawn.file;
       if (!fs::exists(npc_file)) {
-        bag.error(file, 1, 1, "unknown npc file: " + spawn.file, "npcs.file");
+        const FileLoc loc = loc_for(pack, "encounter", id, spawn.file);
+        bag.error(loc.file, loc.line, loc.col, "unknown npc file: " + spawn.file, "npcs.file");
       }
       for (const EncounterSpawn& party : encounter.party) {
         if (!spawn.instance_id.empty() && spawn.instance_id == party.instance_id) {
-          bag.error(file, 1, 1, "npc id shadows party member id: " + spawn.instance_id, "npcs.id");
+          const FileLoc loc = loc_for(pack, "encounter", id, "id: " + spawn.instance_id);
+          bag.error(loc.file, loc.line, loc.col,
+                    "npc id shadows party member id: " + spawn.instance_id, "npcs.id");
         }
       }
     }
     for (const EncounterContainer& container : encounter.containers) {
       if (!has_loot(pack, container.loot_table)) {
-        bag.error(file, 1, 1, "unknown loot table: " + container.loot_table, "containers.loot_table");
+        const FileLoc loc = loc_for(pack, "encounter", id, container.loot_table);
+        bag.error(loc.file, loc.line, loc.col, "unknown loot table: " + container.loot_table,
+                  "containers.loot_table");
       } else {
         const LootTable* table = nullptr;
         auto found = pack.items.loot_tables.find(container.loot_table);
@@ -599,28 +715,36 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     if (id != quest.id) {
       continue;
     }
-    const std::string file = "quests/" + id;
     for (const QuestStage& stage : quest.stages) {
-      note_effects(stage.effects, file);
+      note_effects(stage.effects, "quest", id);
       for (const QuestObjective& objective : stage.objectives) {
         const std::string kind = lower_copy(objective.kind);
+        const FileLoc loc = loc_for(pack, "quest", id, "target: " + objective.target);
         if (kind == "talk") {
           if (npc_spawns.count(objective.target) == 0 && pack.npcs.count(objective.target) == 0) {
-            bag.error(file, 1, 1, "quest objective target does not exist: " + objective.target,
-                      "objectives.target");
+            bag.error(loc.file, loc.line, loc.col,
+                      "quest objective target does not exist: " + objective.target, "objectives.target");
           }
         } else if (kind == "kill") {
           if (monster_spawns.count(objective.target) == 0 && pack.creatures.count(objective.target) == 0) {
-            bag.error(file, 1, 1, "quest objective target does not exist: " + objective.target,
-                      "objectives.target");
+            bag.error(loc.file, loc.line, loc.col,
+                      "quest objective target does not exist: " + objective.target, "objectives.target");
           }
         } else if (kind == "collect") {
           if (!has_item(pack, objective.target)) {
-            bag.error(file, 1, 1, "quest objective target does not exist: " + objective.target,
-                      "objectives.target");
+            bag.error(loc.file, loc.line, loc.col,
+                      "quest objective target does not exist: " + objective.target, "objectives.target");
           } else if (produced_items.count(lower_copy(objective.target)) == 0) {
-            bag.error(file, 1, 1, "quest objective can never be produced: " + objective.target,
-                      "objectives.target");
+            if (pack.dialogue_failed) {
+              bag.note(loc.file, loc.line, loc.col,
+                       "quest objective production not checked because dialogue failed to load: " +
+                           objective.target,
+                       "objectives.target");
+            } else {
+              bag.error(loc.file, loc.line, loc.col,
+                        "quest objective can never be produced: " + objective.target,
+                        "objectives.target");
+            }
           }
         } else if (kind == "reach") {
           bool found = false;
@@ -632,12 +756,12 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
             }
           }
           if (!found) {
-            bag.error(file, 1, 1, "quest objective target does not exist: " + objective.target,
-                      "objectives.target");
+            bag.error(loc.file, loc.line, loc.col,
+                      "quest objective target does not exist: " + objective.target, "objectives.target");
           }
         } else if (kind == "flag") {
           flags_read.insert(objective.target);
-          flag_read_file[objective.target] = file;
+          flag_read_file[objective.target] = loc.file;
           if (flags_set.count(objective.target) == 0) {
             // Recheck after all effects; delay by recording.
           }
@@ -647,20 +771,28 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
   }
 
   for (const auto& [id, campaign] : pack.campaigns) {
-    const std::string file = "campaigns/" + id;
     std::unordered_map<std::string, const EncounterDef*> room_maps;
     for (const CampaignRoom& room : campaign.rooms) {
       room_ids.insert(room.id);
       auto found = pack.encounters_by_rel.find(room.encounter);
       if (found == pack.encounters_by_rel.end()) {
-        bag.error(file, 1, 1, "unknown encounter: " + room.encounter, "rooms.encounter");
+        const FileLoc loc = loc_for(pack, "campaign", id, room.encounter);
+        if (pack.failed_encounters.count(room.encounter) != 0) {
+          bag.note(loc.file, loc.line, loc.col,
+                   "encounter not checked because it failed to load: " + room.encounter,
+                   "rooms.encounter");
+        } else {
+          bag.error(loc.file, loc.line, loc.col, "unknown encounter: " + room.encounter,
+                    "rooms.encounter");
+        }
         continue;
       }
       room_maps[room.id] = &found->second;
       const EncounterDef& encounter = found->second;
       for (const CampaignEntry& entry : room.entries) {
         if (entry.x < 0 || entry.y < 0 || entry.x >= encounter.width || entry.y >= encounter.height) {
-          bag.error(file, 1, 1, "entry cell is outside the map", "rooms.entries");
+          const FileLoc loc = loc_for(pack, "campaign", id, "x: " + std::to_string(entry.x));
+          bag.error(loc.file, loc.line, loc.col, "entry cell is outside the map", "rooms.entries");
         }
       }
     }
@@ -672,7 +804,9 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
       for (const auto& cell : door.cells) {
         if (cell.first < 0 || cell.second < 0 || cell.first >= from->second->width ||
             cell.second >= from->second->height) {
-          bag.error(file, 1, 1, "door cell is outside the map", "doors.cells");
+          const FileLoc loc =
+              loc_for(pack, "campaign", id, "[" + std::to_string(cell.first) + ",");
+          bag.error(loc.file, loc.line, loc.col, "door cell is outside the map", "doors.cells");
         }
       }
     }
@@ -685,8 +819,9 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     for (const QuestStage& stage : quest.stages) {
       for (const QuestObjective& objective : stage.objectives) {
         if (lower_copy(objective.kind) == "flag" && flags_set.count(objective.target) == 0) {
-          bag.error("quests/" + id, 1, 1, "quest objective can never be produced: " + objective.target,
-                    "objectives.target");
+          const FileLoc loc = loc_for(pack, "quest", id, "target: " + objective.target);
+          bag.error(loc.file, loc.line, loc.col,
+                    "quest objective can never be produced: " + objective.target, "objectives.target");
         }
       }
     }
@@ -694,7 +829,15 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
 
   for (const std::string& flag : flags_read) {
     if (flags_set.count(flag) == 0) {
-      bag.warning(flag_read_file[flag], 1, 1, "flag is read but never set: " + flag, "flag");
+      const std::string file = flag_read_file[flag];
+      FileLoc loc{file, 1, 1};
+      for (const auto& [kind_id, path] : pack.abs_by_id) {
+        if (pack.files_by_id[kind_id] == file) {
+          loc = locate_text(path, file, flag);
+          break;
+        }
+      }
+      bag.warning(loc.file, loc.line, loc.col, "flag is read but never set: " + flag, "flag");
     }
   }
 }

@@ -40,6 +40,19 @@ void test_campaign() {
       "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3},{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3}]}"));
   CHECK_THROWS(campaign_save_from_json(
       "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"inventory\":{\"items\":[{\"instance_id\":\"item-1\",\"item_id\":\"longsword\",\"quantity\":-1}]}}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"npcs\":[{\"id\":\"pell\",\"hp\":-3,\"disposition\":\"friendly\"}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"room_enemy_hp\":{\"entry_hall\":{\"skeleton\":-22}}}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"quests\":[{\"id\":\"briarwatch.quest.west_gallery\",\"status\":\"banana\"}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"npcs\":[{\"id\":\"pell\",\"hp\":4,\"disposition\":\"banana\"}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"slots_remaining\":[-1]}]}"));
+  CHECK_THROWS(campaign_save_from_json(
+      "{\"version\":3,\"current_room\":\"entry_hall\",\"party\":[{\"id\":\"fighter\",\"hp\":4,\"max_hp\":10,\"level\":3,\"inventory\":{\"items\":[{\"instance_id\":\"item-1\",\"item_id\":\"longsword\",\"quantity\":1}],\"equipped\":{\"main_hand\":\"item-999\"}}}]}"));
+  CHECK_THROWS(campaign_save_from_json(std::string(20000, '[') + std::string(20000, ']')));
 
   CHECK_THROWS(load_campaign_yaml(
       "schema_version: 1\nid: broken\nname: Broken\nstart_room: hall\nrooms: []\n",

@@ -127,10 +127,10 @@ LootEntry read_loot_entry(ryml::ConstNodeRef node) {
   entry.quantity = yaml_io::optional_int(node, "quantity", 1);
   entry.weight = yaml_io::optional_int(node, "weight", 1);
   if (entry.quantity < 1) {
-    throw Error("loot quantity must be positive");
+    yaml_io::fail(node, "quantity", "loot quantity must be positive");
   }
   if (entry.weight < 1) {
-    throw Error("loot weight must be positive");
+    yaml_io::fail(node, "weight", "loot weight must be positive");
   }
   return entry;
 }

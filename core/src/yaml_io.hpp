@@ -21,6 +21,7 @@ inline constexpr std::size_t kMaxYamlBytes = 4u * 1024u * 1024u;
 inline constexpr int kMaxMapDimension = 256;
 inline constexpr int kMaxDc = 40;
 inline constexpr int kMaxHitDieCount = 100;
+inline constexpr int kMaxYamlDepth = 256;
 
 struct SourceLocation {
   std::string file;

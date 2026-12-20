@@ -1,1 +1,1 @@
-encounters/manor_entry_hall.yaml:1:1: error: party spawn is outside the map
+encounters/manor_entry_hall.yaml:28:5: error: party spawn is outside the map [party spawn]

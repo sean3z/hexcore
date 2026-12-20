@@ -1,1 +1,1 @@
-npcs/briarwatch.npc.pell:1:1: error: unknown dialogue id: briarwatch.dialogue.missing [dialogue]
+npcs/pell.yaml:9:1: error: unknown dialogue id: briarwatch.dialogue.missing [dialogue]

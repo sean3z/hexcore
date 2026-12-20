@@ -1,1 +1,1 @@
-dialogue/briarwatch.dialogue.pell:1:1: error: unknown skill: juggling [check.skill]
+dialogue/pell.yaml:18:18: error: unknown skill: juggling [check.skill]

@@ -173,7 +173,7 @@ DialogueDef dialogue_from_tree(ryml::ConstNodeRef root) {
     DialogueNode node;
     node.id = yaml_io::require_string(child, "id");
     if (!ids.insert(node.id).second) {
-      throw Error("duplicate dialogue node id: " + node.id);
+      yaml_io::fail(child, "nodes.id", "duplicate dialogue node id: " + node.id);
     }
     node.speaker = yaml_io::optional_string(child, "speaker");
     node.text = yaml_io::require_string(child, "text");
@@ -214,7 +214,91 @@ DialogueDef dialogue_from_tree(ryml::ConstNodeRef root) {
     }
     dialogue.nodes.push_back(std::move(node));
   }
+  {
+    std::unordered_set<std::string> reachable_ids;
+    std::vector<std::string> walk{dialogue.start};
+    reachable_ids.insert(dialogue.start);
+    while (!walk.empty()) {
+      const std::string current = walk.back();
+      walk.pop_back();
+      for (const DialogueNode& node : dialogue.nodes) {
+        if (node.id != current) {
+          continue;
+        }
+        for (const DialogueResponse& response : node.responses) {
+          for (const std::string& target : {response.next, response.success, response.failure}) {
+            if (!target.empty() && target != "end" && reachable_ids.insert(target).second) {
+              walk.push_back(target);
+            }
+          }
+        }
+      }
+    }
+    for (ryml::ConstNodeRef child : nodes.children()) {
+      const std::string id = yaml_io::require_string(child, "id");
+      if (reachable_ids.count(id) == 0) {
+        yaml_io::fail(child["id"], "nodes.id", "unreachable dialogue node: " + id);
+      }
+    }
+  }
   validate_dialogue_reachability(dialogue);
+  {
+    std::unordered_set<std::string> ids;
+    for (const DialogueNode& node : dialogue.nodes) {
+      ids.insert(node.id);
+    }
+    std::unordered_set<std::string> reachable;
+    std::vector<std::string> frontier{dialogue.start};
+    reachable.insert(dialogue.start);
+    while (!frontier.empty()) {
+      const std::string current = frontier.back();
+      frontier.pop_back();
+      for (const DialogueNode& node : dialogue.nodes) {
+        if (node.id != current) {
+          continue;
+        }
+        for (const DialogueResponse& response : node.responses) {
+          const std::string targets[3] = {response.next, response.success, response.failure};
+          for (const std::string& target : targets) {
+            if (!target.empty() && target != "end" && reachable.insert(target).second) {
+              frontier.push_back(target);
+            }
+          }
+        }
+      }
+    }
+    for (ryml::ConstNodeRef child : nodes.children()) {
+      const std::string id = yaml_io::require_string(child, "id");
+      if (reachable.count(id) == 0) {
+        yaml_io::fail(child["id"], "nodes.id", "unreachable dialogue node: " + id);
+      }
+    }
+  }
+  std::unordered_set<std::string> node_ids;
+  for (const DialogueNode& node : dialogue.nodes) {
+    node_ids.insert(node.id);
+  }
+  for (ryml::ConstNodeRef child : nodes.children()) {
+    if (!yaml_io::has_child(child, "responses")) {
+      continue;
+    }
+    for (ryml::ConstNodeRef response_node : child["responses"].children()) {
+      auto check_target = [&](const char* key) {
+        if (!yaml_io::has_child(response_node, key)) {
+          return;
+        }
+        const std::string target = yaml_io::require_string(response_node, key);
+        if (!target.empty() && target != "end" && node_ids.count(target) == 0) {
+          yaml_io::fail(response_node[ryml::to_csubstr(key)], key,
+                        "dialogue node " + yaml_io::require_string(child, "id") +
+                            " points at missing node " + target);
+        }
+      };
+      check_target("next");
+      check_target("success");
+      check_target("failure");
+    }
+  }
   return dialogue;
 }
 

@@ -86,9 +86,27 @@ SourceLocation locate_node(ryml::ConstNodeRef node) {
   if (node.has_val() && locate_ptr(node.val().str)) {
     return loc;
   }
+  if ((node.is_map() || node.is_seq()) && node.num_children() > 0) {
+    ryml::ConstNodeRef child = node.first_child();
+    if (child.has_key() && locate_ptr(child.key().str)) {
+      return loc;
+    }
+    if (child.has_val() && locate_ptr(child.val().str)) {
+      return loc;
+    }
+  }
+  std::string fallback_key;
   if (node.has_key()) {
-    const std::string key = as_string(node.key());
-    const std::string needle = key + ":";
+    fallback_key = as_string(node.key());
+  } else if ((node.is_map() || node.is_seq()) && node.num_children() > 0 &&
+             node.first_child().has_key()) {
+    fallback_key = as_string(node.first_child().key());
+  } else if (node.has_val()) {
+    fallback_key = as_string(node.val());
+  }
+  if (!fallback_key.empty()) {
+    const std::string key = fallback_key;
+    const std::string needle = node.has_val() && !node.has_key() && !node.is_map() ? key : key + ":";
     for (const LiveSource& source : g_sources) {
       if (!source.text) {
         continue;
@@ -188,10 +206,14 @@ std::string field_type(ryml::ConstNodeRef field) {
 }
 
 void validate_node(ryml::ConstNodeRef document, ryml::ConstNodeRef schema_node,
-                   const std::string& key_path);
+                   const std::string& key_path, int depth);
 
 void validate_fields(ryml::ConstNodeRef document, ryml::ConstNodeRef fields, bool required,
-                     std::unordered_set<std::string>& allowed, const std::string& key_path) {
+                     std::unordered_set<std::string>& allowed, const std::string& key_path,
+                     int depth) {
+  if (depth > kMaxYamlDepth) {
+    fail(document, key_path, "YAML nesting exceeds " + std::to_string(kMaxYamlDepth));
+  }
   if (!fields.readable()) {
     return;
   }
@@ -213,13 +235,16 @@ void validate_fields(ryml::ConstNodeRef document, ryml::ConstNodeRef fields, boo
     const std::string type = field_type(field);
     check_type(child, child_path, type);
     if (field.is_map()) {
-      validate_node(child, field, child_path);
+      validate_node(child, field, child_path, depth + 1);
     }
   }
 }
 
 void validate_node(ryml::ConstNodeRef document, ryml::ConstNodeRef schema_node,
-                   const std::string& key_path) {
+                   const std::string& key_path, int depth) {
+  if (depth > kMaxYamlDepth) {
+    fail(document, key_path, "YAML nesting exceeds " + std::to_string(kMaxYamlDepth));
+  }
   if (!schema_node.readable() || !schema_node.is_map()) {
     return;
   }
@@ -237,7 +262,7 @@ void validate_node(ryml::ConstNodeRef document, ryml::ConstNodeRef schema_node,
       const std::string type = field_type(items);
       check_type(child, child_path, type);
       if (items.is_map()) {
-        validate_node(child, items, child_path);
+        validate_node(child, items, child_path, depth + 1);
       }
       ++index;
     }
@@ -247,10 +272,10 @@ void validate_node(ryml::ConstNodeRef document, ryml::ConstNodeRef schema_node,
   }
   std::unordered_set<std::string> allowed;
   if (has_required) {
-    validate_fields(document, schema_node["required"], true, allowed, key_path);
+    validate_fields(document, schema_node["required"], true, allowed, key_path, depth);
   }
   if (has_optional) {
-    validate_fields(document, schema_node["optional"], false, allowed, key_path);
+    validate_fields(document, schema_node["optional"], false, allowed, key_path, depth);
   }
   if (has_required || has_optional) {
     for (ryml::ConstNodeRef child : document.children()) {
@@ -318,6 +343,51 @@ void install_yaml_callbacks() {
   installed = true;
 }
 
+void reject_excessive_nesting(std::string_view text, const std::string& path) {
+  int depth = 0;
+  bool in_double = false;
+  bool in_single = false;
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    const char ch = text[i];
+    if (in_double) {
+      if (ch == '\\' && i + 1 < text.size()) {
+        ++i;
+        continue;
+      }
+      if (ch == '"') {
+        in_double = false;
+      }
+      continue;
+    }
+    if (in_single) {
+      if (ch == '\'') {
+        in_single = false;
+      }
+      continue;
+    }
+    if (ch == '"') {
+      in_double = true;
+      continue;
+    }
+    if (ch == '\'') {
+      in_single = true;
+      continue;
+    }
+    if (ch == '[' || ch == '{') {
+      ++depth;
+      if (depth > kMaxYamlDepth) {
+        g_path = path;
+        g_text = std::make_shared<std::string>(text);
+        const SourceLocation loc = locate_offset(i);
+        throw Error(path, loc.line, loc.col, {},
+                    "YAML nesting exceeds " + std::to_string(kMaxYamlDepth));
+      }
+    } else if ((ch == ']' || ch == '}') && depth > 0) {
+      --depth;
+    }
+  }
+}
+
 void reject_unsafe_input(std::string_view text, const std::string& path) {
   if (text.size() > kMaxYamlBytes) {
     throw Error(path, 1, 1, {}, "YAML input exceeds size cap");
@@ -328,6 +398,7 @@ void reject_unsafe_input(std::string_view text, const std::string& path) {
       throw Error(path.empty() ? loc.file : path, loc.line, loc.col, {}, "YAML input contains a NUL byte");
     }
   }
+  reject_excessive_nesting(text, path);
 }
 
 std::string read_file(const std::string& path) {
@@ -541,29 +612,44 @@ void require_schema_version(ryml::ConstNodeRef root, int expected) {
 }
 
 void reject_duplicate_keys(ryml::ConstNodeRef node, const std::string& key_path) {
-  if (!node.readable()) {
-    return;
-  }
-  if (node.is_map()) {
-    std::unordered_set<std::string> seen;
-    for (ryml::ConstNodeRef child : node.children()) {
-      if (!child.has_key()) {
-        continue;
-      }
-      const std::string key = as_string(child.key());
-      const std::string child_path = key_path.empty() ? key : key_path + "." + key;
-      if (!seen.insert(key).second) {
-        fail(child, child_path, "duplicate mapping key: " + key);
-      }
-      reject_duplicate_keys(child, child_path);
+  struct Frame {
+    ryml::ConstNodeRef node;
+    std::string path;
+    int depth = 0;
+  };
+  std::vector<Frame> stack;
+  stack.push_back(Frame{node, key_path, 0});
+  while (!stack.empty()) {
+    Frame frame = std::move(stack.back());
+    stack.pop_back();
+    if (!frame.node.readable()) {
+      continue;
     }
-    return;
-  }
-  if (node.is_seq()) {
-    int index = 0;
-    for (ryml::ConstNodeRef child : node.children()) {
-      reject_duplicate_keys(child, key_path + "[" + std::to_string(index) + "]");
-      ++index;
+    if (frame.depth > kMaxYamlDepth) {
+      fail(frame.node, frame.path, "YAML nesting exceeds " + std::to_string(kMaxYamlDepth));
+    }
+    if (frame.node.is_map()) {
+      std::unordered_set<std::string> seen;
+      for (ryml::ConstNodeRef child : frame.node.children()) {
+        if (!child.has_key()) {
+          continue;
+        }
+        const std::string key = as_string(child.key());
+        const std::string child_path = frame.path.empty() ? key : frame.path + "." + key;
+        if (!seen.insert(key).second) {
+          fail(child, child_path, "duplicate mapping key: " + key);
+        }
+        stack.push_back(Frame{child, child_path, frame.depth + 1});
+      }
+      continue;
+    }
+    if (frame.node.is_seq()) {
+      int index = 0;
+      for (ryml::ConstNodeRef child : frame.node.children()) {
+        stack.push_back(
+            Frame{child, frame.path + "[" + std::to_string(index) + "]", frame.depth + 1});
+        ++index;
+      }
     }
   }
 }
@@ -571,7 +657,7 @@ void reject_duplicate_keys(ryml::ConstNodeRef node, const std::string& key_path)
 void validate_against_schema(ryml::ConstNodeRef document, ryml::ConstNodeRef schema) {
   require_schema_version(schema, require_int(document, "schema_version"));
   reject_duplicate_keys(document);
-  validate_node(document, schema, {});
+  validate_node(document, schema, {}, 0);
 }
 
 SourceLocation location_of(ryml::ConstNodeRef node) { return locate_node(node); }

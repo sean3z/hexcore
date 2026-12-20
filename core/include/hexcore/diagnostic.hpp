@@ -6,7 +6,7 @@
 
 namespace hexcore {
 
-enum class Severity { Error, Warning };
+enum class Severity { Error, Warning, Note };
 
 struct Diagnostic {
   std::string file;
@@ -23,6 +23,7 @@ class DiagnosticBag {
  public:
   void error(std::string file, int line, int col, std::string message, std::string key_path = {});
   void warning(std::string file, int line, int col, std::string message, std::string key_path = {});
+  void note(std::string file, int line, int col, std::string message, std::string key_path = {});
   void add(Diagnostic diagnostic);
   void add_from_exception(const std::string& fallback_file, const std::exception& ex);
 

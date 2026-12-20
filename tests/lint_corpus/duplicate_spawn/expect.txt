@@ -1,1 +1,1 @@
-encounters/manor_entry_hall.yaml:1:1: error: duplicate spawn id: skeleton
+encounters/manor_entry_hall.yaml:26:5: error: duplicate spawn id: skeleton [id]

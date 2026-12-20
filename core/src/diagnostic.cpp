@@ -9,6 +9,14 @@
 namespace hexcore {
 
 std::string Diagnostic::format() const {
+  if (severity == Severity::Note) {
+    std::string out = Error::format(file, line, col, key_path, message, false);
+    const auto pos = out.find(": error: ");
+    if (pos != std::string::npos) {
+      out.replace(pos, 9, ": note: ");
+    }
+    return out;
+  }
   return Error::format(file, line, col, key_path, message, severity == Severity::Warning);
 }
 
@@ -21,6 +29,12 @@ void DiagnosticBag::error(std::string file, int line, int col, std::string messa
 void DiagnosticBag::warning(std::string file, int line, int col, std::string message,
                             std::string key_path) {
   items_.push_back(Diagnostic{std::move(file), line, col, Severity::Warning, std::move(message),
+                              std::move(key_path)});
+}
+
+void DiagnosticBag::note(std::string file, int line, int col, std::string message,
+                         std::string key_path) {
+  items_.push_back(Diagnostic{std::move(file), line, col, Severity::Note, std::move(message),
                               std::move(key_path)});
 }
 

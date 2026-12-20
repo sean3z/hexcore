@@ -42,6 +42,12 @@ autowrap_mode = 3
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-custom_minimum_size = Vector2(800, 360)
+custom_minimum_size = Vector2(800, 320)
 fit_content = false
 scroll_active = true
+scroll_following = false
+
+[node name="QuitButton" type="Button" parent="Box"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Quit"

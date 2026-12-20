@@ -2615,9 +2615,11 @@ func _hide_party_select() -> void:
 		panel.visible = false
 
 func _show_content_error(message: String) -> void:
-	_set_status("Failed to start: %s" % message)
 	push_error("Failed to start: %s" % message)
 	print(message)
+	_set_hud_visible(false)
+	if hud_root != null:
+		hud_root.visible = false
 	var panel: Node = get_node_or_null("ErrorLayer/ContentError")
 	if panel != null and panel.has_method("show_errors"):
 		panel.show_errors(message)

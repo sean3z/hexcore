@@ -1,1 +1,1 @@
-campaigns/hexcore.campaign.briarwatch_manor:1:1: error: entry cell is outside the map [rooms.entries]
+campaigns/briarwatch_manor.yaml:11:9: error: entry cell is outside the map [rooms.entries]

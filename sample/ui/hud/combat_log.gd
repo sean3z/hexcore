@@ -11,11 +11,11 @@ func set_spell_names(names: Dictionary) -> void:
 	spell_names = names
 
 func set_logs(combat_lines: Array, dice_entries: Array) -> void:
-	var text := ""
+	var text := "\n\n"
 	for line in combat_lines:
 		text += _display_log_line(str(line)) + "\n"
 	log_box.text = text
-	log_box.custom_minimum_size.y = log_box.get_content_height()
+	log_box.custom_minimum_size.y = log_box.get_content_height() + 16.0
 	var dice_text := ""
 	for entry in dice_entries:
 		dice_text += "#%s  %s  %s = %s\n" % [
@@ -51,6 +51,8 @@ func _gui_input(event: InputEvent) -> void:
 
 func _scroll_now() -> void:
 	if log_scroll:
-		log_scroll.scroll_vertical = int(log_scroll.get_v_scroll_bar().max_value)
+		var bar := log_scroll.get_v_scroll_bar()
+		var max_scroll := maxi(0, int(bar.max_value - bar.page))
+		log_scroll.scroll_vertical = maxi(0, max_scroll - 24)
 	if dice_scroll:
 		dice_scroll.scroll_vertical = int(dice_scroll.get_v_scroll_bar().max_value)

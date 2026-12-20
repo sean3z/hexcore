@@ -5,8 +5,8 @@ the C++ rules core.
 
 ## Theme
 
-Creation, level-up, and the combat/exploration HUD read fonts, colors, and
-StyleBoxes from `sample/ui/hexcore_theme.tres`. Assign that theme on the
+Creation, level-up, the title screen, and the combat/exploration HUD read
+fonts, colors, and StyleBoxes from `sample/ui/hexcore_theme.tres`. Assign that theme on the
 screen root, or replace the resource with a campaign theme that keeps the
 same type names:
 
@@ -34,7 +34,8 @@ Each creation step is an editor-built scene:
 - `sample/ui/steps/review_step.tscn`
 
 Level-up is `sample/ui/level_up.tscn`. The chrome is
-`sample/ui/creation_shell.tscn`. Named nodes such as `%OptionList`,
+`sample/ui/creation_shell.tscn`. Continue and New Game live on
+`sample/ui/title_screen.tscn`. Named nodes such as `%OptionList`,
 `%Detail`, and `%CloseButton` are the slots a replacement scene should keep
 if it wants to reuse the sample scripts.
 

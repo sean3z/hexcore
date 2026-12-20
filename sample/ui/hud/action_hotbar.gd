@@ -1,6 +1,7 @@
 extends PanelContainer
 
 signal action_pressed(action_id: String)
+signal save_pressed
 
 @onready var resource_label: Label = %ResourceLabel
 @onready var action_row: HBoxContainer = %ActionRow
@@ -8,11 +9,13 @@ signal action_pressed(action_id: String)
 @onready var spell_row_b: HBoxContainer = %SpellRowB
 @onready var common_row: HBoxContainer = %CommonRow
 @onready var end_turn_button: Button = %EndTurnButton
+@onready var save_button: Button = %SaveButton
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	end_turn_button.pressed.connect(func(): action_pressed.emit("end_turn"))
 	end_turn_button.visible = false
+	save_button.pressed.connect(func(): save_pressed.emit())
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:

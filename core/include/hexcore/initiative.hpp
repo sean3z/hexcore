@@ -29,4 +29,7 @@ std::vector<InitiativeEntry> roll_initiative(DiceEngine& dice,
                                              const std::vector<Combatant>& combatants,
                                              EventBus* bus = nullptr);
 
+std::string format_initiative_modifier(int modifier);
+std::string format_initiative_log(const std::string& display_name, const InitiativeEntry& entry);
+
 }  // namespace hexcore

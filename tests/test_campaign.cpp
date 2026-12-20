@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "test_harness.hpp"
+
+#include "hexcore/campaign.hpp"
+#include "hexcore/combat.hpp"
+#include "hexcore/dice.hpp"
+#include "hexcore/initiative.hpp"
+#include "hexcore/vision.hpp"
+
+#include <filesystem>
+#include <string>
+
+#ifndef HEXCORE_SOURCE_DIR
+#define HEXCORE_SOURCE_DIR "."
+#endif
+
+void test_campaign() {
+  using namespace hexcore;
+
+  const std::string root = HEXCORE_SOURCE_DIR;
+  const std::string schema = root + "/schemas/v1/campaign.schema.yaml";
+
+  const CampaignDef manor = load_campaign_file(
+      root + "/data/srd51/campaigns/briarwatch_manor.yaml", schema);
+  CHECK_EQ(manor.id, "hexcore.campaign.briarwatch_manor");
+  CHECK_EQ(manor.start_room, "entry_hall");
+  CHECK_EQ(manor.rooms.size(), 2u);
+  CHECK_EQ(manor.doors.size(), 2u);
+  CHECK_EQ(manor.doors[0].from_room, "entry_hall");
+  CHECK_EQ(manor.doors[0].to_room, "dining_hall");
+  CHECK(!manor.doors[0].locked);
+  CHECK(!manor.doors[0].closed);
+  CHECK(!manor.rooms[1].entries.empty());
+
+  CHECK_THROWS(load_campaign_yaml(
+      "schema_version: 1\nid: broken\nname: Broken\nstart_room: hall\nrooms: []\n",
+      "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  name: string\n  start_room: string\n  rooms: seq\n  doors: seq\n"));
+  CHECK_THROWS(load_campaign_yaml(
+      "schema_version: 1\nid: bad\nname: Bad\nstart_room: missing\nrooms:\n  - id: hall\n    encounter: srd51/encounters/manor_entry_hall.yaml\ndoors: []\n",
+      schema));
+  CHECK_THROWS(load_campaign_yaml(
+      "schema_version: 1\nid: bad\nname: Bad\nstart_room: hall\nrooms:\n  - id: hall\n    encounter: srd51/encounters/manor_entry_hall.yaml\n    entries:\n      - id: from_dining\n        x: 3\n        y: 10\ndoors:\n  - id: hall_to_dining\n    from_room: hall\n    to_room: gallery\n    to_entry: from_hall\n    cells:\n      - [3, 11]\n",
+      schema));
+
+  DiceEngine dice(11);
+  Encounter encounter(dice);
+  CampaignSession session(dice, encounter);
+  session.start(root + "/data", "srd51/campaigns/briarwatch_manor.yaml");
+  CHECK_EQ(session.current_room(), "entry_hall");
+  CHECK_EQ(encounter.encounter_id(), "hexcore.encounter.manor_entry_hall");
+  CHECK(encounter.find_actor("cleric") != nullptr);
+  bool cleric_has_shield = false;
+  bool cleric_has_faith = false;
+  for (const std::string& spell : encounter.find_actor("cleric")->spellcasting.spells) {
+    if (spell == "srd51.shield") {
+      cleric_has_shield = true;
+    }
+    if (spell == "srd51.shield_of_faith") {
+      cleric_has_faith = true;
+    }
+  }
+  CHECK(!cleric_has_shield);
+  CHECK(cleric_has_faith);
+  bool wizard_has_shield = false;
+  for (const std::string& spell : encounter.find_actor("wizard")->spellcasting.spells) {
+    if (spell == "srd51.shield") {
+      wizard_has_shield = true;
+    }
+  }
+  CHECK(wizard_has_shield);
+
+  encounter.set_hp_for_test("fighter", 17);
+  encounter.find_actor("wizard")->slots_remaining = {1, 0};
+  encounter.find_actor("fighter")->second_wind_available = false;
+
+  Intent walk;
+  walk.type = IntentType::ExploreMove;
+  walk.actor_id = "fighter";
+  walk.player_id = "player-1";
+  walk.world_destination = true;
+  walk.dest_x_feet = 2.5f;
+  walk.dest_y_feet = 32.5f;
+  CHECK(session.submit(walk).ok);
+  for (int i = 0; i < 40 && session.current_room() == "entry_hall"; ++i) {
+    session.advance_exploration(0.35f);
+  }
+  CHECK_EQ(session.current_room(), "dining_hall");
+  CHECK_EQ(encounter.map_scene(), "res://maps/manor_dining_hall.tscn");
+  CHECK_EQ(encounter.find_actor("fighter")->hp, 17);
+  CHECK(!encounter.find_actor("fighter")->second_wind_available);
+
+  const std::string save_path =
+      (std::filesystem::temp_directory_path() / "hexcore_campaign_roundtrip.json").string();
+  session.save_to_file(save_path);
+  const CampaignSave saved = load_campaign_save_file(save_path);
+  CHECK_EQ(saved.version, 1);
+  CHECK_EQ(saved.current_room, "dining_hall");
+  CHECK(!saved.party.empty());
+  bool found_fighter = false;
+  for (const PartySaveRecord& member : saved.party) {
+    if (member.id == "fighter") {
+      found_fighter = true;
+      CHECK_EQ(member.hp, 17);
+      CHECK_EQ(member.level, 3);
+      CHECK(!member.second_wind_available);
+    }
+  }
+  CHECK(found_fighter);
+
+  DiceEngine dice_b(11);
+  Encounter encounter_b(dice_b);
+  CampaignSession loaded(dice_b, encounter_b);
+  loaded.continue_from_save(root + "/data", "srd51/campaigns/briarwatch_manor.yaml", save_path);
+  CHECK_EQ(loaded.current_room(), "dining_hall");
+  CHECK_EQ(encounter_b.find_actor("fighter")->hp, 17);
+  CHECK_EQ(encounter_b.map_scene(), "res://maps/manor_dining_hall.tscn");
+
+  Intent back;
+  back.type = IntentType::ExploreMove;
+  back.actor_id = "fighter";
+  back.player_id = "player-1";
+  back.world_destination = true;
+  back.dest_x_feet = 77.5f;
+  back.dest_y_feet = 52.5f;
+  CHECK(loaded.submit(back).ok);
+  for (int i = 0; i < 40 && loaded.current_room() == "dining_hall"; ++i) {
+    loaded.advance_exploration(0.35f);
+  }
+  CHECK_EQ(loaded.current_room(), "entry_hall");
+
+  DiceEngine dice_c(3);
+  Encounter combat(dice_c);
+  CampaignSession combat_session(dice_c, combat);
+  combat_session.start(root + "/data", "srd51/campaigns/briarwatch_manor.yaml");
+  combat.start();
+  CHECK(combat.combat_active());
+  combat.set_world_for_test("fighter", cell_center_feet(GridPos{0, 6}));
+  combat_session.advance_exploration(0.35f);
+  CHECK_EQ(combat_session.current_room(), "entry_hall");
+
+  InitiativeEntry sample;
+  sample.natural = 3;
+  sample.dexterity_modifier = -2;
+  sample.total = 1;
+  CHECK_EQ(format_initiative_log("Dwarf Cleric", sample), "Dwarf Cleric initiative 3-2=1");
+  sample.dexterity_modifier = 0;
+  sample.natural = 11;
+  sample.total = 11;
+  CHECK_EQ(format_initiative_log("Human Fighter", sample), "Human Fighter initiative 11+0=11");
+}

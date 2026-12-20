@@ -13,6 +13,7 @@ add_executable(hexcore_tests
   test_session.cpp
   test_creation.cpp
   test_encounter.cpp
+  test_campaign.cpp
 )
 
 target_link_libraries(hexcore_tests PRIVATE hexcore::core)

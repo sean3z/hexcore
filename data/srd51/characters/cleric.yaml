@@ -46,7 +46,7 @@ spellcasting:
     - srd51.sacred_flame
     - srd51.cure_wounds
     - srd51.bless
-    - srd51.shield
+    - srd51.shield_of_faith
 features:
   - disciple_of_life
   - channel_divinity

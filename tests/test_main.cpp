@@ -15,6 +15,7 @@ int main() {
   test_session();
   test_creation();
   test_encounter();
+  test_campaign();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";
   return g_failures == 0 ? 0 : 1;

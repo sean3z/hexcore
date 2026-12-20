@@ -1,0 +1,734 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "hexcore/campaign.hpp"
+
+#include "hexcore/content.hpp"
+#include "hexcore/error.hpp"
+#include "hexcore/grid.hpp"
+#include "hexcore/save.hpp"
+#include "hexcore/vision.hpp"
+#include "yaml_io.hpp"
+
+#include <cctype>
+#include <filesystem>
+#include <fstream>
+
+namespace hexcore {
+namespace {
+
+std::string json_escape(const std::string& text) {
+  std::string out = "\"";
+  for (char ch : text) {
+    switch (ch) {
+      case '\\':
+        out += "\\\\";
+        break;
+      case '"':
+        out += "\\\"";
+        break;
+      case '\n':
+        out += "\\n";
+        break;
+      default:
+        out += ch;
+        break;
+    }
+  }
+  out += "\"";
+  return out;
+}
+
+std::string join_path(const std::string& root, const std::string& relative) {
+  return (std::filesystem::path(root) / relative).string();
+}
+
+std::vector<std::pair<int, int>> read_cells(ryml::ConstNodeRef node) {
+  if (!node.is_seq()) {
+    throw Error("door cells must be a sequence");
+  }
+  std::vector<std::pair<int, int>> cells;
+  for (ryml::ConstNodeRef child : node.children()) {
+    if (!child.is_seq() || child.num_children() < 2) {
+      throw Error("door cell must be [x, y]");
+    }
+    const int x = yaml_io::parse_int_text(yaml_io::as_string(child[0].val()), "x");
+    const int y = yaml_io::parse_int_text(yaml_io::as_string(child[1].val()), "y");
+    cells.emplace_back(x, y);
+  }
+  return cells;
+}
+
+CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
+  CampaignDef campaign;
+  campaign.schema_version = yaml_io::require_int(root, "schema_version");
+  campaign.id = yaml_io::require_string(root, "id");
+  campaign.name = yaml_io::require_string(root, "name");
+  campaign.start_room = yaml_io::require_string(root, "start_room");
+
+  const auto rooms = yaml_io::require_child(root, "rooms");
+  if (!rooms.is_seq() || rooms.num_children() == 0) {
+    throw Error("campaign needs at least one room");
+  }
+  for (ryml::ConstNodeRef child : rooms.children()) {
+    CampaignRoom room;
+    room.id = yaml_io::require_string(child, "id");
+    room.name = yaml_io::optional_string(child, "name", room.id);
+    room.encounter = yaml_io::require_string(child, "encounter");
+    if (yaml_io::has_child(child, "entries")) {
+      const auto entries = child["entries"];
+      if (!entries.is_seq()) {
+        throw Error("room entries must be a sequence");
+      }
+      for (ryml::ConstNodeRef entry_node : entries.children()) {
+        CampaignEntry entry;
+        entry.id = yaml_io::require_string(entry_node, "id");
+        entry.x = yaml_io::require_int(entry_node, "x");
+        entry.y = yaml_io::require_int(entry_node, "y");
+        room.entries.push_back(std::move(entry));
+      }
+    }
+    campaign.rooms.push_back(std::move(room));
+  }
+
+  const auto doors = yaml_io::require_child(root, "doors");
+  if (!doors.is_seq()) {
+    throw Error("campaign doors must be a sequence");
+  }
+  for (ryml::ConstNodeRef child : doors.children()) {
+    CampaignDoor door;
+    door.id = yaml_io::require_string(child, "id");
+    door.from_room = yaml_io::require_string(child, "from_room");
+    door.to_room = yaml_io::require_string(child, "to_room");
+    door.to_entry = yaml_io::require_string(child, "to_entry");
+    door.closed = yaml_io::optional_bool(child, "closed", false);
+    door.locked = yaml_io::optional_bool(child, "locked", false);
+    if (!yaml_io::has_child(child, "cells")) {
+      throw Error("door needs cells");
+    }
+    door.cells = read_cells(child["cells"]);
+    if (door.cells.empty()) {
+      throw Error("door needs at least one cell");
+    }
+    campaign.doors.push_back(std::move(door));
+  }
+
+  bool start_found = false;
+  for (const CampaignRoom& room : campaign.rooms) {
+    if (room.id == campaign.start_room) {
+      start_found = true;
+      break;
+    }
+  }
+  if (!start_found) {
+    throw Error("start_room is not in rooms");
+  }
+  for (const CampaignDoor& door : campaign.doors) {
+    bool from_ok = false;
+    bool to_ok = false;
+    const CampaignRoom* dest = nullptr;
+    for (const CampaignRoom& room : campaign.rooms) {
+      if (room.id == door.from_room) {
+        from_ok = true;
+      }
+      if (room.id == door.to_room) {
+        to_ok = true;
+        dest = &room;
+      }
+    }
+    if (!from_ok || !to_ok) {
+      throw Error("door links an unknown room");
+    }
+    bool entry_ok = false;
+    if (dest != nullptr) {
+      for (const CampaignEntry& entry : dest->entries) {
+        if (entry.id == door.to_entry) {
+          entry_ok = true;
+          break;
+        }
+      }
+    }
+    if (!entry_ok) {
+      throw Error("door to_entry is missing from the destination room");
+    }
+  }
+  return campaign;
+}
+
+std::vector<int> read_int_seq(ryml::ConstNodeRef node) {
+  std::vector<int> values;
+  if (!node.readable() || !node.is_seq()) {
+    return values;
+  }
+  for (ryml::ConstNodeRef child : node.children()) {
+    values.push_back(yaml_io::parse_int_text(yaml_io::as_string(child.val()), "slot"));
+  }
+  return values;
+}
+
+}  // namespace
+
+CampaignDef load_campaign_yaml(const std::string& yaml, const std::string& schema_yaml) {
+  auto document = yaml_io::parse_yaml(yaml);
+  auto schema = yaml_io::parse_yaml(schema_yaml);
+  yaml_io::validate_against_schema(document.tree.rootref(), schema.tree.rootref());
+  return campaign_from_tree(document.tree.rootref());
+}
+
+CampaignDef load_campaign_file(const std::string& path, const std::string& schema_path) {
+  return load_campaign_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
+}
+
+std::string campaign_save_to_json(const CampaignSave& save) {
+  std::string out = "{";
+  out += "\"version\":" + std::to_string(save.version) + ",";
+  out += "\"campaign_id\":" + json_escape(save.campaign_id) + ",";
+  out += "\"current_room\":" + json_escape(save.current_room) + ",";
+  out += "\"cleared_encounters\":[";
+  for (std::size_t i = 0; i < save.cleared_encounters.size(); ++i) {
+    if (i != 0) {
+      out += ",";
+    }
+    out += json_escape(save.cleared_encounters[i]);
+  }
+  out += "],\"doors\":[";
+  bool first_door = true;
+  for (const auto& door : save.doors) {
+    if (!first_door) {
+      out += ",";
+    }
+    first_door = false;
+    out += "{\"id\":" + json_escape(door.first) + ",\"closed\":";
+    out += door.second.closed ? "true" : "false";
+    out += ",\"locked\":";
+    out += door.second.locked ? "true" : "false";
+    out += "}";
+  }
+  out += "],\"party\":[";
+  for (std::size_t i = 0; i < save.party.size(); ++i) {
+    const PartySaveRecord& member = save.party[i];
+    if (i != 0) {
+      out += ",";
+    }
+    out += "{\"id\":" + json_escape(member.id) + ",\"name\":" + json_escape(member.name);
+    out += ",\"hp\":" + std::to_string(member.hp);
+    out += ",\"max_hp\":" + std::to_string(member.max_hp);
+    out += ",\"xp\":" + std::to_string(member.xp);
+    out += ",\"level\":" + std::to_string(member.level);
+    out += ",\"slots_remaining\":[";
+    for (std::size_t s = 0; s < member.slots_remaining.size(); ++s) {
+      if (s != 0) {
+        out += ",";
+      }
+      out += std::to_string(member.slots_remaining[s]);
+    }
+    out += "],\"second_wind_available\":";
+    out += member.second_wind_available ? "true" : "false";
+    out += ",\"action_surge_available\":";
+    out += member.action_surge_available ? "true" : "false";
+    out += ",\"arcane_recovery_available\":";
+    out += member.arcane_recovery_available ? "true" : "false";
+    out += ",\"channel_divinity_remaining\":" + std::to_string(member.channel_divinity_remaining);
+    out += ",\"hit_dice_remaining\":" + std::to_string(member.hit_dice_remaining);
+    if (!member.sheet_json.empty()) {
+      out += ",\"sheet\":" + member.sheet_json;
+    }
+    out += "}";
+  }
+  out += "],\"room_enemy_hp\":{";
+  bool first_room = true;
+  for (const auto& room : save.room_enemy_hp) {
+    if (!first_room) {
+      out += ",";
+    }
+    first_room = false;
+    out += json_escape(room.first) + ":{";
+    bool first_enemy = true;
+    for (const auto& enemy : room.second) {
+      if (!first_enemy) {
+        out += ",";
+      }
+      first_enemy = false;
+      out += json_escape(enemy.first) + ":" + std::to_string(enemy.second);
+    }
+    out += "}";
+  }
+  out += "}}";
+  return out;
+}
+
+CampaignSave campaign_save_from_json(const std::string& json) {
+  auto document = yaml_io::parse_yaml(json);
+  const auto root = document.tree.rootref();
+  CampaignSave save;
+  save.version = yaml_io::require_int(root, "version");
+  if (save.version != kCampaignSaveVersion) {
+    throw Error("unsupported campaign save version");
+  }
+  save.campaign_id = yaml_io::optional_string(root, "campaign_id");
+  save.current_room = yaml_io::require_string(root, "current_room");
+  if (yaml_io::has_child(root, "cleared_encounters")) {
+    const auto cleared = root["cleared_encounters"];
+    if (!cleared.is_seq()) {
+      throw Error("cleared_encounters must be a sequence");
+    }
+    for (ryml::ConstNodeRef child : cleared.children()) {
+      save.cleared_encounters.push_back(yaml_io::as_string(child.val()));
+    }
+  }
+  if (yaml_io::has_child(root, "doors")) {
+    const auto doors = root["doors"];
+    if (!doors.is_seq()) {
+      throw Error("doors must be a sequence");
+    }
+    for (ryml::ConstNodeRef child : doors.children()) {
+      DoorState state;
+      state.closed = yaml_io::optional_bool(child, "closed", false);
+      state.locked = yaml_io::optional_bool(child, "locked", false);
+      save.doors[yaml_io::require_string(child, "id")] = state;
+    }
+  }
+  if (yaml_io::has_child(root, "party")) {
+    const auto party = root["party"];
+    if (!party.is_seq()) {
+      throw Error("party must be a sequence");
+    }
+    for (ryml::ConstNodeRef child : party.children()) {
+      PartySaveRecord member;
+      member.id = yaml_io::require_string(child, "id");
+      member.name = yaml_io::optional_string(child, "name", member.id);
+      member.hp = yaml_io::optional_int(child, "hp", 1);
+      member.max_hp = yaml_io::optional_int(child, "max_hp", member.hp);
+      member.xp = yaml_io::optional_int(child, "xp", 0);
+      member.level = yaml_io::optional_int(child, "level", 1);
+      if (yaml_io::has_child(child, "slots_remaining")) {
+        member.slots_remaining = read_int_seq(child["slots_remaining"]);
+      }
+      member.second_wind_available = yaml_io::optional_bool(child, "second_wind_available", false);
+      member.action_surge_available = yaml_io::optional_bool(child, "action_surge_available", false);
+      member.arcane_recovery_available =
+          yaml_io::optional_bool(child, "arcane_recovery_available", false);
+      member.channel_divinity_remaining =
+          yaml_io::optional_int(child, "channel_divinity_remaining", 0);
+      member.hit_dice_remaining = yaml_io::optional_int(child, "hit_dice_remaining", 1);
+      save.party.push_back(std::move(member));
+    }
+  }
+  if (yaml_io::has_child(root, "room_enemy_hp") && root["room_enemy_hp"].is_map()) {
+    for (ryml::ConstNodeRef room : root["room_enemy_hp"].children()) {
+      std::unordered_map<std::string, int> hp;
+      if (room.is_map()) {
+        for (ryml::ConstNodeRef enemy : room.children()) {
+          hp[yaml_io::as_string(enemy.key())] =
+              yaml_io::parse_int_text(yaml_io::as_string(enemy.val()), "hp");
+        }
+      }
+      save.room_enemy_hp[yaml_io::as_string(room.key())] = std::move(hp);
+    }
+  }
+  return save;
+}
+
+void save_campaign_file(const CampaignSave& save, const std::string& path) {
+  std::ofstream out(path);
+  if (!out) {
+    throw Error("failed to write campaign save: " + path);
+  }
+  out << campaign_save_to_json(save);
+}
+
+CampaignSave load_campaign_save_file(const std::string& path) {
+  return campaign_save_from_json(yaml_io::read_file(path));
+}
+
+CampaignSession::CampaignSession(DiceEngine& dice, Encounter& encounter)
+    : dice_(dice), encounter_(encounter) {}
+
+const CampaignRoom* CampaignSession::find_room(const std::string& id) const {
+  for (const CampaignRoom& room : campaign_.rooms) {
+    if (room.id == id) {
+      return &room;
+    }
+  }
+  return nullptr;
+}
+
+const CampaignEntry* CampaignSession::find_entry(const CampaignRoom& room,
+                                                 const std::string& entry_id) const {
+  for (const CampaignEntry& entry : room.entries) {
+    if (entry.id == entry_id) {
+      return &entry;
+    }
+  }
+  return nullptr;
+}
+
+CampaignDoor* CampaignSession::find_door_mut(const std::string& id) {
+  for (CampaignDoor& door : campaign_.doors) {
+    if (door.id == id) {
+      return &door;
+    }
+  }
+  return nullptr;
+}
+
+const CampaignDoor* CampaignSession::door_at(const std::string& room_id, int x, int y) const {
+  for (const CampaignDoor& door : campaign_.doors) {
+    if (door.from_room != room_id) {
+      continue;
+    }
+    for (const auto& cell : door.cells) {
+      if (cell.first == x && cell.second == y) {
+        return &door;
+      }
+    }
+  }
+  return nullptr;
+}
+
+bool CampaignSession::in_initiative() const {
+  return encounter_.combat_active() || encounter_.mode() == PlayMode::Combat;
+}
+
+std::vector<Actor> CampaignSession::copy_party() const { return encounter_.party_members(); }
+
+PartySaveRecord CampaignSession::record_from_actor(const Actor& actor) const {
+  PartySaveRecord record;
+  record.id = actor.id;
+  record.name = actor.name;
+  record.hp = actor.hp;
+  record.max_hp = actor.max_hp;
+  record.xp = actor.xp;
+  record.level = actor.level;
+  record.slots_remaining = actor.slots_remaining;
+  record.second_wind_available = actor.second_wind_available;
+  record.action_surge_available = actor.action_surge_available;
+  record.arcane_recovery_available = actor.arcane_recovery_available;
+  record.channel_divinity_remaining = actor.channel_divinity_remaining;
+  record.hit_dice_remaining = actor.hit_dice_remaining;
+  auto sheet = party_sheets_.find(actor.id);
+  if (sheet != party_sheets_.end()) {
+    record.sheet_json = sheet->second;
+    try {
+      CharacterSheet parsed = sheet_from_json(sheet->second);
+      record.xp = parsed.xp;
+      record.level = parsed.level;
+      record.max_hp = parsed.max_hp;
+    } catch (...) {
+    }
+  }
+  return record;
+}
+
+void CampaignSession::apply_record_to_actor(Actor& actor, const PartySaveRecord& record) const {
+  actor.hp = record.hp;
+  actor.max_hp = record.max_hp > 0 ? record.max_hp : actor.max_hp;
+  actor.xp = record.xp;
+  actor.level = record.level;
+  if (!record.slots_remaining.empty()) {
+    actor.slots_remaining = record.slots_remaining;
+  }
+  actor.second_wind_available = record.second_wind_available;
+  actor.action_surge_available = record.action_surge_available;
+  actor.arcane_recovery_available = record.arcane_recovery_available;
+  actor.channel_divinity_remaining = record.channel_divinity_remaining;
+  actor.hit_dice_remaining = record.hit_dice_remaining;
+}
+
+void CampaignSession::apply_party_records(const std::vector<PartySaveRecord>& party) {
+  for (const PartySaveRecord& record : party) {
+    Actor* actor = encounter_.find_actor(record.id);
+    if (actor == nullptr || actor->side != Side::Party) {
+      continue;
+    }
+    apply_record_to_actor(*actor, record);
+  }
+}
+
+void CampaignSession::remember_party_sheet(const std::string& actor_id,
+                                           const std::string& sheet_json) {
+  party_sheets_[actor_id] = sheet_json;
+}
+
+void CampaignSession::apply_party_progress_from_actors() {
+  for (Actor& actor : encounter_.party_members()) {
+    (void)actor;
+  }
+}
+
+void CampaignSession::snapshot_current_room() {
+  if (current_room_.empty()) {
+    return;
+  }
+  std::unordered_map<std::string, int> hp;
+  for (const Actor& actor : encounter_.actors()) {
+    if (actor.side == Side::Enemy) {
+      hp[actor.id] = actor.hp;
+    }
+  }
+  room_enemy_hp_[current_room_] = std::move(hp);
+  mark_cleared_if_needed();
+}
+
+void CampaignSession::mark_cleared_if_needed() {
+  if (encounter_.encounter_cleared()) {
+    cleared_.insert(encounter_.encounter_id());
+  }
+}
+
+void CampaignSession::restore_room_enemies() {
+  auto found = room_enemy_hp_.find(current_room_);
+  if (found == room_enemy_hp_.end()) {
+    if (cleared_.count(encounter_.encounter_id()) != 0) {
+      for (const Actor& actor : encounter_.actors()) {
+        if (actor.side == Side::Enemy) {
+          encounter_.set_actor_hp(actor.id, 0);
+        }
+      }
+    }
+    return;
+  }
+  for (const auto& enemy : found->second) {
+    if (encounter_.find_actor(enemy.first) != nullptr) {
+      encounter_.set_actor_hp(enemy.first, enemy.second);
+    }
+  }
+}
+
+void CampaignSession::carry_party_to_entry(const std::vector<Actor>& party, GridPos anchor) {
+  encounter_.install_carried_party(party, anchor);
+}
+
+void CampaignSession::load_room(const std::string& room_id, const std::string& entry_id,
+                                const std::vector<Actor>& carried_party) {
+  const CampaignRoom* room = find_room(room_id);
+  if (room == nullptr) {
+    throw Error("unknown campaign room: " + room_id);
+  }
+  encounter_.load_from_data_root(data_root_, room->encounter);
+  current_room_ = room_id;
+  if (!carried_party.empty()) {
+    GridPos anchor{1, 1};
+    if (!entry_id.empty()) {
+      const CampaignEntry* entry = find_entry(*room, entry_id);
+      if (entry == nullptr) {
+        throw Error("unknown room entry: " + entry_id);
+      }
+      anchor = GridPos{entry->x, entry->y};
+    } else if (!room->entries.empty()) {
+      anchor = GridPos{room->entries.front().x, room->entries.front().y};
+    }
+    carry_party_to_entry(carried_party, anchor);
+  }
+  restore_room_enemies();
+  encounter_.start_exploration();
+  encounter_.setup_single_player(player_id_, leader_id_);
+  encounter_.set_prompt_reactions(true);
+}
+
+void CampaignSession::continue_from_save(const std::string& data_root,
+                                         const std::string& campaign_relative,
+                                         const std::string& save_path) {
+  const CampaignSave save = load_campaign_save_file(save_path);
+  data_root_ = data_root;
+  const std::string schema_root =
+      (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
+  campaign_ = load_campaign_file(join_path(data_root, campaign_relative),
+                                 join_path(schema_root, "campaign.schema.yaml"));
+  campaign_active_ = true;
+  doors_.clear();
+  for (const CampaignDoor& door : campaign_.doors) {
+    doors_[door.id] = DoorState{door.closed, door.locked};
+  }
+  cleared_.clear();
+  room_enemy_hp_.clear();
+  apply_save(save);
+}
+
+void CampaignSession::start(const std::string& data_root, const std::string& campaign_relative) {
+  data_root_ = data_root;
+  const std::string schema_root =
+      (std::filesystem::path(data_root).parent_path() / "schemas" / "v1").string();
+  campaign_ = load_campaign_file(join_path(data_root, campaign_relative),
+                                 join_path(schema_root, "campaign.schema.yaml"));
+  campaign_active_ = true;
+  doors_.clear();
+  for (const CampaignDoor& door : campaign_.doors) {
+    doors_[door.id] = DoorState{door.closed, door.locked};
+  }
+  cleared_.clear();
+  room_enemy_hp_.clear();
+  load_room(campaign_.start_room, {}, {});
+}
+
+void CampaignSession::start_single_encounter(const std::string& data_root,
+                                             const std::string& encounter_relative) {
+  data_root_ = data_root;
+  campaign_ = CampaignDef{};
+  campaign_active_ = false;
+  current_room_ = encounter_relative;
+  doors_.clear();
+  cleared_.clear();
+  room_enemy_hp_.clear();
+  encounter_.load_from_data_root(data_root, encounter_relative);
+  encounter_.start_exploration();
+  encounter_.setup_single_player(player_id_, leader_id_);
+  encounter_.set_prompt_reactions(true);
+}
+
+void CampaignSession::setup_single_player(const std::string& player_id,
+                                          const std::string& leader_id) {
+  player_id_ = player_id;
+  leader_id_ = leader_id;
+  encounter_.setup_single_player(player_id, leader_id);
+}
+
+IntentResult CampaignSession::submit(const Intent& intent) { return encounter_.submit(intent); }
+
+bool CampaignSession::try_door_transition() {
+  if (!campaign_active_ || in_initiative()) {
+    return false;
+  }
+  const Actor* leader = encounter_.find_actor(encounter_.leader_id());
+  if (leader == nullptr || !leader->conscious()) {
+    return false;
+  }
+  const GridPos cell = feet_to_cell(leader->world);
+  const CampaignDoor* door = door_at(current_room_, cell.x, cell.y);
+  if (door == nullptr) {
+    return false;
+  }
+  const DoorState state = doors_[door->id];
+  if (state.locked) {
+    return false;
+  }
+  if (state.closed) {
+    return false;
+  }
+  snapshot_current_room();
+  const std::vector<Actor> party = copy_party();
+  load_room(door->to_room, door->to_entry, party);
+  return true;
+}
+
+void CampaignSession::advance_exploration(float seconds) {
+  encounter_.advance_exploration(seconds);
+  try_door_transition();
+}
+
+bool CampaignSession::run_ai_if_needed() { return encounter_.run_ai_if_needed(); }
+
+CampaignSave CampaignSession::capture_save() const {
+  CampaignSave save;
+  save.version = kCampaignSaveVersion;
+  save.campaign_id = campaign_active_ ? campaign_.id : encounter_.encounter_id();
+  save.current_room = current_room_.empty() ? encounter_.encounter_id() : current_room_;
+  save.cleared_encounters.assign(cleared_.begin(), cleared_.end());
+  save.doors = doors_;
+  for (const Actor& actor : encounter_.actors()) {
+    if (actor.side == Side::Party) {
+      save.party.push_back(record_from_actor(actor));
+    }
+  }
+  save.room_enemy_hp = room_enemy_hp_;
+  if (!current_room_.empty()) {
+    std::unordered_map<std::string, int> hp;
+    for (const Actor& actor : encounter_.actors()) {
+      if (actor.side == Side::Enemy) {
+        hp[actor.id] = actor.hp;
+      }
+    }
+    save.room_enemy_hp[current_room_] = std::move(hp);
+  }
+  return save;
+}
+
+void CampaignSession::apply_save(const CampaignSave& save) {
+  if (save.version != kCampaignSaveVersion) {
+    throw Error("unsupported campaign save version");
+  }
+  doors_ = save.doors;
+  cleared_.clear();
+  for (const std::string& id : save.cleared_encounters) {
+    cleared_.insert(id);
+  }
+  room_enemy_hp_ = save.room_enemy_hp;
+  for (const PartySaveRecord& member : save.party) {
+    if (!member.sheet_json.empty()) {
+      party_sheets_[member.id] = member.sheet_json;
+    }
+  }
+  if (campaign_active_) {
+    load_room(save.current_room, {}, {});
+    apply_party_records(save.party);
+  } else {
+    apply_party_records(save.party);
+    restore_room_enemies();
+  }
+}
+
+void CampaignSession::save_to_file(const std::string& path) const {
+  save_campaign_file(capture_save(), path);
+}
+
+void CampaignSession::load_from_file(const std::string& path) {
+  apply_save(load_campaign_save_file(path));
+}
+
+CampaignSave capture_encounter_save(const Encounter& encounter, const std::string& current_room) {
+  CampaignSave save;
+  save.version = kCampaignSaveVersion;
+  save.campaign_id = encounter.encounter_id();
+  save.current_room = current_room.empty() ? encounter.encounter_id() : current_room;
+  if (encounter.encounter_cleared()) {
+    save.cleared_encounters.push_back(encounter.encounter_id());
+  }
+  for (const Actor& actor : encounter.actors()) {
+    if (actor.side != Side::Party) {
+      continue;
+    }
+    PartySaveRecord record;
+    record.id = actor.id;
+    record.name = actor.name;
+    record.hp = actor.hp;
+    record.max_hp = actor.max_hp;
+    record.xp = actor.xp;
+    record.level = actor.level;
+    record.slots_remaining = actor.slots_remaining;
+    record.second_wind_available = actor.second_wind_available;
+    record.action_surge_available = actor.action_surge_available;
+    record.arcane_recovery_available = actor.arcane_recovery_available;
+    record.channel_divinity_remaining = actor.channel_divinity_remaining;
+    record.hit_dice_remaining = actor.hit_dice_remaining;
+    save.party.push_back(std::move(record));
+  }
+  return save;
+}
+
+void apply_encounter_save(Encounter& encounter, const CampaignSave& save) {
+  for (const PartySaveRecord& record : save.party) {
+    Actor* actor = encounter.find_actor(record.id);
+    if (actor == nullptr) {
+      continue;
+    }
+    actor->hp = record.hp;
+    actor->max_hp = record.max_hp;
+    actor->xp = record.xp;
+    actor->level = record.level;
+    if (!record.slots_remaining.empty()) {
+      actor->slots_remaining = record.slots_remaining;
+    }
+    actor->second_wind_available = record.second_wind_available;
+    actor->action_surge_available = record.action_surge_available;
+    actor->arcane_recovery_available = record.arcane_recovery_available;
+    actor->channel_divinity_remaining = record.channel_divinity_remaining;
+    actor->hit_dice_remaining = record.hit_dice_remaining;
+  }
+  if (!save.cleared_encounters.empty()) {
+    for (const Actor& actor : encounter.actors()) {
+      if (actor.side == Side::Enemy) {
+        encounter.set_actor_hp(actor.id, 0);
+      }
+    }
+  }
+}
+
+}  // namespace hexcore

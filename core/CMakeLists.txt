@@ -20,6 +20,7 @@ add_library(hexcore STATIC
   src/session.cpp
   src/creation.cpp
   src/xp.cpp
+  src/campaign.cpp
 )
 
 add_library(hexcore::core ALIAS hexcore)

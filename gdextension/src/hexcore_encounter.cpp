@@ -21,8 +21,15 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::start_sample);
   ClassDB::bind_method(D_METHOD("start_encounter", "data_root", "encounter_path", "seed"),
                        &HexcoreEncounter::start_encounter);
+  ClassDB::bind_method(D_METHOD("start_campaign", "data_root", "campaign_path", "seed"),
+                       &HexcoreEncounter::start_campaign);
+  ClassDB::bind_method(D_METHOD("continue_game", "data_root", "save_path", "seed"),
+                       &HexcoreEncounter::continue_game);
   ClassDB::bind_method(D_METHOD("start_combat_sample", "data_root", "seed"),
                        &HexcoreEncounter::start_combat_sample);
+  ClassDB::bind_method(D_METHOD("save_game", "path"), &HexcoreEncounter::save_game);
+  ClassDB::bind_method(D_METHOD("load_game", "path"), &HexcoreEncounter::load_game);
+  ClassDB::bind_method(D_METHOD("has_campaign"), &HexcoreEncounter::has_campaign);
   ClassDB::bind_method(D_METHOD("claim_xp"), &HexcoreEncounter::claim_xp);
   ClassDB::bind_method(D_METHOD("apply_party_sheets", "paths"),
                        &HexcoreEncounter::apply_party_sheets);
@@ -81,13 +88,15 @@ Dictionary HexcoreEncounter::start_encounter(const String& data_root, const Stri
     data_root_ = std::string(data_root.utf8().get_data());
     dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
     encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
+    campaign_ = std::make_unique<hexcore::CampaignSession>(*dice_, *encounter_);
     const std::string relative = encounter_path.is_empty()
                                      ? std::string(hexcore::kDefaultSampleEncounter)
                                      : std::string(encounter_path.utf8().get_data());
-    encounter_->load_from_data_root(data_root_, relative);
-    encounter_->start_exploration();
-    encounter_->setup_single_player("player-1", "fighter");
-    encounter_->set_prompt_reactions(true);
+    if (relative.find("campaigns/") != std::string::npos) {
+      campaign_->start(data_root_, relative);
+    } else {
+      campaign_->start_single_encounter(data_root_, relative);
+    }
     const std::filesystem::path root(data_root_);
     const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
     const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
@@ -103,8 +112,75 @@ Dictionary HexcoreEncounter::start_encounter(const String& data_root, const Stri
   }
 }
 
+Dictionary HexcoreEncounter::start_campaign(const String& data_root, const String& campaign_path,
+                                           int64_t seed) {
+  const String path = campaign_path.is_empty() ? String(hexcore::kDefaultSampleCampaign) : campaign_path;
+  return start_encounter(data_root, path, seed);
+}
+
 Dictionary HexcoreEncounter::start_sample(const String& data_root, int64_t seed) {
-  return start_encounter(data_root, String(hexcore::kDefaultSampleEncounter), seed);
+  return start_campaign(data_root, String(hexcore::kDefaultSampleCampaign), seed);
+}
+
+Dictionary HexcoreEncounter::continue_game(const String& data_root, const String& save_path,
+                                          int64_t seed) {
+  try {
+    data_root_ = std::string(data_root.utf8().get_data());
+    dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
+    encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
+    campaign_ = std::make_unique<hexcore::CampaignSession>(*dice_, *encounter_);
+    const String resolved = ProjectSettings::get_singleton()->globalize_path(save_path);
+    campaign_->continue_from_save(data_root_, hexcore::kDefaultSampleCampaign,
+                                  std::string(resolved.utf8().get_data()));
+    const std::filesystem::path root(data_root_);
+    const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
+    const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
+    catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
+    catalog_loaded_ = true;
+    Dictionary result;
+    result["ok"] = true;
+    result["state"] = get_state();
+    return result;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcoreEncounter::save_game(const String& path) {
+  if (!campaign_) {
+    return fail("encounter has not started");
+  }
+  try {
+    const String resolved = ProjectSettings::get_singleton()->globalize_path(path);
+    campaign_->save_to_file(std::string(resolved.utf8().get_data()));
+    Dictionary result;
+    result["ok"] = true;
+    result["state"] = get_state();
+    return result;
+  } catch (const std::exception& ex) {
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcoreEncounter::load_game(const String& path) {
+  if (!campaign_) {
+    return fail("encounter has not started");
+  }
+  try {
+    const String resolved = ProjectSettings::get_singleton()->globalize_path(path);
+    campaign_->load_from_file(std::string(resolved.utf8().get_data()));
+    Dictionary result;
+    result["ok"] = true;
+    result["state"] = get_state();
+    return result;
+  } catch (const std::exception& ex) {
+    return fail(String(ex.what()));
+  }
+}
+
+bool HexcoreEncounter::has_campaign() const {
+  return campaign_ != nullptr && campaign_->active();
 }
 
 Dictionary HexcoreEncounter::claim_xp() {
@@ -149,6 +225,17 @@ Dictionary HexcoreEncounter::apply_party_sheets(const Array& paths) {
       encounter_->replace_party_character(
           party_ids[static_cast<std::size_t>(i)],
           hexcore::character_from_sheet(checked.sheet, catalog_));
+      if (campaign_) {
+        campaign_->remember_party_sheet(party_ids[static_cast<std::size_t>(i)],
+                                        hexcore::sheet_to_json(checked.sheet));
+      }
+      hexcore::Actor* spawned =
+          encounter_->find_actor(party_ids[static_cast<std::size_t>(i)]);
+      if (spawned != nullptr) {
+        spawned->hp = checked.sheet.hp;
+        spawned->xp = checked.sheet.xp;
+        spawned->level = checked.sheet.level;
+      }
     }
     Dictionary result;
     result["ok"] = true;
@@ -164,6 +251,7 @@ Dictionary HexcoreEncounter::start_combat_sample(const String& data_root, int64_
     dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
     encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
     data_root_ = std::string(data_root.utf8().get_data());
+    campaign_.reset();
     encounter_->load_from_data_root(data_root_);
     encounter_->start();
     encounter_->set_prompt_reactions(true);
@@ -202,6 +290,19 @@ Dictionary HexcoreEncounter::get_state() const {
   state["encounter_id"] = String(encounter_->encounter_id().c_str());
   state["encounter_name"] = String(encounter_->encounter_name().c_str());
   state["map_scene"] = String(encounter_->map_scene().c_str());
+  state["current_room"] = campaign_ ? String(campaign_->current_room().c_str()) : String();
+  state["campaign_id"] = campaign_ ? String(campaign_->campaign_id().c_str()) : String();
+  Array doors;
+  if (campaign_) {
+    for (const auto& door : campaign_->door_states()) {
+      Dictionary entry;
+      entry["id"] = String(door.first.c_str());
+      entry["closed"] = door.second.closed;
+      entry["locked"] = door.second.locked;
+      doors.push_back(entry);
+    }
+  }
+  state["doors"] = doors;
   state["xp_share"] = encounter_->pending_xp_share();
   state["xp_ready"] = encounter_->xp_ready();
   const hexcore::WorldPos zone = encounter_->combat_zone_center();
@@ -269,6 +370,8 @@ Dictionary HexcoreEncounter::get_state() const {
     entry["side"] = actor.side == hexcore::Side::Party ? "party" : "enemy";
     entry["hp"] = actor.hp;
     entry["max_hp"] = actor.max_hp;
+    entry["xp"] = actor.xp;
+    entry["level"] = actor.level;
     entry["ac"] = actor.armor_class;
     entry["x"] = actor.position.x;
     entry["y"] = actor.position.y;
@@ -439,7 +542,11 @@ Dictionary HexcoreEncounter::advance_exploration(double seconds) {
   if (!encounter_) {
     return fail("encounter not started");
   }
-  encounter_->advance_exploration(static_cast<float>(seconds));
+  if (campaign_) {
+    campaign_->advance_exploration(static_cast<float>(seconds));
+  } else {
+    encounter_->advance_exploration(static_cast<float>(seconds));
+  }
   Dictionary result;
   result["ok"] = true;
   result["state"] = get_state();

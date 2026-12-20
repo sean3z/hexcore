@@ -1,0 +1,9 @@
+schema_version: 1
+kind: campaign
+required:
+  schema_version: int
+  id: string
+  name: string
+  start_room: string
+  rooms: seq
+  doors: seq

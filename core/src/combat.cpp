@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
+#include <unordered_set>
 
 namespace hexcore {
 namespace {
@@ -237,6 +238,108 @@ void Encounter::replace_party_character(const std::string& actor_id, const Chara
   rebuilt.in_combat = actor->in_combat;
   apply_visuals(rebuilt);
   *actor = rebuilt;
+  filter_class_spells();
+}
+
+std::vector<Actor> Encounter::party_members() const {
+  std::vector<Actor> party;
+  for (const Actor& actor : actors_) {
+    if (actor.side == Side::Party) {
+      party.push_back(actor);
+    }
+  }
+  return party;
+}
+
+void Encounter::install_carried_party(const std::vector<Actor>& party, GridPos anchor) {
+  std::vector<Actor> enemies;
+  for (const Actor& actor : actors_) {
+    if (actor.side == Side::Enemy) {
+      enemies.push_back(actor);
+    }
+  }
+  actors_.clear();
+  std::vector<GridPos> occupied;
+  int slot = 0;
+  for (Actor member : party) {
+    GridPos preferred = anchor;
+    preferred.x += slot % 3;
+    preferred.y += slot / 3;
+    member.position = nearest_open_cell(map_, preferred, occupied);
+    occupied.push_back(member.position);
+    member.in_combat = false;
+    member.explore_path.clear();
+    member.hidden = false;
+    sync_world_from_grid(member);
+    apply_visuals(member);
+    actors_.push_back(std::move(member));
+    ++slot;
+  }
+  for (Actor& enemy : enemies) {
+    actors_.push_back(std::move(enemy));
+  }
+  filter_class_spells();
+}
+
+void Encounter::set_actor_hp(const std::string& actor_id, int hp) {
+  Actor* actor = find_actor(actor_id);
+  if (actor == nullptr) {
+    throw Error("unknown actor");
+  }
+  actor->hp = hp;
+  if (hp <= 0) {
+    drop_to_zero(*actor, 0, false);
+  } else {
+    refresh_death_state(*actor);
+  }
+}
+
+void Encounter::filter_class_spells() {
+  for (Actor& actor : actors_) {
+    if (!actor.spellcasting.present || actor.side != Side::Party) {
+      continue;
+    }
+    auto found = classes_.find(lower_copy(actor.class_name));
+    if (found == classes_.end()) {
+      continue;
+    }
+    const ClassDef& class_def = found->second;
+    std::unordered_set<std::string> allowed;
+    for (const auto& level_spells : class_def.spell_list) {
+      for (const std::string& spell_id : level_spells.second) {
+        allowed.insert(spell_id);
+      }
+    }
+    for (const auto& domain : class_def.domain_spells) {
+      if (domain.first > actor.level) {
+        continue;
+      }
+      for (const std::string& spell_id : domain.second) {
+        allowed.insert(spell_id);
+      }
+    }
+    std::vector<std::string> kept;
+    for (const std::string& spell_id : actor.spellcasting.spells) {
+      if (allowed.count(spell_id) != 0) {
+        kept.push_back(spell_id);
+      }
+    }
+    actor.spellcasting.spells = std::move(kept);
+  }
+}
+
+bool Encounter::encounter_cleared() const {
+  bool saw_enemy = false;
+  for (const Actor& actor : actors_) {
+    if (actor.side != Side::Enemy) {
+      continue;
+    }
+    saw_enemy = true;
+    if (actor.alive()) {
+      return false;
+    }
+  }
+  return saw_enemy;
 }
 
 void Encounter::apply_visuals(Actor& actor) {
@@ -362,14 +465,15 @@ void Encounter::load_from_data_root(const std::string& data_root,
 
   spells_.clear();
   const std::string spell_schema = join_path(schema_root, "spell.schema.yaml");
-  const std::vector<std::string> spell_files = {
-      "srd51/spells/fire_bolt.yaml",     "srd51/spells/magic_missile.yaml",
-      "srd51/spells/cure_wounds.yaml",   "srd51/spells/burning_hands.yaml",
-      "srd51/spells/sacred_flame.yaml",  "srd51/spells/bless.yaml",
-      "srd51/spells/shield.yaml",        "srd51/spells/detect_magic.yaml"};
-  for (const std::string& file : spell_files) {
-    Spell spell = load_spell_file(join_path(data_root, file), spell_schema);
-    spells_[spell.id] = std::move(spell);
+  const std::filesystem::path spell_dir = std::filesystem::path(data_root) / "srd51" / "spells";
+  if (std::filesystem::exists(spell_dir)) {
+    for (const auto& entry : std::filesystem::directory_iterator(spell_dir)) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".yaml") {
+        continue;
+      }
+      Spell spell = load_spell_file(entry.path().string(), spell_schema);
+      spells_[spell.id] = std::move(spell);
+    }
   }
 
   ambient_ = def.ambient;
@@ -416,6 +520,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
   for (Actor& actor : actors_) {
     apply_visuals(actor);
   }
+  filter_class_spells();
   for (Actor& actor : actors_) {
     if (actor.slots_remaining.empty() && actor.spellcasting.present) {
       auto found = classes_.find(lower_copy(actor.spellcasting.present ? "" : ""));
@@ -511,8 +616,8 @@ void Encounter::start() {
     turn_order_.push_back(entry.id);
     initiative_totals_[entry.id] = entry.total;
     initiative_dex_[entry.id] = entry.dexterity;
-    log_line(entry.id + " initiative " + std::to_string(entry.natural) + "+" +
-             std::to_string(entry.dexterity_modifier) + "=" + std::to_string(entry.total));
+    const Actor* named = find_actor(entry.id);
+    log_line(format_initiative_log(named != nullptr ? named->name : entry.id, entry));
   }
   round_ = 1;
   turn_index_ = 0;

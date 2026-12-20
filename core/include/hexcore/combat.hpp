@@ -148,6 +148,11 @@ class Encounter {
   Actor* find_actor(const std::string& id);
   const Actor* find_actor(const std::string& id) const;
   void replace_party_character(const std::string& actor_id, const Character& character);
+  std::vector<Actor> party_members() const;
+  void install_carried_party(const std::vector<Actor>& party, GridPos anchor);
+  void set_actor_hp(const std::string& actor_id, int hp);
+  void filter_class_spells();
+  bool encounter_cleared() const;
 
   std::vector<std::pair<GridPos, int>> reachable(const std::string& actor_id) const;
   void apply_condition_for_test(const std::string& actor_id, Condition condition,

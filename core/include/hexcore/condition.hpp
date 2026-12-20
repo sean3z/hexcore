@@ -14,7 +14,8 @@ enum class Condition {
   Unconscious,
   Incapacitated,
   Dead,
-  Stable
+  Stable,
+  Restrained
 };
 
 const char* condition_name(Condition condition);

@@ -34,7 +34,7 @@ void test_protocol() {
   CHECK_EQ(hello_back.hello.display_name, "Ada");
   CHECK_EQ(hello_back.hello.rejoin_token, "token-1");
   CHECK_EQ(hello_back.hello.protocol_version, kProtocolVersion);
-  CHECK_EQ(kProtocolVersion, 2);
+  CHECK_EQ(kProtocolVersion, 3);
 
   NetMessage welcome;
   welcome.type = MsgType::Welcome;

@@ -7,3 +7,5 @@ required:
   start_room: string
   rooms: seq
   doors: seq
+optional:
+  ending: map

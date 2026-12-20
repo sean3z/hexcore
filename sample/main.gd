@@ -114,6 +114,10 @@ var dialogue_smoke := false
 var dialogue_shot := false
 var dialogue_threat_shot := false
 var gdextension_guard_smoke := false
+var manor_campaign_smoke := false
+var manor_campaign_shot := false
+var coop_campaign_smoke := false
+var ending_screen: Node
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
@@ -128,6 +132,7 @@ func _ready() -> void:
 		return
 	_build_world()
 	_build_hud()
+	ending_screen = get_node_or_null("EndingLayer/EndingScreen")
 	if coop:
 		_start_coop()
 		return
@@ -159,6 +164,9 @@ func _ready() -> void:
 		_run_gdextension_guard_smoke()
 		return
 	if dialogue_smoke or dialogue_shot or dialogue_threat_shot:
+		_start_solo_encounter()
+		return
+	if manor_campaign_smoke or manor_campaign_shot:
 		_start_solo_encounter()
 		return
 	if reaction_smoke:
@@ -557,6 +565,7 @@ func _refresh(animate: bool) -> void:
 	_update_fog()
 	_update_zone_ring()
 	_sync_dialogue()
+	_sync_ending()
 	_rebuild_hud()
 	_update_reaction_prompt()
 	last_overlay_key = ""
@@ -573,6 +582,19 @@ func _refresh(animate: bool) -> void:
 		return
 	if not coop and str(state.get("current_side", "")) == "enemy" and not state.get("finished", false) and not headless:
 		call_deferred("_run_enemy")
+
+func _sync_ending() -> void:
+	if ending_screen == null:
+		ending_screen = get_node_or_null("EndingLayer/EndingScreen")
+	if ending_screen == null:
+		return
+	if bool(state.get("ending_complete", false)):
+		if ending_screen.has_method("show_ending"):
+			ending_screen.show_ending(str(state.get("ending_title", "Victory")), str(state.get("ending_epilogue", "")), str(state.get("ending_outcome", "victory")))
+		if autosave_enabled and not coop:
+			_persist_campaign_save()
+	elif ending_screen.has_method("hide_ending"):
+		ending_screen.hide_ending()
 
 func _run_enemy() -> void:
 	if busy or str(encounter.get_state().get("current_side", "")) != "enemy":
@@ -970,6 +992,8 @@ func _rebuild_hotbar() -> void:
 		actions.append({"id": "long_rest", "label": "Long Rest"})
 		actions.append({"id": "spend_hit_die", "label": "Hit Die"})
 		actions.append({"id": "hide", "label": "Hide"})
+		actions.append({"id": "search", "label": "Search"})
+		actions.append({"id": "disarm_trap", "label": "Disarm"})
 		actions.append({"id": "inventory", "label": "Inventory"})
 		actions.append({"id": "quest_log", "label": "Quest Log"})
 		actions.append({"id": "recenter", "label": "Recenter"})
@@ -1946,6 +1970,11 @@ func _parse_coop_args() -> void:
 			coop = true
 			coop_smoke = true
 			coop_role = str(args[i])
+		elif arg == "--coop-campaign-smoke" and i + 1 < args.size():
+			i += 1
+			coop = true
+			coop_campaign_smoke = true
+			coop_role = str(args[i])
 		elif arg == "--coop-quest-smoke" and i + 1 < args.size():
 			i += 1
 			coop = true
@@ -1972,7 +2001,9 @@ func _start_coop() -> void:
 	if coop_role == "host":
 		session = HexcoreSession.new()
 		var started: Dictionary
-		if coop_quest_smoke:
+		if coop_campaign_smoke:
+			started = session.start_host_campaign(_data_root(), "srd51/campaigns/briarwatch_manor.yaml", seed_value, 6)
+		elif coop_quest_smoke:
 			started = session.start_host_encounter(_data_root(), "srd51/encounters/sample_coop_quest.yaml", seed_value, 6)
 		else:
 			started = session.start_host(_data_root(), seed_value, 6)
@@ -1988,9 +2019,12 @@ func _start_coop() -> void:
 		transport.peer_left.connect(_on_peer_left)
 		print("COOP_HOST_LISTENING")
 		_refresh(false)
-		if coop_smoke or coop_quest_smoke:
+		if coop_smoke or coop_quest_smoke or coop_campaign_smoke:
 			smoke_started_ms = Time.get_ticks_msec()
-			call_deferred("_coop_quest_smoke_host" if coop_quest_smoke else "_coop_smoke_host")
+			if coop_campaign_smoke:
+				call_deferred("_coop_campaign_smoke_host")
+			else:
+				call_deferred("_coop_quest_smoke_host" if coop_quest_smoke else "_coop_smoke_host")
 		return
 	player_id = ""
 	transport.host_message.connect(_on_host_bytes)
@@ -2001,9 +2035,12 @@ func _start_coop() -> void:
 		_set_status("Join failed")
 		return
 	_set_status("Connecting to %s:%s" % [coop_address, coop_port])
-	if coop_smoke or coop_quest_smoke:
+	if coop_smoke or coop_quest_smoke or coop_campaign_smoke:
 		smoke_started_ms = Time.get_ticks_msec()
-		call_deferred("_coop_quest_smoke_client" if coop_quest_smoke else "_coop_smoke_client")
+		if coop_campaign_smoke:
+			call_deferred("_coop_campaign_smoke_client")
+		else:
+			call_deferred("_coop_quest_smoke_client" if coop_quest_smoke else "_coop_smoke_client")
 
 func _build_lobby() -> void:
 	if lobby_panel != null and lobby_panel.has_method("set_claim_ids"):
@@ -2552,6 +2589,10 @@ func _parse_party_args() -> void:
 			dialogue_threat_shot = true
 		elif arg == "--gdextension-guard-smoke":
 			gdextension_guard_smoke = true
+		elif arg == "--manor-campaign-smoke":
+			manor_campaign_smoke = true
+		elif arg == "--manor-campaign-shot":
+			manor_campaign_shot = true
 		elif arg.begins_with("--encounter="):
 			encounter_path = arg.get_slice("=", 1)
 		elif arg.begins_with("--party="):
@@ -2676,6 +2717,12 @@ func _start_solo_encounter() -> void:
 		return
 	if manor_rooms_smoke:
 		_run_manor_rooms_smoke()
+		return
+	if manor_campaign_smoke:
+		_run_manor_campaign_smoke()
+		return
+	if manor_campaign_shot:
+		_run_manor_campaign_shot()
 		return
 	if continue_save_smoke:
 		_run_continue_save_smoke()
@@ -3395,12 +3442,15 @@ func _walk_leader_to(x_feet: float, y_feet: float, room_id: String, limit: int =
 	var guard := 0
 	while guard < limit:
 		encounter.advance_exploration(0.35)
-		_refresh(false)
+		state = encounter.get_state()
 		if str(state.get("current_room", "")) == room_id:
+			_refresh(false)
 			return true
 		if str(state.get("mode", "")) == "combat":
+			_refresh(false)
 			return false
 		guard += 1
+	_refresh(false)
 	return str(state.get("current_room", "")) == room_id
 
 func _run_manor_rooms_smoke() -> void:
@@ -3478,22 +3528,28 @@ func _settle_room_after_entry() -> bool:
 
 func _resolve_combat_for_smoke() -> bool:
 	var guard := 0
-	while (str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false))) and guard < 80:
+	while (str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false))) and guard < 160:
 		if bool(state.get("pending_reaction", {}).get("active", false)):
 			var pending: Dictionary = state.get("pending_reaction", {})
 			encounter.submit_reaction(str(pending.get("reactor", "")), false)
-		elif str(state.get("current_side", "")) == "enemy":
+		elif str(state.get("current_side", "")) == "enemy" or str(state.get("current_side", "")) == "":
 			encounter.run_ai()
+			if str(encounter.get_state().get("current_side", "")) == "enemy":
+				encounter.submit_simple(str(encounter.get_state().get("current", "")), "end_turn")
 		else:
-			for actor in state.get("actors", []):
-				if str(actor.get("side", "")) == "enemy" and int(actor.get("hp", 0)) > 0:
-					encounter.submit_attack(str(state.get("current", state.get("leader", "fighter"))), str(actor.get("id", "")), "")
-					break
 			var current := str(state.get("current", ""))
+			var current_hp := 0
+			for actor in state.get("actors", []):
+				if str(actor.get("id", "")) == current:
+					current_hp = int(actor.get("hp", 0))
+				if str(actor.get("side", "")) == "enemy" and int(actor.get("hp", 0)) > 0 and current_hp > 0:
+					encounter.submit_attack(current, str(actor.get("id", "")), "")
+					break
 			if current != "":
 				encounter.submit_simple(current, "end_turn")
-		_refresh(false)
+		state = encounter.get_state()
 		guard += 1
+	_refresh(false)
 	return str(state.get("mode", "")) != "combat"
 
 func _party_progress() -> Dictionary:
@@ -4185,6 +4241,487 @@ func _run_dialogue_threat_shot() -> void:
 	await get_tree().process_frame
 	await _save_manor_shot("threat_combat")
 	get_tree().quit()
+
+func _unlock_west_gallery() -> bool:
+	encounter.submit_select_leader("cleric", player_id)
+	_refresh(false)
+	encounter.submit_explore_move("cleric", player_id, 17.5, 32.5)
+	for _i in 24:
+		encounter.advance_exploration(0.3)
+		_refresh(false)
+		if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+			if not _resolve_combat_for_smoke():
+				return false
+			encounter.submit_select_leader("cleric", player_id)
+			encounter.submit_explore_move("cleric", player_id, 17.5, 32.5)
+	var started: Dictionary = encounter.submit_intent_dict({
+		"type": "start_dialogue",
+		"actor_id": "cleric",
+		"target_id": "pell",
+		"player_id": player_id,
+	})
+	if not started.get("ok", false):
+		print("UNLOCK_START_FAIL ", started.get("error", ""))
+		return false
+	_refresh(false)
+	for _attempt in 8:
+		encounter.submit_intent_dict({
+			"type": "choose_dialogue",
+			"actor_id": "cleric",
+			"action_id": "persuade_key",
+			"player_id": player_id,
+		})
+		_refresh(false)
+		if _party_has_item("manor_key") or not _door_locked("dining_to_gallery"):
+			if str(state.get("dialogue", {}).get("active", false)):
+				encounter.submit_simple("cleric", "end_dialogue")
+			_refresh(false)
+			return not _door_locked("dining_to_gallery")
+		if str(state.get("dialogue", {}).get("node_id", "")) == "refused":
+			encounter.submit_intent_dict({
+				"type": "choose_dialogue",
+				"actor_id": "cleric",
+				"action_id": "retry",
+				"player_id": player_id,
+			})
+			_refresh(false)
+	return not _door_locked("dining_to_gallery")
+
+func _ensure_living_leader() -> void:
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) == "party" and int(actor.get("hp", 0)) > 0:
+			encounter.submit_select_leader(str(actor.get("id", "")), player_id)
+			_refresh(false)
+			return
+
+func _walk_campaign_to(x_feet: float, y_feet: float, room_id: String) -> bool:
+	_ensure_living_leader()
+	for _attempt in 8:
+		if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+			if not _resolve_combat_for_smoke():
+				print("CAMPAIGN_COMBAT_FAIL room=", state.get("current_room", ""), " current=", state.get("current", ""), " side=", state.get("current_side", ""), " pending=", state.get("pending_reaction", {}))
+				var log_lines: Array = encounter.get_combat_log()
+				for i in range(maxi(0, log_lines.size() - 12), log_lines.size()):
+					print("LOG ", log_lines[i])
+				return false
+		if str(state.get("current_room", "")) == room_id and str(state.get("mode", "")) != "combat":
+			return true
+		_ensure_living_leader()
+		_walk_leader_to(x_feet, y_feet, room_id, 120)
+	if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+		if not _resolve_combat_for_smoke():
+			return false
+	return str(state.get("current_room", "")) == room_id and str(state.get("mode", "")) != "combat"
+
+func _search_until_hidden_door() -> bool:
+	for _i in 16:
+		encounter.submit_simple("cleric", "search")
+		_refresh(false)
+		for door_id in state.get("revealed_doors", []):
+			if str(door_id) == "chapel_to_crypt":
+				return true
+		encounter.advance_exploration(0.2)
+		_refresh(false)
+	return false
+
+func _play_manor_to_ending() -> bool:
+	if not _settle_room_after_entry():
+		print("CAMPAIGN_STEP_FAIL settle_entry room=", state.get("current_room", ""), " mode=", state.get("mode", ""))
+		return false
+	if not _unlock_west_gallery():
+		print("CAMPAIGN_STEP_FAIL unlock")
+		return false
+	if not _walk_campaign_to(2.5, 32.5, "dining_hall"):
+		print("CAMPAIGN_STEP_FAIL dining ", state.get("current_room", ""), " ", state.get("mode", ""))
+		return false
+	if not _walk_campaign_to(2.5, 27.5, "west_gallery"):
+		print("CAMPAIGN_STEP_FAIL gallery ", state.get("current_room", ""), " ", state.get("mode", ""), " locked=", _door_locked("dining_to_gallery"), " leader=", state.get("leader", ""))
+		for actor in state.get("actors", []):
+			if str(actor.get("side", "")) == "party":
+				print("PARTY_POS ", actor.get("id", ""), " ", actor.get("x", 0), ",", actor.get("y", 0), " combat=", actor.get("in_combat", false), " prone=", actor.get("prone", false), " follow=", actor.get("follow", ""))
+		for line in encounter.get_combat_log():
+			print("LOG ", line)
+		return false
+	if not _walk_campaign_to(2.5, 27.5, "servants_hall"):
+		print("CAMPAIGN_STEP_FAIL servants ", state.get("current_room", ""), " ", state.get("mode", ""))
+		return false
+	if not _walk_campaign_to(2.5, 27.5, "chapel"):
+		print("CAMPAIGN_STEP_FAIL chapel ", state.get("current_room", ""), " ", state.get("mode", ""))
+		for actor in state.get("actors", []):
+			if str(actor.get("side", "")) == "party" or str(actor.get("side", "")) == "enemy":
+				print("UNIT ", actor.get("id", ""), " ", actor.get("side", ""), " ", actor.get("x", 0), ",", actor.get("y", 0), " hp=", actor.get("hp", 0), " prone=", actor.get("prone", false))
+		return false
+	if not _settle_room_after_entry():
+		print("CAMPAIGN_STEP_FAIL chapel_settle")
+		return false
+	encounter.submit_select_leader("cleric", player_id)
+	_refresh(false)
+	for _attempt in 6:
+		encounter.submit_explore_move("cleric", player_id, 42.5, 7.5)
+		for _i in 40:
+			encounter.advance_exploration(0.3)
+			_refresh(false)
+			if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+				if not _resolve_combat_for_smoke():
+					return false
+				encounter.submit_select_leader("cleric", player_id)
+				break
+		var near := false
+		for actor in state.get("actors", []):
+			if str(actor.get("id", "")) == "cleric" and int(actor.get("y", 99)) <= 2:
+				near = true
+		if near:
+			break
+	if not _search_until_hidden_door():
+		print("CAMPAIGN_STEP_FAIL hidden_door ", state.get("revealed_doors", []), " room=", state.get("current_room", ""))
+		for actor in state.get("actors", []):
+			if str(actor.get("id", "")) == "cleric":
+				print("CLERIC_POS ", actor.get("x", 0), ",", actor.get("y", 0))
+		return false
+	if not _walk_campaign_to(42.5, 2.5, "crypt"):
+		print("CAMPAIGN_STEP_FAIL crypt ", state.get("current_room", ""), " ", state.get("mode", ""))
+		return false
+	_ensure_living_leader()
+	encounter.submit_simple(str(state.get("leader", "cleric")), "long_rest")
+	_refresh(false)
+	if not _walk_campaign_to(77.5, 27.5, "sanctum"):
+		print("CAMPAIGN_STEP_FAIL sanctum ", state.get("current_room", ""), " ", state.get("mode", ""))
+		return false
+	_ensure_living_leader()
+	encounter.submit_explore_move(str(state.get("leader", "cleric")), player_id, 22.5, 32.5)
+	for _i in 48:
+		encounter.advance_exploration(0.3)
+		state = encounter.get_state()
+		if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+			break
+	_refresh(false)
+	if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+		if not _resolve_combat_for_smoke():
+			print("CAMPAIGN_STEP_FAIL boss_combat current=", state.get("current", ""), " side=", state.get("current_side", ""), " finished=", state.get("finished", false), " winner=", state.get("winner", ""), " mode=", state.get("mode", ""))
+			for actor in state.get("actors", []):
+				print("AFTER ", actor.get("id", ""), " hp=", actor.get("hp", 0))
+			for actor in state.get("actors", []):
+				print("BOSSFIGHT ", actor.get("id", ""), " ", actor.get("side", ""), " hp=", actor.get("hp", 0), " legendary=", actor.get("legendary_remaining", 0))
+			var log_lines: Array = encounter.get_combat_log()
+			for i in range(maxi(0, log_lines.size() - 25), log_lines.size()):
+				print("LOG ", log_lines[i])
+			return false
+	_refresh(false)
+	_refresh(false)
+	if not bool(state.get("ending_complete", false)):
+		print("CAMPAIGN_STEP_FAIL ending room=", state.get("current_room", ""), " mode=", state.get("mode", ""), " ending=", state.get("ending_complete", false))
+		for actor in state.get("actors", []):
+			if str(actor.get("side", "")) != "party":
+				print("FOE ", actor.get("id", ""), " hp=", actor.get("hp", 0), " legendary=", actor.get("legendary_remaining", 0))
+		var log_lines: Array = encounter.get_combat_log()
+		for i in range(maxi(0, log_lines.size() - 20), log_lines.size()):
+			print("LOG ", log_lines[i])
+		return false
+	return true
+
+func _run_manor_campaign_smoke() -> void:
+	if not _play_manor_to_ending():
+		push_error("manor campaign smoke did not reach the ending")
+		print("MANOR_CAMPAIGN_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	_ensure_save_dir()
+	var saved: Dictionary = encounter.save_game(campaign_save_path)
+	if not saved.get("ok", false):
+		push_error("manor campaign smoke save failed")
+		print("MANOR_CAMPAIGN_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	print("MANOR_CAMPAIGN_SMOKE_OK")
+	get_tree().quit()
+
+func _run_manor_campaign_shot() -> void:
+	if not _settle_room_after_entry():
+		get_tree().quit()
+		return
+	if not _unlock_west_gallery() or not _walk_campaign_to(2.5, 32.5, "dining_hall"):
+		get_tree().quit()
+		return
+	if not _walk_campaign_to(2.5, 27.5, "west_gallery"):
+		get_tree().quit()
+		return
+	if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+		_resolve_combat_for_smoke()
+	encounter.submit_select_leader("cleric", player_id)
+	_refresh(false)
+	encounter.submit_explore_move("cleric", player_id, 47.5, 27.5)
+	for _w in 24:
+		encounter.advance_exploration(0.3)
+		_refresh(false)
+		await get_tree().process_frame
+		if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+			_resolve_combat_for_smoke()
+			encounter.submit_select_leader("cleric", player_id)
+			encounter.submit_explore_move("cleric", player_id, 47.5, 27.5)
+	for _s in 8:
+		encounter.submit_simple("cleric", "search")
+		_refresh(false)
+		var found_trap := false
+		for trap in state.get("traps", []):
+			if bool(trap.get("detected", false)) or bool(trap.get("triggered", false)):
+				found_trap = true
+		if found_trap:
+			break
+	encounter.submit_explore_move("cleric", player_id, 37.5, 22.5)
+	for _i in 24:
+		encounter.advance_exploration(0.3)
+		_refresh(false)
+		await get_tree().process_frame
+	_follow_active()
+	await _save_manor_shot("trap")
+	if not _walk_campaign_to(2.5, 27.5, "servants_hall") or not _walk_campaign_to(2.5, 27.5, "chapel"):
+		get_tree().quit()
+		return
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 42.5, 7.5)
+	for _i in 20:
+		encounter.advance_exploration(0.3)
+		_refresh(false)
+		await get_tree().process_frame
+	if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+		_resolve_combat_for_smoke()
+	encounter.submit_select_leader("cleric", player_id)
+	_refresh(false)
+	encounter.submit_explore_move("cleric", player_id, 42.5, 2.5)
+	for _i in 36:
+		encounter.advance_exploration(0.3)
+		_refresh(false)
+		await get_tree().process_frame
+	_search_until_hidden_door()
+	print("SHOT_DOORS ", state.get("revealed_doors", []))
+	_refresh(false)
+	_follow_active()
+	await _save_manor_shot("hidden_door")
+	if not _walk_campaign_to(42.5, 2.5, "crypt") or not _walk_campaign_to(77.5, 27.5, "sanctum"):
+		get_tree().quit()
+		return
+	_follow_active()
+	await get_tree().process_frame
+	await _save_manor_shot("boss_fight")
+	if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+		_resolve_combat_for_smoke()
+	_refresh(false)
+	await get_tree().process_frame
+	await _save_manor_shot("ending")
+	get_tree().quit()
+
+func _coop_campaign_host_play() -> bool:
+	session.tick(0.2)
+	_broadcast_views()
+	session.submit_intent(player_id, {"type": "select_leader", "actor_id": "fighter", "player_id": player_id})
+	session.submit_intent(player_id, {"type": "start_dialogue", "actor_id": "fighter", "target_id": "pell", "player_id": player_id})
+	for _attempt in 10:
+		session.submit_intent(player_id, {"type": "choose_dialogue", "actor_id": "fighter", "action_id": "persuade_key", "player_id": player_id})
+		session.tick(0.1)
+		var view: Dictionary = session.get_view_state(player_id)
+		if str(view.get("dialogue", {}).get("node_id", "")) == "refused":
+			session.submit_intent(player_id, {"type": "choose_dialogue", "actor_id": "fighter", "action_id": "retry", "player_id": player_id})
+		var complete := false
+		for quest in view.get("quests", []):
+			if str(quest.get("id", "")) == "briarwatch.quest.west_gallery" and str(quest.get("status", "")) == "complete":
+				complete = true
+		if complete:
+			break
+	session.submit_intent(player_id, {"type": "end_dialogue", "actor_id": "fighter", "player_id": player_id})
+	return true
+
+func _coop_campaign_smoke_host() -> void:
+	_coop_bind_smoke_handshake()
+	session.claim(player_id, "fighter")
+	session.claim(player_id, "cleric")
+	var claimed := await _coop_wait_until(func() -> bool:
+		var lobby: Dictionary = session.get_lobby()
+		for slot in lobby.get("slots", []):
+			if str(slot.get("player_id", "")) == "player-2" and slot.get("claimed", []).size() > 0:
+				return true
+		return false
+	, 600)
+	if not claimed:
+		push_error("coop campaign smoke host never saw the client claim")
+		get_tree().quit()
+		return
+	session.set_ready(player_id, true)
+	var playing := await _coop_wait_until(func() -> bool: return session.is_playing(), 600)
+	if not playing:
+		push_error("coop campaign smoke host never left the lobby")
+		get_tree().quit()
+		return
+	_coop_campaign_host_play()
+	var unlock_view := _coop_campaign_view()
+	if unlock_view.is_empty():
+		pass
+	# Drive the host encounter through the same solo helper by mirroring state.
+	encounter = null
+	var view: Dictionary = session.get_view_state(player_id)
+	if str(view.get("current_room", "entry_hall")) == "":
+		push_error("coop campaign smoke missing current room")
+		get_tree().quit()
+		return
+	# Play using host session intents.
+	if not await _coop_campaign_drive_to_ending():
+		push_error("coop campaign smoke did not reach the ending")
+		print("COOP_CAMPAIGN_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	await _coop_host_finish_after_ack("COOP_CAMPAIGN_SMOKE_OK")
+
+func _coop_campaign_view() -> Dictionary:
+	session.tick(0.5)
+	_broadcast_views()
+	return session.get_view_state(player_id)
+
+func _coop_campaign_resolve_combat() -> bool:
+	var guard := 0
+	while guard < 180:
+		var view := _coop_campaign_view()
+		if str(view.get("mode", "")) != "combat" and not bool(view.get("combat_active", false)):
+			return true
+		var pending_reaction = view.get("pending_reaction", false)
+		var reaction_active := false
+		if typeof(pending_reaction) == TYPE_DICTIONARY:
+			reaction_active = bool(pending_reaction.get("active", false))
+		else:
+			reaction_active = pending_reaction == true
+		if reaction_active:
+			var reactor := str(view.get("reactor", ""))
+			if typeof(pending_reaction) == TYPE_DICTIONARY:
+				reactor = str(pending_reaction.get("reactor", reactor))
+			session.submit_intent(player_id, {"type": "decline_reaction", "actor_id": reactor, "player_id": player_id})
+		elif str(view.get("current_side", "")) == "enemy":
+			session.tick(0.2)
+		else:
+			var current := str(view.get("current", "fighter"))
+			var owned := false
+			var current_actor: Dictionary = {}
+			for actor in view.get("actors", []):
+				if str(actor.get("id", "")) == current:
+					current_actor = actor
+					if str(actor.get("player_id", "")) == player_id:
+						owned = true
+			if not owned:
+				session.tick(0.2)
+				continue
+			var target: Dictionary = {}
+			for actor in view.get("actors", []):
+				if str(actor.get("side", "")) == "enemy" and int(actor.get("hp", 0)) > 0:
+					target = actor
+					break
+			if not target.is_empty():
+				var hit: Dictionary = session.submit_intent(player_id, {"type": "attack", "actor_id": current, "target_id": str(target.get("id", "")), "player_id": player_id})
+				if not hit.get("ok", false):
+					var dest_x := int(target.get("x", 0)) + 1
+					var dest_y := int(target.get("y", 0))
+					var moved: Dictionary = session.submit_intent(player_id, {"type": "move", "actor_id": current, "player_id": player_id, "x": dest_x, "y": dest_y})
+					if not moved.get("ok", false):
+						moved = session.submit_intent(player_id, {"type": "move", "actor_id": current, "player_id": player_id, "x": int(target.get("x", 0)), "y": int(target.get("y", 0)) + 1})
+					hit = session.submit_intent(player_id, {"type": "attack", "actor_id": current, "target_id": str(target.get("id", "")), "player_id": player_id})
+					pass
+			session.submit_intent(player_id, {"type": "end_turn", "actor_id": current, "player_id": player_id})
+		guard += 1
+	return false
+
+func _coop_living_walker() -> String:
+	var view: Dictionary = session.get_view_state(player_id)
+	for actor in view.get("actors", []):
+		if str(actor.get("side", "")) == "party" and int(actor.get("hp", 0)) > 0 and str(actor.get("player_id", "")) == player_id:
+			return str(actor.get("id", ""))
+	return "fighter"
+
+func _coop_campaign_walk(x_feet: float, y_feet: float, room_id: String) -> bool:
+	for _attempt in 12:
+		if not _coop_campaign_resolve_combat():
+			var fail_view: Dictionary = session.get_view_state(player_id)
+			print("COOP_RESOLVE_FAIL room=", fail_view.get("current_room", ""), " mode=", fail_view.get("mode", ""), " current=", fail_view.get("current", ""), " side=", fail_view.get("current_side", ""), " combat_active=", fail_view.get("combat_active", false), " pending=", fail_view.get("pending_reaction", {}))
+			for actor in fail_view.get("actors", []):
+				print("COOP_UNIT ", actor.get("id", ""), " hp=", actor.get("hp", 0), " side=", actor.get("side", ""))
+			return str(session.get_view_state(player_id).get("current_room", "")) == room_id
+		var view: Dictionary = _coop_campaign_view()
+		if str(view.get("current_room", "")) == room_id and str(view.get("mode", "")) != "combat":
+			return true
+		var walker := _coop_living_walker()
+		session.submit_intent(player_id, {"type": "select_leader", "actor_id": walker, "player_id": player_id})
+		session.submit_intent(player_id, {"type": "explore_move", "actor_id": walker, "player_id": player_id, "dest_x_feet": x_feet, "dest_y_feet": y_feet, "world_destination": true})
+		for _i in 40:
+			view = _coop_campaign_view()
+			if str(view.get("current_room", "")) == room_id:
+				break
+			if str(view.get("mode", "")) == "combat" or view.get("combat_active", false) == true:
+				break
+	if not _coop_campaign_resolve_combat():
+		print("COOP_RESOLVE_FAIL room=", _coop_campaign_view().get("current_room", ""), " mode=", _coop_campaign_view().get("mode", ""))
+		return str(_coop_campaign_view().get("current_room", "")) == room_id
+	return str(_coop_campaign_view().get("current_room", "")) == room_id
+
+func _coop_campaign_drive_to_ending() -> bool:
+	if not _coop_campaign_resolve_combat():
+		print("COOP_CAMPAIGN_FAIL resolve_start")
+		return false
+	if not _coop_campaign_walk(2.5, 32.5, "dining_hall"):
+		print("COOP_CAMPAIGN_FAIL dining ", _coop_campaign_view().get("current_room", ""), " ", _coop_campaign_view().get("mode", ""))
+		return false
+	if not _coop_campaign_walk(2.5, 27.5, "west_gallery"):
+		print("COOP_CAMPAIGN_FAIL gallery ", _coop_campaign_view().get("current_room", ""))
+		return false
+	if not _coop_campaign_walk(2.5, 27.5, "servants_hall"):
+		print("COOP_CAMPAIGN_FAIL servants ", _coop_campaign_view().get("current_room", ""))
+		return false
+	if not _coop_campaign_walk(2.5, 27.5, "chapel"):
+		print("COOP_CAMPAIGN_FAIL chapel ", _coop_campaign_view().get("current_room", ""))
+		return false
+	session.submit_intent(player_id, {"type": "explore_move", "actor_id": "fighter", "player_id": player_id, "dest_x_feet": 42.5, "dest_y_feet": 7.5, "world_destination": true})
+	for _i in 20:
+		_coop_campaign_view()
+	for _s in 10:
+		session.submit_intent(player_id, {"type": "search", "actor_id": "fighter", "player_id": player_id})
+		var view := _coop_campaign_view()
+		for door_id in view.get("revealed_doors", []):
+			if str(door_id) == "chapel_to_crypt":
+				break
+	session.submit_intent(player_id, {"type": "long_rest", "actor_id": "cleric", "player_id": player_id})
+	if not _coop_campaign_walk(42.5, 2.5, "crypt"):
+		return false
+	session.submit_intent(player_id, {"type": "long_rest", "actor_id": "fighter", "player_id": player_id})
+	if not _coop_campaign_walk(77.5, 27.5, "sanctum"):
+		return false
+	if not _coop_campaign_resolve_combat():
+		return false
+	return bool(_coop_campaign_view().get("ending_complete", false))
+
+func _coop_campaign_smoke_client() -> void:
+	_coop_bind_smoke_handshake()
+	var welcomed := await _coop_wait_until(func() -> bool: return player_id != "", 600)
+	if not welcomed:
+		push_error("coop campaign smoke client never received welcome")
+		get_tree().quit()
+		return
+	transport.send_to_host(codec.encode_claim("wizard"))
+	await get_tree().process_frame
+	transport.send_to_host(codec.encode_ready(true))
+	var playing := await _coop_wait_until(func() -> bool: return bool(client_state.get("playing", false)), 600)
+	if not playing:
+		push_error("coop campaign smoke client never left the lobby")
+		get_tree().quit()
+		return
+	var ended := await _coop_wait_until(func() -> bool:
+		if str(client_state.get("current_side", "")) == "party" and str(client_state.get("current", "")) == "wizard":
+			for actor in client_state.get("actors", []):
+				if str(actor.get("side", "")) == "enemy" and int(actor.get("hp", 0)) > 0:
+					transport.send_to_host(codec.encode_intent({"type": "attack", "actor_id": "wizard", "target_id": str(actor.get("id", "")), "player_id": player_id}))
+					break
+			transport.send_to_host(codec.encode_intent({"type": "end_turn", "actor_id": "wizard", "player_id": player_id}))
+		return bool(client_state.get("ending_complete", false))
+	, 3600)
+	if not ended:
+		push_error("coop campaign smoke client never saw the ending")
+		print("COOP_CAMPAIGN_SMOKE_FAILED")
+		get_tree().quit()
+		return
+	await _coop_client_ack_and_finish("COOP_CAMPAIGN_SMOKE_OK")
+
 
 
 

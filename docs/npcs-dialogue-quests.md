@@ -134,8 +134,8 @@ and do not hardcode control colors in the script.
 
 ## Saves
 
-Campaign save version 3 stores flags, quest progress, and NPC disposition,
-hit points, and talked state. Version 1 and 2 saves migrate with empty
+Campaign save version 4 stores flags, quest progress, and NPC disposition,
+hit points, and talked state. Version 1-3 saves migrate with empty
 narrative state.
 
 ## Sample
@@ -143,7 +143,8 @@ narrative state.
 Briarwatch Manor places Pell, the manor groundskeeper, in the entry hall.
 His dialogue includes a Persuasion check, the iron key, a hostile branch,
 and a quest that unlocks the dining hall's west door into the gallery.
-Those gallery rooms are left empty for the campaign that comes next.
+The west wing continues through the servants hall, chapel, hidden crypt,
+and sanctum.
 
 Run `hexcore-lint data/srd51` after editing NPC, dialogue, or quest YAML.
 The linter uses the same C++ loaders as the game and reports schema errors,

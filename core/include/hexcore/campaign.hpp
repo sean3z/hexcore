@@ -16,7 +16,7 @@
 
 namespace hexcore {
 
-inline constexpr int kCampaignSaveVersion = 3;
+inline constexpr int kCampaignSaveVersion = 4;
 inline constexpr int kCampaignSaveVersionMin = 1;
 
 struct CampaignEntry {
@@ -39,7 +39,17 @@ struct CampaignDoor {
   std::string to_entry;
   bool closed = false;
   bool locked = false;
+  bool hidden = false;
+  int perception_dc = 15;
   std::vector<std::pair<int, int>> cells;
+};
+
+struct CampaignEnding {
+  std::string room;
+  std::string boss;
+  std::string title;
+  std::string epilogue;
+  std::string victory_flag = "manor_cleansed";
 };
 
 struct CampaignDef {
@@ -49,11 +59,13 @@ struct CampaignDef {
   std::string start_room;
   std::vector<CampaignRoom> rooms;
   std::vector<CampaignDoor> doors;
+  CampaignEnding ending;
 };
 
 struct DoorState {
   bool closed = false;
   bool locked = false;
+  bool revealed = true;
 };
 
 struct PartySaveRecord {
@@ -73,6 +85,13 @@ struct PartySaveRecord {
   std::string inventory_json;
 };
 
+struct TrapSaveState {
+  std::string id;
+  bool detected = false;
+  bool disarmed = false;
+  bool triggered = false;
+};
+
 struct CampaignSave {
   int version = kCampaignSaveVersion;
   std::string campaign_id;
@@ -86,6 +105,9 @@ struct CampaignSave {
   std::unordered_map<std::string, std::string> flags;
   std::vector<QuestProgress> quests;
   std::vector<NpcRuntime> npcs;
+  std::unordered_map<std::string, std::vector<TrapSaveState>> room_traps;
+  bool ending_complete = false;
+  std::string ending_outcome;
 };
 
 CampaignDef load_campaign_file(const std::string& path, const std::string& schema_path);
@@ -121,6 +143,10 @@ class CampaignSession {
   const std::string& campaign_id() const { return campaign_.id; }
   const CampaignDef& campaign() const { return campaign_; }
   const std::unordered_map<std::string, DoorState>& door_states() const { return doors_; }
+  bool ending_complete() const { return ending_complete_; }
+  const std::string& ending_outcome() const { return ending_outcome_; }
+  const CampaignEnding& ending() const { return campaign_.ending; }
+  std::vector<std::string> revealed_hidden_doors() const;
   const std::unordered_set<std::string>& cleared_encounters() const { return cleared_; }
   Encounter& encounter() { return encounter_; }
   const Encounter& encounter() const { return encounter_; }
@@ -141,6 +167,10 @@ class CampaignSession {
   void restore_room_loot();
   void mark_cleared_if_needed();
   bool try_door_transition();
+  void reveal_hidden_doors(bool active_search, Actor* searcher);
+  void maybe_complete_ending();
+  void snapshot_room_traps() const;
+  void restore_room_traps();
   bool in_initiative() const;
   std::vector<Actor> copy_party() const;
   PartySaveRecord record_from_actor(const Actor& actor) const;
@@ -161,6 +191,9 @@ class CampaignSession {
   std::unordered_map<std::string, std::string> party_sheets_;
   std::string player_id_ = "player-1";
   std::string leader_id_ = "fighter";
+  mutable std::unordered_map<std::string, std::vector<TrapSaveState>> room_traps_;
+  bool ending_complete_ = false;
+  std::string ending_outcome_;
 };
 
 }  // namespace hexcore

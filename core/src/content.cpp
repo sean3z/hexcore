@@ -368,6 +368,62 @@ Creature creature_from_tree(ryml::ConstNodeRef root) {
   if (yaml_io::has_child(root, "saving_throws")) {
     creature.save_proficiencies = read_save_proficiencies(root["saving_throws"]);
   }
+  if (yaml_io::has_child(root, "legendary_actions")) {
+    const auto legendary = root["legendary_actions"];
+    if (!legendary.is_map()) {
+      throw Error("legendary_actions must be a map");
+    }
+    creature.legendary.count = yaml_io::optional_int(legendary, "count", 0);
+    if (creature.legendary.count < 0 || creature.legendary.count > 5) {
+      yaml_io::fail(legendary, "legendary_actions.count",
+                    "legendary action count must be between 0 and 5");
+    }
+    if (yaml_io::has_child(legendary, "options")) {
+      const auto options = legendary["options"];
+      if (!options.is_seq()) {
+        throw Error("legendary_actions.options must be a sequence");
+      }
+      for (ryml::ConstNodeRef option : options.children()) {
+        LegendaryOption entry;
+        entry.name = yaml_io::require_string(option, "name");
+        entry.text = yaml_io::optional_string(option, "text", entry.name);
+        entry.cost = yaml_io::optional_int(option, "cost", 1);
+        if (entry.cost < 1 || entry.cost > 3) {
+          yaml_io::fail(option, "legendary_actions.cost", "legendary action cost must be 1-3");
+        }
+        entry.kind = yaml_io::require_string(option, "kind");
+        if (entry.kind != "attack" && entry.kind != "move" && entry.kind != "save") {
+          yaml_io::fail(option, "legendary_actions.kind",
+                        "legendary action kind must be attack, move, or save");
+        }
+        entry.attack = yaml_io::optional_string(option, "attack");
+        entry.feet = yaml_io::optional_int(option, "feet", 0);
+        entry.save = yaml_io::optional_string(option, "save");
+        entry.dc = yaml_io::optional_int(option, "dc", 0);
+        entry.damage = yaml_io::optional_string(option, "damage");
+        entry.damage_type = yaml_io::optional_string(option, "damage_type", "necrotic");
+        entry.half_on_save = yaml_io::optional_bool(option, "half_on_save", true);
+        entry.range_feet = yaml_io::optional_int(option, "range_feet", 30);
+        entry.condition = yaml_io::optional_string(option, "condition");
+        if (!entry.damage.empty()) {
+          require_content_dice(entry.damage, creature.id, "legendary damage");
+        }
+        if (entry.kind == "attack" && entry.attack.empty()) {
+          yaml_io::fail(option, "legendary_actions.attack",
+                        "attack legendary actions need an attack name");
+        }
+        if (entry.kind == "save" && (entry.save.empty() || entry.dc <= 0)) {
+          yaml_io::fail(option, "legendary_actions.save",
+                        "save legendary actions need a save and DC");
+        }
+        creature.legendary.options.push_back(std::move(entry));
+      }
+    }
+    if (creature.legendary.count > 0 && creature.legendary.options.empty()) {
+      yaml_io::fail(legendary, "legendary_actions.options",
+                    "legendary creatures need at least one option");
+    }
+  }
   creature.model = yaml_io::optional_string(root, "model");
   creature.model_scale = yaml_io::optional_float(root, "model_scale", 1.0f);
   yaml_io::require_finite_positive(root, "model_scale", creature.model_scale);
@@ -903,6 +959,85 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
         yaml_io::fail(child["x"], "npc spawn", "npc spawn is outside the map");
       }
       encounter.npcs.push_back(std::move(npc));
+    }
+  }
+  if (yaml_io::has_child(root, "traps")) {
+    const auto traps = root["traps"];
+    if (!traps.is_seq()) {
+      throw Error("traps must be a sequence");
+    }
+    std::unordered_set<std::string> trap_ids;
+    for (ryml::ConstNodeRef child : traps.children()) {
+      EncounterTrap trap;
+      trap.id = yaml_io::require_string(child, "id");
+      if (!trap_ids.insert(trap.id).second) {
+        yaml_io::fail(child["id"], "traps.id", "duplicate trap id: " + trap.id);
+      }
+      trap.name = yaml_io::optional_string(child, "name", trap.id);
+      trap.kind = yaml_io::optional_string(child, "kind", "generic");
+      if (!yaml_io::has_child(child, "cells")) {
+        yaml_io::fail(child, "traps.cells", "trap needs cells");
+      }
+      trap.cells = read_cell_seq(child["cells"]);
+      if (trap.cells.empty()) {
+        yaml_io::fail(child, "traps.cells", "trap needs at least one cell");
+      }
+      for (const auto& cell : trap.cells) {
+        in_bounds(child, cell.first, cell.second, "trap cell");
+      }
+      trap.detect_skill = yaml_io::optional_string(child, "detect_skill", "perception");
+      trap.detect_dc = yaml_io::optional_int(child, "detect_dc", 15);
+      yaml_io::require_range(child, "detect_dc", trap.detect_dc, 1, yaml_io::kMaxDc);
+      trap.disarm_skill = yaml_io::optional_string(child, "disarm_skill", "investigation");
+      trap.disarm_dc = yaml_io::optional_int(child, "disarm_dc", 15);
+      yaml_io::require_range(child, "disarm_dc", trap.disarm_dc, 1, yaml_io::kMaxDc);
+      trap.save = yaml_io::optional_string(child, "save", "dex");
+      trap.save_dc = yaml_io::optional_int(child, "save_dc", 12);
+      yaml_io::require_range(child, "save_dc", trap.save_dc, 1, yaml_io::kMaxDc);
+      trap.damage = yaml_io::optional_string(child, "damage");
+      trap.damage_type = yaml_io::optional_string(child, "damage_type", "piercing");
+      trap.half_on_save = yaml_io::optional_bool(child, "half_on_save", false);
+      trap.condition_on_fail = yaml_io::optional_string(child, "condition_on_fail");
+      trap.scene_node = yaml_io::optional_string(child, "scene_node");
+      if (!trap.damage.empty()) {
+        require_content_dice(trap.damage, trap.id, "trap damage");
+      }
+      encounter.traps.push_back(std::move(trap));
+    }
+  }
+  if (yaml_io::has_child(root, "lair")) {
+    const auto lair = root["lair"];
+    if (!lair.is_map()) {
+      throw Error("lair must be a map");
+    }
+    encounter.lair.creature = yaml_io::require_string(lair, "creature");
+    if (!yaml_io::has_child(lair, "actions")) {
+      yaml_io::fail(lair, "lair.actions", "lair needs actions");
+    }
+    const auto actions = lair["actions"];
+    if (!actions.is_seq() || actions.num_children() == 0) {
+      yaml_io::fail(lair, "lair.actions", "lair needs at least one action");
+    }
+    std::unordered_set<std::string> lair_ids;
+    for (ryml::ConstNodeRef child : actions.children()) {
+      LairAction action;
+      action.id = yaml_io::require_string(child, "id");
+      if (!lair_ids.insert(action.id).second) {
+        yaml_io::fail(child["id"], "lair.id", "duplicate lair action id: " + action.id);
+      }
+      action.name = yaml_io::optional_string(child, "name", action.id);
+      action.text = yaml_io::optional_string(child, "text", action.name);
+      action.save = yaml_io::optional_string(child, "save", "dex");
+      action.dc = yaml_io::optional_int(child, "dc", 13);
+      yaml_io::require_range(child, "dc", action.dc, 1, yaml_io::kMaxDc);
+      action.damage = yaml_io::optional_string(child, "damage");
+      action.damage_type = yaml_io::optional_string(child, "damage_type", "necrotic");
+      action.half_on_save = yaml_io::optional_bool(child, "half_on_save", true);
+      action.condition = yaml_io::optional_string(child, "condition");
+      if (!action.damage.empty()) {
+        require_content_dice(action.damage, action.id, "lair damage");
+      }
+      encounter.lair.actions.push_back(std::move(action));
     }
   }
   std::unordered_set<std::string> spawn_ids;

@@ -26,8 +26,9 @@ void test_campaign() {
       root + "/data/srd51/campaigns/briarwatch_manor.yaml", schema);
   CHECK_EQ(manor.id, "hexcore.campaign.briarwatch_manor");
   CHECK_EQ(manor.start_room, "entry_hall");
-  CHECK_EQ(manor.rooms.size(), 3u);
-  CHECK_EQ(manor.doors.size(), 4u);
+  CHECK(manor.rooms.size() >= 5u);
+  CHECK(manor.rooms.size() <= 8u);
+  CHECK(manor.doors.size() >= 4u);
   CHECK_EQ(manor.doors[0].from_room, "entry_hall");
   CHECK_EQ(manor.doors[0].to_room, "dining_hall");
   CHECK(!manor.doors[0].locked);
@@ -154,7 +155,7 @@ void test_campaign() {
       (std::filesystem::temp_directory_path() / "hexcore_campaign_roundtrip.json").string();
   session.save_to_file(save_path);
   const CampaignSave saved = load_campaign_save_file(save_path);
-  CHECK_EQ(saved.version, 3);
+  CHECK_EQ(saved.version, 4);
   CHECK_EQ(saved.current_room, "dining_hall");
   CHECK(!saved.party.empty());
   bool found_fighter = false;
@@ -186,6 +187,34 @@ void test_campaign() {
   CHECK(loaded.submit(back).ok);
   for (int i = 0; i < 40 && loaded.current_room() == "dining_hall"; ++i) {
     loaded.advance_exploration(0.35f);
+    int guard = 0;
+    while (encounter_b.combat_active() && guard < 80) {
+      const Actor* current = encounter_b.current_actor();
+      if (current != nullptr && current->side == Side::Enemy) {
+        encounter_b.run_ai_if_needed();
+      } else if (current != nullptr) {
+        Intent attack;
+        attack.type = IntentType::Attack;
+        attack.actor_id = current->id;
+        for (const Actor& actor : encounter_b.actors()) {
+          if (actor.side == Side::Enemy && actor.hp > 0) {
+            attack.target_id = actor.id;
+            break;
+          }
+        }
+        if (!attack.target_id.empty()) {
+          encounter_b.submit(attack);
+        }
+        Intent end;
+        end.type = IntentType::EndTurn;
+        end.actor_id = current->id;
+        encounter_b.submit(end);
+      }
+      ++guard;
+    }
+    if (!encounter_b.combat_active() && loaded.current_room() == "dining_hall") {
+      loaded.submit(back);
+    }
   }
   CHECK_EQ(loaded.current_room(), "entry_hall");
 

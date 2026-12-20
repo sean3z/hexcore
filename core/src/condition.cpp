@@ -35,6 +35,8 @@ const char* condition_name(Condition condition) {
       return "dead";
     case Condition::Stable:
       return "stable";
+    case Condition::Restrained:
+      return "restrained";
   }
   throw Error("unknown condition");
 }
@@ -61,6 +63,9 @@ Condition parse_condition(std::string_view text) {
   }
   if (key == "stable") {
     return Condition::Stable;
+  }
+  if (key == "restrained") {
+    return Condition::Restrained;
   }
   throw Error("unknown condition");
 }

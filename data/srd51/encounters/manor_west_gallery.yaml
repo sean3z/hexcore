@@ -26,7 +26,11 @@ party:
     id: cleric
     x: 14
     y: 5
-enemies: []
+enemies:
+  - file: creatures/skeleton.yaml
+    id: gallery-skeleton
+    x: 3
+    y: 3
 lights:
   - id: gallery-lantern
     kind: lantern
@@ -35,6 +39,29 @@ lights:
     y: 6
     bright_feet: 30
     dim_feet: 30
+  - id: gallery-torch
+    kind: torch
+    x: 4
+    y: 2
+    bright_feet: 20
+    dim_feet: 20
+traps:
+  - id: gallery-pit
+    name: Covered Pit
+    kind: pit
+    cells:
+      - [7, 4]
+    detect_skill: perception
+    detect_dc: 12
+    disarm_skill: investigation
+    disarm_dc: 12
+    save: dex
+    save_dc: 12
+    damage: 2d6
+    damage_type: bludgeoning
+    half_on_save: false
+    condition_on_fail: prone
+    scene_node: PitMarker
 triggers:
   - id: gallery-notice
     kind: notice

@@ -10,7 +10,7 @@
 
 namespace hexcore {
 
-inline constexpr std::uint16_t kProtocolVersion = 2;
+inline constexpr std::uint16_t kProtocolVersion = 3;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
 
 enum class MsgType : std::uint16_t {
@@ -114,6 +114,19 @@ struct ViewActor {
   float model_width = 1.0f;
   std::string model_tint;
   std::vector<std::string> model_keep;
+  int legendary_remaining = 0;
+  int legendary_max = 0;
+};
+
+struct ViewTrap {
+  std::string id;
+  std::string name;
+  int x = 0;
+  int y = 0;
+  bool detected = false;
+  bool disarmed = false;
+  bool triggered = false;
+  std::string scene_node;
 };
 
 struct ViewFogCell {
@@ -221,6 +234,13 @@ struct ViewState {
   LobbyMsg lobby;
   ViewDialogue dialogue;
   std::vector<ViewQuest> quests;
+  std::vector<ViewTrap> traps;
+  std::string current_room;
+  bool ending_complete = false;
+  std::string ending_title;
+  std::string ending_epilogue;
+  std::string ending_outcome;
+  std::vector<std::string> revealed_doors;
 };
 
 struct ReactionPromptMsg {

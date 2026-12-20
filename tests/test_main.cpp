@@ -18,6 +18,7 @@ int main() {
   test_campaign();
   test_inventory();
   test_dialogue();
+  test_hazards();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";
   return g_failures == 0 ? 0 : 1;

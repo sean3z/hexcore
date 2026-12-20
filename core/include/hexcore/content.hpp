@@ -25,6 +25,62 @@ struct CreatureAction {
   std::string damage;
 };
 
+struct LegendaryOption {
+  std::string name;
+  std::string text;
+  int cost = 1;
+  std::string kind;  // attack, move, save
+  std::string attack;
+  int feet = 0;
+  std::string save;
+  int dc = 0;
+  std::string damage;
+  std::string damage_type;
+  bool half_on_save = true;
+  int range_feet = 30;
+  std::string condition;
+};
+
+struct LegendaryActions {
+  int count = 0;
+  std::vector<LegendaryOption> options;
+};
+
+struct EncounterTrap {
+  std::string id;
+  std::string name;
+  std::string kind;
+  std::vector<std::pair<int, int>> cells;
+  std::string detect_skill = "perception";
+  int detect_dc = 15;
+  std::string disarm_skill = "investigation";
+  int disarm_dc = 15;
+  std::string save = "dex";
+  int save_dc = 12;
+  std::string damage;
+  std::string damage_type = "piercing";
+  bool half_on_save = false;
+  std::string condition_on_fail;
+  std::string scene_node;
+};
+
+struct LairAction {
+  std::string id;
+  std::string name;
+  std::string text;
+  std::string save;
+  int dc = 0;
+  std::string damage;
+  std::string damage_type;
+  bool half_on_save = true;
+  std::string condition;
+};
+
+struct EncounterLair {
+  std::string creature;
+  std::vector<LairAction> actions;
+};
+
 struct WeaponAttack {
   std::string name;
   std::string kind;  // melee, ranged, melee_or_ranged
@@ -89,6 +145,7 @@ struct Creature {
   Defenses defenses;
   std::vector<Condition> condition_immunities;
   std::vector<Ability> save_proficiencies;
+  LegendaryActions legendary;
 };
 
 struct Character {
@@ -322,6 +379,8 @@ struct EncounterDef {
   std::vector<EncounterTrigger> triggers;
   std::vector<EncounterContainer> containers;
   std::vector<EncounterNpc> npcs;
+  std::vector<EncounterTrap> traps;
+  EncounterLair lair;
 };
 
 inline constexpr const char* kDefaultSampleEncounter =

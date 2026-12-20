@@ -535,6 +535,24 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     if (options.check_assets) {
       check_asset(bag, layout, loc_for(pack, "monster", id, "model:"), creature.model, "model");
     }
+    if (creature.legendary.count > 0) {
+      for (const LegendaryOption& option : creature.legendary.options) {
+        if (option.kind == "attack" && !option.attack.empty()) {
+          bool found_attack = false;
+          for (const WeaponAttack& attack : creature.attacks) {
+            if (attack.name == option.attack) {
+              found_attack = true;
+            }
+          }
+          if (!found_attack) {
+            const FileLoc loc = loc_for(pack, "monster", id, option.attack);
+            bag.error(loc.file, loc.line, loc.col,
+                      "legendary action references unknown attack: " + option.attack,
+                      "legendary_actions.attack");
+          }
+        }
+      }
+    }
   }
 
   for (const auto& [id, npc] : pack.npcs) {
@@ -757,6 +775,19 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
         }
       }
     }
+    if (!encounter.lair.creature.empty()) {
+      bool found_boss = false;
+      for (const EncounterSpawn& spawn : encounter.enemies) {
+        if (spawn.instance_id == encounter.lair.creature) {
+          found_boss = true;
+        }
+      }
+      if (!found_boss) {
+        const FileLoc loc = loc_for(pack, "encounter", id, encounter.lair.creature);
+        bag.error(loc.file, loc.line, loc.col,
+                  "lair creature is not an enemy spawn: " + encounter.lair.creature, "lair.creature");
+      }
+    }
   }
 
   for (const auto& [id, dialogue] : pack.dialogues) {
@@ -874,6 +905,23 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
           const FileLoc loc =
               loc_for(pack, "campaign", id, "[" + std::to_string(cell.first) + ",");
           bag.error(loc.file, loc.line, loc.col, "door cell is outside the map", "doors.cells");
+        }
+      }
+    }
+    if (!campaign.ending.boss.empty()) {
+      auto room = room_maps.find(campaign.ending.room);
+      if (room != room_maps.end()) {
+        bool found_boss = false;
+        for (const EncounterSpawn& spawn : room->second->enemies) {
+          if (spawn.instance_id == campaign.ending.boss) {
+            found_boss = true;
+          }
+        }
+        if (!found_boss) {
+          const FileLoc loc = loc_for(pack, "campaign", id, campaign.ending.boss);
+          bag.error(loc.file, loc.line, loc.col,
+                    "ending boss is not spawned in the ending room: " + campaign.ending.boss,
+                    "ending.boss");
         }
       }
     }

@@ -241,6 +241,8 @@ void write_actor(Writer& out, const ViewActor& actor) {
   for (const std::string& piece : actor.model_keep) {
     out.str(piece);
   }
+  out.i32(actor.legendary_remaining);
+  out.i32(actor.legendary_max);
 }
 
 ViewActor read_actor(Reader& in) {
@@ -295,6 +297,8 @@ ViewActor read_actor(Reader& in) {
   for (std::uint16_t i = 0; i < keep; ++i) {
     actor.model_keep.push_back(in.str());
   }
+  actor.legendary_remaining = in.i32();
+  actor.legendary_max = in.i32();
   return actor;
 }
 
@@ -407,6 +411,26 @@ void write_view(Writer& out, const ViewState& view) {
       out.i32(objective.count);
       out.i32(objective.have);
     }
+  }
+  out.u16(static_cast<std::uint16_t>(view.traps.size()));
+  for (const ViewTrap& trap : view.traps) {
+    out.str(trap.id);
+    out.str(trap.name);
+    out.i32(trap.x);
+    out.i32(trap.y);
+    out.boolean(trap.detected);
+    out.boolean(trap.disarmed);
+    out.boolean(trap.triggered);
+    out.str(trap.scene_node);
+  }
+  out.str(view.current_room);
+  out.boolean(view.ending_complete);
+  out.str(view.ending_title);
+  out.str(view.ending_epilogue);
+  out.str(view.ending_outcome);
+  out.u16(static_cast<std::uint16_t>(view.revealed_doors.size()));
+  for (const std::string& id : view.revealed_doors) {
+    out.str(id);
   }
 }
 
@@ -536,6 +560,28 @@ ViewState read_view(Reader& in) {
       quest.objectives.push_back(std::move(objective));
     }
     view.quests.push_back(std::move(quest));
+  }
+  const std::uint16_t traps = in.u16();
+  for (std::uint16_t i = 0; i < traps; ++i) {
+    ViewTrap trap;
+    trap.id = in.str();
+    trap.name = in.str();
+    trap.x = in.i32();
+    trap.y = in.i32();
+    trap.detected = in.boolean();
+    trap.disarmed = in.boolean();
+    trap.triggered = in.boolean();
+    trap.scene_node = in.str();
+    view.traps.push_back(std::move(trap));
+  }
+  view.current_room = in.str();
+  view.ending_complete = in.boolean();
+  view.ending_title = in.str();
+  view.ending_epilogue = in.str();
+  view.ending_outcome = in.str();
+  const std::uint16_t revealed = in.u16();
+  for (std::uint16_t i = 0; i < revealed; ++i) {
+    view.revealed_doors.push_back(in.str());
   }
   return view;
 }

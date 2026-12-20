@@ -1,0 +1,56 @@
+schema_version: 1
+id: hexcore.encounter.manor_crypt
+name: Briarwatch Crypt
+ambient: dark
+join_radius_feet: 25
+map:
+  scene: res://maps/manor_crypt.tscn
+  width: 16
+  height: 12
+  ambient: dark
+  blocked:
+    - [2, 2]
+    - [13, 2]
+    - [2, 9]
+    - [13, 9]
+party:
+  - file: characters/fighter.yaml
+    id: fighter
+    x: 8
+    y: 10
+  - file: characters/wizard.yaml
+    id: wizard
+    x: 7
+    y: 10
+  - file: characters/cleric.yaml
+    id: cleric
+    x: 9
+    y: 10
+enemies: []
+lights:
+  - id: crypt-lantern
+    kind: lantern
+    file: srd51/lights/lantern.yaml
+    x: 8
+    y: 10
+    bright_feet: 30
+    dim_feet: 30
+traps:
+  - id: crypt-needle
+    name: Poison Needle
+    kind: needle
+    cells:
+      - [8, 6]
+    detect_skill: investigation
+    detect_dc: 14
+    disarm_skill: investigation
+    disarm_dc: 14
+    save: con
+    save_dc: 13
+    damage: 2d10
+    damage_type: poison
+    half_on_save: true
+    condition_on_fail: poisoned
+triggers:
+  - id: crypt-notice
+    kind: notice

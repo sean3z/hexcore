@@ -26,3 +26,5 @@ optional:
   npcs: seq
   spawn_points: seq
   monsters: seq
+  traps: seq
+  lair: map

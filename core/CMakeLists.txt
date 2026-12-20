@@ -27,6 +27,7 @@ add_library(hexcore STATIC
   src/yaml_io.cpp
   src/diagnostic.cpp
   src/lint.cpp
+  src/hazards.cpp
 )
 
 add_library(hexcore::core ALIAS hexcore)

@@ -26,7 +26,7 @@ stages:
         key: west_gallery_open
         value: "true"
   - id: unlock
-    description: The west gallery door is unlocked. The rooms beyond wait for the next chapter.
+    description: The west gallery door is unlocked. Search the west wing and break the Briar Steward.
     objectives:
       - id: door_open
         kind: flag

@@ -60,7 +60,8 @@ Dialogue and the quest log are editor-built screens:
 - `sample/ui/quest_log.tscn`
 
 Inventory is `sample/ui/inventory.tscn`. Opened chests use
-`sample/ui/chest_panel.tscn`. Both read the same Theme resource.
+`sample/ui/chest_panel.tscn`. The campaign ending is
+`sample/ui/ending.tscn`. These screens read the same Theme resource.
 
 A campaign can point a slot id at another scene that keeps the same methods
 and signals. The flow controller in `sample/main.gd` stays thin: it submits

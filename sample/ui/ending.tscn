@@ -1,0 +1,47 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/ending.gd" id="1"]
+[ext_resource type="Theme" path="res://ui/hexcore_theme.tres" id="2"]
+
+[node name="EndingScreen" type="PanelContainer"]
+theme = ExtResource("2")
+theme_type_variation = &"OpaquePanel"
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -320.0
+offset_top = -180.0
+offset_right = 320.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+custom_minimum_size = Vector2(640, 360)
+script = ExtResource("1")
+
+[node name="Root" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="Root"]
+unique_name_in_owner = true
+theme_type_variation = &"TitleLabel"
+layout_mode = 2
+text = "Victory"
+horizontal_alignment = 1
+
+[node name="BodyLabel" type="Label" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+custom_minimum_size = Vector2(0, 140)
+
+[node name="OutcomeLabel" type="Label" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="CloseButton" type="Button" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Close"

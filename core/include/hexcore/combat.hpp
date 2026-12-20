@@ -57,7 +57,10 @@ enum class IntentType {
   PickupDrop,
   StartDialogue,
   ChooseDialogue,
-  EndDialogue
+  EndDialogue,
+  Search,
+  DisarmTrap,
+  LegendaryAction
 };
 
 // Client-submitted intent. The host validates and resolves it.
@@ -103,6 +106,13 @@ struct CombatLogLine {
 };
 
 enum class FogState { Unseen = 0, Explored = 1, Visible = 2 };
+
+struct TrapRuntime {
+  EncounterTrap def;
+  bool detected = false;
+  bool disarmed = false;
+  bool triggered = false;
+};
 
 struct NoticeResult {
   bool noticed = false;
@@ -218,6 +228,13 @@ class Encounter {
   void capture_npc_runtime();
   void apply_narrative_state(const NarrativeState& state);
   const std::unordered_map<std::string, QuestDef>& quests() const { return quest_defs_; }
+  const std::vector<TrapRuntime>& traps() const { return traps_; }
+  std::vector<TrapRuntime>& traps() { return traps_; }
+  void restore_traps(const std::vector<TrapRuntime>& traps);
+  void detect_traps_passive();
+  const EncounterLair& lair() const { return lair_; }
+  int legendary_remaining_of(const std::string& actor_id) const;
+  void note(const std::string& text);
 
  private:
   void begin_turn();
@@ -254,6 +271,19 @@ class Encounter {
   IntentResult resolve_start_dialogue(Actor& actor, const Intent& intent);
   IntentResult resolve_choose_dialogue(Actor& actor, const Intent& intent);
   IntentResult resolve_end_dialogue(Actor& actor, const Intent& intent);
+  IntentResult resolve_search(Actor& actor, const Intent& intent);
+  IntentResult resolve_disarm_trap(Actor& actor, const Intent& intent);
+  IntentResult resolve_legendary_action(Actor& actor, const Intent& intent);
+  void load_hazards(const EncounterDef& def);
+  void trigger_traps_at(Actor& actor);
+  void maybe_legendary_actions(const Actor* ended);
+  void maybe_lair_action(const Actor* ended);
+  bool take_legendary_option(Actor& actor, const LegendaryOption& option);
+  void apply_save_effect(Actor& target, const std::string& save, int dc, const std::string& damage,
+                         const std::string& damage_type, bool half_on_save,
+                         const std::string& condition, const std::string& source);
+  int skill_bonus(const Actor& actor, const std::string& skill) const;
+  bool actor_proficient_in_skill(const Actor& actor, const std::string& skill) const;
   void load_narrative_content(const std::string& data_root, const std::string& schema_root);
   void apply_dialogue_effects(Actor& actor, const std::vector<DialogueEffect>& effects);
   void enter_dialogue_node(Actor& actor, const std::string& node_id);
@@ -392,6 +422,10 @@ class Encounter {
   std::vector<EncounterTrigger> triggers_;
   int pending_xp_share_ = 0;
   bool xp_ready_ = false;
+  std::vector<TrapRuntime> traps_;
+  EncounterLair lair_;
+  std::string last_lair_action_;
+  bool lair_used_this_round_ = false;
   bool trigger_enabled(const std::string& kind) const;
   void evaluate_region_triggers();
   void award_pending_xp();

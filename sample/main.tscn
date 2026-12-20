@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/hud/hud_root.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://ui/content_error.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://ui/ending.tscn" id="4"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -18,3 +19,8 @@ layer = 30
 layer = 40
 
 [node name="ContentError" parent="ErrorLayer" instance=ExtResource("3")]
+
+[node name="EndingLayer" type="CanvasLayer" parent="."]
+layer = 35
+
+[node name="EndingScreen" parent="EndingLayer" instance=ExtResource("4")]

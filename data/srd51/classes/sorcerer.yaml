@@ -48,7 +48,43 @@ starting_equipment:
     options:
       - [dagger, dagger]
 spell_list:
-  0: [srd51.fire_bolt, srd51.ray_of_frost, srd51.shocking_grasp, srd51.mage_hand, srd51.light, srd51.prestidigitation, srd51.minor_illusion]
-  1: [srd51.burning_hands, srd51.charm_person, srd51.detect_magic, srd51.mage_armor, srd51.magic_missile, srd51.shield, srd51.sleep, srd51.thunderwave]
-  2: [srd51.invisibility, srd51.misty_step, srd51.scorching_ray]
-  3: [srd51.fireball, srd51.counterspell, srd51.fly, srd51.lightning_bolt]
+  0:
+    - srd51.fire_bolt
+    - srd51.ray_of_frost
+    - srd51.shocking_grasp
+    - srd51.mage_hand
+    - srd51.light
+    - srd51.prestidigitation
+    - srd51.minor_illusion
+    - srd51.acid_splash
+    - srd51.chill_touch
+    - srd51.poison_spray
+  1:
+    - srd51.burning_hands
+    - srd51.charm_person
+    - srd51.detect_magic
+    - srd51.mage_armor
+    - srd51.magic_missile
+    - srd51.shield
+    - srd51.sleep
+    - srd51.thunderwave
+    - srd51.chromatic_orb
+    - srd51.witch_bolt
+    - srd51.fog_cloud
+  2:
+    - srd51.invisibility
+    - srd51.misty_step
+    - srd51.scorching_ray
+    - srd51.shatter
+    - srd51.web
+    - srd51.darkness
+    - srd51.blur
+  3:
+    - srd51.fireball
+    - srd51.counterspell
+    - srd51.fly
+    - srd51.lightning_bolt
+    - srd51.haste
+    - srd51.hypnotic_pattern
+    - srd51.slow
+    - srd51.fear

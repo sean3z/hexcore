@@ -1,0 +1,51 @@
+schema_version: 1
+id: srd51.gelatinous_cube
+name: Gelatinous Cube
+size: Large
+type: ooze
+alignment: unaligned
+armor_class: 6
+hit_points: 84
+hit_dice: 8d10+40
+speed:
+  walk: 15
+abilities:
+  str: 14
+  dex: 3
+  con: 20
+  int: 1
+  wis: 6
+  cha: 1
+senses:
+  blindsight: 60
+  view_distance: 60
+passive_perception: 8
+damage_immunities:
+  - lightning
+  - slashing
+condition_immunities:
+  - frightened
+  - prone
+challenge: "2"
+xp: 450
+model: ooze
+model_scale: 0.7
+model_width: 1.5
+model_tint: "#7ec8a0"
+traits:
+  - name: Ooze Cube
+    text: The cube takes up its entire space. Other creatures can enter the space, but a creature that does so is subjected to the cube's Engulf.
+  - name: Transparent
+    text: Even when the cube is in plain sight, a successful DC 15 Wisdom (Perception) check is required to spot a cube that has neither moved nor attacked.
+actions:
+  - name: Pseudopod
+    text: "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 10 (3d6) acid damage."
+    attack_bonus: "+4"
+    damage: 3d6
+attacks:
+  - name: Pseudopod
+    kind: melee
+    bonus: 4
+    reach: 5
+    damage: 3d6
+    damage_type: acid

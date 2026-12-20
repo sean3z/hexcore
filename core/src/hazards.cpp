@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
 
+#include "hexcore/class_features.hpp"
 #include "hexcore/check.hpp"
 #include "hexcore/condition.hpp"
 #include "hexcore/damage.hpp"
@@ -76,8 +77,11 @@ int Encounter::skill_bonus(const Actor& actor, const std::string& skill) const {
     return actor.perception_bonus;
   }
   int bonus = actor.abilities.modifier(skill_ability(skill));
-  if (actor_proficient_in_skill(actor, skill)) {
+  const bool proficient = actor_proficient_in_skill(actor, skill);
+  if (proficient) {
     bonus += actor.proficiency();
+  } else {
+    bonus += jack_of_all_trades_bonus(actor, false);
   }
   if ((key == "investigation" || key == "sleight_of_hand" || key == "sleight of hand") &&
       !actor_proficient_in_skill(actor, skill)) {

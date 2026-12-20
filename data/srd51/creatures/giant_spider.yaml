@@ -1,0 +1,50 @@
+schema_version: 1
+id: srd51.giant_spider
+name: Giant Spider
+size: Large
+type: beast
+alignment: unaligned
+armor_class: 14
+armor_note: natural armor
+hit_points: 26
+hit_dice: 4d10+4
+speed:
+  walk: 30
+abilities:
+  str: 14
+  dex: 16
+  con: 12
+  int: 2
+  wis: 11
+  cha: 4
+skills:
+  stealth: 7
+senses:
+  blindsight: 10
+  darkvision: 60
+  view_distance: 120
+passive_perception: 10
+challenge: "1"
+xp: 200
+model: giant_spider
+model_scale: 0.4
+model_width: 1.4
+traits:
+  - name: Spider Climb
+    text: The spider can climb difficult surfaces, including upside down on ceilings, without needing to make an ability check.
+  - name: Web Sense
+    text: While in contact with a web, the spider knows the exact location of any other creature in contact with the same web.
+  - name: Web Walker
+    text: The spider ignores movement restrictions caused by webbing.
+actions:
+  - name: Bite
+    text: "Melee Weapon Attack: +5 to hit, reach 5 ft., one creature. Hit: 7 (1d8 + 3) piercing damage, and the target must make a DC 11 Constitution saving throw, taking 9 (2d8) poison damage on a failed save, or half as much on a successful one."
+    attack_bonus: "+5"
+    damage: 1d8+3
+attacks:
+  - name: Bite
+    kind: melee
+    bonus: 5
+    reach: 5
+    damage: 1d8+3
+    damage_type: piercing

@@ -1,0 +1,59 @@
+schema_version: 1
+id: srd51.thug
+name: Thug
+size: Medium
+type: humanoid
+subtype: any race
+alignment: any non-good
+armor_class: 11
+armor_note: leather armor
+hit_points: 32
+hit_dice: 5d8+10
+speed:
+  walk: 30
+abilities:
+  str: 15
+  dex: 11
+  con: 14
+  int: 10
+  wis: 10
+  cha: 11
+skills:
+  intimidation: 2
+senses:
+  view_distance: 120
+passive_perception: 10
+languages:
+  - any one language
+challenge: "1/2"
+xp: 100
+model: bandit
+model_scale: 0.58
+model_width: 1.08
+model_tint: "#5a4030"
+traits:
+  - name: Pack Tactics
+    text: The thug has advantage on an attack roll against a creature if at least one of the thug's allies is within 5 feet of the creature and the ally isn't incapacitated.
+actions:
+  - name: Mace
+    text: "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 5 (1d6 + 2) bludgeoning damage."
+    attack_bonus: "+4"
+    damage: 1d6+2
+  - name: Heavy Crossbow
+    text: "Ranged Weapon Attack: +2 to hit, range 100/400 ft., one target. Hit: 5 (1d10) piercing damage."
+    attack_bonus: "+2"
+    damage: 1d10
+attacks:
+  - name: Mace
+    kind: melee
+    bonus: 4
+    reach: 5
+    damage: 1d6+2
+    damage_type: bludgeoning
+  - name: Heavy Crossbow
+    kind: ranged
+    bonus: 2
+    range_normal: 100
+    range_long: 400
+    damage: 1d10
+    damage_type: piercing

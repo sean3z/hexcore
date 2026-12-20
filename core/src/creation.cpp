@@ -2,6 +2,7 @@
 #include "hexcore/creation.hpp"
 
 #include "hexcore/actor.hpp"
+#include "hexcore/class_features.hpp"
 #include "hexcore/damage.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/inventory.hpp"
@@ -432,7 +433,7 @@ void refresh_derived(CharacterSheet& sheet, const CreationCatalog& catalog) {
     if (!class_def->sneak_attack.empty()) {
       sheet.sneak_attack_dice = table_at(class_def->sneak_attack, sheet.level);
     }
-    if (class_def->spellcasting == "full") {
+    if (class_casts_spells(*class_def) && !class_def->spellcasting_ability.empty()) {
       const Ability ability = parse_ability(class_def->spellcasting_ability);
       sheet.spellcasting_ability = class_def->spellcasting_ability;
       sheet.spell_save_dc = 8 + sheet.proficiency_bonus + sheet.abilities.modifier(ability);
@@ -476,6 +477,12 @@ int prepared_count(const ClassDef& class_def, const AbilityScores& scores, int l
   }
   if (class_def.spells_prepared_formula == "cha_plus_level") {
     return std::max(1, scores.modifier(Ability::Charisma) + level);
+  }
+  if (class_def.spells_prepared_formula == "cha_plus_half_level") {
+    return std::max(1, scores.modifier(Ability::Charisma) + std::max(1, level / 2));
+  }
+  if (class_def.spells_prepared_formula == "wis_plus_half_level") {
+    return std::max(1, scores.modifier(Ability::Wisdom) + std::max(1, level / 2));
   }
   return 0;
 }
@@ -777,7 +784,8 @@ CreationResult validate_draft(const CreationDraft& draft, const CreationCatalog&
     resolve_equipment(draft, *class_def, *background, equipment_errors);
     result.errors.insert(result.errors.end(), equipment_errors.begin(), equipment_errors.end());
 
-    if (class_def->spellcasting == "full") {
+    if (class_casts_spells(*class_def) &&
+        (table_at(class_def->cantrips_known, 1) > 0 || max_spell_level_for(*class_def, 1) > 0)) {
       const int cantrips_needed = table_at(class_def->cantrips_known, 1);
       if (static_cast<int>(draft.cantrips.size()) != cantrips_needed) {
         result.errors.push_back("wrong number of cantrips");
@@ -1023,7 +1031,7 @@ CreationResult validate_level_up(const CharacterSheet& sheet, const LevelUpChoic
     result.errors.push_back("no ability score improvement at this level");
   }
 
-  if (class_def->spellcasting == "full") {
+  if (class_casts_spells(*class_def)) {
     const int cantrips_now = table_at(class_def->cantrips_known, sheet.level);
     const int cantrips_next = table_at(class_def->cantrips_known, next);
     const int gained = std::max(0, cantrips_next - cantrips_now);
@@ -1132,8 +1140,23 @@ CreationResult apply_level_up(CharacterSheet sheet, const LevelUpChoice& choice,
         break;
       }
     }
-  } else if (class_def.spellcasting == "full") {
+  } else if (class_casts_spells(class_def)) {
     // Keep previous prepared list; domain spells refresh below.
+    if (sheet.spells.empty()) {
+      const int prepared = prepared_count(class_def, sheet.abilities, sheet.level);
+      const int max_level = max_spell_level_for(class_def, sheet.level);
+      for (int lvl = 1; lvl <= max_level; ++lvl) {
+        for (const std::string& id : spells_for_class(class_def, lvl)) {
+          add_unique(sheet.spells, id);
+          if (static_cast<int>(sheet.spells.size()) >= prepared) {
+            break;
+          }
+        }
+        if (static_cast<int>(sheet.spells.size()) >= prepared) {
+          break;
+        }
+      }
+    }
   }
   sheet.domain_spells = domain_spells_for(class_def, sheet.level);
   for (const std::string& spell : sheet.domain_spells) {
@@ -1542,6 +1565,7 @@ Character character_from_sheet(const CharacterSheet& sheet, const CreationCatalo
   character.abilities = sheet.abilities;
   character.save_proficiencies = sheet.save_proficiencies;
   character.features = sheet.features;
+  character.sneak_attack_dice = sheet.sneak_attack_dice;
   character.skills = sheet.skills;
   character.darkvision_feet = sheet.darkvision_feet;
   character.perception_proficient = contains(sheet.skills, "perception");

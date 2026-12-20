@@ -1,0 +1,7 @@
+schema_version: 1
+id: goblin_den.quest.clear_den
+name: Clear the Den
+summary: Drive the goblins and their bugbear chief out of the cave.
+stages:
+  - {id: speak, description: Talk to Mira at the den mouth., objectives: [{id: talk_mira, kind: talk, target: mira, text: Talk to Mira}]}
+  - {id: hunt, description: Defeat the bugbear chief., objectives: [{id: kill_chief, kind: kill, target: chief, text: Defeat the bugbear chief}]}

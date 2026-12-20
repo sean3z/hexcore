@@ -1,0 +1,55 @@
+schema_version: 1
+id: srd51.black_bear
+name: Black Bear
+size: Medium
+type: beast
+alignment: unaligned
+armor_class: 11
+armor_note: natural armor
+hit_points: 19
+hit_dice: 3d8+6
+speed:
+  walk: 40
+abilities:
+  str: 15
+  dex: 10
+  con: 14
+  int: 2
+  wis: 12
+  cha: 7
+skills:
+  perception: 3
+senses:
+  view_distance: 120
+passive_perception: 13
+challenge: "1/2"
+xp: 100
+model: bear
+model_scale: 0.42
+model_width: 1.2
+model_tint: "#2a2420"
+traits:
+  - name: Keen Smell
+    text: The bear has advantage on Wisdom (Perception) checks that rely on smell.
+actions:
+  - name: Bite
+    text: "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) piercing damage."
+    attack_bonus: "+4"
+    damage: 1d6+2
+  - name: Claws
+    text: "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (2d4 + 2) slashing damage."
+    attack_bonus: "+4"
+    damage: 2d4+2
+attacks:
+  - name: Bite
+    kind: melee
+    bonus: 4
+    reach: 5
+    damage: 1d6+2
+    damage_type: piercing
+  - name: Claws
+    kind: melee
+    bonus: 4
+    reach: 5
+    damage: 2d4+2
+    damage_type: slashing

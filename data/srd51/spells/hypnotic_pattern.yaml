@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.hypnotic_pattern
+name: Hypnotic Pattern
+level: 3
+school: illusion
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: S, M
+duration: Concentration, up to 1 minute
+description: You create a twisting pattern of colors that weaves through the air inside a 30-foot cube within range. Each creature in the area who sees the pattern must make a Wisdom saving throw. On a failed save, the creature becomes charmed for the duration.
+resolution: save
+save_ability: wis
+area: cube
+half_on_save: false
+concentration: true
+ritual: false
+area_size_feet: 30

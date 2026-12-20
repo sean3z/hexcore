@@ -99,6 +99,17 @@ struct Actor {
   bool action_surge_available = false;
   bool arcane_recovery_available = false;
   int channel_divinity_remaining = 0;
+  int sneak_attack_dice = 0;
+  int attacks_remaining = 1;
+  bool sneak_attack_used = false;
+  bool raging = false;
+  int rage_remaining = 0;
+  bool reckless = false;
+  int ki_remaining = 0;
+  int lay_on_hands_remaining = 0;
+  int inspiration_die = 0;
+  bool stunning_strike_armed = false;
+  bool wild_shaped = false;
   int hit_dice_remaining = 1;
   int hit_die_sides = 8;
   std::vector<int> slots_max;

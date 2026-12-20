@@ -228,9 +228,14 @@ func granted_skills() -> Array:
 			granted.append(skill)
 	return granted
 
+func _class_casts_spells(info: Dictionary) -> bool:
+	var kind := str(info.get("spellcasting", "none"))
+	return kind == "full" or kind == "half" or kind == "pact"
+
 func prepared_spell_max() -> int:
 	var info: Dictionary = creator.get_class(str(draft.get("class", "fighter")))
-	if str(info.get("spellcasting", "none")) != "full":
+	var kind := str(info.get("spellcasting", "none"))
+	if kind != "full" and kind != "pact":
 		return 0
 	if str(draft.get("class", "")) == "wizard":
 		var books: Array = info.get("spellbook_spells", [6])
@@ -312,12 +317,12 @@ func _refresh_racial_skills() -> void:
 func _refresh_spell_defaults() -> void:
 	var class_id := str(draft.get("class", "fighter"))
 	var info: Dictionary = creator.get_class(class_id)
-	if str(info.get("spellcasting", "none")) != "full":
+	if not _class_casts_spells(info):
 		draft["cantrips"] = []
 		draft["spells"] = []
 		return
-	var cantrip_need := 3
-	var known: Array = info.get("cantrips_known", [3])
+	var cantrip_need := 0
+	var known: Array = info.get("cantrips_known", [])
 	if known.size() > 0:
 		cantrip_need = int(known[0])
 	var cantrips: Array = draft.get("cantrips", []).duplicate()

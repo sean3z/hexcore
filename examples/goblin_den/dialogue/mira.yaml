@@ -1,0 +1,11 @@
+schema_version: 1
+id: goblin_den.dialogue.mira
+start: greet
+nodes:
+  - id: greet
+    speaker: Mira
+    text: "Goblins took the east cave. Clear them and the den is yours."
+    effects: [{type: start_quest, key: goblin_den.quest.clear_den}]
+    responses:
+      - {id: accept, text: "We will clear the den.", next: end}
+      - {id: leave, text: "Not now.", next: end}

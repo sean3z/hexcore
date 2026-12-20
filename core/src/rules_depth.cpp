@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
 
+#include "hexcore/class_features.hpp"
 #include "hexcore/error.hpp"
 
 #include <algorithm>
@@ -433,6 +434,7 @@ IntentResult Encounter::resolve_action_surge(Actor& actor) {
   }
   actor.action_surge_available = false;
   actor.action_available = true;
+  actor.attacks_remaining = attacks_per_action(actor);
   log_line(actor.name + " uses Action Surge");
   IntentResult result;
   result.ok = true;
@@ -527,6 +529,15 @@ void Encounter::recharge_short_rest(Actor& actor) {
   if (actor.has_feature("channel_divinity")) {
     actor.channel_divinity_remaining = 1;
   }
+  if (actor.has_feature("ki")) {
+    actor.ki_remaining = actor.level;
+  }
+  if (actor.has_feature("pact_magic") || actor.has_feature("font_of_inspiration")) {
+    actor.slots_remaining = actor.slots_max;
+  }
+  if (actor.has_feature("song_of_rest") && actor.hp > 0 && actor.hp < actor.max_hp) {
+    actor.hp = std::min(actor.max_hp, actor.hp + 1);
+  }
 }
 
 void Encounter::recharge_long_rest(Actor& actor) {
@@ -546,6 +557,9 @@ void Encounter::recharge_long_rest(Actor& actor) {
   const int regain = std::max(1, max_dice / 2);
   actor.hit_dice_remaining = std::min(max_dice, actor.hit_dice_remaining + regain);
   actor.slots_remaining = actor.slots_max;
+  actor.raging = false;
+  clear_rage_resistance(actor);
+  seed_class_resources(actor);
   if (actor.has_feature("arcane_recovery")) {
     actor.arcane_recovery_available = true;
   }

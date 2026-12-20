@@ -149,6 +149,52 @@ if [[ "$SCRIPT_STATUS" -eq 0 ]]; then
 fi
 grep -Eq "contains code|HEXCORE_CONTENT_INVALID" "$SCRIPT_LOG"
 
+echo "== empty v3 pck rejected =="
+EMPTY_PROJ="$TMP/empty-pck"
+mkdir -p "$EMPTY_PROJ"
+cat >"$EMPTY_PROJ/project.godot" <<'EOF'
+config_version=5
+[application]
+config/name="empty"
+EOF
+cp "$ROOT/sample/export_presets.cfg" "$EMPTY_PROJ/export_presets.cfg"
+set +e
+"$GODOT_BIN" --headless --path "$EMPTY_PROJ" --export-pack "Linux" "$TMP/empty-screens.pck" >"$TMP/empty-export.log" 2>&1
+set -e
+python3 - <<PY
+from pathlib import Path
+data = Path("$TMP/empty-screens.pck").read_bytes()
+assert len(data) == 112, len(data)
+assert data[:4] == b"GDPC"
+assert int.from_bytes(data[4:8], "little") == 3
+assert int.from_bytes(data[32:40], "little") == 0
+PY
+EMPTY_PACK="$TMP/empty_pck_pack"
+cp -a "$ROOT/examples/briarwatch_manor" "$EMPTY_PACK"
+cp "$TMP/empty-screens.pck" "$EMPTY_PACK/screens.pck"
+set +e
+EMPTY_LINT="$("$LINT_BIN" "$EMPTY_PACK" 2>&1)"
+EMPTY_LINT_STATUS=$?
+set -e
+echo "$EMPTY_LINT"
+if [[ "$EMPTY_LINT_STATUS" -eq 0 ]]; then
+  echo "empty pck lint unexpectedly succeeded" >&2
+  exit 1
+fi
+echo "$EMPTY_LINT" | grep -q "directory offset"
+EMPTY_LOG="$TMP/empty-pck.log"
+set +e
+timeout 20 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$EMPTY_PACK" --allow-pack-scripts --demo-party >"$EMPTY_LOG" 2>&1
+EMPTY_STATUS=$?
+set -e
+cat "$EMPTY_LOG"
+if [[ "$EMPTY_STATUS" -eq 0 || "$EMPTY_STATUS" -eq 124 ]]; then
+  echo "empty pck hung or started (status $EMPTY_STATUS)" >&2
+  exit 1
+fi
+grep -q "HEXCORE_CONTENT_INVALID" "$EMPTY_LOG"
+grep -q "directory offset" "$EMPTY_LOG"
+
 echo "== corrupt glb =="
 CORRUPT_LOG="$TMP/corrupt_glb.log"
 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --corrupt-glb-smoke >"$CORRUPT_LOG" 2>&1

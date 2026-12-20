@@ -68,6 +68,9 @@ std::string play_data_root(const std::string& data_root);
 
 DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string& pack_path);
 
+// Empty when the Godot pack header, directory offset, file count, and entries are in range.
+std::string validate_resource_pack(const std::string& pck_path);
+
 // True when a Godot .pck directory lists a .gd, .gdc, or .cs file.
 bool pck_contains_scripts(const std::string& pck_path);
 

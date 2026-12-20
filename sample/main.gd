@@ -306,6 +306,10 @@ func _prepare_campaign_pack() -> void:
 		return
 	var pck := str(mounted_pack.get("pck_path", ""))
 	if pck != "" and FileAccess.file_exists(pck):
+		var pck_error := str(pack_api.validate_pck(pck))
+		if pck_error != "":
+			mounted_pack["lint_error"] = pck_error
+			return
 		if pack_api.pck_contains_scripts(pck) and not allow_pack_scripts:
 			pending_pck_path = pck
 			if headless:
@@ -3017,6 +3021,11 @@ func _show_pack_code_warning() -> void:
 func _on_pack_code_accepted() -> void:
 	allow_pack_scripts = true
 	if pending_pck_path != "":
+		var pck_error := str(pack_api.validate_pck(pending_pck_path))
+		if pck_error != "":
+			pending_pck_path = ""
+			_show_content_error(pck_error)
+			return
 		ProjectSettings.load_resource_pack(pending_pck_path)
 		pending_pck_path = ""
 	if pack_code_warning != null and pack_code_warning.has_method("hide_warning"):

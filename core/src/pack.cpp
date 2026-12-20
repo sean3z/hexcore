@@ -515,6 +515,11 @@ DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string
     }
     if (!mount.pck_path.empty() && !fs::exists(mount.pck_path)) {
       bag.error(pack_path, 1, 1, "pack pck is missing: " + mount.pck_path);
+    } else if (!mount.pck_path.empty()) {
+      const std::string pck_error = validate_resource_pack(mount.pck_path);
+      if (!pck_error.empty()) {
+        bag.error(pack_path, 1, 1, pck_error);
+      }
     }
   } catch (const std::exception& ex) {
     bag.error(pack_path, 1, 1, ex.what());
@@ -522,77 +527,130 @@ DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string
   return bag;
 }
 
-bool pck_contains_scripts(const std::string& pck_path) {
+struct PckScan {
+  std::string error;
+  bool contains_scripts = false;
+};
+
+std::uint32_t read_u32_le(std::ifstream& in) {
+  unsigned char bytes[4] = {};
+  in.read(reinterpret_cast<char*>(bytes), 4);
+  return static_cast<std::uint32_t>(bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24));
+}
+
+std::uint64_t read_u64_le(std::ifstream& in) {
+  unsigned char bytes[8] = {};
+  in.read(reinterpret_cast<char*>(bytes), 8);
+  std::uint64_t value = 0;
+  for (int i = 0; i < 8; ++i) {
+    value |= static_cast<std::uint64_t>(bytes[i]) << (8 * i);
+  }
+  return value;
+}
+
+PckScan scan_resource_pack(const std::string& pck_path) {
+  PckScan scan;
+  std::error_code ec;
+  const auto file_size = fs::file_size(pck_path, ec);
+  if (ec) {
+    scan.error = "campaign pack pck could not be read";
+    return scan;
+  }
   std::ifstream in(pck_path, std::ios::binary);
   if (!in) {
-    return false;
+    scan.error = "campaign pack pck could not be read";
+    return scan;
   }
   char magic[4] = {};
   in.read(magic, 4);
   if (!in || std::string(magic, 4) != "GDPC") {
-    return false;
+    scan.error = "campaign pack pck is not a Godot resource pack";
+    return scan;
   }
-  auto read_u32 = [&]() -> std::uint32_t {
-    unsigned char bytes[4] = {};
-    in.read(reinterpret_cast<char*>(bytes), 4);
-    return static_cast<std::uint32_t>(bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24));
-  };
-  const std::uint32_t version = read_u32();
-  read_u32();
-  read_u32();
-  read_u32();
+  const std::uint32_t version = read_u32_le(in);
+  read_u32_le(in);
+  read_u32_le(in);
+  read_u32_le(in);
+  if (!in || version < 1 || version > 3) {
+    scan.error = "campaign pack pck version is not supported";
+    return scan;
+  }
   std::uint32_t pack_flags = 0;
+  std::uint64_t header_size = 20;
   if (version >= 2) {
-    pack_flags = read_u32();
-    unsigned char skip[8] = {};
-    in.read(reinterpret_cast<char*>(skip), 8);  // file base
+    pack_flags = read_u32_le(in);
+    read_u64_le(in);
+    header_size = 32;
+  }
+  std::uint64_t dir_offset = header_size;
+  if (version >= 3) {
+    dir_offset = read_u64_le(in);
+    header_size = 40;
+  }
+  if (!in) {
+    scan.error = "campaign pack pck header is truncated";
+    return scan;
+  }
+  if (dir_offset < header_size || dir_offset > file_size || dir_offset + 4 > file_size) {
+    scan.error = "campaign pack pck directory offset is out of range";
+    return scan;
   }
   if ((pack_flags & 1u) != 0) {
     // Encrypted directory: the file list cannot be inspected, so treat the pack as code.
-    return true;
+    scan.contains_scripts = true;
+    return scan;
   }
-  if (version >= 3) {
-    unsigned char offset_bytes[8] = {};
-    in.read(reinterpret_cast<char*>(offset_bytes), 8);
-    std::uint64_t dir_offset = 0;
-    for (int i = 0; i < 8; ++i) {
-      dir_offset |= static_cast<std::uint64_t>(offset_bytes[i]) << (8 * i);
-    }
-    if (!in) {
-      return true;
-    }
-    in.seekg(static_cast<std::streamoff>(dir_offset), std::ios::beg);
-  }
-  const std::uint32_t file_count = read_u32();
+  in.seekg(static_cast<std::streamoff>(dir_offset), std::ios::beg);
+  const std::uint32_t file_count = read_u32_le(in);
   if (!in || file_count > 100000) {
-    return false;
+    scan.error = "campaign pack pck file count is out of range";
+    return scan;
   }
+  std::uint64_t cursor = dir_offset + 4;
   for (std::uint32_t i = 0; i < file_count; ++i) {
-    const std::uint32_t path_len = read_u32();
-    if (!in || path_len > 4096) {
-      return false;
+    if (cursor + 4 > file_size) {
+      scan.error = "campaign pack pck entry is truncated";
+      return scan;
+    }
+    const std::uint32_t path_len = read_u32_le(in);
+    const std::uint64_t entry_tail = 8 + 8 + 16 + (version >= 2 ? 4 : 0);
+    if (!in || path_len == 0 || path_len > 4096 || cursor + 4 + path_len + entry_tail > file_size) {
+      scan.error = "campaign pack pck entry size is out of range";
+      return scan;
     }
     std::string path(path_len, '\0');
     in.read(path.data(), static_cast<std::streamsize>(path_len));
-    unsigned char rest[8 + 8 + 16] = {};
-    in.read(reinterpret_cast<char*>(rest), sizeof(rest));
+    const std::uint64_t file_offset = read_u64_le(in);
+    const std::uint64_t entry_size = read_u64_le(in);
+    unsigned char md5[16] = {};
+    in.read(reinterpret_cast<char*>(md5), 16);
     if (version >= 2) {
-      unsigned char flags[4] = {};
-      in.read(reinterpret_cast<char*>(flags), 4);
+      read_u32_le(in);
     }
-    if (!in) {
-      return false;
+    if (!in || file_offset > file_size || entry_size > file_size - file_offset) {
+      scan.error = "campaign pack pck entry size is out of range";
+      return scan;
     }
+    cursor += 4 + path_len + entry_tail;
     while (!path.empty() && path.back() == '\0') {
       path.pop_back();
     }
     const auto lower = lower_copy(path);
     if (lower.ends_with(".gd") || lower.ends_with(".gdc") || lower.ends_with(".cs") ||
         lower.ends_with(".gd.remap") || lower.ends_with(".gdc.remap")) {
-      return true;
+      scan.contains_scripts = true;
     }
   }
-  return false;
+  return scan;
+}
+
+std::string validate_resource_pack(const std::string& pck_path) {
+  return scan_resource_pack(pck_path).error;
+}
+
+bool pck_contains_scripts(const std::string& pck_path) {
+  const PckScan scan = scan_resource_pack(pck_path);
+  return scan.error.empty() && scan.contains_scripts;
 }
 
 }  // namespace hexcore

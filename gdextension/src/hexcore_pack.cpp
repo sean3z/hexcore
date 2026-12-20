@@ -61,6 +61,7 @@ void HexcorePack::_bind_methods() {
   ClassDB::bind_method(D_METHOD("protocol_version"), &HexcorePack::protocol_version);
   ClassDB::bind_method(D_METHOD("resolve_model", "model_path"), &HexcorePack::resolve_model);
   ClassDB::bind_method(D_METHOD("pck_contains_scripts", "pck_path"), &HexcorePack::pck_contains_scripts);
+  ClassDB::bind_method(D_METHOD("validate_pck", "pck_path"), &HexcorePack::validate_pck);
 }
 
 HexcorePack::HexcorePack() = default;
@@ -168,4 +169,8 @@ String HexcorePack::resolve_model(const String& model_path) const {
 
 bool HexcorePack::pck_contains_scripts(const String& pck_path) const {
   return hexcore::pck_contains_scripts(utf8(pck_path));
+}
+
+String HexcorePack::validate_pck(const String& pck_path) const {
+  return String(hexcore::validate_resource_pack(utf8(pck_path)).c_str());
 }

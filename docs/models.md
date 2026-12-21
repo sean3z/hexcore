@@ -61,12 +61,20 @@ meshes into the same extras folder. Outdoor Mothwick maps keep the free
 flat ground, Color1 trees, and free weapon meshes when those files are
 missing. Forest hill pieces stay unused because they read as hex tiles.
 
+When `kaykit/KayKit_Mystery_Monthly_Series_5_1.1.zip` and
+`kaykit/KayKit_Mystery_Monthly_Series_6_1.1.zip` are present, packaging
+extracts the fantasy character bodies only: Lorekeeper, Orc Brute, Cleric,
+Monstrosity, Plant Warrior, Avian Swordsman, Marksman, Farmers, Black
+Knight, Vampire, Witch, Frost Golem, and Tiefling. Modern, sci-fi, and
+joke bodies stay unused.
+
 Optional bases `druid`, `engineer`, `barbarian_large`, `dungeon_stool`,
-`dungeon_bar`, `tree_5_a`, `hill_top_center`, `weapon_sword_f`, and the
-other forest or weapon extras ids point at that extras path.
-`model_fallbacks.yaml` maps each one to a free base, so a missing extras
-mesh resolves to the current free body, prop, or weapon. Without the
-extras folder, packaging matches the free release.
+`dungeon_bar`, `tree_5_a`, `hill_top_center`, `weapon_sword_f`,
+`lorekeeper`, `tiefling`, and the other forest, weapon, or mystery extras
+ids point at that extras path. `model_fallbacks.yaml` maps each one to a
+free Adventurers or Skeletons base, so a missing extras mesh resolves to
+the current free body, prop, or weapon. Without the extras folder,
+packaging matches the free release.
 
 ## Weapons and shields
 

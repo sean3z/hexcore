@@ -4,10 +4,10 @@ start: greet
 nodes:
   - id: greet
     speaker: Branna
-    text: "Beds are made and the hearth is lit. Rest here as long as you need. A long rest is safe under this roof."
+    text: "The hearth is lit. Take a short rest by the fire if you need it. Beds and a long rest are upstairs."
     responses:
       - id: rest
-        text: "We will take a long rest."
+        text: "Where can we take a long rest?"
         next: rest
       - id: shop
         text: "What do you keep in the pantry?"
@@ -20,7 +20,7 @@ nodes:
         next: end
   - id: rest
     speaker: Branna
-    text: "Then sit. Use Long Rest from the exploration bar when you are ready. No one draws steel in my hall."
+    text: "Climb the south stair to the guest rooms. Use Long Rest from the exploration bar when you are ready. No one draws steel under my roof."
     effects:
       - type: set_flag
         key: inn_rest_ready

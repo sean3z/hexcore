@@ -27,6 +27,7 @@ party:
 enemies: []
 npcs:
   - {file: npcs/tovin.yaml, id: tovin, x: 8, y: 6}
+  - {file: npcs/market_local.yaml, id: market-local, x: 5, y: 7}
 lights:
   - {id: market-lantern, kind: lantern, x: 8, y: 6, bright_feet: 30, dim_feet: 30}
 

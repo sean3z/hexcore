@@ -141,6 +141,9 @@ struct Actor {
   std::string disposition;
   std::string dialogue_id;
   std::string hostile_flag;
+  bool ambient = false;
+  std::string pose;
+  int facing_yaw = 0;
   int legendary_max = 0;
   int legendary_remaining = 0;
   std::vector<LegendaryOption> legendary_options;

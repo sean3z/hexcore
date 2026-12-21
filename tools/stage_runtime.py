@@ -20,6 +20,8 @@ ADVENTURERS_ZIP = Path("kaykit") / "KayKit_Adventurers_2.0_EXTRA.zip"
 DUNGEON_ZIP = Path("kaykit") / "KayKit_Dungeon_Pack_1.1_EXTRA.zip"
 FOREST_ZIP = Path("kaykit") / "KayKit_Forest_Nature_Pack_1.0_EXTRA.zip"
 WEAPONS_ZIP = Path("kaykit") / "KayKit_FantasyWeaponsBits_1.0_EXTRA.zip"
+MYSTERY5_ZIP = Path("kaykit") / "KayKit_Mystery_Monthly_Series_5_1.1.zip"
+MYSTERY6_ZIP = Path("kaykit") / "KayKit_Mystery_Monthly_Series_6_1.1.zip"
 EXTRA_BODIES = ("Druid", "Engineer", "Barbarian_Large")
 MODEL_SUFFIXES = {".glb", ".gltf", ".bin"}
 TEXTURE_SUFFIXES = {".png"}
@@ -40,6 +42,22 @@ WEAPON_EXTRA_STEMS = {
     "wand_b",
     "shield_d",
     "axe_d",
+}
+MYSTERY_CHARACTER_STEMS = {
+    "lorekeeper",
+    "orcbrute",
+    "cleric",
+    "monstrosity",
+    "plantwarrior",
+    "avianswordsman",
+    "marksman",
+    "farmer_a",
+    "farmer_b",
+    "blackknight",
+    "vampire",
+    "witch",
+    "frostgolem",
+    "tiefling",
 }
 
 
@@ -182,6 +200,19 @@ def stage_extras(repo: Path, dest: Path, extras_dir: Path) -> None:
             for member in _zip_members(archive):
                 if _wanted_named_extra(member, WEAPON_EXTRA_STEMS, "weapons_bits_texture"):
                     _extract_member(archive, member, weapons_dest / _basename(member))
+
+    mystery_dest = dest / "assets" / "kaykit" / "extras" / "characters"
+    for zip_path in (extras_dir / MYSTERY5_ZIP, extras_dir / MYSTERY6_ZIP):
+        if not zip_path.is_file():
+            continue
+        mystery_dest.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(zip_path) as archive:
+            for member in _zip_members(archive):
+                base = _basename(member)
+                if Path(base).suffix.lower() != ".glb":
+                    continue
+                if _stem_key(base) in MYSTERY_CHARACTER_STEMS:
+                    _extract_member(archive, member, mystery_dest / base)
 
 
 def _alias_dungeon_prop(files: list[Path], dest: Path, needle: str, alias: str) -> None:

@@ -15,6 +15,7 @@ var current_clip := ""
 var loaded_model := ""
 var held_main_model := ""
 var held_off_model := ""
+var rest_pose := "idle"
 var moving := false
 var nameplate: Node3D
 var palette: Dictionary = {}
@@ -90,7 +91,7 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 			rotation_degrees = Vector3.ZERO
 		_set_alpha(1.0)
 		if not moving:
-			play_idle()
+			_play_rest_pose(actor)
 
 func set_moving(is_moving: bool) -> void:
 	moving = is_moving
@@ -102,7 +103,15 @@ func set_moving(is_moving: bool) -> void:
 		play_idle()
 
 func play_idle() -> void:
+	if rest_pose == "sit" and _play_clip(["Sit_Chair_Idle", "Sit_Chair_Pose", "Sit_Floor_Idle"], true):
+		return
 	_play_clip(["Idle", "Idle_Combat", "Unarmed_Idle", "Idle_A", "Rat_Idle", "Spider_Idle", "Bat_Flying", "Flying", "Slime_Idle"], true)
+
+func _play_rest_pose(actor: Dictionary) -> void:
+	rest_pose = str(actor.get("pose", "idle"))
+	if actor.has("facing"):
+		rotation_degrees.y = float(actor.get("facing", 0))
+	play_idle()
 
 func current_animation_clip() -> String:
 	return current_clip

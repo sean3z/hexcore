@@ -53,7 +53,7 @@ nodes:
         next: brief
   - id: later
     speaker: Reeve Harl
-    text: "The square is quieter when you are on the road. Rest at Branna's inn if the fighting runs long."
+    text: "The square is quieter when you are on the road. Take a long rest in Branna's upstairs rooms if the fighting runs long."
     responses:
       - id: bind
         text: "If we reach the Warden, we will bind the lantern rather than break it."

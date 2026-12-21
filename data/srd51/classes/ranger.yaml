@@ -6,7 +6,7 @@ spellcasting: half
 spellcasting_ability: wis
 spell_prepare: prepared
 spells_prepared_formula: wis_plus_half_level
-model: rogue_hooded
+model: marksman
 model_tint: "#3f6a3a"
 model_keep: [1H_Crossbow]
 primary_abilities: [dex, wis]

@@ -2,6 +2,6 @@ schema_version: 1
 id: bush_4_e
 name: Bush 4 E
 path: res://assets/kaykit/forest/bush_4_e_color1.glb
-scale: 2.3
+scale: 0.75
 width: 1.0
 role: prop

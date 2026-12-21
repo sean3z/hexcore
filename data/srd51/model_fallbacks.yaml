@@ -156,3 +156,31 @@ models:
     base: weapon_shield_c
   - id: weapon_axe_d
     base: weapon_axe_c
+  - id: lorekeeper
+    base: mage
+  - id: orc_brute
+    base: barbarian
+  - id: cleric_body
+    base: knight
+  - id: monstrosity
+    base: barbarian
+  - id: plant_warrior
+    base: mage
+  - id: avian_swordsman
+    base: rogue_hooded
+  - id: marksman
+    base: rogue_hooded
+  - id: farmer_a
+    base: commoner
+  - id: farmer_b
+    base: commoner
+  - id: black_knight
+    base: knight_npc
+  - id: vampire
+    base: skeleton_warrior
+  - id: witch
+    base: mage
+  - id: frost_golem
+    base: ogre
+  - id: tiefling
+    base: rogue_hooded

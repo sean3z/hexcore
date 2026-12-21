@@ -38,6 +38,7 @@ enemies: []
 npcs:
   - {file: npcs/harl.yaml, id: harl, x: 4, y: 6}
   - {file: npcs/sera.yaml, id: sera, x: 6, y: 7}
+  - {file: npcs/square_local.yaml, id: square-local, x: 9, y: 8}
 lights:
   - {id: square-lantern, kind: lantern, x: 3, y: 6, bright_feet: 30, dim_feet: 30}
 

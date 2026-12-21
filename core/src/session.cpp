@@ -976,6 +976,9 @@ ViewActor HostSession::view_actor(const Actor& actor, const std::string& player_
   view.model_width = actor.model_width;
   view.model_tint = actor.model_tint;
   view.model_keep = actor.model_keep;
+  view.ambient = actor.ambient;
+  view.pose = actor.pose;
+  view.facing = actor.facing_yaw;
   view.legendary_remaining = actor.legendary_remaining;
   view.legendary_max = actor.legendary_max;
   view.copper = actor.copper;

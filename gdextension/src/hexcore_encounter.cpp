@@ -448,6 +448,9 @@ Dictionary HexcoreEncounter::get_state() const {
     entry["is_npc"] = actor.is_npc;
     entry["disposition"] = String(actor.disposition.c_str());
     entry["dialogue"] = String(actor.dialogue_id.c_str());
+    entry["ambient"] = actor.ambient;
+    entry["pose"] = String(actor.pose.c_str());
+    entry["facing"] = actor.facing_yaw;
     entry["hp"] = actor.hp;
     entry["max_hp"] = actor.max_hp;
     entry["xp"] = actor.xp;

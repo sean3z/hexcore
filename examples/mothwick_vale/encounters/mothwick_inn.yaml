@@ -1,11 +1,26 @@
 schema_version: 1
 id: mothwick.encounter.mothwick_inn
 name: Mothwick Inn
-rest: long
+rest: short
 map:
   scene: res://maps/mothwick_inn.tscn
   width: 16
   height: 12
+  blocked:
+    - [5, 1]
+    - [6, 1]
+    - [7, 1]
+    - [8, 1]
+    - [9, 1]
+    - [10, 1]
+    - [2, 1]
+    - [2, 2]
+    - [4, 5]
+    - [10, 5]
+    - [7, 7]
+    - [3, 10]
+    - [4, 10]
+    - [5, 10]
 party:
   - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
   - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}
@@ -13,14 +28,20 @@ party:
 
 enemies: []
 npcs:
-  - {file: npcs/branna.yaml, id: branna, x: 8, y: 6}
+  - {file: npcs/branna.yaml, id: branna, x: 8, y: 2}
+  - {file: npcs/patron_bar_a.yaml, id: patron-bar-a, x: 6, y: 2}
+  - {file: npcs/patron_bar_b.yaml, id: patron-bar-b, x: 9, y: 2}
+  - {file: npcs/patron_table_a.yaml, id: patron-table-a, x: 4, y: 6}
+  - {file: npcs/patron_table_b.yaml, id: patron-table-b, x: 11, y: 6}
+  - {file: npcs/patron_hearth.yaml, id: patron-hearth, x: 3, y: 9}
+  - {file: npcs/patron_rumor.yaml, id: patron-rumor, x: 8, y: 6}
 lights:
-  - {id: inn-hearth, kind: lantern, x: 8, y: 6, bright_feet: 30, dim_feet: 30}
+  - {id: inn-hearth, kind: lantern, x: 4, y: 10, bright_feet: 30, dim_feet: 30}
 
 immersion:
   ambient: res://assets/audio/ambient_manor.ogg
   music: res://assets/audio/music_manor.ogg
-  read_aloud: "The inn hall is warm. A long rest here is safe, and Branna keeps a small pantry."
+  read_aloud: "The taproom is warm. Branna keeps the bar, and a stair at the south wall climbs to the guest rooms."
   camera:
     enabled: true
     pan: true
@@ -34,4 +55,3 @@ immersion:
     fog_density: 0.008
     volumetric: false
     volumetric_density: 0.0
-

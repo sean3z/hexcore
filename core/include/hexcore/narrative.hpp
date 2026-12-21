@@ -33,6 +33,10 @@ struct NpcDef {
   std::string dialogue;
   std::string stat_block;
   std::string hostile_flag;
+  bool ambient = false;
+  std::string pose;
+  int facing = 0;
+  bool facing_set = false;
   Creature stats;
   bool has_stats = false;
 };

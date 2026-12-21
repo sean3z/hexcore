@@ -745,6 +745,10 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     if (id != npc.id) {
       continue;
     }
+    if (!npc.pose.empty() && npc.pose != "idle" && npc.pose != "sit") {
+      const FileLoc loc = loc_for(pack, "npc", id, "pose:");
+      bag.error(loc.file, loc.line, loc.col, "pose must be idle or sit", "pose");
+    }
     if (!npc.dialogue.empty() && pack.dialogues.count(npc.dialogue) == 0) {
       const FileLoc loc = loc_for(pack, "npc", id, "dialogue:");
       if (pack.failed_dialogues.count(npc.dialogue) != 0 || pack.dialogue_failed) {

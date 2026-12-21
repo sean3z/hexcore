@@ -1,0 +1,9 @@
+schema_version: 1
+id: mothwick.npc.patron_table_b
+name: Market Hand
+model: farmer_b
+portrait: res://assets/portraits/mira.png
+disposition: neutral
+pose: sit
+facing: 270
+dialogue: mothwick.dialogue.patron_table_b

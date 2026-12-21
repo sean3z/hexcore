@@ -162,6 +162,13 @@ NpcDef npc_from_tree(ryml::ConstNodeRef root) {
   npc.disposition = parse_disposition(yaml_io::require_string(root, "disposition"));
   npc.dialogue = yaml_io::optional_string(root, "dialogue");
   npc.hostile_flag = yaml_io::optional_string(root, "hostile_flag");
+  npc.ambient = yaml_io::optional_bool(root, "ambient", false);
+  npc.pose = yaml_io::optional_string(root, "pose");
+  if (!npc.pose.empty() && npc.pose != "idle" && npc.pose != "sit") {
+    throw Error("pose must be idle or sit");
+  }
+  npc.facing_set = yaml_io::has_child(root, "facing");
+  npc.facing = yaml_io::optional_int(root, "facing", 0);
   if (yaml_io::has_child(root, "stat_block")) {
     const auto block = root["stat_block"];
     if (block.has_val()) {
@@ -646,6 +653,9 @@ Actor actor_from_npc(const NpcDef& npc, const std::string& instance_id, GridPos 
   actor.disposition = disposition_name(npc.disposition);
   actor.dialogue_id = npc.dialogue;
   actor.hostile_flag = npc.hostile_flag;
+  actor.ambient = npc.ambient;
+  actor.pose = npc.pose.empty() ? "idle" : npc.pose;
+  actor.facing_yaw = npc.facing;
   actor.model = npc.model.empty() ? actor.model : npc.model;
   if (!npc.portrait.empty()) {
     actor.portrait = npc.portrait;

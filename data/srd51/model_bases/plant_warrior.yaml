@@ -1,0 +1,7 @@
+schema_version: 1
+id: plant_warrior
+name: Plant Warrior
+path: res://assets/kaykit/extras/characters/PlantWarrior.glb
+scale: 0.83
+width: 1.0
+role: both

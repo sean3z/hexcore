@@ -11,7 +11,7 @@ party:
   - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
 
 enemies:
-  - {file: creatures/cultist.yaml, id: spire-cultist-1, x: 9, y: 5}
+  - {file: creatures/spire_witch.yaml, id: spire-cultist-1, x: 9, y: 5}
   - {file: creatures/cultist.yaml, id: spire-cultist-2, x: 11, y: 7}
 triggers:
   - {id: approach-notice, kind: notice}

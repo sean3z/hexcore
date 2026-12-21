@@ -50,11 +50,11 @@ const FREE := {
 
 const SCALE := {
 	"tree_1_a": 0.78, "tree_1_b": 0.78, "tree_2_a": 0.74, "tree_2_c": 0.74,
-	"tree_3_a": 0.70, "tree_4_a": 0.70, "tree_bare_1_a": 0.76, "tree_bare_2_b": 0.76,
+	"tree_3_a": 0.85, "tree_4_a": 0.70, "tree_bare_1_a": 1.00, "tree_bare_2_b": 0.76,
 	"tree_2_a_color3": 0.74, "tree_5_a": 0.70,
-	"bush_1_a": 2.6, "bush_1_e": 2.4, "bush_2_c": 2.5, "bush_3_a": 2.4,
-	"bush_4_b": 2.5, "bush_4_e": 2.3, "bush_1_a_color4": 2.6,
-	"grass_1_a": 2.2, "grass_1_c": 2.1, "grass_2_b": 2.2, "grass_2_d": 2.0,
+	"bush_1_a": 2.4, "bush_1_e": 1.10, "bush_2_c": 0.70, "bush_3_a": 1.60,
+	"bush_4_b": 1.20, "bush_4_e": 0.75, "bush_1_a_color4": 2.4,
+	"grass_1_a": 0.70, "grass_1_c": 0.70, "grass_2_b": 0.48, "grass_2_d": 0.48,
 	"rock_1_a": 1.5, "rock_1_j": 0.42, "rock_2_c": 1.3, "rock_2_g": 0.45,
 	"rock_3_e": 1.15, "rock_3_m": 0.40, "rock_4_a": 1.2,
 	"building_home_a_red": 7.2, "building_home_b_yellow": 7.0, "building_tavern_red": 6.4,
@@ -73,7 +73,7 @@ const EXTRAS_SWAP := {
 const LAYOUTS := {
 	"square": {
 		"grass_seed": 11,
-		"grass_count": 90,
+		"grass_count": 48,
 		"plaza": true,
 		"props": [
 			{"id": "tree_2_a", "x": 0, "y": 0, "yaw": 20},
@@ -112,7 +112,7 @@ const LAYOUTS := {
 	},
 	"market": {
 		"grass_seed": 23,
-		"grass_count": 80,
+		"grass_count": 40,
 		"plaza": true,
 		"props": [
 			{"id": "tree_1_a", "x": 0, "y": 0, "yaw": 25},
@@ -170,36 +170,30 @@ const LAYOUTS := {
 	},
 	"campsite": {
 		"grass_seed": 41,
-		"grass_count": 120,
+		"grass_count": 36,
 		"plaza": false,
+		"clear_center": true,
 		"props": [
 			{"id": "tree_bare_1_a", "x": 0, "y": 0, "yaw": 15},
 			{"id": "tree_2_a", "x": 15, "y": 0, "yaw": 50},
 			{"id": "tree_3_a", "x": 0, "y": 11, "yaw": 100},
 			{"id": "tree_4_a", "x": 15, "y": 11, "yaw": 190},
-			{"id": "tree_1_a", "x": 2, "y": 1, "yaw": 30},
-			{"id": "tree_1_b", "x": 13, "y": 1, "yaw": 75},
-			{"id": "tree_2_c", "x": 1, "y": 8, "yaw": 140},
-			{"id": "tree_bare_2_b", "x": 14, "y": 8, "yaw": 220},
-			{"id": "tree_3_a", "x": 4, "y": 0, "yaw": 5},
-			{"id": "tree_2_a", "x": 11, "y": 0, "yaw": 65},
-			{"id": "bush_1_e", "x": 3, "y": 3, "yaw": 10},
-			{"id": "bush_3_a", "x": 12, "y": 3, "yaw": 40},
-			{"id": "bush_2_c", "x": 3, "y": 9, "yaw": 80},
-			{"id": "bush_4_b", "x": 12, "y": 9, "yaw": 120},
-			{"id": "bush_4_e", "x": 6, "y": 2, "yaw": 25},
-			{"id": "bush_1_a", "x": 10, "y": 9, "yaw": 55},
-			{"id": "rock_1_j", "x": 7, "y": 5, "yaw": 0},
+			{"id": "tree_1_a", "x": 1, "y": 2, "yaw": 30},
+			{"id": "tree_1_b", "x": 14, "y": 2, "yaw": 75},
+			{"id": "tree_2_c", "x": 1, "y": 9, "yaw": 140},
+			{"id": "tree_bare_2_b", "x": 14, "y": 9, "yaw": 220},
+			{"id": "bush_1_e", "x": 2, "y": 1, "yaw": 10},
+			{"id": "bush_3_a", "x": 13, "y": 1, "yaw": 40},
+			{"id": "bush_2_c", "x": 2, "y": 10, "yaw": 80},
+			{"id": "bush_4_b", "x": 13, "y": 10, "yaw": 120},
+			{"id": "rock_1_a", "x": 7, "y": 5, "yaw": 0},
 			{"id": "rock_1_a", "x": 9, "y": 5, "yaw": 40},
 			{"id": "rock_1_a", "x": 7, "y": 7, "yaw": 80},
-			{"id": "rock_1_j", "x": 9, "y": 7, "yaw": 120},
-			{"id": "rock_2_c", "x": 5, "y": 6, "yaw": 15},
-			{"id": "rock_2_c", "x": 11, "y": 6, "yaw": 95},
-			{"id": "rock_1_j", "x": 8, "y": 4, "yaw": 60},
-			{"id": "tent", "x": 5.2, "y": 8.4, "yaw": 30},
-			{"id": "tent", "x": 11.2, "y": 8.6, "yaw": -20},
-			{"id": "barrel", "x": 6.4, "y": 4.2, "yaw": 0},
-			{"id": "crate_a_small", "x": 10.2, "y": 4.4, "yaw": 25},
+			{"id": "rock_1_a", "x": 9, "y": 7, "yaw": 120},
+			{"id": "tent", "x": 4.4, "y": 8.6, "yaw": 30},
+			{"id": "tent", "x": 11.6, "y": 8.6, "yaw": -20},
+			{"id": "barrel", "x": 5.4, "y": 4.0, "yaw": 0},
+			{"id": "crate_a_small", "x": 10.6, "y": 4.0, "yaw": 25},
 		],
 	},
 	"mill_yard": {
@@ -238,7 +232,7 @@ func _dress() -> void:
 	_apply_extras_terrain()
 	for prop in layout.get("props", []):
 		_place_prop(dressing, prop)
-	_place_grass(dressing, int(layout.get("grass_seed", 1)), int(layout.get("grass_count", 60)), bool(layout.get("plaza", false)))
+	_place_grass(dressing, int(layout.get("grass_seed", 1)), int(layout.get("grass_count", 60)), bool(layout.get("plaza", false)), bool(layout.get("clear_center", false)))
 
 func _cell_pos(x: float, y: float) -> Vector3:
 	return Vector3((x + 0.5) * CELL, 0.0, (y + 0.5) * CELL)
@@ -273,7 +267,7 @@ func _resolve_model(id: String) -> String:
 		return str(EXTRAS_SWAP[id])
 	return str(FREE.get(id, ""))
 
-func _place_grass(parent: Node3D, seed: int, count: int, plaza: bool) -> void:
+func _place_grass(parent: Node3D, seed: int, count: int, plaza: bool, clear_center: bool) -> void:
 	var meshes := ["grass_1_a", "grass_1_c", "grass_2_b", "grass_2_d"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
@@ -296,6 +290,8 @@ func _place_grass(parent: Node3D, seed: int, count: int, plaza: bool) -> void:
 			var cx := rng.randi_range(0, 15)
 			var cy := rng.randi_range(0, 11)
 			if plaza and cx >= 3 and cx <= 12 and cy >= 3 and cy <= 8:
+				continue
+			if clear_center and cx >= 4 and cx <= 11 and cy >= 3 and cy <= 8:
 				continue
 			if cy == 5 or cy == 6:
 				continue

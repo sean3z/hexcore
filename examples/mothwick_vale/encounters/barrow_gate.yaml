@@ -11,7 +11,7 @@ party:
   - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
 
 enemies:
-  - {file: creatures/skeleton.yaml, id: gate-skeleton, x: 10, y: 6}
+  - {file: creatures/barrow_brute.yaml, id: gate-skeleton, x: 10, y: 6}
 traps:
   - {id: gate-pit, name: Covered Pit, kind: pit, cells: [[7, 4]], detect_skill: perception, detect_dc: 12, disarm_skill: investigation, disarm_dc: 12, save: dex, save_dc: 12, damage: 2d6, damage_type: bludgeoning, condition_on_fail: prone}
 triggers:

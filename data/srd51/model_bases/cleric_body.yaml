@@ -1,0 +1,7 @@
+schema_version: 1
+id: cleric_body
+name: Cleric
+path: res://assets/kaykit/extras/characters/Cleric.glb
+scale: 0.98
+width: 1.0
+role: both

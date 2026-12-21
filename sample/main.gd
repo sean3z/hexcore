@@ -1185,7 +1185,7 @@ func _resolved_spell_vfx(spell_id: String) -> Dictionary:
 
 func _play_spell_vfx() -> void:
 	if spell_vfx != null and spell_vfx.has_method("sync_lingers"):
-		spell_vfx.sync_lingers(_linger_zones())
+		spell_vfx.sync_lingers(_linger_zones(), units)
 	if headless:
 		return
 	var events: Array = _spell_events()
@@ -6619,33 +6619,44 @@ func _force_turn(actor_id: String) -> void:
 
 func _run_spell_vfx_shot() -> void:
 	encounter = HexcoreEncounter.new()
-	var started: Dictionary = encounter.start_combat_sample(_data_root(), 7)
+	var started: Dictionary = encounter.start_encounter(_data_root(), "srd51/encounters/pasture.yaml", 7)
 	if not started.get("ok", false):
 		push_error("spell vfx shot failed to start")
+		print("SPELL_VFX_SHOT_FAILED ", started.get("error", ""))
 		get_tree().quit(1)
 		return
 	_refresh(false)
 	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
 		read_aloud_screen.hide_text()
+	_set_hud_visible(false)
+	if zone_root != null:
+		zone_root.visible = false
+	if overlays != null:
+		overlays.visible = false
+	var hud_layer := get_node_or_null("HudLayer")
+	if hud_layer is CanvasLayer:
+		(hud_layer as CanvasLayer).visible = false
+	var dice_layer := get_node_or_null("DiceLayer")
+	if dice_layer is CanvasLayer:
+		(dice_layer as CanvasLayer).visible = false
 	var shot := spell_vfx_shot
 	var caster := "wizard"
 	var spell := "srd51.fire_bolt"
-	var target := "goblin-1"
-	var aim := Vector2i(12, 6)
+	var target := "pasture-wolf-1"
+	var aim := Vector2i(12, 5)
 	match shot:
-		"fire_bolt":
+		"cast_start", "fire_bolt":
 			spell = "srd51.fire_bolt"
+		"scorching_ray":
+			spell = "srd51.scorching_ray"
 		"fireball":
 			spell = "srd51.fireball"
-			target = "goblin-1"
 		"burning_hands":
 			spell = "srd51.burning_hands"
 			target = ""
-			aim = Vector2i(4, 6)
 		"lightning_bolt":
 			spell = "srd51.lightning_bolt"
 			target = ""
-			aim = Vector2i(8, 6)
 		"cure_wounds":
 			caster = "cleric"
 			spell = "srd51.cure_wounds"
@@ -6656,24 +6667,37 @@ func _run_spell_vfx_shot() -> void:
 			target = "cleric"
 		"web":
 			spell = "srd51.web"
-			target = "goblin-1"
+		"fog_cloud":
+			spell = "srd51.fog_cloud"
+			target = "cleric"
 		_:
 			spell = "srd51.fire_bolt"
+	var guard := 0
+	while str(state.get("mode", "")) != "combat" and guard < 40:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		guard += 1
+	if str(state.get("mode", "")) != "combat":
+		encounter.submit_attack("fighter", "pasture-wolf-2", "")
+		_refresh(false)
 	_force_turn(caster)
-	var foe := _actor_in(state, "goblin-1")
-	var dest := Vector2i(9, 6)
+	var foe := _actor_in(state, "pasture-wolf-1")
+	if foe.is_empty() or int(foe.get("hp", 0)) <= 0:
+		foe = _actor_in(state, "pasture-wolf-2")
+		target = str(foe.get("id", target))
+	var dest := Vector2i(8, 6)
 	if shot == "burning_hands" and not foe.is_empty():
-		dest = Vector2i(int(foe.get("x", 14)) - 2, int(foe.get("y", 3)))
+		dest = Vector2i(int(foe.get("x", 12)) - 2, int(foe.get("y", 5)))
 	elif shot == "lightning_bolt":
-		dest = Vector2i(5, 5)
+		dest = Vector2i(4, 5)
 	elif shot == "cure_wounds":
 		dest = Vector2i(3, 5)
 	elif shot == "spirit_guardians":
-		dest = Vector2i(8, 6)
-	elif shot == "web" or shot == "fireball" or shot == "fire_bolt":
-		dest = Vector2i(9, 5)
+		dest = Vector2i(7, 6)
+	elif shot == "fog_cloud":
+		dest = Vector2i(6, 6)
 	var approach := 0
-	while approach < 12:
+	while approach < 16:
 		_force_turn(caster)
 		var here := _actor_in(state, caster)
 		if here.is_empty():
@@ -6696,32 +6720,85 @@ func _run_spell_vfx_shot() -> void:
 		encounter.submit_move("fighter", dest.x + 1, dest.y)
 		_refresh(false)
 	_force_turn(caster)
-	if shot == "burning_hands":
-		foe = _actor_in(state, "goblin-1")
-		aim = Vector2i(int(foe.get("x", 12)), int(foe.get("y", 3)))
-	elif shot == "lightning_bolt":
-		aim = Vector2i(14, 5)
-	elif shot == "fireball" or shot == "web":
-		foe = _actor_in(state, "goblin-1")
-		target = "goblin-1"
-		aim = Vector2i(int(foe.get("x", 14)), int(foe.get("y", 3)))
-	var caster_now := _actor_in(state, caster)
-	if camera_rig != null and not caster_now.is_empty():
-		camera_rig.snap_to_party(_cell_world(int(caster_now.get("x", 0)), int(caster_now.get("y", 0))) + Vector3(4, 0, 0))
+	foe = _actor_in(state, "pasture-wolf-1")
+	if shot == "burning_hands" and not foe.is_empty():
+		aim = Vector2i(int(foe.get("x", 12)), int(foe.get("y", 5)))
+	elif shot == "lightning_bolt" and not foe.is_empty():
+		aim = Vector2i(int(foe.get("x", 12)), int(foe.get("y", 5)))
+	elif (shot == "fireball" or shot == "web" or shot == "fog_cloud") and not foe.is_empty():
+		aim = Vector2i(int(foe.get("x", 12)), int(foe.get("y", 5)))
+		if shot == "fog_cloud":
+			target = "cleric"
 	var cast: Dictionary = encounter.submit_cast(caster, spell, target, aim.x, aim.y)
 	if not bool(cast.get("ok", false)):
 		push_error("spell vfx shot cast failed: %s" % cast.get("error", ""))
 		print("SPELL_VFX_SHOT_FAILED ", cast.get("error", ""))
 	_refresh(true)
-	if dice_tray != null:
-		dice_tray.visible = false
-	var focus := _actor_in(state, caster)
-	if camera_rig != null and not focus.is_empty():
-		if shot == "spirit_guardians":
-			camera_rig.distance = 11.0
-			camera_rig.pitch = -52.0
-		camera_rig.snap_to_party(_cell_world(int(focus.get("x", 0)), int(focus.get("y", 0))))
-	await get_tree().create_timer(0.45 if shot == "spirit_guardians" else 0.22).timeout
+	if zone_root != null:
+		zone_root.visible = false
+	if overlays != null:
+		overlays.visible = false
+	shot_camera_lock = true
+	var focus_point := Vector3(16, 0, 12)
+	if units.has(caster):
+		focus_point = (units[caster] as Node3D).global_position
+	var aim_point := focus_point
+	if units.has(target):
+		aim_point = (units[target] as Node3D).global_position
+	elif not foe.is_empty() and units.has(str(foe.get("id", ""))):
+		aim_point = (units[str(foe.get("id", ""))] as Node3D).global_position
+	else:
+		aim_point = _cell_world(aim.x, aim.y)
+	if shot == "web" or shot == "fog_cloud":
+		var zones: Array = _linger_zones()
+		if not zones.is_empty():
+			var zone: Dictionary = zones[0]
+			var cells: Array = zone.get("cells", [])
+			if not cells.is_empty():
+				var cell: Variant = cells[cells.size() / 2]
+				var cx: int = cell.x if cell is Vector2i else int(cell.get("x", aim.x))
+				var cy: int = cell.y if cell is Vector2i else int(cell.get("y", aim.y))
+				aim_point = _cell_world(cx, cy)
+			else:
+				aim_point = _cell_world(int(zone.get("origin_x", aim.x)), int(zone.get("origin_y", aim.y)))
+		else:
+			aim_point = _cell_world(aim.x, aim.y)
+		focus_point = aim_point
+	elif shot == "fireball" or shot == "lightning_bolt" or shot == "burning_hands":
+		focus_point = focus_point.lerp(aim_point, 0.7)
+	elif shot != "cast_start" and shot != "spirit_guardians" and shot != "cure_wounds":
+		focus_point = (focus_point + aim_point) * 0.5
+	var shot_distance := 12.5
+	var shot_pitch := -38.0
+	if shot == "spirit_guardians":
+		shot_distance = 14.0
+		shot_pitch = -50.0
+	elif shot == "cast_start":
+		shot_distance = 15.5
+		shot_pitch = -38.0
+	elif shot == "fire_bolt" or shot == "scorching_ray":
+		shot_distance = 15.5
+	elif shot == "fireball" or shot == "lightning_bolt" or shot == "web" or shot == "fog_cloud" or shot == "burning_hands":
+		shot_distance = 15.0
+	if camera_rig != null and camera_rig.has_method("snap_shot"):
+		camera_rig.snap_shot(focus_point, shot_distance, shot_pitch)
+	var wait := 0.28
+	match shot:
+		"cast_start":
+			wait = 0.16
+		"fire_bolt", "scorching_ray":
+			wait = 0.28
+		"fireball":
+			wait = 0.78
+		"lightning_bolt":
+			wait = 0.18
+		"burning_hands":
+			wait = 0.22
+		"spirit_guardians", "web", "fog_cloud":
+			wait = 0.55
+		"cure_wounds":
+			wait = 0.28
+	await get_tree().create_timer(wait).timeout
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var image := get_viewport().get_texture().get_image()

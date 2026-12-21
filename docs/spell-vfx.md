@@ -51,9 +51,16 @@ color, impact, linger, or shake values are errors.
 ## Sample presentation
 
 The caster plays a KayKit `Spellcast` clip when the rig has one. A
-school-colored rune sits at the caster's feet. Delivery, exact cell
-highlights, damage-type bursts, healing glow, miss fizzle, and linger zones
-follow the host events. Particle textures come from the Kenney Particle Pack.
+school-colored rune about 1.5 cells wide fades in at the caster's feet and
+then fades out. Fire Bolt, Scorching Ray, and Fireball use glowing
+projectiles with trails. Fireball then expands into a fire sphere with a
+flash, embers, smoke, and a fading scorch. Lightning Bolt draws a jagged
+flickering bolt. Burning Hands fills the cone with flame particles. Cell
+highlights stay a low-alpha tint. Spirit Guardians orbit radiant motes
+inside a ground ring, Web lays strand decals across its cells, and Fog
+Cloud uses billboard fog. Damage-type bursts, healing glow, and a miss
+fizzle follow the host events. Particle textures come from the Kenney
+Particle Pack.
 
 Press F8 for **Spell effects: Full / Reduced** and a camera-shake toggle. The
 sample stores those values in `user://hexcore_vfx.cfg`. Colors live in

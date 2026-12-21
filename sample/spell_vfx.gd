@@ -27,15 +27,38 @@ var palette: Dictionary = {}
 var yaml_color
 var reduced := false
 var linger_nodes: Dictionary = {}
+var linger_keys: Dictionary = {}
 var shader: Shader
+var ground_shader: Shader
+var orbit_time := 0.0
 
 func setup(pal: Dictionary, color_parser) -> void:
 	palette = pal
 	yaml_color = color_parser
 	shader = load("res://vfx/spell_particle.gdshader")
+	ground_shader = load("res://vfx/spell_ground.gdshader")
+	set_process(true)
 
 func set_reduced(value: bool) -> void:
 	reduced = value
+
+func _process(delta: float) -> void:
+	orbit_time += delta
+	for id in linger_nodes.keys():
+		var root: Node = linger_nodes[id]
+		if not is_instance_valid(root):
+			continue
+		if str(root.get_meta("preset", "")) != "spirit_guardians":
+			continue
+		var motes: Array = root.get_meta("motes", [])
+		var radius := float(root.get_meta("radius", 5.4))
+		for i in motes.size():
+			var mote: Node3D = motes[i]
+			if not is_instance_valid(mote):
+				continue
+			var angle := orbit_time * (1.1 + 0.08 * float(i)) + float(i) * TAU / float(maxi(1, motes.size()))
+			var bob := 0.55 + 0.35 * sin(orbit_time * 2.2 + float(i))
+			mote.position = Vector3(cos(angle) * radius * (0.55 + 0.12 * float(i % 3)), bob, sin(angle) * radius * (0.55 + 0.12 * float(i % 3)))
 
 func cell_world(x: int, y: int) -> Vector3:
 	return Vector3((float(x) + 0.5) * CELL, 0.0, (float(y) + 0.5) * CELL)
@@ -108,8 +131,10 @@ func play_cast(event: Dictionary, vfx: Dictionary, units: Dictionary) -> void:
 		_rune(figure.global_position, _cast_color(event, vfx))
 	var delivery := str(vfx.get("delivery", "none"))
 	var cells: Array = event.get("cells", [])
-	if not cells.is_empty():
-		_highlight_cells(cells, pal("vfx_aoe"), 0.85 if not reduced else 0.45)
+	var spell_id := str(event.get("spell_id", ""))
+	var impact := str(vfx.get("impact", ""))
+	if not cells.is_empty() and delivery != "projectile":
+		_highlight_cells(cells, 0.9)
 	var start := _actor_point(units, caster_id, 1.15)
 	var finish := start
 	if bool(event.get("has_point", false)):
@@ -117,32 +142,49 @@ func play_cast(event: Dictionary, vfx: Dictionary, units: Dictionary) -> void:
 	var targets: Array = event.get("target_ids", [])
 	if not targets.is_empty():
 		finish = _actor_point(units, str(targets[0]), 1.0)
+	if spell_id.ends_with("fireball"):
+		_fireball(start, finish, cells)
+		return
 	match delivery:
 		"projectile":
 			var count: int = max(1, targets.size())
-			if str(event.get("spell_id", "")).ends_with("magic_missile"):
+			if spell_id.ends_with("magic_missile"):
 				count = max(count, 3)
-			if str(event.get("spell_id", "")).ends_with("scorching_ray"):
+			if spell_id.ends_with("scorching_ray"):
 				count = max(count, 3)
+			var tint := _cast_color(event, vfx)
+			if impact == "fire" or spell_id.ends_with("fire_bolt") or spell_id.ends_with("scorching_ray"):
+				tint = color_for_impact("fire")
 			for i in count:
 				var dest := finish
 				if i < targets.size():
 					dest = _actor_point(units, str(targets[i]), 1.0)
-				_projectile(start, dest + Vector3(0.08 * i, 0.04 * i, 0.0), _cast_color(event, vfx), 0.26 + 0.03 * i)
+				_projectile(start, dest + Vector3(0.12 * float(i - 1), 0.06 * float(i), 0.0), tint, 0.7 + 0.05 * float(i), impact if impact != "" else "fire")
 		"beam":
 			_beam(start, finish, _cast_color(event, vfx))
 		"cone":
-			_cone(start, finish, _cast_color(event, vfx), cells)
+			_cone(start, finish, color_for_impact(impact if impact != "" else "fire"), cells)
 		"line":
-			_beam(start, finish if cells.is_empty() else cell_world(int(cells.back().x), int(cells.back().y)) + Vector3(0, 0.8, 0), color_for_impact(str(vfx.get("impact", "lightning"))))
+			var line_end := finish
+			if not cells.is_empty():
+				var last: Variant = cells.back()
+				var lx: int = last.x if last is Vector2i else int(last.get("x", 0))
+				var ly: int = last.y if last is Vector2i else int(last.get("y", 0))
+				line_end = cell_world(lx, ly) + Vector3(0, 0.9, 0)
+			_lightning(start, line_end, cells, units, targets)
 		"sphere", "cube", "cylinder":
-			_area_burst(cells, color_for_impact(str(vfx.get("impact", ""))), str(vfx.get("impact", "")))
+			if spell_id.ends_with("fog_cloud") or str(vfx.get("linger", "")) == "fog":
+				_area_burst(cells, pal("vfx_linger_fog"), "fog")
+			elif spell_id.ends_with("web") or str(vfx.get("linger", "")) == "web":
+				_area_burst(cells, pal("vfx_linger_web"), "web")
+			else:
+				_area_burst(cells, color_for_impact(impact), impact)
 		"touch":
-			_burst(finish, color_for_impact(str(vfx.get("impact", "heal"))), str(vfx.get("impact", "heal")), 18)
+			_burst(finish, color_for_impact(impact if impact != "" else "heal"), impact if impact != "" else "heal", 18)
 		"self":
 			_burst(start, _cast_color(event, vfx), "magic", 16)
 		_:
-			if str(vfx.get("impact", "")) == "radiant":
+			if impact == "radiant":
 				_burst(finish, color_for_impact("radiant"), "radiant", 20)
 
 func play_resolve(event: Dictionary, vfx: Dictionary, units: Dictionary) -> void:
@@ -156,23 +198,36 @@ func play_resolve(event: Dictionary, vfx: Dictionary, units: Dictionary) -> void
 	if outcome == "heal" or impact == "heal":
 		_heal(at)
 		return
-	_burst(at, color_for_impact(impact), impact, 26 if not reduced else 12)
+	_burst(at, color_for_impact(impact), impact, 22 if not reduced else 10)
+	if impact == "lightning":
+		_flash(at, color_for_impact("lightning"), 6.0, 5.5)
+		_particles(at, color_for_impact("lightning"), load(TEX.spark_b), 18 if not reduced else 8, Vector3(0, 1, 0), 0.35, 0.22, 0.55)
 
-func sync_lingers(zones: Array) -> void:
+func sync_lingers(zones: Array, units: Dictionary = {}) -> void:
 	var seen: Dictionary = {}
 	for zone in zones:
 		var id := str(zone.get("id", ""))
 		seen[id] = true
-		if linger_nodes.has(id):
-			_refresh_linger(linger_nodes[id], zone)
+		var key := _zone_key(zone)
+		if linger_nodes.has(id) and str(linger_keys.get(id, "")) == key:
+			_place_linger(linger_nodes[id], zone, units)
 			continue
-		linger_nodes[id] = _spawn_linger(zone)
+		if linger_nodes.has(id):
+			var old: Node = linger_nodes[id]
+			if is_instance_valid(old):
+				old.queue_free()
+		linger_nodes[id] = _spawn_linger(zone, units)
+		linger_keys[id] = key
 	for id in linger_nodes.keys():
 		if not seen.has(id):
 			var node: Node = linger_nodes[id]
 			if is_instance_valid(node):
 				node.queue_free()
 			linger_nodes.erase(id)
+			linger_keys.erase(id)
+
+func _zone_key(zone: Dictionary) -> String:
+	return "%s:%s:%s:%s" % [zone.get("preset", ""), zone.get("origin_x", 0), zone.get("origin_y", 0), zone.get("cells", []).size()]
 
 func _cast_color(event: Dictionary, vfx: Dictionary) -> Color:
 	var raw := str(vfx.get("cast_color", ""))
@@ -191,105 +246,347 @@ func _mat(color: Color, tex: Texture2D) -> ShaderMaterial:
 	mat.shader = shader
 	mat.set_shader_parameter("tint", color)
 	mat.set_shader_parameter("albedo_tex", tex)
-	mat.set_shader_parameter("energy", 1.35 if reduced else 1.8)
+	mat.set_shader_parameter("energy", 1.6 if reduced else 2.4)
+	return mat
+
+func _ground_mat(color: Color, tex: Texture2D) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = ground_shader
+	mat.set_shader_parameter("tint", color)
+	mat.set_shader_parameter("use_texture", 1.0 if tex != null else 0.0)
+	if tex != null:
+		mat.set_shader_parameter("albedo_tex", tex)
 	return mat
 
 func _rune(at: Vector3, color: Color) -> void:
-	var mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(2.2, 2.2)
-	mesh.mesh = plane
-	mesh.material_override = _mat(color, load(TEX.rune))
-	mesh.position = at + Vector3(0, 0.05, 0)
-	add_child(mesh)
+	var root := Node3D.new()
+	root.position = at + Vector3(0, 0.04, 0)
+	add_child(root)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 1.22
+	torus.outer_radius = 1.42
+	ring.mesh = torus
+	var ring_color := Color(color.r, color.g, color.b, 0.0)
+	ring.material_override = _ground_mat(ring_color, null)
+	root.add_child(ring)
+	var inner := MeshInstance3D.new()
+	var inner_torus := TorusMesh.new()
+	inner_torus.inner_radius = 0.42
+	inner_torus.outer_radius = 0.58
+	inner.mesh = inner_torus
+	inner.material_override = _ground_mat(Color(color.r, color.g, color.b, 0.0), null)
+	root.add_child(inner)
+	var glyph := inner
 	var tween := create_tween()
-	tween.tween_property(mesh, "scale", Vector3(1.15, 1.15, 1.15), 0.35)
-	tween.tween_interval(0.45)
-	tween.tween_callback(mesh.queue_free)
+	tween.tween_method(func(alpha: float) -> void:
+		if is_instance_valid(ring):
+			var ring_tint: Color = (ring.material_override as ShaderMaterial).get_shader_parameter("tint")
+			ring_tint.a = alpha
+			(ring.material_override as ShaderMaterial).set_shader_parameter("tint", ring_tint)
+		if is_instance_valid(glyph):
+			var glyph_tint: Color = (glyph.material_override as ShaderMaterial).get_shader_parameter("tint")
+			glyph_tint.a = alpha * 0.8
+			(glyph.material_override as ShaderMaterial).set_shader_parameter("tint", glyph_tint)
+	, 0.0, 0.95, 0.18)
+	tween.tween_interval(0.85)
+	tween.tween_method(func(alpha: float) -> void:
+		if is_instance_valid(ring):
+			var ring_tint: Color = (ring.material_override as ShaderMaterial).get_shader_parameter("tint")
+			ring_tint.a = alpha
+			(ring.material_override as ShaderMaterial).set_shader_parameter("tint", ring_tint)
+		if is_instance_valid(glyph):
+			var glyph_tint: Color = (glyph.material_override as ShaderMaterial).get_shader_parameter("tint")
+			glyph_tint.a = alpha * 0.8
+			(glyph.material_override as ShaderMaterial).set_shader_parameter("tint", glyph_tint)
+	, 0.95, 0.0, 0.35)
+	tween.tween_callback(root.queue_free)
 
-func _highlight_cells(cells: Array, color: Color, life: float) -> void:
+func _cell_xy(cell: Variant) -> Vector2i:
+	if cell is Vector2i:
+		return cell
+	if cell is Dictionary:
+		return Vector2i(int(cell.get("x", 0)), int(cell.get("y", 0)))
+	return Vector2i.ZERO
+
+func _highlight_cells(cells: Array, life: float) -> void:
+	var tint := pal("vfx_aoe")
+	tint.a = 0.16 if not reduced else 0.10
 	for cell in cells:
-		var x := 0
-		var y := 0
-		if cell is Vector2i:
-			x = cell.x
-			y = cell.y
-		elif cell is Dictionary:
-			x = int(cell.get("x", 0))
-			y = int(cell.get("y", 0))
+		var xy := _cell_xy(cell)
 		var tile := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		box.size = Vector3(1.85, 0.06, 1.85)
+		box.size = Vector3(1.72, 0.025, 1.72)
 		tile.mesh = box
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = color
+		mat.albedo_color = tint
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		tile.material_override = mat
-		tile.position = cell_world(x, y) + Vector3(0, 0.04, 0)
+		tile.position = cell_world(xy.x, xy.y) + Vector3(0, 0.03, 0)
 		add_child(tile)
 		get_tree().create_timer(life).timeout.connect(tile.queue_free)
 
-func _projectile(start: Vector3, finish: Vector3, color: Color, duration: float) -> void:
-	var shot := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.45, 0.45)
-	shot.mesh = quad
-	shot.material_override = _mat(color, load(TEX.magic))
+func _projectile(start: Vector3, finish: Vector3, color: Color, duration: float, impact: String) -> void:
+	var shot := Node3D.new()
 	shot.position = start
 	add_child(shot)
-	_burst(start, color, "magic", 8)
+	var core := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.32
+	sphere.height = 0.64
+	core.mesh = sphere
+	var core_mat := StandardMaterial3D.new()
+	core_mat.albedo_color = color
+	core_mat.emission_enabled = true
+	core_mat.emission = color
+	core_mat.emission_energy_multiplier = 4.5
+	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	core.material_override = core_mat
+	shot.add_child(core)
+	var glow := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.25, 1.25)
+	glow.mesh = quad
+	glow.material_override = _mat(color, load(TEX.flare if impact == "fire" else TEX.magic))
+	shot.add_child(glow)
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = 3.4 if not reduced else 1.8
+	light.omni_range = 3.2
+	shot.add_child(light)
+	if not reduced:
+		var trail := GPUParticles3D.new()
+		trail.amount = 18
+		trail.lifetime = 0.28
+		trail.emitting = true
+		var mat := ParticleProcessMaterial.new()
+		mat.direction = Vector3(0, 0.2, 0)
+		mat.spread = 18.0
+		mat.initial_velocity_min = 0.1
+		mat.initial_velocity_max = 0.4
+		mat.gravity = Vector3.ZERO
+		mat.scale_min = 0.18
+		mat.scale_max = 0.4
+		mat.color = color
+		trail.process_material = mat
+		var draw := QuadMesh.new()
+		draw.size = Vector2(0.28, 0.28)
+		draw.material = _mat(color, load(TEX.flame if impact == "fire" else TEX.trace))
+		trail.draw_pass_1 = draw
+		shot.add_child(trail)
 	var tween := create_tween()
 	tween.tween_property(shot, "position", finish, duration)
 	tween.tween_callback(func() -> void:
-		_burst(finish, color, "magic", 14)
+		_burst(finish, color, impact if impact != "" else "magic", 16)
 		shot.queue_free()
 	)
+
+func _fireball(start: Vector3, finish: Vector3, cells: Array) -> void:
+	var color := color_for_impact("fire")
+	var shot := Node3D.new()
+	shot.position = start
+	add_child(shot)
+	var core := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.28
+	sphere.height = 0.56
+	core.mesh = sphere
+	var core_mat := StandardMaterial3D.new()
+	core_mat.albedo_color = color
+	core_mat.emission_enabled = true
+	core_mat.emission = color
+	core_mat.emission_energy_multiplier = 5.0
+	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	core.material_override = core_mat
+	shot.add_child(core)
+	var glow := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.1, 1.1)
+	glow.mesh = quad
+	glow.material_override = _mat(Color(1.0, 0.72, 0.25), load(TEX.flare))
+	shot.add_child(glow)
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = 4.0
+	light.omni_range = 4.0
+	shot.add_child(light)
+	var tween := create_tween()
+	tween.tween_property(shot, "position", finish, 0.55)
+	tween.tween_callback(func() -> void:
+		shot.queue_free()
+		_explode_fireball(finish, cells)
+	)
+
+func _explode_fireball(at: Vector3, cells: Array) -> void:
+	var color := color_for_impact("fire")
+	_flash(at, Color(1.0, 0.85, 0.45), 8.0, 7.0)
+	var ball := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.4
+	sphere.height = 0.8
+	ball.mesh = sphere
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.45, 0.12, 0.72)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.4, 0.08)
+	mat.emission_energy_multiplier = 3.2
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ball.material_override = mat
+	ball.position = at
+	add_child(ball)
+	var grow := create_tween()
+	grow.tween_property(ball, "scale", Vector3(7.2, 7.2, 7.2), 0.28)
+	grow.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.42)
+	grow.tween_callback(ball.queue_free)
+	_particles(at, color, load(TEX.fire), 36 if not reduced else 14, Vector3(0, 1, 0), 0.55, 0.35, 0.9)
+	_particles(at + Vector3(0, 0.4, 0), Color(1.0, 0.7, 0.25), load(TEX.spark), 22 if not reduced else 8, Vector3(0, 1, 0), 0.7, 0.12, 0.3)
+	_particles(at + Vector3(0, 1.1, 0), Color(0.25, 0.22, 0.2, 0.8), load(TEX.smoke), 16 if not reduced else 6, Vector3(0, 1, 0), 0.9, 0.5, 1.1)
+	var mid := at
+	if not cells.is_empty():
+		mid = Vector3.ZERO
+		for cell in cells:
+			var xy := _cell_xy(cell)
+			mid += cell_world(xy.x, xy.y)
+		mid /= float(cells.size())
+	var scorch := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(7.4, 7.4)
+	scorch.mesh = plane
+	var scorch_mat := _ground_mat(Color(0.12, 0.06, 0.03, 0.7), load(TEX.dirt))
+	scorch.material_override = scorch_mat
+	scorch.position = Vector3(mid.x, 0.045, mid.z)
+	add_child(scorch)
+	var fade := create_tween()
+	fade.tween_interval(0.45)
+	fade.tween_method(func(alpha: float) -> void:
+		if is_instance_valid(scorch):
+			var tint: Color = scorch_mat.get_shader_parameter("tint")
+			tint.a = alpha
+			scorch_mat.set_shader_parameter("tint", tint)
+	, 0.7, 0.0, 1.1)
+	fade.tween_callback(scorch.queue_free)
 
 func _beam(start: Vector3, finish: Vector3, color: Color) -> void:
 	var mesh := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	var length := start.distance_to(finish)
-	cyl.top_radius = 0.08
-	cyl.bottom_radius = 0.08
+	cyl.top_radius = 0.07
+	cyl.bottom_radius = 0.07
 	cyl.height = max(length, 0.2)
 	mesh.mesh = cyl
-	mesh.material_override = _mat(color, load(TEX.trace))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 3.5
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material_override = mat
 	mesh.position = (start + finish) * 0.5
 	add_child(mesh)
 	mesh.look_at(finish, Vector3.UP)
 	mesh.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-	_particles(mesh.position, color, load(TEX.spark), 18, Vector3(0, 1, 0), 0.4)
-	get_tree().create_timer(0.4).timeout.connect(mesh.queue_free)
+	_particles(finish, color, load(TEX.spark), 14, Vector3(0, 1, 0), 0.35, 0.16, 0.4)
+	get_tree().create_timer(0.38).timeout.connect(mesh.queue_free)
+
+func _lightning(start: Vector3, finish: Vector3, cells: Array, units: Dictionary, targets: Array) -> void:
+	var color := color_for_impact("lightning")
+	_flash(start.lerp(finish, 0.5), color, 7.0, 8.0)
+	var bolt := MeshInstance3D.new()
+	bolt.mesh = _bolt_mesh(start, finish, 0.28)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.85, 0.95, 1.0)
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 6.0
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bolt.material_override = mat
+	add_child(bolt)
+	var flickers := 5 if not reduced else 3
+	for i in flickers:
+		get_tree().create_timer(0.05 * float(i)).timeout.connect(func() -> void:
+			if is_instance_valid(bolt):
+				bolt.mesh = _bolt_mesh(start, finish, 0.22 + 0.08 * float(i % 2))
+		)
+	get_tree().create_timer(0.55).timeout.connect(bolt.queue_free)
+	_particles(finish, color, load(TEX.spark_b), 20 if not reduced else 8, Vector3(0, 1, 0), 0.4, 0.18, 0.45)
+	for target_id in targets:
+		var at := _actor_point(units, str(target_id), 1.0)
+		_flash(at, color, 5.0, 4.0)
+		_particles(at, color, load(TEX.spark), 12 if not reduced else 6, Vector3(0, 1, 0), 0.3, 0.14, 0.35)
+	if targets.is_empty():
+		for cell in cells:
+			var xy := _cell_xy(cell)
+			if (xy.x + xy.y) % 3 == 0:
+				_particles(cell_world(xy.x, xy.y) + Vector3(0, 0.6, 0), color, load(TEX.spark_b), 4, Vector3(0, 1, 0), 0.25, 0.1, 0.22)
+
+func _bolt_mesh(start: Vector3, finish: Vector3, width: float) -> ArrayMesh:
+	var points: PackedVector3Array = PackedVector3Array()
+	var delta := finish - start
+	var length := delta.length()
+	var dir := delta.normalized() if length > 0.01 else Vector3.RIGHT
+	var side := dir.cross(Vector3.UP)
+	if side.length() < 0.01:
+		side = Vector3.RIGHT
+	side = side.normalized()
+	var steps := 10 if not reduced else 6
+	points.append(start)
+	for i in range(1, steps):
+		var t := float(i) / float(steps)
+		var jitter := side * randf_range(-0.45, 0.45) + Vector3.UP * randf_range(-0.25, 0.35)
+		points.append(start.lerp(finish, t) + jitter + Vector3(0, 0.35, 0))
+	points.append(finish)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in points.size():
+		var prev := points[maxi(i - 1, 0)]
+		var next := points[mini(i + 1, points.size() - 1)]
+		var tangent := (next - prev).normalized()
+		var n := tangent.cross(Vector3.UP)
+		if n.length() < 0.01:
+			n = Vector3.RIGHT
+		n = n.normalized() * width
+		st.add_vertex(points[i] - n)
+		st.add_vertex(points[i] + n)
+	return st.commit()
 
 func _cone(start: Vector3, finish: Vector3, color: Color, cells: Array) -> void:
-	_highlight_cells(cells, Color(color.r, color.g, color.b, 0.45), 0.7)
-	var dir := (finish - start)
-	dir.y = 0.15
+	var dir := finish - start
+	dir.y = 0.05
 	if dir.length() < 0.1:
-		dir = Vector3(1, 0.15, 0)
-	_particles(start, color, load(TEX.flame), 36 if not reduced else 16, dir.normalized(), 0.55)
+		dir = Vector3(1, 0.05, 0)
+	dir = dir.normalized()
+	_particles(start + dir * 0.6, color, load(TEX.flame), 48 if not reduced else 18, dir, 0.55, 0.28, 0.7, 32.0, 3.2, 6.5)
+	_particles(start + dir * 1.4, Color(1.0, 0.55, 0.15), load(TEX.fire), 28 if not reduced else 10, dir, 0.5, 0.35, 0.85, 28.0, 2.4, 5.2)
+	if not reduced:
+		_particles(start + dir * 2.2, Color(0.3, 0.24, 0.2, 0.7), load(TEX.smoke), 12, dir, 0.7, 0.4, 0.9, 24.0, 1.2, 2.6)
+	for cell in cells:
+		var xy := _cell_xy(cell)
+		var at := cell_world(xy.x, xy.y) + Vector3(0, 0.45, 0)
+		_particles(at, color, load(TEX.flame), 6 if not reduced else 3, Vector3(0, 1, 0), 0.4, 0.22, 0.5)
 
 func _area_burst(cells: Array, color: Color, impact: String) -> void:
 	if cells.is_empty():
 		return
 	var mid := Vector3.ZERO
 	for cell in cells:
-		var x: int = cell.x if cell is Vector2i else int(cell.get("x", 0))
-		var y: int = cell.y if cell is Vector2i else int(cell.get("y", 0))
-		mid += cell_world(x, y)
+		var xy := _cell_xy(cell)
+		mid += cell_world(xy.x, xy.y)
 	mid /= float(cells.size())
 	mid.y = 0.8
-	_burst(mid, color, impact, 40 if not reduced else 16)
-	if impact == "fire":
-		_particles(mid, color, load(TEX.muzzle), 20, Vector3(0, 1, 0), 0.5)
+	_burst(mid, color, impact, 28 if not reduced else 12)
 
 func _burst(at: Vector3, color: Color, impact: String, amount: int) -> void:
-	_particles(at, color, texture_for_impact(impact), amount if not reduced else max(6, amount / 2), Vector3(0, 1, 0), 0.45)
+	_particles(at, color, texture_for_impact(impact), amount if not reduced else max(6, amount / 2), Vector3(0, 1, 0), 0.45, 0.18, 0.42)
+	_flash(at, color, 3.4 if not reduced else 1.6, 4.0)
+
+func _flash(at: Vector3, color: Color, energy: float, radius: float) -> void:
 	var light := OmniLight3D.new()
 	light.light_color = color
-	light.light_energy = 3.2 if not reduced else 1.6
-	light.omni_range = 4.0
+	light.light_energy = energy
+	light.omni_range = radius
 	light.position = at
 	add_child(light)
 	var tween := create_tween()
@@ -297,112 +594,173 @@ func _burst(at: Vector3, color: Color, impact: String, amount: int) -> void:
 	tween.tween_callback(light.queue_free)
 
 func _heal(at: Vector3) -> void:
-	_particles(at, pal("vfx_heal"), load(TEX.light), 22 if not reduced else 10, Vector3(0, 1, 0), 0.6)
-	_burst(at, pal("vfx_heal"), "heal", 10)
+	_particles(at, pal("vfx_heal"), load(TEX.light), 22 if not reduced else 10, Vector3(0, 1, 0), 0.6, 0.2, 0.45)
+	_flash(at, pal("vfx_heal"), 3.0, 3.5)
 
 func _fizzle(at: Vector3) -> void:
-	_particles(at, pal("vfx_miss"), load(TEX.smoke), 10, Vector3(0, 1, 0), 0.35)
+	_particles(at, pal("vfx_miss"), load(TEX.smoke), 10, Vector3(0, 1, 0), 0.35, 0.16, 0.32)
 
-func _particles(at: Vector3, color: Color, tex: Texture2D, amount: int, direction: Vector3, life: float) -> void:
+func _particles(at: Vector3, color: Color, tex: Texture2D, amount: int, direction: Vector3, life: float, scale_min: float = 0.16, scale_max: float = 0.38, spread: float = 48.0, vel_min: float = 0.8, vel_max: float = 2.6) -> void:
 	var particles := GPUParticles3D.new()
 	particles.amount = max(4, amount)
 	particles.lifetime = life
 	particles.one_shot = true
-	particles.explosiveness = 0.85
+	particles.explosiveness = 0.8
 	particles.emitting = true
 	particles.position = at
 	var mat := ParticleProcessMaterial.new()
 	mat.direction = direction
-	mat.spread = 48.0
-	mat.initial_velocity_min = 0.8
-	mat.initial_velocity_max = 2.6
-	mat.gravity = Vector3(0, -0.4, 0)
-	mat.scale_min = 0.12
-	mat.scale_max = 0.28
+	mat.spread = spread
+	mat.initial_velocity_min = vel_min
+	mat.initial_velocity_max = vel_max
+	mat.gravity = Vector3(0, -0.2, 0)
+	mat.scale_min = scale_min
+	mat.scale_max = scale_max
 	mat.color = color
 	particles.process_material = mat
 	var draw := QuadMesh.new()
-	draw.size = Vector2(0.35, 0.35)
+	draw.size = Vector2(0.55, 0.55)
 	draw.material = _mat(color, tex)
 	particles.draw_pass_1 = draw
 	add_child(particles)
-	get_tree().create_timer(life + 0.25).timeout.connect(particles.queue_free)
+	get_tree().create_timer(life + 0.3).timeout.connect(particles.queue_free)
 
-func _spawn_linger(zone: Dictionary) -> Node3D:
+func _spawn_linger(zone: Dictionary, units: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	root.name = str(zone.get("id", "linger"))
 	add_child(root)
-	_refresh_linger(root, zone)
+	_build_linger(root, zone)
+	_place_linger(root, zone, units)
 	return root
 
-func _refresh_linger(root: Node3D, zone: Dictionary) -> void:
-	for child in root.get_children():
-		child.queue_free()
+func _place_linger(root: Node3D, zone: Dictionary, units: Dictionary) -> void:
+	if bool(zone.get("follow_caster", false)):
+		var caster_id := str(zone.get("caster_id", ""))
+		if units.has(caster_id):
+			root.global_position = (units[caster_id] as Node3D).global_position
+			return
+	root.position = Vector3.ZERO
+
+func _build_linger(root: Node3D, zone: Dictionary) -> void:
 	var preset := str(zone.get("preset", "zone"))
-	var color := pal("vfx_linger_fog")
-	var tex: Texture2D = load(TEX.fog)
-	match preset:
-		"web":
-			color = pal("vfx_linger_web")
-			tex = load(TEX.web)
-		"spirit_guardians":
-			color = pal("vfx_linger_spirit")
-			tex = load(TEX.symbol)
-		"darkness":
-			color = Color(0.05, 0.05, 0.08, 0.7)
-			tex = load(TEX.smoke)
-		"fog":
-			color = pal("vfx_linger_fog")
-			tex = load(TEX.fog)
-		_:
-			color = pal("vfx_aoe")
-			tex = load(TEX.magic_soft)
+	root.set_meta("preset", preset)
 	var cells: Array = zone.get("cells", [])
-	_highlight_cells_persistent(root, cells, color)
-	if reduced:
-		return
-	var mid := Vector3.ZERO
-	if cells.is_empty():
-		mid = cell_world(int(zone.get("origin_x", 0)), int(zone.get("origin_y", 0)))
-	else:
-		for cell in cells:
-			var x: int = cell.x if cell is Vector2i else int(cell.get("x", 0))
-			var y: int = cell.y if cell is Vector2i else int(cell.get("y", 0))
-			mid += cell_world(x, y)
-		mid /= float(cells.size())
-	var particles := GPUParticles3D.new()
-	particles.amount = 28
-	particles.lifetime = 1.6
-	particles.emitting = true
-	particles.position = mid + Vector3(0, 0.7, 0)
-	var mat := ParticleProcessMaterial.new()
-	mat.direction = Vector3(0, 1, 0)
-	mat.spread = 80.0
-	mat.initial_velocity_min = 0.15
-	mat.initial_velocity_max = 0.55
-	mat.gravity = Vector3.ZERO
-	mat.scale_min = 0.4
-	mat.scale_max = 0.9
-	mat.color = color
-	particles.process_material = mat
-	var draw := QuadMesh.new()
-	draw.size = Vector2(0.9, 0.9)
-	draw.material = _mat(color, tex)
-	particles.draw_pass_1 = draw
-	root.add_child(particles)
+	match preset:
+		"spirit_guardians":
+			_build_spirit(root, zone)
+		"web":
+			_build_web(root, cells)
+		"fog":
+			_build_fog(root, cells)
+		_:
+			_highlight_cells_persistent(root, cells, pal("vfx_aoe"))
+
+func _build_spirit(root: Node3D, zone: Dictionary) -> void:
+	var color := pal("vfx_linger_spirit")
+	var radius_feet := float(zone.get("area_size_feet", 15))
+	var radius := radius_feet / 5.0 * CELL
+	root.set_meta("radius", radius * 0.72)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = radius - 0.12
+	torus.outer_radius = radius
+	ring.mesh = torus
+	ring.material_override = _ground_mat(Color(color.r, color.g, color.b, 0.55), null)
+	ring.position = Vector3(0, 0.05, 0)
+	root.add_child(ring)
+	var fill := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(radius * 2.0, radius * 2.0)
+	fill.mesh = plane
+	fill.material_override = _ground_mat(Color(color.r, color.g, color.b, 0.12), load(TEX.rune))
+	fill.position = Vector3(0, 0.03, 0)
+	root.add_child(fill)
+	var motes: Array = []
+	var count := 4 if reduced else 10
+	for i in count:
+		var mote := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.7, 0.7)
+		mote.mesh = quad
+		mote.material_override = _mat(Color(1.0, 0.92, 0.55), load(TEX.symbol if i % 2 == 0 else TEX.star))
+		root.add_child(mote)
+		motes.append(mote)
+	root.set_meta("motes", motes)
+	if not reduced:
+		var light := OmniLight3D.new()
+		light.light_color = color
+		light.light_energy = 1.6
+		light.omni_range = radius
+		light.position = Vector3(0, 1.0, 0)
+		root.add_child(light)
+
+func _build_web(root: Node3D, cells: Array) -> void:
+	var color := pal("vfx_linger_web")
+	for cell in cells:
+		var xy := _cell_xy(cell)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.98, 0.97, 0.9, 0.9)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var a := MeshInstance3D.new()
+		var box_a := BoxMesh.new()
+		box_a.size = Vector3(1.85, 0.08, 0.16)
+		a.mesh = box_a
+		a.material_override = mat
+		a.position = cell_world(xy.x, xy.y) + Vector3(0, 0.35, 0)
+		a.rotation_degrees.y = 25.0 + float(xy.x * 11)
+		root.add_child(a)
+		if reduced:
+			continue
+		var b := MeshInstance3D.new()
+		var box_b := BoxMesh.new()
+		box_b.size = Vector3(1.7, 0.08, 0.16)
+		b.mesh = box_b
+		b.material_override = mat
+		b.position = cell_world(xy.x, xy.y) + Vector3(0, 0.55, 0)
+		b.rotation_degrees.y = 110.0 + float(xy.y * 9)
+		root.add_child(b)
+
+func _build_fog(root: Node3D, cells: Array) -> void:
+	var color := pal("vfx_linger_fog")
+	var step := 2 if reduced else 1
+	var index := 0
+	for cell in cells:
+		if index % step != 0:
+			index += 1
+			continue
+		index += 1
+		var xy := _cell_xy(cell)
+		var puff := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(4.2, 3.2)
+		puff.mesh = quad
+		puff.material_override = _mat(Color(0.82, 0.86, 0.9, 0.85), load(TEX.fog))
+		puff.position = cell_world(xy.x, xy.y) + Vector3(0, 1.05, 0)
+		root.add_child(puff)
+		if not reduced:
+			var low := MeshInstance3D.new()
+			var low_quad := QuadMesh.new()
+			low_quad.size = Vector2(2.6, 1.6)
+			low.mesh = low_quad
+			low.material_override = _mat(Color(0.75, 0.78, 0.82, 0.7), load(TEX.smoke))
+			low.position = cell_world(xy.x, xy.y) + Vector3(0.3, 0.55, -0.2)
+			root.add_child(low)
 
 func _highlight_cells_persistent(root: Node3D, cells: Array, color: Color) -> void:
+	var tint := color
+	tint.a = min(tint.a, 0.18)
 	for cell in cells:
-		var x: int = cell.x if cell is Vector2i else int(cell.get("x", 0))
-		var y: int = cell.y if cell is Vector2i else int(cell.get("y", 0))
+		var xy := _cell_xy(cell)
 		var tile := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		box.size = Vector3(1.85, 0.05, 1.85)
+		box.size = Vector3(1.72, 0.025, 1.72)
 		tile.mesh = box
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = color
+		mat.albedo_color = tint
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		tile.material_override = mat
-		tile.position = cell_world(x, y) + Vector3(0, 0.035, 0)
+		tile.position = cell_world(xy.x, xy.y) + Vector3(0, 0.03, 0)
 		root.add_child(tile)

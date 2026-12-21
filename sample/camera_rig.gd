@@ -30,6 +30,7 @@ var min_unit_height_px := 70.0
 var reference_view_height := 900.0
 var shake_time := 0.0
 var shake_strength := 0.0
+var locked := false
 
 func _ready() -> void:
 	camera = get_node_or_null("Camera3D") as Camera3D
@@ -73,6 +74,16 @@ func _load_camera_config() -> void:
 func set_follow(point: Vector3) -> void:
 	framing_combat = false
 	follow_point = point + follow_offset
+
+func snap_shot(point: Vector3, shot_distance: float, shot_pitch: float) -> void:
+	locked = true
+	framing_combat = false
+	follow_enabled = false
+	follow_point = point
+	global_position = point
+	distance = shot_distance
+	pitch = shot_pitch
+	_apply_camera()
 
 func snap_to_party(point: Vector3) -> void:
 	framing_combat = false
@@ -337,6 +348,9 @@ func snap_to_follow() -> void:
 	_apply_camera()
 
 func _process(delta: float) -> void:
+	if locked:
+		_apply_camera()
+		return
 	var pan := Vector3.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		pan.x -= 1.0

@@ -6,4 +6,4 @@ portrait: res://assets/portraits/pell.png
 disposition: neutral
 ambient: true
 pose: sit
-facing: 180
+facing: 0

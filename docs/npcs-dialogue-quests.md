@@ -27,7 +27,9 @@ optional creature YAML path used when the NPC fights. `dialogue` names a
 loaded dialogue id. `hostile_flag` turns the NPC hostile when that flag is
 set. Optional `ambient: true` marks a background figure. An ambient NPC
 with no `dialogue` ignores talk. Optional `pose` is `idle` or `sit`.
-Optional `facing` is a yaw in degrees.
+A sit pose snaps onto a nearby seat and faces the furniture it belongs
+to. Optional `facing` is a yaw in degrees. Ambient figures do not show
+hit-point bars.
 
 Place the NPC in an encounter the same way monsters are spawned:
 

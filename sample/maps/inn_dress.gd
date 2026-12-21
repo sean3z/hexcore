@@ -57,6 +57,7 @@ const PROPS := [
 	{"path": FURN + "chair_stool_wood.glb", "pos": Vector3(15.6, 0.0, 15.6), "yaw": -90.0, "scale": 1.0},
 	{"path": REST + "plate_small.glb", "pos": Vector3(14.8, 1.02, 15.6), "yaw": 0.0, "scale": TABLEWARE},
 	# Hearth on the south wall, west of the stairs.
+	{"path": FURN + "chair_a_wood.glb", "pos": Vector3(8.4, 0.0, 19.4), "yaw": 180.0, "scale": 1.0},
 	{"path": REST + "pot_large.glb", "pos": Vector3(8.4, 0.0, 21.4), "yaw": 0.0, "scale": 0.7},
 	{"path": REST + "pot_a_stew.glb", "pos": Vector3(9.8, 0.0, 21.6), "yaw": 20.0, "scale": 0.7},
 	{"path": REST + "pot_b_stew.glb", "pos": Vector3(7.2, 0.0, 21.5), "yaw": -15.0, "scale": 0.7},
@@ -68,6 +69,29 @@ const PROPS := [
 	{"path": FURN + "rug_rectangle_a.glb", "pos": Vector3(15.2, 0.02, 12.4), "yaw": 0.0, "scale": 1.3},
 	{"path": DUNGEON + "banner_brown.gltf.glb", "pos": Vector3(2.2, 0.0, 8.0), "yaw": 90.0, "scale": 0.5},
 ]
+
+const SEATS := [
+	{"pos": Vector3(12.4, 0.0, 5.1), "look": Vector3(12.4, 0.0, 3.2)},
+	{"pos": Vector3(10.6, 0.0, 5.1), "look": Vector3(12.0, 0.0, 3.2)},
+	{"pos": Vector3(14.2, 0.0, 5.1), "look": Vector3(12.0, 0.0, 3.2)},
+	{"pos": Vector3(18.4, 0.0, 5.1), "look": Vector3(18.0, 0.0, 3.2)},
+	{"pos": Vector3(16.6, 0.0, 5.1), "look": Vector3(18.0, 0.0, 3.2)},
+	{"pos": Vector3(20.2, 0.0, 5.1), "look": Vector3(18.0, 0.0, 3.2)},
+	{"pos": Vector3(10.0, 0.0, 13.4), "look": Vector3(10.0, 0.0, 12.0)},
+	{"pos": Vector3(10.0, 0.0, 10.6), "look": Vector3(10.0, 0.0, 12.0)},
+	{"pos": Vector3(8.6, 0.0, 12.0), "look": Vector3(10.0, 0.0, 12.0)},
+	{"pos": Vector3(11.4, 0.0, 12.0), "look": Vector3(10.0, 0.0, 12.0)},
+	{"pos": Vector3(20.5, 0.0, 13.6), "look": Vector3(20.5, 0.0, 12.2)},
+	{"pos": Vector3(20.5, 0.0, 10.8), "look": Vector3(20.5, 0.0, 12.2)},
+	{"pos": Vector3(19.1, 0.0, 12.2), "look": Vector3(20.5, 0.0, 12.2)},
+	{"pos": Vector3(21.9, 0.0, 12.2), "look": Vector3(20.5, 0.0, 12.2)},
+	{"pos": Vector3(14.0, 0.0, 15.6), "look": Vector3(14.8, 0.0, 15.6)},
+	{"pos": Vector3(15.6, 0.0, 15.6), "look": Vector3(14.8, 0.0, 15.6)},
+	{"pos": Vector3(8.4, 0.0, 19.4), "look": Vector3(8.4, 0.0, 21.4)},
+]
+
+func seat_anchors() -> Array:
+	return SEATS
 
 func _ready() -> void:
 	var root := Node3D.new()

@@ -220,7 +220,23 @@ const LAYOUTS := {
 }
 
 func _ready() -> void:
+	_prepare_outdoor_ground()
 	_dress()
+
+func _prepare_outdoor_ground() -> void:
+	var grass := get_node_or_null("Grass")
+	if grass is MeshInstance3D:
+		(grass as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var floors := get_node_or_null("Floors")
+	if floors != null:
+		floors.visible = false
+		_disable_shadows(floors)
+
+func _disable_shadows(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for child in node.get_children():
+		_disable_shadows(child)
 
 func _dress() -> void:
 	var layout: Dictionary = LAYOUTS.get(layout_id, {})

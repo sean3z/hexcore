@@ -23,8 +23,11 @@ equipped SRD weapon or shield mesh.
 
 NPC YAML can set optional `ambient: true` for a background figure that
 does not talk, `pose: sit` or `pose: idle`, and `facing` in degrees. A
-sit pose plays `Sit_Chair_Idle` when the mesh has that clip; otherwise
-the figure stands idle near the seat.
+sit pose snaps the figure onto the nearest free stool or chair, faces the
+bar, table, or hearth, and plays `Sit_Chair_Idle` when the mesh has that
+clip. If the mesh has no sit clip, the figure is lowered onto the seat
+and posed. Ambient figures show a name on hover or when a party member
+is nearby, and they never show hit points.
 
 ## Town hub
 

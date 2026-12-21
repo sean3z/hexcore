@@ -45,11 +45,11 @@ immersion:
     duration: 1.5
     skippable: true
   lighting:
-    ambient_color: "#1a2014"
-    ambient_energy: 0.22
+    ambient_color: "#2c3824"
+    ambient_energy: 0.40
     fog_enabled: true
-    fog_color: "#0c100a"
-    fog_density: 0.024
+    fog_color: "#1a2418"
+    fog_density: 0.012
     volumetric: false
     volumetric_density: 0.0
 

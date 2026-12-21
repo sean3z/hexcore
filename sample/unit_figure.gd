@@ -16,6 +16,7 @@ var loaded_model := ""
 var held_main_model := ""
 var held_off_model := ""
 var rest_pose := "idle"
+var fallback_sit := false
 var moving := false
 var nameplate: Node3D
 var palette: Dictionary = {}
@@ -83,6 +84,11 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 		elif nameplate.has_method("set_bar_visible"):
 			nameplate.set_bar_visible(shown)
 			nameplate.visible = shown
+		if bool(actor.get("ambient", false)):
+			if nameplate.has_method("set_vitals_visible"):
+				nameplate.set_vitals_visible(false)
+			if nameplate.has_method("set_name_visible"):
+				nameplate.set_name_visible(shown and bool(actor.get("nameplate_name", false)))
 	if hp <= 0 and not dying:
 		play_death()
 	elif hp > 0:
@@ -104,8 +110,60 @@ func set_moving(is_moving: bool) -> void:
 
 func play_idle() -> void:
 	if rest_pose == "sit" and _play_clip(["Sit_Chair_Idle", "Sit_Chair_Pose", "Sit_Floor_Idle"], true):
+		_clear_fallback_sit()
 		return
+	if rest_pose == "sit":
+		_apply_fallback_sit()
+	else:
+		_clear_fallback_sit()
 	_play_clip(["Idle", "Idle_Combat", "Unarmed_Idle", "Idle_A", "Rat_Idle", "Spider_Idle", "Bat_Flying", "Flying", "Slime_Idle"], true)
+
+func _apply_fallback_sit() -> void:
+	if model_root == null:
+		if body != null:
+			body.position.y = 0.42
+			body.scale.y = 0.72
+		if head != null:
+			head.position.y = 1.05
+		return
+	if not fallback_sit:
+		model_root.position.y -= 0.38
+		fallback_sit = true
+	var skeleton := _find_skeleton(model_root)
+	if skeleton == null:
+		return
+	_pose_sit_bone(skeleton, "upperleg.l", Vector3(-78.0, 0.0, 8.0))
+	_pose_sit_bone(skeleton, "upperleg.r", Vector3(-78.0, 0.0, -8.0))
+	_pose_sit_bone(skeleton, "lowerleg.l", Vector3(72.0, 0.0, 0.0))
+	_pose_sit_bone(skeleton, "lowerleg.r", Vector3(72.0, 0.0, 0.0))
+	_pose_sit_bone(skeleton, "spine", Vector3(8.0, 0.0, 0.0))
+
+func _clear_fallback_sit() -> void:
+	if not fallback_sit:
+		return
+	fallback_sit = false
+	if model_root != null:
+		_ground_model(model_root)
+	elif body != null:
+		body.position.y = 0.7
+		body.scale.y = 1.0
+		if head != null:
+			head.position.y = 1.42
+
+func _find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node
+	for child in node.get_children():
+		var found := _find_skeleton(child)
+		if found != null:
+			return found
+	return null
+
+func _pose_sit_bone(skeleton: Skeleton3D, bone_name: String, degrees: Vector3) -> void:
+	var idx := skeleton.find_bone(bone_name)
+	if idx < 0:
+		return
+	skeleton.set_bone_pose_rotation(idx, Quaternion.from_euler(Vector3(deg_to_rad(degrees.x), deg_to_rad(degrees.y), deg_to_rad(degrees.z))))
 
 func _play_rest_pose(actor: Dictionary) -> void:
 	rest_pose = str(actor.get("pose", "idle"))

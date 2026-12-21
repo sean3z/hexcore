@@ -8,3 +8,5 @@ damage: 1d12
 damage_type: piercing
 properties: [reach, special]
 reach: 10
+cost:
+  gp: 10

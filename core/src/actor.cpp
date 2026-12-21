@@ -2,6 +2,7 @@
 #include "hexcore/actor.hpp"
 
 #include "hexcore/class_features.hpp"
+#include "hexcore/creation.hpp"
 #include "hexcore/error.hpp"
 
 #include <algorithm>
@@ -81,6 +82,8 @@ Actor actor_from_character(const Character& character, const std::string& instan
   actor.model = character.model;
   actor.portrait = character.portrait;
   actor.level = character.level;
+  actor.copper = character.copper;
+  actor.xp = character.xp > 0 ? character.xp : xp_for_level(character.level);
   actor.abilities = character.abilities;
   actor.armor_class = character.armor_class;
   actor.armor_note = character.armor_note;

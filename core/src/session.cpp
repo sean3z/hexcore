@@ -8,6 +8,8 @@
 #include "hexcore/error.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/save.hpp"
+#include "hexcore/shop.hpp"
+#include "hexcore/creation.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -317,6 +319,13 @@ IntentResult HostSession::submit_intent(const std::string& player_id, Intent int
   if (!allowed.ok) {
     return allowed;
   }
+  std::vector<std::string> connected;
+  for (const Slot& other : slots_) {
+    if (other.occupied && other.connected) {
+      connected.push_back(other.player_id);
+    }
+  }
+  encounter_->set_connected_players(connected, host_player_id_);
   if (campaign_) {
     return campaign_->submit(intent);
   }
@@ -337,6 +346,15 @@ void HostSession::disconnect(const std::string& player_id) {
   }
   slot->connected = false;
   slot->ready = false;
+  if (encounter_ && encounter_->rest().active) {
+    Intent cancel;
+    cancel.type = IntentType::RestDecline;
+    cancel.actor_id = slot->claimed.empty() ? encounter_->leader_id() : slot->claimed.front();
+    cancel.player_id = player_id;
+    if (!cancel.actor_id.empty()) {
+      encounter_->submit(cancel);
+    }
+  }
   apply_disconnect_policy(*slot);
 }
 
@@ -530,8 +548,10 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
   if (campaign_) {
     view.current_room = campaign_->current_room();
     view.ending_complete = campaign_->ending_complete();
-    view.ending_title = campaign_->ending().title;
-    view.ending_epilogue = campaign_->ending().epilogue;
+    view.ending_title = campaign_->ending_complete() ? campaign_->ending_title()
+                                                    : campaign_->ending().title;
+    view.ending_epilogue = campaign_->ending_complete() ? campaign_->ending_epilogue()
+                                                       : campaign_->ending().epilogue;
     view.ending_outcome = campaign_->ending_outcome();
     view.revealed_doors = campaign_->revealed_hidden_doors();
   }
@@ -551,6 +571,53 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
   view.immersion_fog_density = immersion.lighting.fog_density;
   view.immersion_volumetric = immersion.lighting.volumetric;
   view.immersion_volumetric_density = immersion.lighting.volumetric_density;
+  const ShopView& shop = encounter_->shop();
+  view.shop_active = shop.active;
+  view.shop_id = shop.shop_id;
+  view.shop_name = shop.name;
+  view.shop_buyer_id = shop.buyer_id;
+  for (const ShopViewItem& item : shop.stock) {
+    ViewShopItem shown;
+    shown.item_id = item.item_id;
+    shown.name = item.name;
+    shown.remaining = item.remaining;
+    shown.infinite = item.infinite;
+    shown.price_copper = item.price_copper;
+    shown.price_text = item.price_text;
+    view.shop_stock.push_back(std::move(shown));
+  }
+  const RestState& rest = encounter_->rest();
+  view.rest_active = rest.active;
+  view.rest_phase = rest.phase;
+  view.rest_kind = rest.kind;
+  view.rest_proposer = rest.proposer_id;
+  view.rest_permission = encounter_->rest_permission();
+  view.hours_since_long_rest = encounter_->hours_since_long_rest();
+  view.rest_event = rest.last_event;
+  view.rest_event_seq = rest.event_seq;
+  for (const auto& ready : rest.ready) {
+    if (ready.second) {
+      view.rest_ready_players.push_back(ready.first);
+    }
+  }
+  for (const Slot& slot : slots_) {
+    if (!slot.occupied || !slot.connected) {
+      continue;
+    }
+    auto found = rest.ready.find(slot.player_id);
+    if (found == rest.ready.end() || !found->second) {
+      view.rest_waiting_players.push_back(slot.player_id);
+    }
+  }
+  for (const Actor& member : encounter_->party_members()) {
+    RestHitDiceChoice row;
+    row.actor_id = member.id;
+    row.remaining = member.hit_dice_remaining;
+    auto found = rest.hit_dice.find(member.id);
+    row.submitted = found != rest.hit_dice.end();
+    row.chosen = row.submitted ? found->second : 0;
+    view.rest_hit_dice.push_back(std::move(row));
+  }
   return view;
 }
 
@@ -911,6 +978,10 @@ ViewActor HostSession::view_actor(const Actor& actor, const std::string& player_
   view.model_keep = actor.model_keep;
   view.legendary_remaining = actor.legendary_remaining;
   view.legendary_max = actor.legendary_max;
+  view.copper = actor.copper;
+  view.xp = actor.xp;
+  view.level = actor.level;
+  view.can_level_up = actor.level < 5 && actor.xp >= xp_for_level(actor.level + 1);
   return view;
 }
 

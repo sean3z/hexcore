@@ -3,3 +3,5 @@ id: potion_of_healing
 name: Potion of Healing
 kind: consumable
 healing: 2d4+2
+cost:
+  gp: 50

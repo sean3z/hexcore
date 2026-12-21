@@ -119,7 +119,7 @@ void test_inventory() {
       "\"action_surge_available\":true,\"arcane_recovery_available\":false,"
       "\"channel_divinity_remaining\":0,\"hit_dice_remaining\":3}],\"room_enemy_hp\":{}}";
   const CampaignSave migrated = campaign_save_from_json(v1);
-  CHECK_EQ(migrated.version, 4);
+  CHECK_EQ(migrated.version, 6);
   CHECK(migrated.flags.empty());
   CHECK(migrated.quests.empty());
   CHECK(migrated.npcs.empty());
@@ -161,7 +161,7 @@ void test_inventory() {
       (std::filesystem::temp_directory_path() / "hexcore_inventory_save.json").string();
   session.save_to_file(save_path);
   const CampaignSave saved = load_campaign_save_file(save_path);
-  CHECK_EQ(saved.version, 4);
+  CHECK_EQ(saved.version, 6);
   bool saved_inventory = false;
   for (const PartySaveRecord& member : saved.party) {
     if (member.id == "fighter") {

@@ -28,6 +28,13 @@ if ! grep -q "0 errors" <<<"$DEN"; then
   echo "goblin den pack is not lint-clean" >&2
   exit 1
 fi
+echo "== example Mothwick Vale pack =="
+VALE="$("$LINT_BIN" "$ROOT/examples/mothwick_vale")"
+echo "$VALE"
+if ! grep -q "0 errors" <<<"$VALE"; then
+  echo "mothwick vale pack is not lint-clean" >&2
+  exit 1
+fi
 
 fail=0
 for case_dir in "$ROOT/tests/lint_corpus"/*; do

@@ -3,3 +3,5 @@ id: priests_pack
 name: Priest's Pack
 kind: gear
 quantity: 1
+cost:
+  gp: 19

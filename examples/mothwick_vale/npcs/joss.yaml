@@ -1,0 +1,9 @@
+schema_version: 1
+id: mothwick.npc.joss
+name: Joss
+model: barbarian_large
+portrait: res://assets/portraits/bugbear.png
+model_scale: 0.55
+model_tint: "#8a4a32"
+disposition: friendly
+dialogue: mothwick.dialogue.joss

@@ -234,8 +234,16 @@ void test_rules_depth() {
   CHECK(rest.find_actor("fighter")->hp > 10);
   CHECK_EQ(rest.find_actor("fighter")->hit_dice_remaining, 2);
   CHECK(rest.submit(intent(IntentType::ShortRest, "fighter")).ok);
+  CHECK(rest.rest().active);
+  CHECK_EQ(rest.rest().phase, "hit_dice");
+  for (const Actor& member : rest.party_members()) {
+    Intent dice = intent(IntentType::RestHitDice, member.id);
+    dice.hit_dice = 0;
+    CHECK(rest.submit(dice).ok);
+  }
   CHECK(rest.find_actor("fighter")->second_wind_available);
   rest.find_actor("wizard")->slots_remaining[1] = 0;
+  rest.set_rest_permission_for_test("long");
   CHECK(rest.submit(intent(IntentType::LongRest, "fighter")).ok);
   CHECK_EQ(rest.find_actor("fighter")->hp, rest.find_actor("fighter")->max_hp);
   CHECK_EQ(rest.find_actor("wizard")->slots_remaining[1], 4);

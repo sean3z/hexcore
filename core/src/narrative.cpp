@@ -41,7 +41,7 @@ DialogueCondition read_condition(ryml::ConstNodeRef node) {
   }
   const std::string kind = lower_copy(condition.kind);
   if (kind != "flag" && kind != "quest" && kind != "item" && kind != "class" && kind != "race" &&
-      kind != "skill" && kind != "ability") {
+      kind != "skill" && kind != "ability" && kind != "gold") {
     throw Error("unknown dialogue condition kind: " + condition.kind);
   }
   return condition;
@@ -54,11 +54,32 @@ DialogueEffect read_effect(ryml::ConstNodeRef node) {
   effect.value = yaml_io::optional_string(node, "value");
   effect.amount = yaml_io::optional_int(node, "amount", 0);
   effect.each = yaml_io::optional_bool(node, "each", false);
+  effect.split = yaml_io::optional_bool(node, "split", false);
+  const int gp = yaml_io::optional_int(node, "gp", 0);
+  const int sp = yaml_io::optional_int(node, "sp", 0);
+  const int cp = yaml_io::optional_int(node, "cp", 0);
+  if (gp < 0 || sp < 0 || cp < 0 || effect.amount < 0) {
+    throw Error("gold amounts must be >= 0");
+  }
+  effect.copper = gp * 100 + sp * 10 + cp;
+  if (effect.copper == 0 && effect.amount > 0) {
+    effect.copper = effect.amount * 100;
+  }
   const std::string type = lower_copy(effect.type);
   if (type != "set_flag" && type != "give_item" && type != "take_item" && type != "award_xp" &&
       type != "start_quest" && type != "advance_quest" && type != "open_door" &&
-      type != "start_combat" && type != "set_hostile") {
+      type != "start_combat" && type != "set_hostile" && type != "give_gold" &&
+      type != "take_gold" && type != "open_shop") {
     throw Error("unknown dialogue effect type: " + effect.type);
+  }
+  if ((type == "give_gold" || type == "take_gold") && effect.copper <= 0) {
+    throw Error(type + " needs a positive gold amount");
+  }
+  if (type == "open_shop" && effect.key.empty()) {
+    throw Error("open_shop needs a shop id");
+  }
+  if (effect.split && effect.each) {
+    throw Error("dialogue effect cannot set both split and each");
   }
   return effect;
 }
@@ -599,6 +620,10 @@ bool evaluate_condition(const DialogueCondition& condition, const Actor& actor,
     const int score = actor.abilities.score(ability);
     const int need = condition.has_min ? condition.min : 10;
     return score >= need;
+  }
+  if (kind == "gold") {
+    const int need_gp = condition.has_min ? condition.min : 0;
+    return actor.copper >= need_gp * 100;
   }
   return false;
 }

@@ -3,3 +3,5 @@ id: holy_symbol
 name: Holy Symbol
 kind: gear
 quantity: 1
+cost:
+  gp: 5

@@ -3,3 +3,5 @@ id: component_pouch
 name: Component Pouch
 kind: gear
 quantity: 1
+cost:
+  gp: 25

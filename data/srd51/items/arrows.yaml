@@ -3,3 +3,5 @@ id: arrows
 name: Arrows
 kind: ammunition
 quantity: 20
+cost:
+  gp: 1

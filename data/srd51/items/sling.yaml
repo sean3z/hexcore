@@ -10,3 +10,5 @@ properties: [ammunition]
 range_normal: 30
 range_long: 120
 ammunition: sling_bullets
+cost:
+  sp: 1

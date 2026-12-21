@@ -58,6 +58,7 @@ struct Actor {
   WorldPos world;
   std::vector<WeaponAttack> attacks;
   Inventory inventory;
+  int copper = 0;
   std::vector<std::string> armor_proficiencies;
   std::vector<std::string> weapon_proficiencies;
   std::string fighting_style;

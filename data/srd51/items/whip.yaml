@@ -8,3 +8,5 @@ damage: 1d4
 damage_type: slashing
 properties: [finesse, reach]
 reach: 10
+cost:
+  gp: 2

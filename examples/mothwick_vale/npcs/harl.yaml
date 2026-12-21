@@ -1,0 +1,9 @@
+schema_version: 1
+id: mothwick.npc.harl
+name: Reeve Harl
+model: commoner
+portrait: res://assets/portraits/pell.png
+model_scale: 0.55
+model_tint: "#c5d4ea"
+disposition: friendly
+dialogue: mothwick.dialogue.harl

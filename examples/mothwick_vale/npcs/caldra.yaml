@@ -1,0 +1,9 @@
+schema_version: 1
+id: mothwick.npc.caldra
+name: Caldra
+model: acolyte
+portrait: res://assets/portraits/wizard.png
+model_scale: 0.55
+model_tint: "#d8d0b0"
+disposition: friendly
+dialogue: mothwick.dialogue.caldra

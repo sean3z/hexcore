@@ -8,6 +8,7 @@
 #include "hexcore/immersion.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/narrative.hpp"
+#include "hexcore/shop.hpp"
 
 #include <string>
 #include <unordered_map>
@@ -17,7 +18,7 @@
 
 namespace hexcore {
 
-inline constexpr int kCampaignSaveVersion = 4;
+inline constexpr int kCampaignSaveVersion = 6;
 inline constexpr int kCampaignSaveVersionMin = 1;
 
 struct CampaignEntry {
@@ -32,6 +33,8 @@ struct CampaignRoom {
   std::string encounter;
   std::vector<CampaignEntry> entries;
   ImmersionDef immersion;
+  std::string rest;
+  RestInterrupt rest_interrupt;
 };
 
 struct CampaignDoor {
@@ -47,12 +50,20 @@ struct CampaignDoor {
   std::vector<std::pair<int, int>> cells;
 };
 
+struct CampaignEndingVariant {
+  std::string flag;
+  std::string title;
+  std::string epilogue;
+  std::string outcome;
+};
+
 struct CampaignEnding {
   std::string room;
   std::string boss;
   std::string title;
   std::string epilogue;
   std::string victory_flag = "manor_cleansed";
+  std::vector<CampaignEndingVariant> variants;
 };
 
 struct CampaignDef {
@@ -63,6 +74,7 @@ struct CampaignDef {
   std::vector<CampaignRoom> rooms;
   std::vector<CampaignDoor> doors;
   CampaignEnding ending;
+  int starting_copper = 0;
 };
 
 struct DoorState {
@@ -86,6 +98,7 @@ struct PartySaveRecord {
   int hit_dice_remaining = 1;
   std::string sheet_json;
   std::string inventory_json;
+  int copper = 0;
 };
 
 struct TrapSaveState {
@@ -111,6 +124,8 @@ struct CampaignSave {
   std::unordered_map<std::string, std::vector<TrapSaveState>> room_traps;
   bool ending_complete = false;
   std::string ending_outcome;
+  std::unordered_map<std::string, std::vector<ShopStockRuntime>> shop_stock;
+  int hours_since_long_rest = 24;
 };
 
 CampaignDef load_campaign_file(const std::string& path, const std::string& schema_path);
@@ -150,6 +165,8 @@ class CampaignSession {
   bool ending_complete() const { return ending_complete_; }
   const std::string& ending_outcome() const { return ending_outcome_; }
   const CampaignEnding& ending() const { return campaign_.ending; }
+  const std::string& ending_title() const { return ending_title_; }
+  const std::string& ending_epilogue() const { return ending_epilogue_; }
   std::vector<std::string> revealed_hidden_doors() const;
   const std::unordered_set<std::string>& cleared_encounters() const { return cleared_; }
   Encounter& encounter() { return encounter_; }
@@ -198,6 +215,8 @@ class CampaignSession {
   mutable std::unordered_map<std::string, std::vector<TrapSaveState>> room_traps_;
   bool ending_complete_ = false;
   std::string ending_outcome_;
+  std::string ending_title_;
+  std::string ending_epilogue_;
 };
 
 }  // namespace hexcore

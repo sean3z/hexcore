@@ -13,7 +13,8 @@ See [theming.md](theming.md). Assign that theme on the screen root, or
 replace the resource with a campaign theme that keeps the same type names:
 
 - `Label`, `Button`, `LineEdit`, `PanelContainer`, `RichTextLabel`
-- variations `TitleLabel`, `ErrorLabel`, and `OpaquePanel`
+- variations `TitleLabel`, `ErrorLabel`, `OpaquePanel`, `SectionLabel`,
+  `ChoiceButton`, and `ChoiceSelected`
 - HUD variations `StatusLabel`, `ModeLabel`, `HudTitle`, `FloaterLabel`,
   `InitiativeChip`, `HudLog`, `HudDice`, `ReadAloudLabel`, `Nameplate`,
   `NameplateHp`, `HealthBar`, `DiceFace`, `DiceFaceLabel`, `PortraitFrame`,
@@ -65,8 +66,9 @@ Dialogue and the quest log are editor-built screens:
 - `sample/ui/quest_log.tscn`
 
 Inventory is `sample/ui/inventory.tscn`. Opened chests use
-`sample/ui/chest_panel.tscn`. The campaign ending is
-`sample/ui/ending.tscn`. These screens read the same Theme resource.
+`sample/ui/chest_panel.tscn`. Shops use `sample/ui/shop.tscn`. Rests use
+`sample/ui/rest.tscn`. The campaign ending is `sample/ui/ending.tscn`. These
+screens read the same Theme resource.
 
 A campaign can point a slot id at another scene that keeps the same methods
 and signals. The flow controller in `sample/main.gd` stays thin: it submits

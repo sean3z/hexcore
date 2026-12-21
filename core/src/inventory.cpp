@@ -100,6 +100,19 @@ ItemDef item_from_tree(ryml::ConstNodeRef root) {
   item.ammunition = yaml_io::optional_string(root, "ammunition");
   item.default_quantity = yaml_io::optional_int(root, "quantity", 1);
   item.magic_bonus = yaml_io::optional_int(root, "magic_bonus", 0);
+  if (yaml_io::has_child(root, "cost")) {
+    const auto cost = root["cost"];
+    if (!cost.is_map()) {
+      throw Error("item cost must be a map of gp/sp/cp");
+    }
+    const int gp = yaml_io::optional_int(cost, "gp", 0);
+    const int sp = yaml_io::optional_int(cost, "sp", 0);
+    const int cp = yaml_io::optional_int(cost, "cp", 0);
+    if (gp < 0 || sp < 0 || cp < 0) {
+      yaml_io::fail(cost, "cost", "item cost amounts must be >= 0");
+    }
+    item.cost_copper = gp * 100 + sp * 10 + cp;
+  }
   if (item.default_quantity < 1) {
     yaml_io::fail(root, "quantity", "quantity and count must be >= 1");
   }
@@ -174,6 +187,19 @@ LootTable loot_from_tree(ryml::ConstNodeRef root) {
       }
       table.rolls.push_back(std::move(roll));
     }
+  }
+  if (yaml_io::has_child(root, "gold")) {
+    const auto gold = root["gold"];
+    if (!gold.is_map()) {
+      throw Error("loot gold must be a map of gp/sp/cp");
+    }
+    const int gp = yaml_io::optional_int(gold, "gp", 0);
+    const int sp = yaml_io::optional_int(gold, "sp", 0);
+    const int cp = yaml_io::optional_int(gold, "cp", 0);
+    if (gp < 0 || sp < 0 || cp < 0) {
+      throw Error("loot gold amounts must be >= 0");
+    }
+    table.gold_copper = gp * 100 + sp * 10 + cp;
   }
   return table;
 }

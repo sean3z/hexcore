@@ -81,6 +81,11 @@ triggers:
 Optional `immersion` data sets room audio, read-aloud text, camera entry,
 and lighting. See [immersion.md](immersion.md).
 
+Optional `rest` is `none`, `short`, or `long`. Omitted rooms allow a short
+rest only. Optional `rest_interrupt` names an encounter and a percent
+chance that the host rolls after a rest. See
+[your-first-campaign.md](your-first-campaign.md).
+
 Required fields are `schema_version`, `id`, `name`, `map`, `party`, and
 `enemies`. `spawn_points` and `monsters` are accepted aliases. Each light
 should name an SRD light kind (`torch`, `brazier`, `lantern`) and the

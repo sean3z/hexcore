@@ -6,3 +6,5 @@ category: simple
 weapon_kind: melee
 damage: 1d6
 damage_type: bludgeoning
+cost:
+  gp: 5

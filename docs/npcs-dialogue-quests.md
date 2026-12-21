@@ -83,8 +83,8 @@ A response may include a skill check. The host rolls on the seeded dice
 engine, logs the total against the DC, and follows `success` or `failure`.
 
 Effect types: `set_flag`, `give_item`, `take_item`, `award_xp`,
-`start_quest`, `advance_quest`, `open_door`, `start_combat`, and
-`set_hostile`.
+`start_quest`, `advance_quest`, `open_door`, `start_combat`,
+`set_hostile`, `give_gold`, `take_gold`, and `open_shop`.
 
 `award_xp` follows SRD 5.1 and splits `amount` evenly among the party with
 the same `split_xp` rule combat uses. The log reports the total and the

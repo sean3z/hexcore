@@ -386,6 +386,33 @@ void test_creation() {
   wizard_pick.subclass = "evocation";
   wizard_pick.new_spells = {"srd51.charm_person", "srd51.thunderwave"};
   CHECK(validate_level_up(wizard_ready, wizard_pick, pack).ok);
+  CharacterSheet wizard_three = wizard_ready;
+  DiceEngine wizard_dice(17);
+  wizard_three = apply_level_up(wizard_three, wizard_pick, pack, wizard_dice).sheet;
+  CHECK_EQ(wizard_three.level, 2);
+  wizard_three = award_xp(wizard_three, xp_for_level(3) - wizard_three.xp).sheet;
+  LevelUpChoice wizard_to_three;
+  wizard_to_three.new_spells = {"srd51.scorching_ray", "srd51.misty_step"};
+  CHECK(validate_level_up(wizard_three, wizard_to_three, pack).ok);
+  LevelUpChoice wizard_asi_early = wizard_to_three;
+  wizard_asi_early.asi_one = Ability::Intelligence;
+  wizard_asi_early.asi_one_amount = 2;
+  CreationResult early_asi = validate_level_up(wizard_three, wizard_asi_early, pack);
+  CHECK(!early_asi.ok);
+  CHECK(early_asi.errors.end() !=
+        std::find(early_asi.errors.begin(), early_asi.errors.end(),
+                  "no ability score improvement at this level"));
+  const ClassDef* wizard_class = nullptr;
+  for (const auto& entry : pack.classes) {
+    if (entry.second.id == "wizard" || entry.first == "wizard") {
+      wizard_class = &entry.second;
+    }
+  }
+  CHECK(wizard_class != nullptr);
+  CHECK(std::find(wizard_class->asi_levels.begin(), wizard_class->asi_levels.end(), 3) ==
+        wizard_class->asi_levels.end());
+  CHECK(std::find(wizard_class->asi_levels.begin(), wizard_class->asi_levels.end(), 4) !=
+        wizard_class->asi_levels.end());
 
   HostSession session;
   session.start_exploration(data_root(), 11, 2);

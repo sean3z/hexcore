@@ -9,3 +9,5 @@ damage_type: piercing
 properties: [thrown]
 range_normal: 30
 range_long: 120
+cost:
+  sp: 5

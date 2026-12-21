@@ -1,0 +1,69 @@
+schema_version: 1
+id: mothwick.dialogue.joss
+start: greet
+nodes:
+  - id: greet
+    speaker: Joss
+    text: "Kobolds hold my mill cellar, and my apprentice went down after the grain tally. Bring the satchel back if you find it."
+    effects:
+      - type: start_quest
+        key: mothwick.quest.missing_apprentice
+    responses:
+      - id: accept
+        text: "We will search the cellar."
+        next: end
+      - id: persuade
+        text: "Tell us where the cellar stair is."
+        check:
+          skill: persuasion
+          dc: 11
+        success: trusted
+        failure: refused
+      - id: return_satchel
+        text: "We found the satchel."
+        next: found
+        conditions:
+          - kind: item
+            key: lost_satchel
+      - id: leave
+        text: "We need a moment."
+        next: end
+  - id: trusted
+    speaker: Joss
+    text: "The stair is behind the east sacks. Mind the snare on the landing."
+    effects:
+      - type: set_flag
+        key: joss_trusted
+        value: "true"
+      - type: award_xp
+        amount: 50
+    responses:
+      - id: thanks
+        text: "We will be careful."
+        next: end
+  - id: refused
+    speaker: Joss
+    text: "Find the stair yourselves, then."
+    responses:
+      - id: retry
+        text: "Hear us out once more."
+        next: greet
+      - id: leave
+        text: "Very well."
+        next: end
+  - id: found
+    speaker: Joss
+    text: "You found the satchel. The apprentice is already on the north road. Take this for the trouble."
+    effects:
+      - type: take_item
+        key: lost_satchel
+      - type: give_gold
+        gp: 12
+        split: true
+      - type: award_xp
+        amount: 300
+        each: true
+    responses:
+      - id: thanks
+        text: "Glad they are safe."
+        next: end

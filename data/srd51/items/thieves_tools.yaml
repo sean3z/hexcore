@@ -3,3 +3,5 @@ id: thieves_tools
 name: Thieves' Tools
 kind: gear
 quantity: 1
+cost:
+  gp: 25

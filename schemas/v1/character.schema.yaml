@@ -43,3 +43,10 @@ optional:
   features: seq
   spellcasting: map
   passive_perception: int
+  gold:
+    type: map
+    optional:
+      gp: int
+      sp: int
+      cp: int
+  xp: int

@@ -1,0 +1,94 @@
+schema_version: 1
+id: mothwick.dialogue.harl
+start: greet
+nodes:
+  - id: greet
+    speaker: Reeve Harl
+    text: "Mothwick's lanterns went dark three nights ago. The mill, the barrow, the cistern, and the old spire all sit on that road. Will you help us light them again?"
+    effects:
+      - type: start_quest
+        key: mothwick.quest.unlit_lanterns
+    responses:
+      - id: accept
+        text: "We will take the work."
+        next: brief
+      - id: ask_pay
+        text: "What does the vale pay?"
+        next: pay
+      - id: gold_check
+        text: "We can fund our own supplies if the purse is ready."
+        conditions:
+          - kind: gold
+            min: 5
+        next: brief
+      - id: later_talk
+        text: "The cistern is quiet. We need your counsel on the lantern."
+        next: later
+        conditions:
+          - kind: flag
+            key: cistern_cleared
+      - id: leave
+        text: "Not yet."
+        next: end
+  - id: brief
+    speaker: Reeve Harl
+    text: "Start at the mill east of the square. Joss is waiting there. Come back when the road is open and I will see you paid."
+    responses:
+      - id: go
+        text: "We will start at the mill."
+        next: end
+  - id: pay
+    speaker: Reeve Harl
+    text: "Clear the mill and I will put coin in each of your hands. Finish the vale's work and Mothwick will remember you."
+    effects:
+      - type: give_gold
+        gp: 5
+        each: true
+      - type: set_flag
+        key: harl_retainer
+        value: "true"
+    responses:
+      - id: thanks
+        text: "That will buy rope and oil."
+        next: brief
+  - id: later
+    speaker: Reeve Harl
+    text: "The square is quieter when you are on the road. Rest at Branna's inn if the fighting runs long."
+    responses:
+      - id: bind
+        text: "If we reach the Warden, we will bind the lantern rather than break it."
+        next: bind_ok
+        conditions:
+          - kind: flag
+            key: cistern_cleared
+      - id: break
+        text: "If we reach the Warden, we will break the lantern and end this."
+        next: break_ok
+        conditions:
+          - kind: flag
+            key: cistern_cleared
+      - id: back
+        text: "We are still on the road."
+        next: end
+  - id: bind_ok
+    speaker: Reeve Harl
+    text: "Then bind it. A kept lantern can still light the vale."
+    effects:
+      - type: set_flag
+        key: bind_lantern
+        value: "true"
+    responses:
+      - id: done
+        text: "We will try."
+        next: end
+  - id: break_ok
+    speaker: Reeve Harl
+    text: "Then break it. Better a dark ruin than a hungry light."
+    effects:
+      - type: set_flag
+        key: break_lantern
+        value: "true"
+    responses:
+      - id: done
+        text: "So be it."
+        next: end

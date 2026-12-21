@@ -11,6 +11,10 @@ signal combat_started
 signal combat_ended(winner: String)
 signal party_loaded(paths: PackedStringArray)
 signal character_spawned(actor_id: String)
+signal rest_proposed(kind: String)
+signal rest_started(kind: String)
+signal rest_completed(kind: String)
+signal rest_cancelled(kind: String)
 
 const CELL := 2.0
 var spell_names: Dictionary = {}
@@ -112,6 +116,14 @@ var inventory_screen: Node
 var chest_panel: Node
 var dialogue_screen: Node
 var quest_log: Node
+var shop_screen: Node
+var rest_screen: Node
+var last_rest_event_seq := 0
+var last_rest_kind := ""
+var level_up_screen: Node
+var level_up_actor := ""
+var level_up_prompted := false
+var play_level_flow: Node
 var dialogue_smoke := false
 var dialogue_shot := false
 var dialogue_threat_shot := false
@@ -145,6 +157,7 @@ var immersion_shot := false
 var vision_smoke := false
 var entry_hall_shot := false
 var world_env: WorldEnvironment
+var sun_light: DirectionalLight3D
 var immersion_audio: Node
 var read_aloud_screen: Node
 var dice_tray: Node
@@ -154,6 +167,15 @@ var last_immersion_key := ""
 var last_dice_sequence := 0
 var volume_panel: PanelContainer
 var goblin_den_smoke := false
+var mothwick_smoke := false
+var mothwick_campaign_smoke := false
+var mothwick_shot := false
+var mothwick_combat_shot := false
+var mothwick_level_shot := false
+var mothwick_level_ui_smoke := false
+var mothwick_inn_shot := false
+var mothwick_shop_shot := false
+var mothwick_rest_shot := false
 var goblin_den_shot := false
 var goblin_den_guide_shots := false
 var theme_smoke := false
@@ -383,6 +405,7 @@ func _build_world() -> void:
 	sun.light_energy = 0.12
 	sun.light_color = _pal("sun")
 	sun.shadow_enabled = true
+	sun_light = sun
 	add_child(sun)
 
 	camera_rig = Node3D.new()
@@ -652,6 +675,25 @@ func _build_hud() -> void:
 		quest_log.visible = false
 		_set_modal_hud(false)
 	)
+	shop_screen = load("res://ui/shop.tscn").instantiate()
+	hud.add_child(shop_screen)
+	shop_screen.visible = false
+	shop_screen.closed.connect(_on_shop_closed)
+	shop_screen.buy_requested.connect(_on_shop_buy)
+	shop_screen.sell_requested.connect(_on_shop_sell)
+	shop_screen.give_gold_requested.connect(_on_shop_give_gold)
+	level_up_screen = load("res://ui/level_up.tscn").instantiate()
+	hud.add_child(level_up_screen)
+	level_up_screen.visible = false
+	level_up_screen.closed.connect(_on_level_up_closed)
+	level_up_screen.confirmed.connect(_on_level_up_confirmed)
+	rest_screen = load("res://ui/rest.tscn").instantiate()
+	hud.add_child(rest_screen)
+	rest_screen.visible = false
+	rest_screen.ready_requested.connect(_on_rest_ready)
+	rest_screen.decline_requested.connect(_on_rest_decline)
+	rest_screen.cancel_requested.connect(_on_rest_cancel)
+	rest_screen.hit_dice_requested.connect(_on_rest_hit_dice)
 	_set_hud_visible(false)
 	_apply_campaign_theme()
 	get_viewport().size_changed.connect(_scroll_logs_to_end)
@@ -729,6 +771,7 @@ func _refresh(animate: bool) -> void:
 				camera_rig.recenter_combat()
 	var play_mode := str(state.get("mode", ""))
 	if play_mode == "combat" and last_mode != "combat":
+		combat_xp_awarded = false
 		combat_started.emit()
 	last_mode = play_mode
 	if bool(state.get("finished", false)) and str(state.get("winner", "")) != "" and not combat_xp_awarded:
@@ -745,6 +788,7 @@ func _refresh(animate: bool) -> void:
 	_update_fog()
 	_update_zone_ring()
 	_sync_dialogue()
+	_sync_level_up()
 	_sync_ending()
 	_sync_immersion()
 	_sync_dice_tray()
@@ -1120,7 +1164,7 @@ func _cone_burst() -> void:
 func _rebuild_hud() -> void:
 	var current := str(state.get("current", ""))
 	var play_mode := str(state.get("mode", "combat"))
-	var modal_open: bool = (inventory_screen != null and inventory_screen.visible) or (chest_panel != null and chest_panel.visible) or (dialogue_screen != null and dialogue_screen.visible) or (quest_log != null and quest_log.visible)
+	var modal_open: bool = (inventory_screen != null and inventory_screen.visible) or (chest_panel != null and chest_panel.visible) or (dialogue_screen != null and dialogue_screen.visible) or (quest_log != null and quest_log.visible) or (shop_screen != null and shop_screen.visible) or (level_up_screen != null and level_up_screen.visible) or (rest_screen != null and rest_screen.visible)
 	if status_hold != "" and Time.get_ticks_msec() < status_hold_until_ms:
 		_set_status(status_hold)
 	elif play_mode == "exploration":
@@ -1194,6 +1238,8 @@ func _rebuild_hotbar() -> void:
 		actions.append({"id": "disarm_trap", "label": "Disarm"})
 		actions.append({"id": "inventory", "label": "Inventory"})
 		actions.append({"id": "quest_log", "label": "Quest Log"})
+		if _any_level_up_available():
+			actions.append({"id": "level_up", "label": "Level up available"})
 		actions.append({"id": "recenter", "label": "Recenter"})
 		var leads: Array = []
 		for actor in state.get("actors", []):
@@ -1326,12 +1372,19 @@ func _on_hotbar_action(action_id: String) -> void:
 	if action_id == "quest_log":
 		_open_quest_log()
 		return
+	if action_id == "level_up":
+		_open_pending_level_up()
+		return
 	if action_id == "recenter":
 		if camera_rig != null and camera_rig.has_method("recenter_combat"):
 			camera_rig.recenter_combat()
 		_follow_active()
 		return
 	if str(state.get("mode", "")) == "exploration":
+		if action_id == "short_rest" or action_id == "long_rest":
+			_propose_rest(action_id)
+			_refresh(false)
+			return
 		_submit_simple(_explore_actor_id(), action_id)
 		_refresh(false)
 		return
@@ -2927,6 +2980,24 @@ func _parse_party_args() -> void:
 			manor_smoke = true
 		elif arg == "--goblin-den-smoke":
 			goblin_den_smoke = true
+		elif arg == "--mothwick-smoke":
+			mothwick_smoke = true
+		elif arg == "--mothwick-campaign-smoke":
+			mothwick_campaign_smoke = true
+		elif arg == "--mothwick-shot":
+			mothwick_shot = true
+		elif arg == "--mothwick-combat-shot":
+			mothwick_combat_shot = true
+		elif arg == "--mothwick-level-shot":
+			mothwick_level_shot = true
+		elif arg == "--mothwick-level-ui-smoke":
+			mothwick_level_ui_smoke = true
+		elif arg == "--mothwick-inn-shot":
+			mothwick_inn_shot = true
+		elif arg == "--mothwick-shop-shot":
+			mothwick_shop_shot = true
+		elif arg == "--mothwick-rest-shot":
+			mothwick_rest_shot = true
 		elif arg == "--goblin-den-shot":
 			goblin_den_shot = true
 		elif arg == "--goblin-den-guide-shots":
@@ -3200,6 +3271,8 @@ func _start_solo_encounter() -> void:
 			push_error(str(applied.get("error", "unknown")))
 			return
 		_remember_party_sheets()
+	else:
+		_ensure_play_sheets()
 		party_loaded.emit(party_paths)
 		for actor in encounter.get_state().get("actors", []):
 			if str(actor.get("side", "")) == "party":
@@ -3227,6 +3300,33 @@ func _start_solo_encounter() -> void:
 		return
 	if goblin_den_smoke:
 		_run_goblin_den_smoke()
+		return
+	if mothwick_smoke:
+		_run_mothwick_smoke()
+		return
+	if mothwick_campaign_smoke:
+		_run_mothwick_campaign_smoke()
+		return
+	if mothwick_shot:
+		_run_mothwick_shot()
+		return
+	if mothwick_combat_shot:
+		_run_mothwick_combat_shot()
+		return
+	if mothwick_level_shot:
+		_run_mothwick_level_shot()
+		return
+	if mothwick_level_ui_smoke:
+		_run_mothwick_level_ui_smoke()
+		return
+	if mothwick_inn_shot:
+		_run_mothwick_inn_shot()
+		return
+	if mothwick_shop_shot:
+		_run_mothwick_shop_shot()
+		return
+	if mothwick_rest_shot:
+		_run_mothwick_rest_shot()
 		return
 	if goblin_den_shot:
 		_run_goblin_den_shot()
@@ -3295,31 +3395,24 @@ func _persist_combat_xp() -> void:
 	var party_won := str(state.get("winner", "")) == "party" or bool(state.get("xp_ready", false))
 	if not party_won:
 		return
-	if (not coop and party_sheets.is_empty()) or (coop and coop_role == "host" and host_sheet_paths.is_empty()):
-		return
-	_ensure_creator()
-	var share := int(state.get("xp_share", 0))
-	if share <= 0 and encounter != null and encounter.has_method("claim_xp"):
-		var claimed: Dictionary = encounter.claim_xp()
-		share = int(claimed.get("xp_share", 0))
-	if share <= 0:
-		return
+	_ensure_play_sheets()
+	if encounter != null and encounter.has_method("claim_xp"):
+		encounter.claim_xp()
+	_sync_sheet_xp_from_actors()
 	var sheets: Dictionary = party_sheets
 	if coop and coop_role == "host":
 		sheets = host_sheet_paths
 	for actor_id in sheets.keys():
 		var entry: Dictionary = sheets[actor_id]
-		var awarded: Dictionary = creator.award_xp(entry.get("sheet", {}), share)
-		if not awarded.get("ok", false):
-			continue
-		var sheet: Dictionary = awarded.get("sheet", awarded)
-		creator.save_sheet(sheet, str(entry.get("path", "")))
-		sheets[actor_id] = {"path": entry.get("path", ""), "sheet": sheet}
-		print("HEXCORE_XP_PERSISTED %s" % entry.get("path", ""))
+		var path := str(entry.get("path", ""))
+		if path != "":
+			creator.save_sheet(entry.get("sheet", {}), path)
+			print("HEXCORE_XP_PERSISTED %s" % path)
 	if coop and coop_role == "host":
 		host_sheet_paths = sheets
 	else:
 		party_sheets = sheets
+	level_up_prompted = false
 
 func _lobby_load_saved(path: String = "") -> void:
 	var actor_id := _claimed_actor()
@@ -4097,6 +4190,14 @@ func _apply_campaign_theme() -> void:
 		(read_aloud_screen as Control).theme = theme_select.load_active_theme()
 	if dice_tray is Control:
 		(dice_tray as Control).theme = theme_select.load_active_theme()
+	if shop_screen is Control:
+		(shop_screen as Control).theme = theme_select.load_active_theme()
+	if rest_screen is Control:
+		(rest_screen as Control).theme = theme_select.load_active_theme()
+	if level_up_screen is Control:
+		(level_up_screen as Control).theme = theme_select.load_active_theme()
+	if inventory_screen is Control:
+		(inventory_screen as Control).theme = theme_select.load_active_theme()
 	if volume_panel != null:
 		volume_panel.theme = theme_select.load_active_theme()
 
@@ -4360,6 +4461,25 @@ func _wants_continue() -> bool:
 			return true
 	return false
 
+func _approach_leader(x_feet: float, y_feet: float, room_id: String, limit: int = 80) -> bool:
+	if encounter == null:
+		return false
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, x_feet, y_feet)
+	for _guard in limit:
+		encounter.advance_exploration(0.35)
+		state = encounter.get_state()
+		if str(state.get("current_room", "")) != room_id:
+			_refresh(false)
+			return false
+		var leader := _actor_in(state, str(state.get("leader", "fighter")))
+		var dx := float(leader.get("world_x_feet", 0.0)) - x_feet
+		var dy := float(leader.get("world_y_feet", 0.0)) - y_feet
+		if dx * dx + dy * dy <= 16.0:
+			_refresh(false)
+			return true
+		_refresh(false)
+	return false
+
 func _walk_leader_to(x_feet: float, y_feet: float, room_id: String, limit: int = 48) -> bool:
 	if encounter == null:
 		return false
@@ -4464,18 +4584,67 @@ func _resolve_combat_for_smoke() -> bool:
 		else:
 			var current := str(state.get("current", ""))
 			var current_hp := 0
+			var current_x := 0
+			var current_y := 0
+			var target := {}
 			for actor in state.get("actors", []):
 				if str(actor.get("id", "")) == current:
 					current_hp = int(actor.get("hp", 0))
-				if str(actor.get("side", "")) == "enemy" and int(actor.get("hp", 0)) > 0 and current_hp > 0:
-					encounter.submit_attack(current, str(actor.get("id", "")), "")
-					break
+					current_x = int(actor.get("x", 0))
+					current_y = int(actor.get("y", 0))
+				if target.is_empty() and str(actor.get("side", "")) == "enemy" and int(actor.get("hp", 0)) > 0:
+					target = actor
+			if current_hp > 0 and not target.is_empty():
+				var target_id := str(target.get("id", ""))
+				if current == "wizard":
+					var cast: Dictionary = encounter.submit_cast(current, "srd51.fire_bolt", target_id, int(target.get("x", 0)), int(target.get("y", 0)))
+					if not cast.get("ok", false):
+						cast = encounter.submit_cast_slot(current, "srd51.magic_missile", target_id, int(target.get("x", 0)), int(target.get("y", 0)), 1)
+					if cast.get("ok", false):
+						if current != "":
+							encounter.submit_simple(current, "end_turn")
+						state = encounter.get_state()
+						guard += 1
+						continue
+				if current == "cleric":
+					for ally in state.get("actors", []):
+						if str(ally.get("side", "")) == "party" and int(ally.get("hp", 0)) < int(ally.get("max_hp", 1)) and int(ally.get("hp", 0)) > 0:
+							encounter.submit_cast_slot("cleric", "srd51.cure_wounds", str(ally.get("id", "")), 0, 0, 1)
+							break
+				var hit: Dictionary = encounter.submit_attack(current, target_id, "")
+				var steps := 0
+				while not hit.get("ok", false) and steps < 8:
+					state = encounter.get_state()
+					for actor in state.get("actors", []):
+						if str(actor.get("id", "")) == current:
+							current_x = int(actor.get("x", 0))
+							current_y = int(actor.get("y", 0))
+					var step_x := current_x + (1 if int(target.get("x", 0)) > current_x else (-1 if int(target.get("x", 0)) < current_x else 0))
+					var step_y := current_y + (1 if int(target.get("y", 0)) > current_y else (-1 if int(target.get("y", 0)) < current_y else 0))
+					encounter.submit_move(current, step_x, step_y)
+					hit = encounter.submit_attack(current, target_id, "")
+					steps += 1
 			if current != "":
 				encounter.submit_simple(current, "end_turn")
 		state = encounter.get_state()
 		guard += 1
 	_refresh(false)
+	_smoke_heal_party()
 	return str(state.get("mode", "")) != "combat"
+
+func _smoke_heal_party() -> void:
+	if str(state.get("mode", "")) == "combat":
+		return
+	var cleric := _actor_in(state, "cleric")
+	if cleric.is_empty() or int(cleric.get("hp", 0)) <= 0:
+		return
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) != "party":
+			continue
+		if int(actor.get("hp", 0)) > 0:
+			continue
+		encounter.submit_cast("cleric", "srd51.cure_wounds", str(actor.get("id", "")), 0, 0)
+		_refresh(false)
 
 func _party_progress() -> Dictionary:
 	var out := {}
@@ -4595,6 +4764,8 @@ func _sync_dialogue() -> void:
 	elif dialogue_screen.visible:
 		dialogue_screen.visible = false
 		_set_modal_hud(false)
+	_sync_shop()
+	_sync_rest()
 
 func _read_aloud_blocking() -> bool:
 	return read_aloud_screen != null and read_aloud_screen.visible
@@ -4644,6 +4815,184 @@ func _on_dialogue_closed() -> void:
 	if dialogue_screen != null:
 		dialogue_screen.visible = false
 	_set_modal_hud(false)
+	_refresh(false)
+
+func _owned_rest_actor() -> String:
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) != "party":
+			continue
+		if coop and str(actor.get("player_id", "")) != player_id:
+			continue
+		return str(actor.get("id", ""))
+	return str(state.get("leader", "fighter"))
+
+func _propose_rest(kind: String) -> void:
+	var actor_id := _owned_rest_actor()
+	if coop:
+		_send_or_submit({"type": kind, "actor_id": actor_id, "player_id": player_id})
+	else:
+		encounter.submit_intent_dict({"type": kind, "actor_id": actor_id, "player_id": player_id})
+
+func _sync_rest() -> void:
+	if rest_screen == null:
+		return
+	var rest: Dictionary = state.get("rest", {})
+	var seq := int(rest.get("event_seq", 0))
+	if seq != last_rest_event_seq:
+		last_rest_event_seq = seq
+		var event := str(rest.get("event", ""))
+		var kind := str(rest.get("kind", last_rest_kind))
+		if event == "proposed":
+			last_rest_kind = kind
+			rest_proposed.emit(kind)
+		elif event == "started":
+			last_rest_kind = kind
+			rest_started.emit(kind)
+		elif event == "completed":
+			rest_completed.emit(kind if kind != "" else last_rest_kind)
+		elif event == "cancelled":
+			rest_cancelled.emit(kind if kind != "" else last_rest_kind)
+	if bool(rest.get("active", false)):
+		var is_host := (not coop) or coop_role == "host"
+		rest_screen.show_rest(rest, state.get("actors", []), player_id, is_host)
+		_set_modal_hud(true)
+		if headless:
+			_auto_finish_rest()
+	elif rest_screen.visible:
+		rest_screen.visible = false
+		_set_modal_hud(false)
+
+func _auto_finish_rest() -> void:
+	var rest: Dictionary = state.get("rest", {})
+	if not bool(rest.get("active", false)):
+		return
+	var actor_id := _owned_rest_actor()
+	if str(rest.get("phase", "")) == "ready":
+		if coop:
+			_send_or_submit({"type": "rest_ready", "actor_id": actor_id, "player_id": player_id})
+		else:
+			encounter.submit_intent_dict({"type": "rest_ready", "actor_id": actor_id, "player_id": player_id})
+		_refresh(false)
+		rest = state.get("rest", {})
+	if str(rest.get("phase", "")) == "hit_dice":
+		for actor in state.get("actors", []):
+			if str(actor.get("side", "")) != "party":
+				continue
+			if coop and str(actor.get("player_id", "")) != player_id:
+				continue
+			var payload := {
+				"type": "rest_hit_dice",
+				"actor_id": str(actor.get("id", "")),
+				"player_id": player_id,
+				"hit_dice": int(actor.get("hit_dice", 0)) if int(actor.get("hp", 0)) < int(actor.get("max_hp", 0)) else 0,
+			}
+			if coop:
+				_send_or_submit(payload)
+			else:
+				encounter.submit_intent_dict(payload)
+		_refresh(false)
+
+func _on_rest_ready() -> void:
+	var actor_id := _owned_rest_actor()
+	if coop:
+		_send_or_submit({"type": "rest_ready", "actor_id": actor_id, "player_id": player_id})
+	else:
+		encounter.submit_intent_dict({"type": "rest_ready", "actor_id": actor_id, "player_id": player_id})
+	_refresh(false)
+
+func _on_rest_decline() -> void:
+	var actor_id := _owned_rest_actor()
+	if coop:
+		_send_or_submit({"type": "rest_decline", "actor_id": actor_id, "player_id": player_id})
+	else:
+		encounter.submit_intent_dict({"type": "rest_decline", "actor_id": actor_id, "player_id": player_id})
+	_refresh(false)
+
+func _on_rest_cancel() -> void:
+	var actor_id := _owned_rest_actor()
+	if coop:
+		_send_or_submit({"type": "rest_cancel", "actor_id": actor_id, "player_id": player_id})
+	else:
+		encounter.submit_intent_dict({"type": "rest_cancel", "actor_id": actor_id, "player_id": player_id})
+	_refresh(false)
+
+func _on_rest_hit_dice(choices: Dictionary) -> void:
+	for actor_id in choices.keys():
+		var payload := {
+			"type": "rest_hit_dice",
+			"actor_id": str(actor_id),
+			"player_id": player_id,
+			"hit_dice": int(choices[actor_id]),
+		}
+		if coop:
+			_send_or_submit(payload)
+		else:
+			encounter.submit_intent_dict(payload)
+	_refresh(false)
+
+func _sync_shop() -> void:
+	if shop_screen == null:
+		return
+	var shop: Dictionary = state.get("shop", {})
+	if bool(shop.get("active", false)):
+		if _read_aloud_blocking():
+			shop_screen.visible = false
+			return
+		var buyer := str(shop.get("buyer_id", _explore_actor_id()))
+		shop_screen.show_shop(shop, _party_actors(), buyer)
+		_set_modal_hud(true)
+	elif shop_screen.visible:
+		shop_screen.visible = false
+		_set_modal_hud(false)
+
+func _on_shop_closed() -> void:
+	_submit_inventory_intent({
+		"type": "close_shop",
+		"actor_id": _explore_actor_id(),
+		"player_id": player_id,
+	})
+	if shop_screen != null:
+		shop_screen.visible = false
+	_set_modal_hud(false)
+	_refresh(false)
+
+func _on_shop_buy(item_id: String, quantity: int) -> void:
+	var buyer := _explore_actor_id()
+	if shop_screen != null:
+		buyer = str(shop_screen.actor_id)
+	_submit_inventory_intent({
+		"type": "shop_buy",
+		"actor_id": buyer,
+		"action_id": item_id,
+		"quantity": quantity,
+		"player_id": player_id,
+	})
+	_refresh(false)
+
+func _on_shop_sell(instance_id: String, quantity: int) -> void:
+	var seller := _explore_actor_id()
+	if shop_screen != null:
+		seller = str(shop_screen.actor_id)
+	_submit_inventory_intent({
+		"type": "shop_sell",
+		"actor_id": seller,
+		"item_instance": instance_id,
+		"quantity": quantity,
+		"player_id": player_id,
+	})
+	_refresh(false)
+
+func _on_shop_give_gold(target_id: String, copper: int) -> void:
+	var giver := _explore_actor_id()
+	if shop_screen != null:
+		giver = str(shop_screen.actor_id)
+	_submit_inventory_intent({
+		"type": "give_gold",
+		"actor_id": giver,
+		"target_id": target_id,
+		"copper": copper,
+		"player_id": player_id,
+	})
 	_refresh(false)
 
 func _open_quest_log() -> void:
@@ -5349,8 +5698,9 @@ func _play_manor_to_ending() -> bool:
 		print("CAMPAIGN_STEP_FAIL crypt ", state.get("current_room", ""), " ", state.get("mode", ""))
 		return false
 	_ensure_living_leader()
-	encounter.submit_simple(str(state.get("leader", "cleric")), "long_rest")
+	encounter.submit_simple(str(state.get("leader", "cleric")), "short_rest")
 	_refresh(false)
+	_auto_finish_rest()
 	if not _walk_campaign_to(77.5, 27.5, "sanctum"):
 		print("CAMPAIGN_STEP_FAIL sanctum ", state.get("current_room", ""), " ", state.get("mode", ""))
 		return false
@@ -5496,8 +5846,9 @@ func _run_manor_campaign_shot() -> void:
 		get_tree().quit()
 		return
 	_ensure_living_leader()
-	encounter.submit_simple(str(state.get("leader", "fighter")), "long_rest")
+	encounter.submit_simple(str(state.get("leader", "fighter")), "short_rest")
 	_refresh(false)
+	_auto_finish_rest()
 	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 22.5, 32.5)
 	for _approach in 48:
 		encounter.advance_exploration(0.3)
@@ -5614,6 +5965,19 @@ func _coop_campaign_view() -> Dictionary:
 	_broadcast_views()
 	return session.get_view_state(player_id)
 
+func _coop_finish_rest() -> void:
+	for _i in 20:
+		var view := _coop_campaign_view()
+		var rest: Dictionary = view.get("rest", {})
+		if not bool(rest.get("active", false)):
+			return
+		if str(rest.get("phase", "")) == "ready":
+			session.submit_intent(player_id, {"type": "rest_ready", "actor_id": "fighter", "player_id": player_id})
+			session.submit_intent(player_id, {"type": "rest_ready", "actor_id": "cleric", "player_id": player_id})
+		elif str(rest.get("phase", "")) == "hit_dice":
+			session.submit_intent(player_id, {"type": "rest_hit_dice", "actor_id": "fighter", "player_id": player_id, "hit_dice": 0})
+			session.submit_intent(player_id, {"type": "rest_hit_dice", "actor_id": "cleric", "player_id": player_id, "hit_dice": 0})
+
 func _coop_campaign_resolve_combat() -> bool:
 	var guard := 0
 	while guard < 180:
@@ -5721,10 +6085,12 @@ func _coop_campaign_drive_to_ending() -> bool:
 		for door_id in view.get("revealed_doors", []):
 			if str(door_id) == "chapel_to_crypt":
 				break
-	session.submit_intent(player_id, {"type": "long_rest", "actor_id": "cleric", "player_id": player_id})
+	session.submit_intent(player_id, {"type": "short_rest", "actor_id": "cleric", "player_id": player_id})
+	_coop_finish_rest()
 	if not _coop_campaign_walk(42.5, 2.5, "crypt"):
 		return false
-	session.submit_intent(player_id, {"type": "long_rest", "actor_id": "fighter", "player_id": player_id})
+	session.submit_intent(player_id, {"type": "short_rest", "actor_id": "fighter", "player_id": player_id})
+	_coop_finish_rest()
 	if not _coop_campaign_walk(77.5, 27.5, "sanctum"):
 		return false
 	if not _coop_campaign_resolve_combat():
@@ -5747,6 +6113,12 @@ func _coop_campaign_smoke_client() -> void:
 		get_tree().quit()
 		return
 	var ended := await _coop_wait_until(func() -> bool:
+		var rest: Dictionary = client_state.get("rest", {})
+		if bool(rest.get("active", false)):
+			if str(rest.get("phase", "")) == "ready":
+				transport.send_to_host(codec.encode_intent({"type": "rest_ready", "actor_id": "wizard", "player_id": player_id}))
+			elif str(rest.get("phase", "")) == "hit_dice":
+				transport.send_to_host(codec.encode_intent({"type": "rest_hit_dice", "actor_id": "wizard", "player_id": player_id, "hit_dice": 0}))
 		if str(client_state.get("current_side", "")) == "party" and str(client_state.get("current", "")) == "wizard":
 			for actor in client_state.get("actors", []):
 				if str(actor.get("side", "")) == "enemy" and int(actor.get("hp", 0)) > 0:
@@ -5875,6 +6247,17 @@ func _apply_room_lighting(lighting: Dictionary) -> void:
 	if fog_color != "":
 		environment.fog_light_color = yaml_color.parse(fog_color, _pal("fog_light"))
 	environment.fog_density = float(lighting.get("fog_density", 0.028))
+	var outdoor := not bool(lighting.get("fog_enabled", true)) and float(lighting.get("ambient_energy", 0.18)) >= 0.7
+	if outdoor:
+		environment.background_color = Color(0.52, 0.70, 0.86)
+		if sun_light != null:
+			sun_light.light_energy = 0.38
+			sun_light.light_color = Color(1.0, 0.96, 0.86)
+	else:
+		environment.background_color = _pal("background")
+		if sun_light != null:
+			sun_light.light_energy = 0.12
+			sun_light.light_color = _pal("sun")
 	var renderer := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
 	var allow_volumetric := renderer != "gl_compatibility" and bool(lighting.get("volumetric", false))
 	environment.volumetric_fog_enabled = allow_volumetric
@@ -6174,6 +6557,521 @@ func _run_entry_hall_shot() -> void:
 	shot_camera_lock = false
 	get_tree().quit()
 
+func _run_mothwick_smoke() -> void:
+	_refresh(false)
+	if str(state.get("current_room", "")) != "mothwick_square":
+		push_error("mothwick smoke loaded %s" % state.get("current_room", ""))
+		print("MOTHWICK_SMOKE_FAILED")
+		get_tree().quit(1)
+		return
+	if str(state.get("encounter_id", "")) != "mothwick.encounter.mothwick_square":
+		push_error("mothwick smoke encounter %s" % state.get("encounter_id", ""))
+		print("MOTHWICK_SMOKE_FAILED")
+		get_tree().quit(1)
+		return
+	print("MOTHWICK_SMOKE_OK")
+	get_tree().quit()
 
+func _mothwick_talk(npc_id: String, response_id: String) -> bool:
+	encounter.submit_select_leader("fighter", player_id)
+	_refresh(false)
+	var started: Dictionary = encounter.submit_intent_dict({
+		"type": "start_dialogue",
+		"actor_id": "fighter",
+		"target_id": npc_id,
+		"player_id": player_id,
+	})
+	if not started.get("ok", false):
+		print("MOTHWICK_TALK_FAIL ", npc_id, " ", started.get("error", ""))
+		return false
+	_refresh(false)
+	encounter.submit_intent_dict({
+		"type": "choose_dialogue",
+		"actor_id": "fighter",
+		"action_id": response_id,
+		"player_id": player_id,
+	})
+	_refresh(false)
+	if str(state.get("dialogue", {}).get("active", false)):
+		encounter.submit_simple("fighter", "end_dialogue")
+	_refresh(false)
+	return true
+
+func _play_mothwick_to_ending() -> bool:
+	if not _settle_room_after_entry():
+		print("MOTHWICK_STEP_FAIL settle")
+		return false
+	if not _mothwick_talk("harl", "accept"):
+		return false
+	if str(state.get("dialogue", {}).get("active", false)):
+		encounter.submit_intent_dict({
+			"type": "choose_dialogue",
+			"actor_id": "fighter",
+			"action_id": "go",
+			"player_id": player_id,
+		})
+		_refresh(false)
+	var hops := [
+		[77.5, 27.5, "mill_yard"],
+		[77.5, 27.5, "mill_cellar"],
+		[117.5, 32.5, "barrow_gate"],
+		[77.5, 27.5, "thorn_barrow"],
+		[77.5, 27.5, "salt_cistern"],
+		[117.5, 32.5, "cistern_deep"],
+		[77.5, 27.5, "spire_approach"],
+		[77.5, 27.5, "unlit_spire"],
+	]
+	for hop in hops:
+		_ensure_living_leader()
+		encounter.submit_simple(str(state.get("leader", "fighter")), "short_rest")
+		_refresh(false)
+		_auto_finish_rest()
+		if not _walk_campaign_to(float(hop[0]), float(hop[1]), str(hop[2])):
+			print("MOTHWICK_STEP_FAIL ", hop[2], " room=", state.get("current_room", ""), " mode=", state.get("mode", ""))
+			return false
+		if str(hop[2]) == "unlit_spire":
+			_ensure_living_leader()
+			encounter.submit_simple(str(state.get("leader", "fighter")), "short_rest")
+			_refresh(false)
+			_auto_finish_rest()
+			encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 22.5, 32.5)
+			for _i in 48:
+				encounter.advance_exploration(0.3)
+				state = encounter.get_state()
+				if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+					break
+			if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+				if not _resolve_combat_for_smoke():
+					print("MOTHWICK_STEP_FAIL boss_combat")
+					return false
+	_refresh(false)
+	_refresh(false)
+	if not bool(state.get("ending_complete", false)):
+		print("MOTHWICK_STEP_FAIL ending room=", state.get("current_room", ""), " ending=", state.get("ending_complete", false))
+		return false
+	return true
+
+func _run_mothwick_campaign_smoke() -> void:
+	if not _play_mothwick_to_ending():
+		push_error("mothwick campaign smoke did not reach the ending")
+		print("MOTHWICK_CAMPAIGN_SMOKE_FAILED")
+		get_tree().quit(1)
+		return
+	print("MOTHWICK_CAMPAIGN_SMOKE_OK")
+	get_tree().quit()
+
+func _save_mothwick_shot(name: String) -> void:
+	DisplayServer.window_set_size(Vector2i(1440, 900))
+	if get_window() != null:
+		get_window().size = Vector2i(1440, 900)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if camera_rig != null and camera_rig.has_method("skip_entry_pan"):
+		camera_rig.skip_entry_pan()
+	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+		read_aloud_screen.hide_text()
+	_follow_active()
+	await get_tree().process_frame
+	await get_tree().create_timer(0.4).timeout
+	var image := get_viewport().get_texture().get_image()
+	if image != null:
+		DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
+		var path := "/opt/cursor/artifacts/%s.png" % name
+		image.save_png(path)
+		print("MOTHWICK_SHOT %s" % path)
+
+func _run_mothwick_shot() -> void:
+	_settle_room_after_entry()
+	_approach_leader(40.0, 32.5, "mothwick_square", 80)
+	_refresh(false)
+	_follow_active()
+	if camera_rig != null and camera_rig.has_method("snap_to_follow"):
+		camera_rig.snap_to_follow()
+	await _save_mothwick_shot("mothwick_town_hub")
+	get_tree().quit()
+
+func _run_mothwick_combat_shot() -> void:
+	if not _settle_room_after_entry():
+		get_tree().quit(1)
+		return
+	if not _walk_campaign_to(77.5, 27.5, "mill_yard") or not _walk_campaign_to(77.5, 27.5, "mill_cellar"):
+		get_tree().quit(1)
+		return
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 72.5, 32.5)
+	var guard := 0
+	while str(state.get("mode", "")) != "combat" and guard < 80:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		await get_tree().process_frame
+		guard += 1
+	if str(state.get("mode", "")) != "combat":
+		encounter.submit_attack("fighter", "mill-kobold-1", "")
+		_refresh(false)
+	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+		read_aloud_screen.hide_text()
+	if camera_rig != null and camera_rig.has_method("recenter_combat"):
+		camera_rig.recenter_combat()
+	_follow_active()
+	await _save_mothwick_shot("mothwick_combat")
+	get_tree().quit()
+
+func _demo_draft(actor_id: String) -> Dictionary:
+	if actor_id == "wizard":
+		return {
+			"name": "Human Wizard",
+			"race": "human",
+			"class": "wizard",
+			"background": "acolyte",
+			"ability_method": "standard_array",
+			"abilities": {"str": 8, "dex": 14, "con": 13, "int": 15, "wis": 12, "cha": 10},
+			"skills": ["arcana", "history"],
+			"equipment_choices": [0, 1, 0, 0],
+			"cantrips": ["srd51.fire_bolt", "srd51.ray_of_frost", "srd51.mage_hand"],
+			"spells": ["srd51.magic_missile", "srd51.shield", "srd51.detect_magic", "srd51.mage_armor", "srd51.sleep", "srd51.burning_hands"],
+		}
+	if actor_id == "cleric":
+		return {
+			"name": "Dwarf Cleric",
+			"race": "dwarf",
+			"subrace": "hill_dwarf",
+			"class": "cleric",
+			"background": "acolyte",
+			"subclass": "life",
+			"ability_method": "standard_array",
+			"abilities": {"str": 14, "dex": 8, "con": 13, "int": 10, "wis": 15, "cha": 12},
+			"skills": ["medicine", "persuasion"],
+			"equipment_choices": [0, 0, 1, 0, 0],
+			"cantrips": ["srd51.sacred_flame", "srd51.guidance", "srd51.spare_the_dying"],
+			"spells": ["srd51.guiding_bolt", "srd51.healing_word", "srd51.bless", "srd51.cure_wounds"],
+		}
+	return {
+		"name": "Human Fighter",
+		"race": "human",
+		"class": "fighter",
+		"background": "acolyte",
+		"ability_method": "standard_array",
+		"abilities": {"str": 15, "dex": 13, "con": 14, "int": 8, "wis": 12, "cha": 10},
+		"skills": ["athletics", "perception"],
+		"equipment_choices": [0, 0, 0, 0],
+		"fighting_style": "defense",
+	}
+
+func _level_choice_for(sheet: Dictionary) -> Dictionary:
+	var class_id := str(sheet.get("class", "fighter"))
+	var next := int(sheet.get("level", 1)) + 1
+	var choice := {
+		"roll_hp": false,
+		"subclass": "",
+		"take_feat": false,
+		"feat": "",
+		"asi_one": "con",
+		"asi_one_amount": 0,
+		"asi_two": "dex",
+		"asi_two_amount": 0,
+		"new_cantrips": [],
+		"new_spells": [],
+	}
+	if class_id == "wizard" and next == 2:
+		choice["subclass"] = "evocation"
+	if class_id == "fighter" and next == 3:
+		choice["subclass"] = "champion"
+	if class_id == "cleric" and next == 1:
+		choice["subclass"] = "life"
+	if next == 4:
+		choice["asi_one"] = "int" if class_id == "wizard" else ("wis" if class_id == "cleric" else "str")
+		choice["asi_one_amount"] = 2
+	if class_id == "wizard":
+		if next == 2:
+			choice["new_spells"] = ["srd51.charm_person", "srd51.thunderwave"]
+		elif next == 3:
+			choice["new_spells"] = ["srd51.scorching_ray", "srd51.misty_step"]
+		elif next == 4:
+			choice["new_cantrips"] = ["srd51.prestidigitation"]
+			choice["new_spells"] = ["srd51.invisibility", "srd51.mirror_image"]
+		elif next == 5:
+			choice["new_spells"] = ["srd51.fireball", "srd51.counterspell"]
+	if class_id == "cleric" and next == 4:
+		choice["new_cantrips"] = ["srd51.light"]
+	return choice
+
+func _build_sheet_at_level(actor_id: String, level: int, xp: int) -> Dictionary:
+	_ensure_creator()
+	var built: Dictionary = creator.build_character(_demo_draft(actor_id))
+	if not built.get("ok", false):
+		return {}
+	var sheet: Dictionary = built.get("sheet", built)
+	while int(sheet.get("level", 1)) < level:
+		var next := int(sheet.get("level", 1)) + 1
+		var awarded: Dictionary = creator.award_xp(sheet, creator.xp_for_level(next) - int(sheet.get("xp", 0)))
+		if not awarded.get("ok", false):
+			return {}
+		sheet = awarded.get("sheet", awarded)
+		var leveled: Dictionary = creator.apply_level_up(sheet, _level_choice_for(sheet))
+		if not leveled.get("ok", false):
+			return {}
+		sheet = leveled.get("sheet", leveled)
+	sheet["xp"] = max(xp, int(sheet.get("xp", 0)))
+	return sheet
+
+func _ensure_play_sheets() -> void:
+	_ensure_creator()
+	if encounter == null:
+		return
+	var sheets: Dictionary = party_sheets
+	if coop and coop_role == "host":
+		sheets = host_sheet_paths
+	for actor in encounter.get_state().get("actors", []):
+		if str(actor.get("side", "")) != "party":
+			continue
+		var actor_id := str(actor.get("id", ""))
+		if sheets.has(actor_id):
+			continue
+		var sheet := _build_sheet_at_level(actor_id, int(actor.get("level", 1)), int(actor.get("xp", 0)))
+		if sheet.is_empty():
+			continue
+		sheets[actor_id] = {"path": "", "sheet": sheet}
+	if coop and coop_role == "host":
+		host_sheet_paths = sheets
+	else:
+		party_sheets = sheets
+
+func _sync_sheet_xp_from_actors() -> void:
+	_ensure_play_sheets()
+	if encounter == null:
+		return
+	var sheets: Dictionary = party_sheets
+	if coop and coop_role == "host":
+		sheets = host_sheet_paths
+	for actor in encounter.get_state().get("actors", []):
+		var actor_id := str(actor.get("id", ""))
+		if not sheets.has(actor_id):
+			continue
+		var entry: Dictionary = sheets[actor_id]
+		var sheet: Dictionary = entry.get("sheet", {})
+		sheet["xp"] = int(actor.get("xp", sheet.get("xp", 0)))
+		entry["sheet"] = sheet
+		sheets[actor_id] = entry
+	if coop and coop_role == "host":
+		host_sheet_paths = sheets
+	else:
+		party_sheets = sheets
+
+func _owned_level_actor() -> String:
+	_sync_sheet_xp_from_actors()
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) != "party":
+			continue
+		if not bool(actor.get("can_level_up", false)):
+			continue
+		if coop and str(actor.get("player_id", "")) != player_id:
+			continue
+		return str(actor.get("id", ""))
+	return ""
+
+func _any_level_up_available() -> bool:
+	return _owned_level_actor() != ""
+
+func _sync_level_up() -> void:
+	if level_up_screen == null:
+		return
+	if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+		return
+	if level_up_screen.visible:
+		return
+	if not _any_level_up_available():
+		level_up_prompted = false
+		return
+	if headless and not mothwick_level_ui_smoke:
+		_auto_level_pending()
+		return
+	if not level_up_prompted:
+		level_up_prompted = true
+		_open_pending_level_up()
+
+func _open_pending_level_up() -> void:
+	if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+		_set_error_status("Level up after combat.")
+		return
+	var actor_id := _owned_level_actor()
+	if actor_id == "":
+		return
+	_ensure_play_sheets()
+	var sheets: Dictionary = host_sheet_paths if coop and coop_role == "host" else party_sheets
+	if not sheets.has(actor_id):
+		return
+	level_up_actor = actor_id
+	if play_level_flow == null:
+		play_level_flow = Node.new()
+		play_level_flow.set_script(load("res://ui/play_level_flow.gd"))
+		add_child(play_level_flow)
+	play_level_flow.creator = creator
+	play_level_flow.sheet = sheets[actor_id].get("sheet", {})
+	level_up_screen.bind(play_level_flow)
+	level_up_screen.visible = true
+	_set_modal_hud(true)
+
+func _on_level_up_closed() -> void:
+	if level_up_screen != null:
+		level_up_screen.visible = false
+	_set_modal_hud(false)
+
+func _on_level_up_confirmed(choice: Dictionary) -> void:
+	if not _apply_level_up_choice(level_up_actor, choice):
+		return
+	if level_up_screen != null:
+		level_up_screen.visible = false
+	_set_modal_hud(false)
+	_refresh(false)
+	level_up_prompted = false
+
+func _apply_level_up_choice(actor_id: String, choice: Dictionary) -> bool:
+	_sync_sheet_xp_from_actors()
+	var sheets: Dictionary = host_sheet_paths if coop and coop_role == "host" else party_sheets
+	if actor_id == "" or not sheets.has(actor_id):
+		return false
+	var sheet: Dictionary = sheets[actor_id].get("sheet", {})
+	var leveled: Dictionary = creator.apply_level_up(sheet, choice)
+	if not leveled.get("ok", false):
+		if level_up_screen != null:
+			level_up_screen.error_label.text = str(leveled.get("error", "level up failed"))
+		return false
+	sheet = leveled.get("sheet", leveled)
+	sheets[actor_id] = {"path": sheets[actor_id].get("path", ""), "sheet": sheet}
+	if coop and coop_role == "host":
+		host_sheet_paths = sheets
+	else:
+		party_sheets = sheets
+	var applied: Dictionary = encounter.apply_leveled_sheet(actor_id, creator.sheet_to_json(sheet))
+	if not applied.get("ok", false):
+		_set_error_status(str(applied.get("error", "level up failed")))
+		return false
+	print("HEXCORE_LEVEL_UP %s %s" % [actor_id, sheet.get("level", 0)])
+	return true
+
+func _auto_level_pending() -> void:
+	var guard := 0
+	while _owned_level_actor() != "" and guard < 8:
+		var actor_id := _owned_level_actor()
+		var sheets: Dictionary = party_sheets
+		if not sheets.has(actor_id):
+			return
+		if not _apply_level_up_choice(actor_id, _level_choice_for(sheets[actor_id].get("sheet", {}))):
+			return
+		_refresh(false)
+		guard += 1
+
+func _run_mothwick_level_shot() -> void:
+	_ensure_play_sheets()
+	# Award enough XP for the wizard to reach level 4 and show spell picks.
+	var wizard := _actor_in(state, "wizard")
+	if wizard.is_empty():
+		get_tree().quit(1)
+		return
+	_sync_sheet_xp_from_actors()
+	var sheets: Dictionary = party_sheets
+	if sheets.has("wizard"):
+		var sheet: Dictionary = sheets["wizard"].get("sheet", {})
+		var need := int(creator.xp_for_level(4)) - int(sheet.get("xp", 0))
+		if need > 0:
+			var awarded: Dictionary = creator.award_xp(sheet, need)
+			sheet = awarded.get("sheet", awarded)
+			sheets["wizard"]["sheet"] = sheet
+			party_sheets = sheets
+			# Keep the live actor in sync so can_level_up becomes true.
+			encounter.apply_leveled_sheet("wizard", creator.sheet_to_json(sheet))
+	_refresh(false)
+	_open_pending_level_up()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if level_up_screen != null:
+		var scroll := level_up_screen.get_node_or_null("Box/Scroll")
+		if scroll is ScrollContainer:
+			(scroll as ScrollContainer).scroll_vertical = 108
+	await _save_mothwick_shot("mothwick_level_up")
+	get_tree().quit()
+
+func _run_mothwick_level_ui_smoke() -> void:
+	_ensure_play_sheets()
+	var sheets: Dictionary = party_sheets
+	if not sheets.has("wizard"):
+		print("MOTHWICK_LEVEL_UI_FAILED missing wizard sheet")
+		get_tree().quit(1)
+		return
+	var sheet: Dictionary = _build_sheet_at_level("wizard", 2, 0)
+	if sheet.is_empty():
+		print("MOTHWICK_LEVEL_UI_FAILED sheet")
+		get_tree().quit(1)
+		return
+	var awarded: Dictionary = creator.award_xp(sheet, int(creator.xp_for_level(3)) - int(sheet.get("xp", 0)))
+	sheet = awarded.get("sheet", awarded)
+	sheets["wizard"]["sheet"] = sheet
+	party_sheets = sheets
+	encounter.apply_leveled_sheet("wizard", creator.sheet_to_json(sheet))
+	_refresh(false)
+	_open_pending_level_up()
+	await get_tree().process_frame
+	if level_up_screen == null or not level_up_screen.visible:
+		print("MOTHWICK_LEVEL_UI_FAILED screen closed")
+		get_tree().quit(1)
+		return
+	var title := str(level_up_screen.title.text)
+	if title.find("Level 2 -> 3") < 0:
+		print("MOTHWICK_LEVEL_UI_FAILED title ", title)
+		get_tree().quit(1)
+		return
+	for text in level_up_screen.choice_button_texts():
+		if str(text).begins_with("+2 ") or str(text).begins_with("Feat:"):
+			print("MOTHWICK_LEVEL_UI_FAILED asi shown ", text)
+			get_tree().quit(1)
+			return
+	var sections: PackedStringArray = level_up_screen.section_texts()
+	var joined := " ".join(sections)
+	if joined.find("Hit Points") < 0 or joined.find("Spells") < 0:
+		print("MOTHWICK_LEVEL_UI_FAILED sections ", joined)
+		get_tree().quit(1)
+		return
+	print("MOTHWICK_LEVEL_UI_OK")
+	get_tree().quit()
+
+func _run_mothwick_inn_shot() -> void:
+	if not _settle_room_after_entry():
+		get_tree().quit(1)
+		return
+	if not _walk_campaign_to(2.5, 27.5, "mothwick_market") or not _walk_campaign_to(2.5, 27.5, "mothwick_inn"):
+		get_tree().quit(1)
+		return
+	_approach_leader(37.5, 32.5, "mothwick_inn", 80)
+	_mothwick_talk("branna", "leave")
+	_refresh(false)
+	_follow_active()
+	await _save_mothwick_shot("mothwick_inn")
+	get_tree().quit()
+
+func _run_mothwick_shop_shot() -> void:
+	if not _settle_room_after_entry():
+		get_tree().quit(1)
+		return
+	if not _walk_campaign_to(2.5, 27.5, "mothwick_market"):
+		get_tree().quit(1)
+		return
+	_approach_leader(37.5, 32.5, "mothwick_market", 80)
+	if not _mothwick_talk("tovin", "shop"):
+		get_tree().quit(1)
+		return
+	_refresh(false)
+	await get_tree().process_frame
+	await _save_mothwick_shot("mothwick_shop")
+	get_tree().quit()
+
+func _run_mothwick_rest_shot() -> void:
+	if not _settle_room_after_entry():
+		get_tree().quit(1)
+		return
+	encounter.set_connected_players(PackedStringArray(["player-1", "player-2"]), "player-1")
+	_propose_rest("long_rest")
+	_refresh(false)
+	await get_tree().process_frame
+	await _save_mothwick_shot("mothwick_rest")
+	get_tree().quit()
 
 

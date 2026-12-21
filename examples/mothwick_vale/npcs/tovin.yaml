@@ -1,0 +1,9 @@
+schema_version: 1
+id: mothwick.npc.tovin
+name: Tovin
+model: engineer
+portrait: res://assets/portraits/fighter.png
+model_scale: 0.55
+model_tint: "#8a7040"
+disposition: friendly
+dialogue: mothwick.dialogue.tovin

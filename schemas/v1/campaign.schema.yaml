@@ -15,6 +15,12 @@ required:
       optional:
         name: string
         entries: seq
+        rest: string
+        rest_interrupt:
+          type: map
+          required:
+            encounter: string
+            chance: int
         immersion:
           type: map
           optional:
@@ -55,6 +61,12 @@ required:
         hidden: bool
         perception_dc: int
 optional:
+  starting_gold:
+    type: map
+    optional:
+      gp: int
+      sp: int
+      cp: int
   ending:
     type: map
     required:
@@ -64,3 +76,13 @@ optional:
       title: string
       epilogue: string
       victory_flag: string
+      variants:
+        type: seq
+        items:
+          type: map
+          required:
+            flag: string
+          optional:
+            title: string
+            epilogue: string
+            outcome: string

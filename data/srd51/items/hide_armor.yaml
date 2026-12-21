@@ -7,3 +7,5 @@ category: medium
 ac_base: 12
 dex_cap: 2
 stealth_disadvantage: false
+cost:
+  gp: 10

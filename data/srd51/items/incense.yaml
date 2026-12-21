@@ -3,3 +3,5 @@ id: incense
 name: Incense
 kind: gear
 quantity: 1
+cost:
+  gp: 1

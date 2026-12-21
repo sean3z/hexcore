@@ -4,6 +4,7 @@
 #include "hexcore/actor.hpp"
 #include "hexcore/campaign.hpp"
 #include "hexcore/combat.hpp"
+#include "hexcore/creation.hpp"
 #include "hexcore/dice.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/narrative.hpp"
@@ -137,7 +138,7 @@ void test_dialogue() {
       "\"action_surge_available\":true,\"arcane_recovery_available\":false,"
       "\"channel_divinity_remaining\":0,\"hit_dice_remaining\":3}],\"room_enemy_hp\":{}}";
   const CampaignSave migrated = campaign_save_from_json(v2);
-  CHECK_EQ(migrated.version, 4);
+  CHECK_EQ(migrated.version, 6);
   CHECK(migrated.flags.empty());
   CHECK(migrated.quests.empty());
   CHECK(migrated.npcs.empty());
@@ -146,7 +147,7 @@ void test_dialogue() {
       (std::filesystem::temp_directory_path() / "hexcore_dialogue_save.json").string();
   session.save_to_file(save_path);
   const CampaignSave saved = load_campaign_save_file(save_path);
-  CHECK_EQ(saved.version, 4);
+  CHECK_EQ(saved.version, 6);
   CHECK(!saved.flags.empty());
   CHECK(!saved.quests.empty());
   CHECK(!saved.npcs.empty());
@@ -220,8 +221,8 @@ void test_dialogue() {
   }
   CHECK(saw_key_name);
   CHECK(saw_xp_log);
-  CHECK_EQ(encounter.find_actor("cleric")->xp, 16);
-  CHECK_EQ(encounter.find_actor("fighter")->xp, 16);
+  CHECK_EQ(encounter.find_actor("cleric")->xp, xp_for_level(encounter.find_actor("cleric")->level) + 16);
+  CHECK_EQ(encounter.find_actor("fighter")->xp, xp_for_level(encounter.find_actor("fighter")->level) + 16);
 
   DiceEngine dice_each(7);
   Encounter each_encounter(dice_each);
@@ -246,7 +247,10 @@ void test_dialogue() {
     }
   }
   CHECK(saw_each_log);
-  CHECK_EQ(each_encounter.find_actor("cleric")->xp, 50);
-  CHECK_EQ(each_encounter.find_actor("fighter")->xp, 50);
-  CHECK_EQ(each_encounter.find_actor("wizard")->xp, 50);
+  CHECK_EQ(each_encounter.find_actor("cleric")->xp,
+           xp_for_level(each_encounter.find_actor("cleric")->level) + 50);
+  CHECK_EQ(each_encounter.find_actor("fighter")->xp,
+           xp_for_level(each_encounter.find_actor("fighter")->level) + 50);
+  CHECK_EQ(each_encounter.find_actor("wizard")->xp,
+           xp_for_level(each_encounter.find_actor("wizard")->level) + 50);
 }

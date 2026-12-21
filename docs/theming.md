@@ -15,7 +15,8 @@ Two Themes ship with the sample:
 | `parchment` | `sample/ui/parchment_theme.tres` | Warm paper panels, ink text, moss accents |
 
 The catalog is `sample/ui/themes.yaml`. Both Themes keep the same type
-names, including `TitleLabel`, `OpaquePanel`, and the HUD variations
+names, including `TitleLabel`, `OpaquePanel`, `SectionLabel`,
+`ChoiceButton`, `ChoiceSelected`, and the HUD variations
 listed in [ui-theming.md](ui-theming.md). The top-left Round/Mode HUD
 uses the `StatusHud` panel so parchment ink stays readable on the 3D scene.
 Unit name labels read `Nameplate` colors and fonts from the active Theme.

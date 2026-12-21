@@ -19,3 +19,5 @@ First playable Hexcore slice.
 - Linux and Windows player builds, author SDK zip, and SRD / KayKit credits
 - SRD 5.1 levels 1-5 content and the Goblin Den YAML campaign
 - Second shipped Theme (`parchment`) and pack.yaml theme selection
+- Per-character gold, shops, and the Mothwick Vale demo campaign
+- Party rest ready-checks, Hit Dice spending, room rest limits, and rest interrupts

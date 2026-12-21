@@ -1,0 +1,37 @@
+schema_version: 1
+id: mothwick.encounter.campsite
+name: Vale Campsite
+rest: long
+rest_interrupt:
+  encounter: srd51/encounters/campsite_interrupt.yaml
+  chance: 25
+map:
+  scene: res://maps/sample_skirmish.tscn
+  width: 16
+  height: 12
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
+  - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}
+  - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
+
+enemies: []
+lights:
+  - {id: camp-fire, kind: torch, x: 8, y: 6, bright_feet: 20, dim_feet: 20}
+
+immersion:
+  ambient: res://assets/audio/ambient_den.ogg
+  music: res://assets/audio/music_den.ogg
+  read_aloud: "A ring of stones holds last night's fire. The vale is quiet enough to camp, though something still hunts the grass."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#1a1810"
+    ambient_energy: 0.2
+    fog_enabled: true
+    fog_color: "#0c0c08"
+    fog_density: 0.026
+    volumetric: false
+    volumetric_density: 0.0

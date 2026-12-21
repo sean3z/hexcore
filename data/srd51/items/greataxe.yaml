@@ -7,3 +7,5 @@ weapon_kind: melee
 damage: 1d12
 damage_type: slashing
 properties: [heavy, two_handed]
+cost:
+  gp: 30

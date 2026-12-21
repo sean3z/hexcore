@@ -3,3 +3,5 @@ id: explorers_pack
 name: Explorer's Pack
 kind: gear
 quantity: 1
+cost:
+  gp: 10

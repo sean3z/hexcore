@@ -9,3 +9,4 @@ damage_type: slashing
 properties: [finesse, light]
 cost:
   gp: 25
+model: weapon_sword_a

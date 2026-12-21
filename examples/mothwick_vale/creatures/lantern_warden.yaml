@@ -35,7 +35,7 @@ saving_throws:
 challenge: "4"
 xp: 1100
 loot_table: loot/spire_chest.yaml
-model: barbarian_large
+model: vampire
 portrait: res://assets/portraits/steward.png
 model_scale: 0.72
 model_width: 1.14

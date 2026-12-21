@@ -12,7 +12,7 @@ party:
 
 enemies:
   - {file: creatures/lizardfolk.yaml, id: cistern-lizard-1, x: 14, y: 5}
-  - {file: creatures/lizardfolk.yaml, id: cistern-lizard-2, x: 16, y: 8}
+  - {file: creatures/cistern_horror.yaml, id: cistern-lizard-2, x: 16, y: 8}
   - {file: creatures/giant_rat.yaml, id: cistern-rat, x: 12, y: 7}
 triggers:
   - {id: cistern-notice, kind: notice}

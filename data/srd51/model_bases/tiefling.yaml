@@ -1,0 +1,7 @@
+schema_version: 1
+id: tiefling
+name: Tiefling
+path: res://assets/kaykit/extras/characters/Tiefling.glb
+scale: 0.91
+width: 1.0
+role: both

@@ -609,6 +609,10 @@ void Encounter::load_from_data_root(const std::string& data_root,
   xp_ready_ = false;
   items_ = load_item_catalog(load_root, schema_root);
   models_ = load_model_catalog((std::filesystem::path(load_root) / "srd51").string(), schema_root);
+  for (auto& [id, item] : items_.items) {
+    (void)id;
+    resolve_item_model(item, models_);
+  }
 
   map_ = GridMap{};
   map_.width = def.width;

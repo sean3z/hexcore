@@ -1,0 +1,7 @@
+schema_version: 1
+id: bush_2_c
+name: Bush 2 C
+path: res://assets/kaykit/forest/bush_2_c_color1.glb
+scale: 0.7
+width: 1.0
+role: prop

@@ -9,3 +9,4 @@ damage_type: piercing
 properties: [finesse, light]
 cost:
   gp: 10
+model: weapon_sword_c

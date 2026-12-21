@@ -3,6 +3,7 @@
 
 #include "hexcore/actor.hpp"
 #include "hexcore/content.hpp"
+#include "hexcore/inventory.hpp"
 #include "hexcore/narrative.hpp"
 
 #include <string>
@@ -66,5 +67,7 @@ void resolve_class_model(ClassDef& class_def, const ModelCatalog& catalog);
 void resolve_race_model(RaceDef& race, const ModelCatalog& catalog);
 void resolve_actor_model(Actor& actor, const ModelCatalog& catalog, const std::string& type,
                          const std::string& subtype);
+void resolve_item_model(ItemDef& item, const ModelCatalog& catalog);
+std::string resolved_item_model_path(const ItemDef& item, const ModelCatalog& catalog);
 
 }  // namespace hexcore

@@ -247,6 +247,9 @@ void write_actor(Writer& out, const ViewActor& actor) {
   for (const std::string& piece : actor.model_keep) {
     out.str(piece);
   }
+  out.boolean(actor.ambient);
+  out.str(actor.pose);
+  out.i32(actor.facing);
   out.i32(actor.legendary_remaining);
   out.i32(actor.legendary_max);
   out.i32(actor.copper);
@@ -309,6 +312,9 @@ ViewActor read_actor(Reader& in) {
   for (std::uint16_t i = 0; i < keep; ++i) {
     actor.model_keep.push_back(in.str());
   }
+  actor.ambient = in.boolean();
+  actor.pose = in.str();
+  actor.facing = in.i32();
   actor.legendary_remaining = in.i32();
   actor.legendary_max = in.i32();
   actor.copper = in.i32();

@@ -40,6 +40,15 @@ void test_dialogue() {
   CHECK_EQ(npc.name, "Pell");
   CHECK(npc.disposition == Disposition::Friendly);
   CHECK(!npc.model.empty());
+  CHECK(!npc.ambient);
+  CHECK(npc.pose.empty());
+
+  const NpcDef patron = load_npc_yaml(
+      "schema_version: 1\nid: mothwick.npc.patron\nname: Patron\ndisposition: neutral\nambient: true\npose: sit\nfacing: 180\n",
+      "schema_version: 1\nkind: npc\nrequired:\n  schema_version: int\n  id: string\n  name: string\n  disposition: string\noptional:\n  ambient: bool\n  pose: string\n  facing: int\n");
+  CHECK(patron.ambient);
+  CHECK_EQ(patron.pose, "sit");
+  CHECK_EQ(patron.facing, 180);
 
   const QuestDef quest = load_quest_file(root + "/data/srd51/quests/west_gallery.yaml",
                                          root + "/schemas/v1/quest.schema.yaml");

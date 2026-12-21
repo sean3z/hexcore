@@ -10,8 +10,21 @@ godot --path sample -- --campaign examples/mothwick_vale --demo-party
 ```
 
 The pack uses the parchment Theme, CC0 room audio, and optional KayKit EXTRA
-model bases (`druid`, `engineer`, `barbarian_large`). Those bases fall back
-through `data/srd51/model_fallbacks.yaml` when the paid extras are not on disk.
+model bases (`druid`, `engineer`, `barbarian_large`, forest color variants,
+modular hills, and glowing weapons). Those bases fall back through
+`data/srd51/model_fallbacks.yaml` when the paid extras are not on disk.
+Town square, market, pasture, campsite, and mill yard use KayKit Forest
+Nature trees, bushes, grass, and rocks. Square and market also place
+standalone medieval houses, a tavern, market stalls, a well, fences, and
+barrels. The inn taproom has a bar, stools, dining tables, and a hearth,
+lit by candles and lanterns. A south stair climbs to the upstairs guest
+rooms, where beds, dressers, and a long rest wait. Characters hold the
+equipped SRD weapon or shield mesh.
+
+NPC YAML can set optional `ambient: true` for a background figure that
+does not talk, `pose: sit` or `pose: idle`, and `facing` in degrees. A
+sit pose plays `Sit_Chair_Idle` when the mesh has that clip; otherwise
+the figure stands idle near the seat.
 
 ## Town hub
 
@@ -21,7 +34,8 @@ The party starts in **Mothwick Square**.
 | --- | --- |
 | Town Square | Reeve Harl starts the main quest. Sera offers the pasture side quest. |
 | Market | Tovin opens the market shop. |
-| Inn | Branna offers a safe long rest and a small pantry shop. |
+| Inn | Branna keeps the taproom, a short rest, and a small pantry shop. Ambient patrons sit at the bar and tables. One carter offers a rumor about the mill cellar and the unlit lanterns. |
+| Inn Upstairs | Guest rooms. A long rest is safe here. |
 | Chapel | Caldra starts the relic side quest. |
 | Pasture | Wolves for Sera's side quest. |
 | Campsite | A long rest is allowed, with a chance the host rolls a wolf interrupt. |
@@ -56,8 +70,8 @@ lantern or break it. That choice changes the ending title and epilogue.
 
 ## Counts
 
-- 14 rooms
+- 15 rooms
 - 4 main-quest locations east of town, plus the town hub
 - 3 side quests
 - 2 shops
-- 6 NPCs with branching dialogue
+- 6 NPCs with branching dialogue, plus ambient taproom patrons

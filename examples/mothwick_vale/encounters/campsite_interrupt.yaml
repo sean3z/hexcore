@@ -2,7 +2,7 @@ schema_version: 1
 id: mothwick.encounter.campsite_interrupt
 name: Campsite Interrupt
 map:
-  scene: res://maps/sample_skirmish.tscn
+  scene: res://maps/mothwick_campsite.tscn
   width: 16
   height: 12
 party:

@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/floor_tile_large.gltf.glb" id="1"]
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/column.gltf.glb" id="2"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/banner_brown.gltf.glb" id="5"]
 [ext_resource type="PackedScene" path="res://assets/kaykit/halloween/lantern_standing.glb" id="6"]
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/chest.glb" id="7"]
+[ext_resource type="Script" path="res://maps/outdoor_dress.gd" id="8"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(48.0, 0.3, 40.0)
@@ -20,6 +21,8 @@ size = Vector3(48.0, 0.08, 40.0)
 material = SubResource("Grass")
 
 [node name="MothwickSquare" type="Node3D"]
+script = ExtResource("8")
+layout_id = "square"
 
 [node name="Ground" type="StaticBody3D" parent="."]
 collision_layer = 1

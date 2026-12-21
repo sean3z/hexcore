@@ -11,3 +11,4 @@ range_normal: 20
 range_long: 60
 cost:
   cp: 5
+model: weapon_arrow_a

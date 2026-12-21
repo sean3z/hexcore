@@ -118,11 +118,29 @@ func _refresh_lists() -> void:
 
 func _on_buy_selected(index: int) -> void:
 	selected_buy = str(buy_list.get_item_metadata(index))
-	detail_label.text = buy_list.get_item_text(index)
+	detail_label.text = _item_detail(buy_list.get_item_text(index), _stock_model(selected_buy))
 
 func _on_sell_selected(index: int) -> void:
 	selected_sell = str(sell_list.get_item_metadata(index))
-	detail_label.text = sell_list.get_item_text(index)
+	detail_label.text = _item_detail(sell_list.get_item_text(index), _inventory_model(selected_sell))
+
+func _stock_model(item_id: String) -> String:
+	for item in shop.get("stock", []):
+		if str(item.get("item_id", "")) == item_id:
+			return str(item.get("model", ""))
+	return ""
+
+func _inventory_model(instance_id: String) -> String:
+	var current := _actor(actor_id)
+	for item in current.get("inventory", {}).get("items", []):
+		if str(item.get("instance_id", "")) == instance_id:
+			return str(item.get("model", ""))
+	return ""
+
+func _item_detail(caption: String, model: String) -> String:
+	if model == "":
+		return caption
+	return "%s\nModel: %s" % [caption, model.get_file()]
 
 func _on_buy() -> void:
 	if selected_buy == "":

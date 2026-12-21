@@ -10,3 +10,4 @@ properties: [finesse, reach]
 reach: 10
 cost:
   gp: 2
+model: weapon_staff_b

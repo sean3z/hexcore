@@ -11,3 +11,4 @@ range_normal: 20
 range_long: 60
 cost:
   gp: 2
+model: weapon_dagger_a

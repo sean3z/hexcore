@@ -6,9 +6,24 @@ rest_interrupt:
   encounter: srd51/encounters/campsite_interrupt.yaml
   chance: 25
 map:
-  scene: res://maps/sample_skirmish.tscn
+  scene: res://maps/mothwick_campsite.tscn
   width: 16
   height: 12
+  blocked:
+    - [0, 0]
+    - [15, 0]
+    - [0, 11]
+    - [15, 11]
+    - [1, 2]
+    - [14, 2]
+    - [1, 9]
+    - [14, 9]
+    - [7, 5]
+    - [9, 5]
+    - [7, 7]
+    - [9, 7]
+    - [4, 9]
+    - [12, 9]
 party:
   - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
   - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}

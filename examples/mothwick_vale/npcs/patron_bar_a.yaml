@@ -1,0 +1,9 @@
+schema_version: 1
+id: mothwick.npc.patron_bar_a
+name: Taproom Patron
+model: farmer_a
+portrait: res://assets/portraits/pell.png
+disposition: neutral
+ambient: true
+pose: sit
+facing: 180

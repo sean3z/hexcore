@@ -1,0 +1,7 @@
+schema_version: 1
+id: black_knight
+name: Black Knight
+path: res://assets/kaykit/extras/characters/BlackKnight.glb
+scale: 0.5
+width: 1.12
+role: monster

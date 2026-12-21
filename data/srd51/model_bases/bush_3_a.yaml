@@ -1,0 +1,7 @@
+schema_version: 1
+id: bush_3_a
+name: Bush 3 A
+path: res://assets/kaykit/forest/bush_3_a_color1.glb
+scale: 1.6
+width: 1.0
+role: prop

@@ -9,3 +9,4 @@ damage_type: slashing
 properties: [heavy, two_handed]
 cost:
   gp: 30
+model: weapon_axe_c

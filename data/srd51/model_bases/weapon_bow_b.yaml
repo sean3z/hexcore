@@ -1,0 +1,7 @@
+schema_version: 1
+id: weapon_bow_b
+name: Bow B
+path: res://assets/kaykit/weapons/bow_b_withstring.glb
+scale: 0.52
+width: 1.0
+role: weapon

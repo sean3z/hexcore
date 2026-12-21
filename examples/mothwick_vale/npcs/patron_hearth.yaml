@@ -1,0 +1,10 @@
+schema_version: 1
+id: mothwick.npc.patron_hearth
+name: Hearth Guest
+model: barbarian
+portrait: res://assets/portraits/bugbear.png
+model_tint: "#8a4a32"
+disposition: neutral
+ambient: true
+pose: idle
+facing: 180

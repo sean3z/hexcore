@@ -1,0 +1,21 @@
+schema_version: 1
+id: mothwick.dialogue.patron_rumor
+start: greet
+nodes:
+  - id: greet
+    speaker: Traveling Carter
+    text: "If you are looking for Joss's apprentice, the mill cellar stair is still open. Kobolds have been hauling grain down there since the lanterns went dark."
+    responses:
+      - id: thanks
+        text: "We will look there."
+        next: end
+      - id: lanterns
+        text: "What of the unlit lanterns?"
+        next: lanterns
+  - id: lanterns
+    speaker: Traveling Carter
+    text: "Harl wants the mill, the barrow, the cistern, and the old spire cleared. Start east, at the mill."
+    responses:
+      - id: leave
+        text: "Thank you."
+        next: end

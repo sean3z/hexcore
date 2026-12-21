@@ -27,6 +27,41 @@ the authors are credited here. License texts are in `assets/licenses/`.
 - Redistributable source used: https://github.com/KayKit-Game-Assets/KayKit-Halloween-Bits-1.0
 - Files: `kaykit/halloween/coffin.glb`, `candle_triple.glb`, `lantern_standing.glb`, `skull.glb`, `crypt.glb`
 
+## KayKit Forest Nature Pack 1.0
+
+- Author: Kay Lousberg
+- License: CC0 1.0 Universal
+- Official page: https://kaylousberg.itch.io/kaykit-forest
+- Files: `kaykit/forest/` trees, bushes, grass, and rocks used by the Mothwick Vale outdoor maps
+
+## KayKit Fantasy Weapons Bits 1.0
+
+- Author: Kay Lousberg
+- License: CC0 1.0 Universal
+- Official page: https://kaylousberg.itch.io/kaykit-fantasy-weapons-bits
+- Files: `kaykit/weapons/` swords, axes, bows, staves, shields, and related weapon meshes
+
+## KayKit Furniture Bits 1.0
+
+- Author: Kay Lousberg
+- License: CC0 1.0 Universal
+- Official page: https://kaylousberg.itch.io/furniture-bits
+- Files: `kaykit/furniture/` beds, tables, chairs, cabinets, shelves, rugs, and picture frames
+
+## KayKit Restaurant Bits 1.0
+
+- Author: Kay Lousberg
+- License: CC0 1.0 Universal
+- Official page: https://kaylousberg.itch.io/restaurant-bits
+- Files: `kaykit/restaurant/` plates, bowls, pots, crates, jars, and tavern food
+
+## KayKit Medieval Hexagon Pack 1.0
+
+- Author: Kay Lousberg
+- License: CC0 1.0 Universal
+- Official page: https://kaylousberg.itch.io/kaykit-medieval-hexagon
+- Files: `kaykit/medieval/` standalone houses, tavern, market, well, church, blacksmith, fences, barrels, crates, sacks, and tents
+
 ## KayKit Character Pack: Skeletons 1.0
 
 - Author: Kay Lousberg

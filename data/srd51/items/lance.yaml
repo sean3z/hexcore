@@ -10,3 +10,4 @@ properties: [reach, special]
 reach: 10
 cost:
   gp: 10
+model: weapon_spear_a

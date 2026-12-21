@@ -600,6 +600,9 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
     entry["model_scale"] = actor.model_scale;
     entry["model_width"] = actor.model_width;
     entry["model_tint"] = String(actor.model_tint.c_str());
+    entry["ambient"] = actor.ambient;
+    entry["pose"] = String(actor.pose.c_str());
+    entry["facing"] = actor.facing;
     Array keep;
     for (const std::string& piece : actor.model_keep) {
       keep.push_back(String(piece.c_str()));

@@ -11,7 +11,7 @@
 
 namespace hexcore {
 
-inline constexpr std::uint16_t kProtocolVersion = 7;
+inline constexpr std::uint16_t kProtocolVersion = 8;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
 inline constexpr const char* kGameVersion = "0.1.0";
 
@@ -120,6 +120,9 @@ struct ViewActor {
   float model_width = 1.0f;
   std::string model_tint;
   std::vector<std::string> model_keep;
+  bool ambient = false;
+  std::string pose;
+  int facing = 0;
   int legendary_remaining = 0;
   int legendary_max = 0;
   int copper = 0;

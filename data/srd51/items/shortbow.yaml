@@ -12,3 +12,4 @@ range_long: 320
 ammunition: arrows
 cost:
   gp: 25
+model: weapon_bow_a

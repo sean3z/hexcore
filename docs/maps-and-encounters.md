@@ -20,7 +20,9 @@ godot --path sample -- --encounter=srd51/encounters/sample_skirmish.yaml
 2. Set the root node to `Node3D`.
 3. Place floor, wall, and prop pieces from `assets/` (KayKit CC0 packs in
    this repository). GridMap is also fine if the campaign supplies a
-   MeshLibrary.
+   MeshLibrary. Outdoor rooms can instance forest trees, bushes, grass,
+   and rocks. Mark blocking trees and rocks in the encounter `blocked`
+   list, and leave door, entry, and spawn cells clear.
 4. Keep one grid square equal to 5 feet. The sample uses 2 Godot units per
    square, so cell `(x, y)` is centered at
    `((x + 0.5) * 2, 0, (y + 0.5) * 2)`.

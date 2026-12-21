@@ -12,3 +12,4 @@ range_long: 120
 ammunition: bolts
 cost:
   gp: 75
+model: weapon_bow_a

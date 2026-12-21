@@ -1,0 +1,11 @@
+schema_version: 1
+id: mothwick.dialogue.patron_table_b
+start: bark
+nodes:
+  - id: bark
+    speaker: Market Hand
+    text: "Keep your purse close. The mill road has gone quiet."
+    responses:
+      - id: leave
+        text: "..."
+        next: end

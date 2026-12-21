@@ -650,6 +650,9 @@ IntentResult Encounter::resolve_start_dialogue(Actor& actor, const Intent& inten
   if (!npc->alive() || npc->hp <= 0) {
     return reject("that NPC cannot talk");
   }
+  if (npc->ambient && npc->dialogue_id.empty()) {
+    return reject("that NPC is not speaking");
+  }
   if (npc->dialogue_id.empty()) {
     return reject("that NPC has no dialogue");
   }

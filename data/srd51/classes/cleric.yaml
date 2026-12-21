@@ -4,7 +4,7 @@ name: Cleric
 hit_die: 8
 spellcasting: full
 spellcasting_ability: wis
-model: knight
+model: cleric_body
 model_tint: "#e6d38a"
 model_keep: [1H_Sword, Badge_Shield]
 spell_prepare: prepared

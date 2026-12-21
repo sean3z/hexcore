@@ -1,9 +1,8 @@
 schema_version: 1
 id: mothwick.npc.branna
 name: Branna
-model: commoner
+model: farmer_b
 portrait: res://assets/portraits/cleric.png
-model_scale: 0.55
 model_tint: "#c4a15a"
 disposition: friendly
 dialogue: mothwick.dialogue.branna

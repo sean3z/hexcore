@@ -10,3 +10,4 @@ properties: [versatile]
 versatile_damage: 1d8
 cost:
   sp: 2
+model: weapon_staff_a

@@ -1,0 +1,7 @@
+schema_version: 1
+id: weapon_staff_c
+name: Staff C
+path: res://assets/kaykit/extras/weapons/staff_C.gltf
+scale: 0.55
+width: 1.0
+role: weapon

@@ -1,0 +1,7 @@
+schema_version: 1
+id: hill_top_center
+name: Hill Top Center
+path: res://assets/kaykit/extras/forest/Hill_Top_E_Center_Color1.gltf
+scale: 0.68
+width: 1.0
+role: prop

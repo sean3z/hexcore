@@ -1,0 +1,7 @@
+schema_version: 1
+id: grass_1_a
+name: Grass 1 A
+path: res://assets/kaykit/forest/grass_1_a_color1.glb
+scale: 0.7
+width: 1.0
+role: prop

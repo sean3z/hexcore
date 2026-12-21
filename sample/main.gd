@@ -171,9 +171,12 @@ var mothwick_smoke := false
 var mothwick_campaign_smoke := false
 var mothwick_shot := false
 var mothwick_combat_shot := false
+var mothwick_camp_shot := false
+var mothwick_pasture_combat_shot := false
 var mothwick_level_shot := false
 var mothwick_level_ui_smoke := false
 var mothwick_inn_shot := false
+var mothwick_inn_upstairs_shot := false
 var mothwick_shop_shot := false
 var mothwick_rest_shot := false
 var goblin_den_shot := false
@@ -1572,6 +1575,8 @@ func _handle_explore_click() -> void:
 			_refresh(false)
 			return
 		if str(actor.get("side", "")) == "npc" and bool(actor.get("visible", false)):
+			if bool(actor.get("ambient", false)) and str(actor.get("dialogue", "")) == "":
+				return
 			_start_dialogue(actor_id)
 			return
 		if str(actor.get("side", "")) == "enemy" and bool(actor.get("visible", false)):
@@ -2988,12 +2993,18 @@ func _parse_party_args() -> void:
 			mothwick_shot = true
 		elif arg == "--mothwick-combat-shot":
 			mothwick_combat_shot = true
+		elif arg == "--mothwick-camp-shot":
+			mothwick_camp_shot = true
+		elif arg == "--mothwick-pasture-combat-shot":
+			mothwick_pasture_combat_shot = true
 		elif arg == "--mothwick-level-shot":
 			mothwick_level_shot = true
 		elif arg == "--mothwick-level-ui-smoke":
 			mothwick_level_ui_smoke = true
 		elif arg == "--mothwick-inn-shot":
 			mothwick_inn_shot = true
+		elif arg == "--mothwick-inn-upstairs-shot":
+			mothwick_inn_upstairs_shot = true
 		elif arg == "--mothwick-shop-shot":
 			mothwick_shop_shot = true
 		elif arg == "--mothwick-rest-shot":
@@ -3313,6 +3324,12 @@ func _start_solo_encounter() -> void:
 	if mothwick_combat_shot:
 		_run_mothwick_combat_shot()
 		return
+	if mothwick_camp_shot:
+		_run_mothwick_camp_shot()
+		return
+	if mothwick_pasture_combat_shot:
+		_run_mothwick_pasture_combat_shot()
+		return
 	if mothwick_level_shot:
 		_run_mothwick_level_shot()
 		return
@@ -3321,6 +3338,9 @@ func _start_solo_encounter() -> void:
 		return
 	if mothwick_inn_shot:
 		_run_mothwick_inn_shot()
+		return
+	if mothwick_inn_upstairs_shot:
+		_run_mothwick_inn_upstairs_shot()
 		return
 	if mothwick_shop_shot:
 		_run_mothwick_shop_shot()
@@ -6569,6 +6589,22 @@ func _run_mothwick_smoke() -> void:
 		print("MOTHWICK_SMOKE_FAILED")
 		get_tree().quit(1)
 		return
+	if not _walk_campaign_to(2.5, 27.5, "mothwick_market") or not _walk_campaign_to(2.5, 27.5, "mothwick_inn"):
+		print("MOTHWICK_SMOKE_FAILED inn")
+		get_tree().quit(1)
+		return
+	if str(state.get("rest", {}).get("permission", "")) != "short":
+		print("MOTHWICK_SMOKE_FAILED taproom rest ", state.get("rest", {}).get("permission", ""))
+		get_tree().quit(1)
+		return
+	if not _walk_campaign_to(42.5, 57.5, "mothwick_inn_upstairs"):
+		print("MOTHWICK_SMOKE_FAILED upstairs")
+		get_tree().quit(1)
+		return
+	if str(state.get("rest", {}).get("permission", "")) != "long":
+		print("MOTHWICK_SMOKE_FAILED upstairs rest ", state.get("rest", {}).get("permission", ""))
+		get_tree().quit(1)
+		return
 	print("MOTHWICK_SMOKE_OK")
 	get_tree().quit()
 
@@ -6671,6 +6707,10 @@ func _save_mothwick_shot(name: String) -> void:
 	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
 		read_aloud_screen.hide_text()
 	_follow_active()
+	if mothwick_pasture_combat_shot and camera_rig != null:
+		camera_rig.distance = 8.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
 	await get_tree().process_frame
 	await get_tree().create_timer(0.4).timeout
 	var image := get_viewport().get_texture().get_image()
@@ -6688,6 +6728,88 @@ func _run_mothwick_shot() -> void:
 	if camera_rig != null and camera_rig.has_method("snap_to_follow"):
 		camera_rig.snap_to_follow()
 	await _save_mothwick_shot("mothwick_town_hub")
+	get_tree().quit()
+
+func _walk_mothwick_west_to(room_id: String) -> bool:
+	var hops := {
+		"mothwick_market": [["mothwick_square", 2.5, 27.5, "mothwick_market"]],
+		"mothwick_inn": [
+			["mothwick_square", 2.5, 27.5, "mothwick_market"],
+			["mothwick_market", 2.5, 27.5, "mothwick_inn"],
+		],
+		"mothwick_chapel": [
+			["mothwick_square", 2.5, 27.5, "mothwick_market"],
+			["mothwick_market", 2.5, 27.5, "mothwick_inn"],
+			["mothwick_inn", 2.5, 27.5, "mothwick_chapel"],
+		],
+		"pasture": [
+			["mothwick_square", 2.5, 27.5, "mothwick_market"],
+			["mothwick_market", 2.5, 27.5, "mothwick_inn"],
+			["mothwick_inn", 2.5, 27.5, "mothwick_chapel"],
+			["mothwick_chapel", 2.5, 27.5, "pasture"],
+		],
+		"campsite": [
+			["mothwick_square", 2.5, 27.5, "mothwick_market"],
+			["mothwick_market", 2.5, 27.5, "mothwick_inn"],
+			["mothwick_inn", 2.5, 27.5, "mothwick_chapel"],
+			["mothwick_chapel", 2.5, 27.5, "pasture"],
+			["pasture", 42.5, 2.5, "campsite"],
+		],
+	}
+	if not hops.has(room_id):
+		return str(state.get("current_room", "")) == room_id
+	for hop in hops[room_id]:
+		if str(state.get("current_room", "")) != str(hop[0]) and str(state.get("current_room", "")) != str(hop[3]):
+			continue
+		if str(state.get("current_room", "")) == str(hop[3]):
+			continue
+		if not _walk_campaign_to(float(hop[1]), float(hop[2]), str(hop[3])):
+			print("MOTHWICK_SHOT_FAIL ", hop[3], " room=", state.get("current_room", ""))
+			return false
+	return str(state.get("current_room", "")) == room_id
+
+func _run_mothwick_camp_shot() -> void:
+	if not _settle_room_after_entry():
+		get_tree().quit(1)
+		return
+	if not _walk_mothwick_west_to("campsite"):
+		get_tree().quit(1)
+		return
+	_approach_leader(40.0, 32.5, "campsite", 80)
+	_refresh(false)
+	_follow_active()
+	if camera_rig != null and camera_rig.has_method("snap_to_follow"):
+		camera_rig.snap_to_follow()
+	await _save_mothwick_shot("mothwick_campsite")
+	get_tree().quit()
+
+func _run_mothwick_pasture_combat_shot() -> void:
+	if not _settle_room_after_entry():
+		get_tree().quit(1)
+		return
+	if not _walk_mothwick_west_to("pasture"):
+		get_tree().quit(1)
+		return
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 52.5, 27.5)
+	var guard := 0
+	while str(state.get("mode", "")) != "combat" and guard < 80:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		await get_tree().process_frame
+		guard += 1
+	if str(state.get("mode", "")) != "combat":
+		encounter.submit_attack("fighter", "pasture-wolf-1", "")
+		_refresh(false)
+	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+		read_aloud_screen.hide_text()
+	encounter.submit_select_leader("fighter", player_id)
+	_refresh(false)
+	_follow_active()
+	if camera_rig != null:
+		camera_rig.distance = 7.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
+	await _save_mothwick_shot("mothwick_combat")
 	get_tree().quit()
 
 func _run_mothwick_combat_shot() -> void:
@@ -6711,6 +6833,8 @@ func _run_mothwick_combat_shot() -> void:
 		read_aloud_screen.hide_text()
 	if camera_rig != null and camera_rig.has_method("recenter_combat"):
 		camera_rig.recenter_combat()
+	if camera_rig != null:
+		camera_rig.distance = 9.0
 	_follow_active()
 	await _save_mothwick_shot("mothwick_combat")
 	get_tree().quit()
@@ -7040,11 +7164,35 @@ func _run_mothwick_inn_shot() -> void:
 	if not _walk_campaign_to(2.5, 27.5, "mothwick_market") or not _walk_campaign_to(2.5, 27.5, "mothwick_inn"):
 		get_tree().quit(1)
 		return
-	_approach_leader(37.5, 32.5, "mothwick_inn", 80)
+	_approach_leader(37.5, 27.5, "mothwick_inn", 80)
 	_mothwick_talk("branna", "leave")
 	_refresh(false)
 	_follow_active()
+	if camera_rig != null:
+		camera_rig.distance = 18.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
 	await _save_mothwick_shot("mothwick_inn")
+	get_tree().quit()
+
+func _run_mothwick_inn_upstairs_shot() -> void:
+	if not _settle_room_after_entry():
+		get_tree().quit(1)
+		return
+	if not _walk_campaign_to(2.5, 27.5, "mothwick_market") or not _walk_campaign_to(2.5, 27.5, "mothwick_inn"):
+		get_tree().quit(1)
+		return
+	if not _walk_campaign_to(42.5, 57.5, "mothwick_inn_upstairs"):
+		get_tree().quit(1)
+		return
+	_approach_leader(42.5, 52.5, "mothwick_inn_upstairs", 80)
+	_refresh(false)
+	_follow_active()
+	if camera_rig != null:
+		camera_rig.distance = 14.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
+	await _save_mothwick_shot("mothwick_inn_upstairs")
 	get_tree().quit()
 
 func _run_mothwick_shop_shot() -> void:

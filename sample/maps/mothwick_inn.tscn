@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/floor_wood_large.gltf.glb" id="1"]
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/wall.gltf.glb" id="2"]
@@ -7,12 +7,13 @@
 [ext_resource type="PackedScene" path="res://assets/kaykit/halloween/lantern_standing.glb" id="5"]
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/banner_brown.gltf.glb" id="6"]
 [ext_resource type="Script" path="res://maps/prop_fallback.gd" id="7"]
+[ext_resource type="Script" path="res://maps/inn_dress.gd" id="8"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(36.0, 0.3, 28.0)
 
 [node name="MothwickInn" type="Node3D"]
-script = ExtResource("7")
+script = ExtResource("8")
 
 [node name="Ground" type="StaticBody3D" parent="."]
 collision_layer = 1
@@ -759,16 +760,8 @@ metadata/occluder = true
 transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 0.0000)
 metadata/occluder = true
 
-[node name="WallS_7" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 15.0000, 0.0000, 24.0000)
-metadata/occluder = true
-
 [node name="WallN_8" parent="Walls" instance=ExtResource("2")]
 transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 0.0000)
-metadata/occluder = true
-
-[node name="WallS_8" parent="Walls" instance=ExtResource("2")]
-transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, -0.5000, 17.0000, 0.0000, 24.0000)
 metadata/occluder = true
 
 [node name="WallN_9" parent="Walls" instance=ExtResource("2")]
@@ -828,44 +821,3 @@ transform = Transform3D(-0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000,
 metadata/occluder = true
 
 
-[node name="Props" type="Node3D" parent="."]
-
-[node name="Bar" parent="Props" instance=ExtResource("3")]
-transform = Transform3D(0.7000, 0.0000, 0.0000, 0.0000, 0.7000, 0.0000, 0.0000, 0.0000, 0.7000, 16.0000, 0.0000, 4.0000)
-metadata/prop_base = "dungeon_bar"
-
-[node name="TableA" parent="Props" instance=ExtResource("3")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 10.0000, 0.0000, 12.0000)
-
-[node name="TableB" parent="Props" instance=ExtResource("3")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 22.0000, 0.0000, 12.0000)
-
-[node name="StoolA" parent="Props" instance=ExtResource("4")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 14.0000, 0.0000, 6.0000)
-metadata/prop_base = "dungeon_stool"
-
-[node name="StoolB" parent="Props" instance=ExtResource("4")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 16.0000, 0.0000, 6.0000)
-metadata/prop_base = "dungeon_stool"
-
-[node name="StoolC" parent="Props" instance=ExtResource("4")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 18.0000, 0.0000, 6.0000)
-metadata/prop_base = "dungeon_stool"
-
-[node name="ChairA" parent="Props" instance=ExtResource("4")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 8.0000, 0.0000, 12.0000)
-
-[node name="ChairB" parent="Props" instance=ExtResource("4")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 12.0000, 0.0000, 12.0000)
-
-[node name="ChairC" parent="Props" instance=ExtResource("4")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 20.0000, 0.0000, 12.0000)
-
-[node name="ChairD" parent="Props" instance=ExtResource("4")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 24.0000, 0.0000, 12.0000)
-
-[node name="HearthLantern" parent="Props" instance=ExtResource("5")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 16.0000, 0.0000, 18.0000)
-
-[node name="Banner" parent="Props" instance=ExtResource("6")]
-transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 4.0000, 0.0000, 8.0000)

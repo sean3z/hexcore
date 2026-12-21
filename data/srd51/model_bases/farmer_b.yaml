@@ -1,0 +1,7 @@
+schema_version: 1
+id: farmer_b
+name: Farmer B
+path: res://assets/kaykit/extras/characters/Farmer_B.glb
+scale: 0.91
+width: 1.0
+role: monster

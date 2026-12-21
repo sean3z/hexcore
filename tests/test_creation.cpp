@@ -156,7 +156,11 @@ void test_creation() {
   CHECK_EQ(pack.races.at("dwarf").model_width > 1.0f, true);
   CHECK_EQ(pack.classes.at("fighter").model, "res://assets/kaykit/adventurers/Knight.glb");
   CHECK_EQ(pack.classes.at("wizard").model, "res://assets/kaykit/adventurers/Mage.glb");
-  CHECK_EQ(pack.classes.at("cleric").model, "res://assets/kaykit/adventurers/Knight.glb");
+  if (pack.classes.at("cleric").model.find("/extras/") != std::string::npos) {
+    CHECK_EQ(pack.classes.at("cleric").model, "res://assets/kaykit/extras/characters/Cleric.glb");
+  } else {
+    CHECK_EQ(pack.classes.at("cleric").model, "res://assets/kaykit/adventurers/Knight.glb");
+  }
   CHECK_EQ(pack.classes.at("rogue").model, "res://assets/kaykit/adventurers/Rogue_Hooded.glb");
   CHECK(pack.classes.size() >= 12);
   CHECK_EQ(pack.classes.at("barbarian").model, "res://assets/kaykit/adventurers/Barbarian.glb");

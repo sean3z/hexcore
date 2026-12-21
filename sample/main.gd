@@ -6845,8 +6845,8 @@ func _run_spell_vfx_shot() -> void:
 	var shot_distance := 12.5
 	var shot_pitch := -38.0
 	if shot == "spirit_guardians":
-		shot_distance = 20.0
-		shot_pitch = -42.0
+		shot_distance = 22.0
+		shot_pitch = -44.0
 	elif shot == "cast_start":
 		shot_distance = 15.5
 		shot_pitch = -38.0
@@ -6866,7 +6866,7 @@ func _run_spell_vfx_shot() -> void:
 		shot_pitch = -40.0
 	if camera_rig != null:
 		if shot == "spirit_guardians":
-			camera_rig.yaw = 18.0
+			camera_rig.yaw = 32.0
 		elif shot == "lightning_bolt" or shot == "burning_hands" or shot == "web":
 			camera_rig.yaw = 16.0
 		if camera_rig.has_method("snap_shot"):
@@ -7521,7 +7521,7 @@ func _save_mothwick_shot(name: String) -> void:
 		camera_rig.distance = 8.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
-	if (mothwick_inn_shot or mothwick_inn_feature_shots) and camera_rig != null:
+	if mothwick_inn_shot and camera_rig != null:
 		camera_rig.set_follow(Vector3(18.8, 0.0, 6.0))
 		camera_rig.distance = 15.5
 		camera_rig.pitch = -46.0
@@ -7547,10 +7547,10 @@ func _save_mothwick_shot(name: String) -> void:
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	if mothwick_rest_shot and camera_rig != null:
-		camera_rig.set_follow(Vector3(8.0, 0.0, 14.8))
-		camera_rig.distance = 19.5
-		camera_rig.pitch = -42.0
-		camera_rig.yaw = 16.0
+		camera_rig.set_follow(Vector3(16.0, 0.0, 10.6))
+		camera_rig.distance = 23.0
+		camera_rig.pitch = -40.0
+		camera_rig.yaw = 22.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 		_separate_nameplates()

@@ -18,7 +18,7 @@
 
 namespace hexcore {
 
-inline constexpr int kCampaignSaveVersion = 6;
+inline constexpr int kCampaignSaveVersion = 7;
 inline constexpr int kCampaignSaveVersionMin = 1;
 
 struct CampaignEntry {
@@ -122,6 +122,7 @@ struct CampaignSave {
   std::vector<QuestProgress> quests;
   std::vector<NpcRuntime> npcs;
   std::unordered_map<std::string, std::vector<TrapSaveState>> room_traps;
+  std::unordered_map<std::string, std::vector<AreaDoorSaveState>> room_area_doors;
   bool ending_complete = false;
   std::string ending_outcome;
   std::unordered_map<std::string, std::vector<ShopStockRuntime>> shop_stock;
@@ -192,6 +193,8 @@ class CampaignSession {
   void maybe_complete_ending();
   void snapshot_room_traps() const;
   void restore_room_traps();
+  void snapshot_room_area_doors() const;
+  void restore_room_area_doors();
   bool in_initiative() const;
   std::vector<Actor> copy_party() const;
   PartySaveRecord record_from_actor(const Actor& actor) const;
@@ -213,6 +216,7 @@ class CampaignSession {
   std::string player_id_ = "player-1";
   std::string leader_id_ = "fighter";
   mutable std::unordered_map<std::string, std::vector<TrapSaveState>> room_traps_;
+  mutable std::unordered_map<std::string, std::vector<AreaDoorSaveState>> room_area_doors_;
   bool ending_complete_ = false;
   std::string ending_outcome_;
   std::string ending_title_;

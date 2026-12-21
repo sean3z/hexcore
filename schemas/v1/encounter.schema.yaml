@@ -30,6 +30,27 @@ optional:
   triggers: seq
   containers: seq
   npcs: seq
+  doors:
+    type: seq
+    items:
+      type: map
+      required:
+        id: string
+        cells: seq
+        area: seq
+      optional:
+        name: string
+        closed: bool
+        locked: bool
+        on_open:
+          type: seq
+          items:
+            type: map
+            required:
+              type: string
+            optional:
+              key: string
+              value: string
   spawn_points: seq
   monsters: seq
   traps:

@@ -1,6 +1,6 @@
 schema_version: 1
-id: mothwick.npc.patron_bar_a
-name: Taproom Patron
+id: mothwick.npc.ned
+name: Ned
 model: farmer_a
 portrait: res://assets/portraits/pell.png
 disposition: neutral

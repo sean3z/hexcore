@@ -1,6 +1,6 @@
 schema_version: 1
-id: mothwick.npc.patron_hearth
-name: Hearth Guest
+id: mothwick.npc.garrick
+name: Garrick
 model: barbarian
 portrait: res://assets/portraits/bugbear.png
 model_tint: "#8a4a32"

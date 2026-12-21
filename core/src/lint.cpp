@@ -982,6 +982,47 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
         }
       }
     }
+    std::unordered_set<std::string> door_ids;
+    for (const EncounterDoor& door : encounter.doors) {
+      if (!door_ids.insert(door.id).second) {
+        const FileLoc loc = loc_for(pack, "encounter", id, "id: " + door.id);
+        bag.error(loc.file, loc.line, loc.col, "duplicate door id: " + door.id, "doors.id");
+      }
+      if (door.cells.empty()) {
+        const FileLoc loc = loc_for(pack, "encounter", id, door.id);
+        bag.error(loc.file, loc.line, loc.col, "door needs cells", "doors.cells");
+      }
+      if (door.area.empty()) {
+        const FileLoc loc = loc_for(pack, "encounter", id, door.id);
+        bag.error(loc.file, loc.line, loc.col, "door needs an area cell list", "doors.area");
+      }
+      for (const DoorOpenEffect& effect : door.on_open) {
+        const std::string type = lower_copy(effect.type);
+        if (type == "start_dialogue" || type == "set_hostile") {
+          bool found_npc = false;
+          for (const EncounterNpc& spawn : encounter.npcs) {
+            if (spawn.instance_id == effect.key) {
+              found_npc = true;
+              break;
+            }
+          }
+          if (!found_npc) {
+            const FileLoc loc = loc_for(pack, "encounter", id, effect.key);
+            bag.error(loc.file, loc.line, loc.col,
+                      "on_door_open references unknown npc: " + effect.key, "doors.on_open.key");
+          }
+        } else if (type == "start_encounter") {
+          const bool known =
+              pack.encounters.count(effect.key) != 0 || pack.encounters_by_rel.count(effect.key) != 0;
+          if (!known) {
+            const FileLoc loc = loc_for(pack, "encounter", id, effect.key);
+            bag.error(loc.file, loc.line, loc.col,
+                      "on_door_open references unknown encounter: " + effect.key,
+                      "doors.on_open.key");
+          }
+        }
+      }
+    }
     for (const EncounterContainer& container : encounter.containers) {
       if (!has_loot(pack, container.loot_table)) {
         const FileLoc loc = loc_for(pack, "encounter", id, container.loot_table);

@@ -8,6 +8,7 @@
 #include "hexcore/vision.hpp"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace hexcore {
@@ -364,6 +365,24 @@ struct EncounterContainer {
   int y = 0;
 };
 
+// Campaigns react to a room door opening through these YAML effects.
+struct DoorOpenEffect {
+  std::string type;  // set_flag, start_dialogue, start_combat, start_encounter, set_hostile
+  std::string key;
+  std::string value;
+};
+
+// A door inside one encounter map. Closed doors hide `area` cells until opened.
+struct EncounterDoor {
+  std::string id;
+  std::string name;
+  bool closed = true;
+  bool locked = false;
+  std::vector<std::pair<int, int>> cells;
+  std::vector<std::pair<int, int>> area;
+  std::vector<DoorOpenEffect> on_open;
+};
+
 struct EncounterNpc {
   std::string file;
   std::string instance_id;
@@ -393,6 +412,7 @@ struct EncounterDef {
   std::vector<EncounterTrigger> triggers;
   std::vector<EncounterContainer> containers;
   std::vector<EncounterNpc> npcs;
+  std::vector<EncounterDoor> doors;
   std::vector<EncounterTrap> traps;
   EncounterLair lair;
   ImmersionDef immersion;

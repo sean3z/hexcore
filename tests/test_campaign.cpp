@@ -155,7 +155,7 @@ void test_campaign() {
       (std::filesystem::temp_directory_path() / "hexcore_campaign_roundtrip.json").string();
   session.save_to_file(save_path);
   const CampaignSave saved = load_campaign_save_file(save_path);
-  CHECK_EQ(saved.version, 6);
+  CHECK_EQ(saved.version, 7);
   CHECK_EQ(saved.current_room, "dining_hall");
   CHECK(!saved.party.empty());
   bool found_fighter = false;

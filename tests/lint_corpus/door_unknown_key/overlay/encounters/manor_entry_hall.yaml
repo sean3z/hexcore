@@ -1,0 +1,16 @@
+schema_version: 1
+id: hexcore.encounter.manor_entry_hall
+name: Briarwatch Entry Hall
+ambient: dim
+map:
+  scene: res://maps/manor_entry_hall.tscn
+  width: 16
+  height: 12
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
+enemies: []
+doors:
+  - id: bad-door
+    cells: [[5, 3]]
+    area: [[5, 2]]
+    sparkle: true

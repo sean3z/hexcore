@@ -1,9 +1,9 @@
 schema_version: 1
-id: mothwick.dialogue.patron_rumor
+id: mothwick.dialogue.odo
 start: greet
 nodes:
   - id: greet
-    speaker: Traveling Carter
+    speaker: Odo the carter
     text: "If you are looking for Joss's apprentice, the mill cellar stair is still open. Kobolds have been hauling grain down there since the lanterns went dark."
     responses:
       - id: thanks
@@ -13,7 +13,7 @@ nodes:
         text: "What of the unlit lanterns?"
         next: lanterns
   - id: lanterns
-    speaker: Traveling Carter
+    speaker: Odo the carter
     text: "Harl wants the mill, the barrow, the cistern, and the old spire cleared. Start east, at the mill."
     responses:
       - id: leave

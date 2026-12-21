@@ -11,7 +11,7 @@
 
 namespace hexcore {
 
-inline constexpr std::uint16_t kProtocolVersion = 9;
+inline constexpr std::uint16_t kProtocolVersion = 10;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
 inline constexpr const char* kGameVersion = "0.1.0";
 
@@ -153,6 +153,16 @@ struct ViewCell {
   int y = 0;
 };
 
+struct ViewAreaDoor {
+  std::string id;
+  std::string name;
+  bool closed = true;
+  bool locked = false;
+  bool revealed = false;
+  std::vector<ViewCell> cells;
+  std::vector<ViewCell> area;
+};
+
 struct ViewLight {
   std::string id;
   std::string kind;
@@ -290,6 +300,8 @@ struct ViewState {
   std::string ending_epilogue;
   std::string ending_outcome;
   std::vector<std::string> revealed_doors;
+  std::vector<ViewAreaDoor> area_doors;
+  std::vector<ViewCell> hidden_area_cells;
   bool shop_active = false;
   std::string shop_id;
   std::string shop_name;

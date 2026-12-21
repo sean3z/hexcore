@@ -23,3 +23,4 @@ First playable Hexcore slice.
 - Party rest ready-checks, Hit Dice spending, room rest limits, and rest interrupts
 - Mothwick Vale outdoor maps dressed with KayKit forest props, optional extras terrain, and visible equipped weapons
 - Data-driven sound effects, SFX volume, and tavern, village, and forest-night ambience
+- Inn taproom bartender, named patrons, and closed-door guest-room visibility with an `on_door_open` hook

@@ -568,6 +568,24 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
     view.ending_outcome = campaign_->ending_outcome();
     view.revealed_doors = campaign_->revealed_hidden_doors();
   }
+  for (const AreaDoorRuntime& door : encounter_->area_doors()) {
+    ViewAreaDoor shown;
+    shown.id = door.def.id;
+    shown.name = door.def.name;
+    shown.closed = door.closed;
+    shown.locked = door.locked;
+    shown.revealed = door.revealed;
+    for (const auto& cell : door.def.cells) {
+      shown.cells.push_back(ViewCell{cell.first, cell.second});
+    }
+    for (const auto& cell : door.def.area) {
+      shown.area.push_back(ViewCell{cell.first, cell.second});
+      if (!door.revealed && door.closed) {
+        view.hidden_area_cells.push_back(ViewCell{cell.first, cell.second});
+      }
+    }
+    view.area_doors.push_back(std::move(shown));
+  }
   const ImmersionDef immersion =
       campaign_ ? campaign_->current_immersion() : encounter_->immersion();
   view.immersion_ambient = immersion.ambient;

@@ -5,6 +5,7 @@ void test_models();
 void test_shop();
 void test_rest();
 void test_sounds();
+void test_doors();
 
 int main() {
   test_dice();
@@ -31,6 +32,7 @@ int main() {
   test_sounds();
   test_shop();
   test_rest();
+  test_doors();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";
   return g_failures == 0 ? 0 : 1;

@@ -65,3 +65,4 @@ void test_class_features();
 void test_immersion();
 void test_sounds();
 void test_shop();
+void test_doors();

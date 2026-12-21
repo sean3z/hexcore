@@ -26,8 +26,8 @@ does not talk, `pose: sit` or `pose: idle`, and `facing` in degrees. A
 sit pose snaps the figure onto the nearest free stool or chair, faces the
 bar, table, or hearth, and plays `Sit_Chair_Idle` when the mesh has that
 clip. If the mesh has no sit clip, the figure is lowered onto the seat
-and posed. Ambient figures show a name on hover or when a party member
-is nearby, and they never show hit points.
+and posed. Town NPCs that are not hostile never show hit points.
+Ambient figures show a name on hover or when a party member is nearby.
 
 ## Town hub
 

@@ -2299,12 +2299,18 @@ func _board_is_outdoor() -> bool:
 		return false
 	return board.get_node_or_null("Grass") != null
 
+func _skip_fog_tiles() -> bool:
+	if _board_is_outdoor():
+		return true
+	var scene := str(state.get("map_scene", ""))
+	return scene.ends_with("mothwick_inn.tscn") or scene.ends_with("mothwick_inn_upstairs.tscn")
+
 func _update_fog() -> void:
 	for child in fog_root.get_children():
 		child.queue_free()
-	# Outdoor ground should read as one continuous surface. Fog-of-war tiles
-	# paint near-black squares over grass wherever trees or rocks break LOS.
-	if _board_is_outdoor():
+	# Fog-of-war tiles paint near-black squares over dressed floors and grass.
+	# Keep unit visibility rules, but do not stamp those squares onto town rooms.
+	if _skip_fog_tiles():
 		return
 	var party_has_darkvision := false
 	for actor in state.get("actors", []):
@@ -6730,17 +6736,36 @@ func _assert_taproom_patrons() -> bool:
 			table_seated += 1
 		elif id == "patron-hearth":
 			hearth_seated += 1
-		if bool(actor.get("ambient", false)):
-			var plate: Node = figure.get("nameplate")
-			if plate != null:
-				var hp_text := plate.get_node_or_null("HpText") as Label3D
-				var bar := plate.get_node_or_null("HpBillboard") as Sprite3D
-				if hp_text != null and hp_text.visible:
-					push_error("ambient patron %s still shows HP numbers" % id)
-					return false
-				if bar != null and bar.visible:
-					push_error("ambient patron %s still shows an HP bar" % id)
-					return false
+		var plate: Node = figure.get("nameplate")
+		if plate != null:
+			var hp_text := plate.get_node_or_null("HpText") as Label3D
+			var bar := plate.get_node_or_null("HpBillboard") as Sprite3D
+			if hp_text != null and hp_text.visible:
+				push_error("town patron %s still shows HP numbers" % id)
+				return false
+			if bar != null and bar.visible:
+				push_error("town patron %s still shows an HP bar" % id)
+				return false
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) != "npc":
+			continue
+		if str(actor.get("disposition", "")) == "hostile":
+			continue
+		var npc_id := str(actor.get("id", ""))
+		if not units.has(npc_id):
+			continue
+		var npc_figure: Node3D = units[npc_id]
+		var npc_plate: Node = npc_figure.get("nameplate")
+		if npc_plate == null:
+			continue
+		var npc_hp := npc_plate.get_node_or_null("HpText") as Label3D
+		var npc_bar := npc_plate.get_node_or_null("HpBillboard") as Sprite3D
+		if npc_hp != null and npc_hp.visible:
+			push_error("town NPC %s still shows HP numbers" % npc_id)
+			return false
+		if npc_bar != null and npc_bar.visible:
+			push_error("town NPC %s still shows an HP bar" % npc_id)
+			return false
 	if seated < 5 or bar_seated < 2 or table_seated < 2 or hearth_seated < 1:
 		push_error("taproom seating counts bar=%s table=%s hearth=%s" % [bar_seated, table_seated, hearth_seated])
 		return false
@@ -6857,10 +6882,10 @@ func _save_mothwick_shot(name: String) -> void:
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	if mothwick_inn_shot and camera_rig != null:
-		camera_rig.set_follow(Vector3(15.4, 0.0, 13.4))
-		camera_rig.distance = 27.0
-		camera_rig.pitch = -56.0
-		camera_rig.yaw = 0.0
+		camera_rig.set_follow(Vector3(11.4, 0.0, 9.4))
+		camera_rig.distance = 15.0
+		camera_rig.pitch = -38.0
+		camera_rig.yaw = 6.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	if mothwick_inn_upstairs_shot and camera_rig != null:
@@ -7331,10 +7356,10 @@ func _run_mothwick_inn_shot() -> void:
 	_approach_leader(7.5, 27.5, "mothwick_inn", 80)
 	_refresh(false)
 	if camera_rig != null:
-		camera_rig.set_follow(Vector3(15.4, 0.0, 13.4))
-		camera_rig.distance = 27.0
-		camera_rig.pitch = -56.0
-		camera_rig.yaw = 0.0
+		camera_rig.set_follow(Vector3(11.4, 0.0, 9.4))
+		camera_rig.distance = 15.0
+		camera_rig.pitch = -38.0
+		camera_rig.yaw = 6.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	await _save_mothwick_shot("mothwick_inn")

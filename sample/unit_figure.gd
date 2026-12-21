@@ -84,10 +84,10 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 		elif nameplate.has_method("set_bar_visible"):
 			nameplate.set_bar_visible(shown)
 			nameplate.visible = shown
-		if bool(actor.get("ambient", false)):
+		if _hides_town_vitals(actor):
 			if nameplate.has_method("set_vitals_visible"):
 				nameplate.set_vitals_visible(false)
-			if nameplate.has_method("set_name_visible"):
+			if bool(actor.get("ambient", false)) and nameplate.has_method("set_name_visible"):
 				nameplate.set_name_visible(shown and bool(actor.get("nameplate_name", false)))
 	if hp <= 0 and not dying:
 		play_death()
@@ -107,6 +107,14 @@ func set_moving(is_moving: bool) -> void:
 		play_move()
 	else:
 		play_idle()
+
+func _hides_town_vitals(actor: Dictionary) -> bool:
+	var unit_side := str(actor.get("side", side))
+	if unit_side == "party" or unit_side == "enemy":
+		return false
+	if str(actor.get("disposition", "")) == "hostile":
+		return false
+	return unit_side == "npc" or bool(actor.get("is_npc", false)) or bool(actor.get("ambient", false))
 
 func play_idle() -> void:
 	if rest_pose == "sit" and _play_clip(["Sit_Chair_Idle", "Sit_Chair_Pose", "Sit_Floor_Idle"], true):

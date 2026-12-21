@@ -7,3 +7,5 @@ weapon_kind: melee
 damage: 1d8
 damage_type: piercing
 properties: [finesse]
+cost:
+  gp: 25

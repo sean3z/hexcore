@@ -3,3 +3,5 @@ id: arcane_focus
 name: Arcane Focus
 kind: gear
 quantity: 1
+cost:
+  gp: 10

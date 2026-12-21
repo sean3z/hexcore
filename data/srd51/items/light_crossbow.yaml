@@ -10,3 +10,5 @@ properties: [ammunition, loading, two_handed]
 range_normal: 80
 range_long: 320
 ammunition: bolts
+cost:
+  gp: 25

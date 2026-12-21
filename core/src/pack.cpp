@@ -213,7 +213,7 @@ PackInfo parse_pack_manifest(const fs::path& pack_root, const std::string& origi
 const std::vector<std::string> kContentDirs = {
     "items",     "loot",      "creatures", "characters", "spells", "classes", "races",
     "backgrounds", "lights",  "dialogue",  "quests",     "npcs",   "encounters", "campaigns",
-    "model_bases"};
+    "model_bases", "shops"};
 
 void overlay_content_dir(const fs::path& pack_root, const fs::path& merged_pack, const std::string& dir) {
   const fs::path src = pack_root / dir;

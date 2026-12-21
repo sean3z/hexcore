@@ -3,3 +3,5 @@ id: sling_bullets
 name: Sling Bullets
 kind: ammunition
 quantity: 20
+cost:
+  cp: 4

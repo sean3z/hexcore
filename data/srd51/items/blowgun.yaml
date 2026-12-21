@@ -10,3 +10,5 @@ properties: [ammunition, loading]
 range_normal: 25
 range_long: 100
 ammunition: needles
+cost:
+  gp: 10

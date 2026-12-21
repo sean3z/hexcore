@@ -2,6 +2,7 @@
 #pragma once
 
 #include "hexcore/combat.hpp"
+#include "hexcore/rest.hpp"
 #include "hexcore/dice.hpp"
 
 #include <cstdint>
@@ -10,7 +11,7 @@
 
 namespace hexcore {
 
-inline constexpr std::uint16_t kProtocolVersion = 5;
+inline constexpr std::uint16_t kProtocolVersion = 7;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
 inline constexpr const char* kGameVersion = "0.1.0";
 
@@ -121,6 +122,10 @@ struct ViewActor {
   std::vector<std::string> model_keep;
   int legendary_remaining = 0;
   int legendary_max = 0;
+  int copper = 0;
+  int xp = 0;
+  int level = 1;
+  bool can_level_up = false;
 };
 
 struct ViewTrap {
@@ -200,6 +205,15 @@ struct ViewQuest {
   std::vector<ViewQuestObjective> objectives;
 };
 
+struct ViewShopItem {
+  std::string item_id;
+  std::string name;
+  int remaining = 0;
+  bool infinite = false;
+  int price_copper = 0;
+  std::string price_text;
+};
+
 struct ViewState {
   std::uint64_t tick = 0;
   bool playing = false;
@@ -260,6 +274,22 @@ struct ViewState {
   std::string ending_epilogue;
   std::string ending_outcome;
   std::vector<std::string> revealed_doors;
+  bool shop_active = false;
+  std::string shop_id;
+  std::string shop_name;
+  std::string shop_buyer_id;
+  std::vector<ViewShopItem> shop_stock;
+  bool rest_active = false;
+  std::string rest_phase;
+  std::string rest_kind;
+  std::string rest_proposer;
+  std::string rest_permission;
+  int hours_since_long_rest = 24;
+  std::string rest_event;
+  int rest_event_seq = 0;
+  std::vector<std::string> rest_ready_players;
+  std::vector<std::string> rest_waiting_players;
+  std::vector<RestHitDiceChoice> rest_hit_dice;
 };
 
 struct ReactionPromptMsg {

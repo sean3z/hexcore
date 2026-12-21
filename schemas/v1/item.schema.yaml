@@ -25,3 +25,9 @@ optional:
   ammunition: string
   quantity: int
   magic_bonus: int
+  cost:
+    type: map
+    optional:
+      gp: int
+      sp: int
+      cp: int

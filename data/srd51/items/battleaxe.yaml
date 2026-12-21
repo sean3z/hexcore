@@ -8,3 +8,5 @@ damage: 1d8
 damage_type: slashing
 properties: [versatile]
 versatile_damage: 1d10
+cost:
+  gp: 10

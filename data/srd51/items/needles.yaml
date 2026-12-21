@@ -3,3 +3,5 @@ id: needles
 name: Needles
 kind: ammunition
 quantity: 50
+cost:
+  gp: 1

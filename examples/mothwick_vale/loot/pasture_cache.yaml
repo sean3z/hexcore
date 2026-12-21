@@ -1,0 +1,7 @@
+schema_version: 1
+id: mothwick.loot.pasture_cache
+fixed:
+  - item: potion_of_healing
+    quantity: 1
+gold:
+  gp: 6

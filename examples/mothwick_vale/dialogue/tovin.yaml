@@ -1,0 +1,34 @@
+schema_version: 1
+id: mothwick.dialogue.tovin
+start: greet
+nodes:
+  - id: greet
+    speaker: Tovin
+    text: "Tools, oil, and steel. Coin first, questions after. The stall is open if you have the purse."
+    responses:
+      - id: shop
+        text: "Show us your stock."
+        next: shop
+      - id: mill
+        text: "Have you heard from the mill?"
+        next: mill
+      - id: leave
+        text: "Later."
+        next: end
+  - id: shop
+    speaker: Tovin
+    text: "Pick what you need. Each of you pays from your own purse."
+    effects:
+      - type: open_shop
+        key: mothwick.shop.market
+    responses:
+      - id: done
+        text: "That is all."
+        next: end
+  - id: mill
+    speaker: Tovin
+    text: "Kobolds nested in the cellar. Joss will not go down there alone."
+    responses:
+      - id: back
+        text: "We will look."
+        next: greet

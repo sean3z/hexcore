@@ -8,3 +8,5 @@ ac_base: 16
 dex_cap: 0
 stealth_disadvantage: true
 strength_requirement: 13
+cost:
+  gp: 75

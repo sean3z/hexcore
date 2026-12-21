@@ -39,12 +39,15 @@ add_library(hexcore STATIC
   src/exploration.cpp
   src/cover.cpp
   src/rules_depth.cpp
+  src/rest.cpp
   src/protocol.cpp
   src/session.cpp
   src/creation.cpp
   src/xp.cpp
   src/campaign.cpp
   src/inventory.cpp
+  src/shop.cpp
+  src/shop_play.cpp
   src/narrative.cpp
   src/narrative_play.cpp
   src/yaml_io.cpp

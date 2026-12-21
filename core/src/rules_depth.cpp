@@ -543,17 +543,7 @@ void Encounter::recharge_short_rest(Actor& actor) {
 void Encounter::recharge_long_rest(Actor& actor) {
   recharge_short_rest(actor);
   actor.hp = actor.max_hp;
-  actor.hit_dice_remaining =
-      std::min(parse_hit_die_count(std::to_string(std::max(1, actor.level)) + "d" +
-                                   std::to_string(actor.hit_die_sides)),
-               actor.hit_dice_remaining + std::max(1, actor.level / 2));
-  // Restore spent hit dice: regain half of total, minimum 1, up to maximum.
   const int max_dice = std::max(1, actor.level);
-  actor.hit_dice_remaining = std::min(max_dice, actor.hit_dice_remaining);
-  if (actor.hit_dice_remaining < max_dice) {
-    actor.hit_dice_remaining =
-        std::min(max_dice, std::max(actor.hit_dice_remaining, actor.hit_dice_remaining));
-  }
   const int regain = std::max(1, max_dice / 2);
   actor.hit_dice_remaining = std::min(max_dice, actor.hit_dice_remaining + regain);
   actor.slots_remaining = actor.slots_max;
@@ -595,48 +585,5 @@ IntentResult Encounter::resolve_spend_hit_die(Actor& actor, const Intent& intent
   return result;
 }
 
-IntentResult Encounter::resolve_short_rest(Actor& actor) {
-  if (mode_ != PlayMode::Exploration) {
-    return reject("short rests happen in exploration");
-  }
-  for (Actor& member : actors_) {
-    if (member.side != Side::Party || !member.alive()) {
-      continue;
-    }
-    recharge_short_rest(member);
-  }
-  log_line(actor.name + " and the party finish a short rest");
-  IntentResult result;
-  result.ok = true;
-  return result;
-}
-
-IntentResult Encounter::resolve_long_rest(Actor& actor) {
-  if (mode_ != PlayMode::Exploration) {
-    return reject("long rests happen in exploration");
-  }
-  for (Actor& member : actors_) {
-    if (member.side != Side::Party || !member.alive()) {
-      continue;
-    }
-    const int before = member.hit_dice_remaining;
-    const int max_dice = std::max(1, member.level);
-    const int regain = std::max(1, max_dice / 2);
-    member.hp = member.max_hp;
-    member.hit_dice_remaining = std::min(max_dice, before + regain);
-    member.slots_remaining = member.slots_max;
-    recharge_short_rest(member);
-    if (member.has_feature("arcane_recovery")) {
-      member.arcane_recovery_available = true;
-    }
-    member.shield_bonus = 0;
-    refresh_death_state(member);
-    remove_condition(member.conditions, Condition::Prone);
-  }
-  log_line(actor.name + " and the party finish a long rest");
-  IntentResult result;
-  result.ok = true;
-  return result;
-}
 
 }  // namespace hexcore

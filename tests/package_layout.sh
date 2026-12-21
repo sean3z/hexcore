@@ -68,6 +68,7 @@ for listing_name in LINUX_LIST WINDOWS_LIST SDK_LIST; do
   listing="${!listing_name}"
   has_path "$listing" "goblin_den" || fail "$listing_name is missing goblin_den"
   has_path "$listing" "briarwatch_manor" || fail "$listing_name is missing briarwatch_manor"
+  has_path "$listing" "mothwick_vale" || fail "$listing_name is missing mothwick_vale"
 done
 
 has_path "$LINUX_LIST" "examples/goblin_den/pack.yaml" || fail "linux player zip is missing examples/goblin_den"
@@ -77,6 +78,11 @@ has_path "$WINDOWS_LIST" "campaigns/goblin_den/pack.yaml" || fail "windows playe
 has_path "$SDK_LIST" "examples/goblin_den/pack.yaml" || fail "SDK zip is missing examples/goblin_den"
 has_path "$SDK_LIST" "linux/examples/goblin_den/pack.yaml" || fail "SDK linux tree is missing examples/goblin_den"
 has_path "$SDK_LIST" "windows/examples/goblin_den/pack.yaml" || fail "SDK windows tree is missing examples/goblin_den"
+has_path "$LINUX_LIST" "examples/mothwick_vale/pack.yaml" || fail "linux player zip is missing examples/mothwick_vale"
+has_path "$LINUX_LIST" "campaigns/mothwick_vale/pack.yaml" || fail "linux player zip is missing campaigns/mothwick_vale"
+has_path "$WINDOWS_LIST" "examples/mothwick_vale/pack.yaml" || fail "windows player zip is missing examples/mothwick_vale"
+has_path "$WINDOWS_LIST" "campaigns/mothwick_vale/pack.yaml" || fail "windows player zip is missing campaigns/mothwick_vale"
+has_path "$SDK_LIST" "examples/mothwick_vale/pack.yaml" || fail "SDK zip is missing examples/mothwick_vale"
 
 has_path "$LINUX_LIST" "assets/kaykit/extras" || fail "linux player zip is missing extras"
 has_path "$WINDOWS_LIST" "assets/kaykit/extras" || fail "windows player zip is missing extras"
@@ -93,6 +99,9 @@ fi
 [[ -d "$DEST/linux/assets/kaykit/extras" ]] || fail "linux stage is missing extras"
 [[ -d "$DEST/windows/assets/kaykit/extras" ]] || fail "windows stage is missing extras"
 [[ -f "$DEST/sdk/examples/goblin_den/pack.yaml" ]] || fail "SDK stage is missing goblin_den"
+[[ -f "$DEST/linux/examples/mothwick_vale/pack.yaml" ]] || fail "linux stage is missing mothwick_vale"
+[[ -f "$DEST/windows/examples/mothwick_vale/pack.yaml" ]] || fail "windows stage is missing mothwick_vale"
+[[ -f "$DEST/sdk/examples/mothwick_vale/pack.yaml" ]] || fail "SDK stage is missing mothwick_vale"
 [[ ! -e "$DEST/sdk/linux/assets/kaykit/extras" ]] || fail "SDK linux stage still has extras"
 [[ ! -e "$DEST/sdk/windows/assets/kaykit/extras" ]] || fail "SDK windows stage still has extras"
 

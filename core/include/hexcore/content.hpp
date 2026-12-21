@@ -192,6 +192,8 @@ struct Character {
   bool perception_proficient = false;
   bool stealth_proficient = false;
   std::vector<std::string> skills;
+  int copper = 0;
+  int xp = 0;
 };
 
 struct Spell {
@@ -369,6 +371,11 @@ struct EncounterNpc {
   int y = 0;
 };
 
+struct RestInterrupt {
+  std::string encounter;
+  int chance = 0;
+};
+
 struct EncounterDef {
   int schema_version = 0;
   std::string id;
@@ -389,6 +396,8 @@ struct EncounterDef {
   std::vector<EncounterTrap> traps;
   EncounterLair lair;
   ImmersionDef immersion;
+  std::string rest = "short";  // none, short, long
+  RestInterrupt rest_interrupt;
 };
 
 inline constexpr const char* kDefaultSampleEncounter =

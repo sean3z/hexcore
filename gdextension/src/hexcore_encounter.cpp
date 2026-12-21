@@ -4,12 +4,14 @@
 #include "hexcore/actor.hpp"
 #include "hexcore/condition.hpp"
 #include "hexcore/content.hpp"
+#include "hexcore/creation.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/cover.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/immersion.hpp"
 #include "hexcore/narrative.hpp"
 #include "hexcore/pack.hpp"
+#include "hexcore/shop.hpp"
 #include "hexcore/vision.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
@@ -37,6 +39,8 @@ void HexcoreEncounter::_bind_methods() {
   ClassDB::bind_method(D_METHOD("claim_xp"), &HexcoreEncounter::claim_xp);
   ClassDB::bind_method(D_METHOD("apply_party_sheets", "paths"),
                        &HexcoreEncounter::apply_party_sheets);
+  ClassDB::bind_method(D_METHOD("apply_leveled_sheet", "actor_id", "sheet_json"),
+                       &HexcoreEncounter::apply_leveled_sheet);
   ClassDB::bind_method(D_METHOD("get_state"), &HexcoreEncounter::get_state);
   ClassDB::bind_method(D_METHOD("get_reachable", "actor_id"),
                        &HexcoreEncounter::get_reachable);
@@ -260,6 +264,38 @@ Dictionary HexcoreEncounter::apply_party_sheets(const Array& paths) {
   }
 }
 
+Dictionary HexcoreEncounter::apply_leveled_sheet(const String& actor_id, const String& sheet_json) {
+  if (!encounter_ || !catalog_loaded_) {
+    return fail("encounter has not started");
+  }
+  try {
+    hexcore::CharacterSheet parsed =
+        hexcore::sheet_from_json(std::string(sheet_json.utf8().get_data()));
+    hexcore::CreationResult checked = hexcore::validate_sheet(parsed, catalog_);
+    if (!checked.ok) {
+      std::string error = "invalid character sheet";
+      if (!checked.errors.empty()) {
+        error = checked.errors.front();
+      }
+      return fail(String(error.c_str()));
+    }
+    encounter_->apply_leveled_character(std::string(actor_id.utf8().get_data()),
+                                        hexcore::character_from_sheet(checked.sheet, catalog_),
+                                        checked.sheet.xp);
+    if (campaign_) {
+      campaign_->remember_party_sheet(std::string(actor_id.utf8().get_data()),
+                                      hexcore::sheet_to_json(checked.sheet));
+    }
+    Dictionary result;
+    result["ok"] = true;
+    result["state"] = get_state();
+    return result;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
+}
+
 Dictionary HexcoreEncounter::start_combat_sample(const String& data_root, int64_t seed) {
   try {
     dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
@@ -414,6 +450,7 @@ Dictionary HexcoreEncounter::get_state() const {
     entry["max_hp"] = actor.max_hp;
     entry["xp"] = actor.xp;
     entry["level"] = actor.level;
+    entry["can_level_up"] = actor.level < 5 && actor.xp >= hexcore::xp_for_level(actor.level + 1);
     entry["ac"] = actor.armor_class;
     entry["x"] = actor.position.x;
     entry["y"] = actor.position.y;
@@ -479,6 +516,8 @@ Dictionary HexcoreEncounter::get_state() const {
     }
     inventory["items"] = pack;
     entry["inventory"] = inventory;
+    entry["copper"] = actor.copper;
+    entry["gold_text"] = String(hexcore::format_coins(actor.copper).c_str());
     Array spells;
     for (const std::string& spell : actor.spellcasting.spells) {
       spells.push_back(String(spell.c_str()));
@@ -596,6 +635,55 @@ Dictionary HexcoreEncounter::get_state() const {
   }
   dialogue["responses"] = responses;
   state["dialogue"] = dialogue;
+  Dictionary shop;
+  const hexcore::ShopView& open_shop = encounter_->shop();
+  shop["active"] = open_shop.active;
+  shop["id"] = String(open_shop.shop_id.c_str());
+  shop["name"] = String(open_shop.name.c_str());
+  shop["buyer_id"] = String(open_shop.buyer_id.c_str());
+  Array stock;
+  for (const hexcore::ShopViewItem& item : open_shop.stock) {
+    Dictionary row;
+    row["item_id"] = String(item.item_id.c_str());
+    row["name"] = String(item.name.c_str());
+    row["remaining"] = item.remaining;
+    row["infinite"] = item.infinite;
+    row["price_copper"] = item.price_copper;
+    row["price_text"] = String(item.price_text.c_str());
+    stock.push_back(row);
+  }
+  shop["stock"] = stock;
+  state["shop"] = shop;
+  Dictionary rest;
+  const hexcore::RestState& rest_state = encounter_->rest();
+  rest["active"] = rest_state.active;
+  rest["phase"] = String(rest_state.phase.c_str());
+  rest["kind"] = String(rest_state.kind.c_str());
+  rest["proposer"] = String(rest_state.proposer_id.c_str());
+  rest["permission"] = String(encounter_->rest_permission().c_str());
+  rest["hours_since_long_rest"] = encounter_->hours_since_long_rest();
+  rest["event"] = String(rest_state.last_event.c_str());
+  rest["event_seq"] = rest_state.event_seq;
+  Array ready_players;
+  for (const auto& ready : rest_state.ready) {
+    if (ready.second) {
+      ready_players.push_back(String(ready.first.c_str()));
+    }
+  }
+  rest["ready_players"] = ready_players;
+  Array hit_dice;
+  for (const hexcore::Actor& member : encounter_->party_members()) {
+    Dictionary row;
+    row["actor_id"] = String(member.id.c_str());
+    row["name"] = String(member.name.c_str());
+    row["remaining"] = member.hit_dice_remaining;
+    auto found = rest_state.hit_dice.find(member.id);
+    row["submitted"] = found != rest_state.hit_dice.end();
+    row["chosen"] = found == rest_state.hit_dice.end() ? 0 : found->second;
+    hit_dice.push_back(row);
+  }
+  rest["hit_dice"] = hit_dice;
+  state["rest"] = rest;
   Array quests;
   for (const auto& quest_entry : encounter_->narrative().quests) {
     Dictionary entry;
@@ -900,6 +988,9 @@ Dictionary HexcoreEncounter::submit_intent_dict(const Dictionary& intent_dict) {
     intent.item_instance =
         std::string(String(intent_dict.get("item_instance", "")).utf8().get_data());
     intent.slot = std::string(String(intent_dict.get("slot", "")).utf8().get_data());
+    intent.quantity = int(intent_dict.get("quantity", 1));
+    intent.copper = int(intent_dict.get("copper", 0));
+    intent.hit_dice = int(intent_dict.get("hit_dice", 1));
     Dictionary result = result_dict(campaign_ ? campaign_->submit(intent) : encounter_->submit(intent));
     result["state"] = get_state();
     return result;

@@ -4,3 +4,5 @@ name: Shield
 kind: shield
 armor_category: shield
 ac_bonus: 2
+cost:
+  gp: 10

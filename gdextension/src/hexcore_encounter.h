@@ -35,6 +35,7 @@ class HexcoreEncounter : public RefCounted {
   bool has_campaign() const;
   Dictionary claim_xp();
   Dictionary apply_party_sheets(const Array& paths);
+  Dictionary apply_leveled_sheet(const String& actor_id, const String& sheet_json);
   Dictionary get_state() const;
   Array get_reachable(const String& actor_id) const;
   Dictionary submit_move(const String& actor_id, int x, int y);

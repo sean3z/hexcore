@@ -28,6 +28,7 @@ my_campaign/
   npcs/
   dialogue/
   quests/
+  shops/
   models/          # optional .glb files loaded at runtime
   screens.pck      # optional Godot pack for custom screens
 ```

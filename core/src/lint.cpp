@@ -8,6 +8,7 @@
 #include "hexcore/inventory.hpp"
 #include "hexcore/models.hpp"
 #include "hexcore/narrative.hpp"
+#include "hexcore/shop.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/rules.hpp"
 #include "yaml_io.hpp"
@@ -291,6 +292,7 @@ struct LoadedPack {
   std::unordered_map<std::string, DialogueDef> dialogues;
   std::unordered_map<std::string, QuestDef> quests;
   std::unordered_map<std::string, CampaignDef> campaigns;
+  std::unordered_map<std::string, ShopDef> shops;
   std::unordered_map<std::string, ClassDef> classes;
   std::unordered_map<std::string, RaceDef> races;
   ModelCatalog models;
@@ -497,12 +499,23 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
       pack.encounters[encounter.id] = encounter;
       const std::string rel = layout.pack_name + "/encounters/" + path.filename().string();
       pack.encounters_by_rel[rel] = encounter;
+      pack.encounters_by_rel["srd51/encounters/" + path.filename().string()] = encounter;
       pack.encounters_by_rel["encounters/" + path.filename().string()] = std::move(encounter);
     } catch (const std::exception& ex) {
       bag.add_from_exception(file, ex);
       pack.failed_encounters.insert(layout.pack_name + "/encounters/" + path.filename().string());
       pack.failed_encounters.insert("encounters/" + path.filename().string());
     }
+  }
+  for (const fs::path& path : list_yaml(layout.pack_root / "shops")) {
+    const std::string file = relative_to(layout.input, path);
+    catch_load(bag, file, [&] {
+      ShopDef shop = load_shop_file(path.string(), schema + "/shop.schema.yaml");
+      remember_id(bag, pack, shop.id, file, "shop", path);
+      remember_path(pack, shop.id, "shop", path);
+      pack.shops[shop.id] = shop;
+      pack.shops[path.stem().string()] = std::move(shop);
+    });
   }
   for (const fs::path& path : list_yaml(layout.pack_root / "campaigns")) {
     const std::string file = relative_to(layout.input, path);
@@ -582,6 +595,32 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
           const FileLoc loc = loc_for(pack, "loot", id, entry.item_id);
           bag.error(loc.file, loc.line, loc.col,
                     "loot table references unknown item: " + entry.item_id, "rolls.item");
+        }
+      }
+    }
+  }
+
+  for (const auto& [id, shop] : pack.shops) {
+    if (id != shop.id) {
+      continue;
+    }
+    for (const ShopStockEntry& entry : shop.stock) {
+      if (!has_item(pack, entry.item_id)) {
+        const FileLoc loc = loc_for(pack, "shop", id, entry.item_id);
+        bag.error(loc.file, loc.line, loc.col, "shop stock references unknown item: " + entry.item_id,
+                  "stock.item");
+      }
+      for (const DialogueCondition& condition : entry.conditions) {
+        const std::string kind = lower_copy(condition.kind);
+        if (kind == "item" &&
+            !has_item(pack, condition.key.empty() ? condition.value : condition.key)) {
+          const std::string item = condition.key.empty() ? condition.value : condition.key;
+          const FileLoc loc = loc_for(pack, "shop", id, item);
+          bag.error(loc.file, loc.line, loc.col, "unknown item id: " + item, "stock.conditions.item");
+        } else if (kind == "quest" && pack.quests.count(condition.key) == 0) {
+          const FileLoc loc = loc_for(pack, "shop", id, condition.key);
+          bag.error(loc.file, loc.line, loc.col, "unknown quest id: " + condition.key,
+                    "stock.conditions.quest");
         }
       }
     }
@@ -749,6 +788,11 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
             bag.error(loc.file, loc.line, loc.col, "unknown quest id: " + effect.key, type + ".key");
           }
         }
+      } else if (type == "open_shop") {
+        if (pack.shops.count(effect.key) == 0) {
+          const FileLoc loc = loc_for(pack, kind, id, effect.key);
+          bag.error(loc.file, loc.line, loc.col, "unknown shop id: " + effect.key, type + ".key");
+        }
       } else if (type == "open_door") {
         bool found = false;
         for (const auto& [cid, campaign] : pack.campaigns) {
@@ -800,6 +844,12 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
             const FileLoc loc = loc_for(pack, "dialogue", id, condition.key);
             bag.error(loc.file, loc.line, loc.col, "unknown quest id: " + condition.key,
                       "conditions.quest");
+          } else if (kind == "gold") {
+            if (!condition.has_min || condition.min < 0) {
+              const FileLoc loc = loc_for(pack, "dialogue", id, "gold");
+              bag.error(loc.file, loc.line, loc.col, "gold condition needs a non-negative min (gp)",
+                        "conditions.gold");
+            }
           } else if (kind == "skill" &&
                      std::string(skill_ability(condition.key.empty() ? condition.value : condition.key))
                          .empty()) {
@@ -832,6 +882,24 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
       if (!encounter.immersion.music.empty()) {
         check_asset(bag, layout, loc_for(pack, "encounter", id, encounter.immersion.music),
                     encounter.immersion.music, "immersion.music");
+      }
+    }
+    if (encounter.rest != "none" && encounter.rest != "short" && encounter.rest != "long") {
+      const FileLoc loc = loc_for(pack, "encounter", id, "rest:");
+      bag.error(loc.file, loc.line, loc.col, "rest must be none, short, or long", "rest");
+    }
+    if (!encounter.rest_interrupt.encounter.empty()) {
+      if (encounter.rest_interrupt.chance < 0 || encounter.rest_interrupt.chance > 100) {
+        const FileLoc loc = loc_for(pack, "encounter", id, "chance:");
+        bag.error(loc.file, loc.line, loc.col, "rest_interrupt chance must be between 0 and 100",
+                  "rest_interrupt.chance");
+      }
+      const std::string ref = encounter.rest_interrupt.encounter;
+      const bool known = pack.encounters.count(ref) != 0 || pack.encounters_by_rel.count(ref) != 0;
+      if (!known) {
+        const FileLoc loc = loc_for(pack, "encounter", id, ref);
+        bag.error(loc.file, loc.line, loc.col, "unknown rest_interrupt encounter: " + ref,
+                  "rest_interrupt.encounter");
       }
     }
     if (!encounter.immersion.lighting.ambient_color.empty() &&
@@ -1051,6 +1119,24 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
         if (!room.immersion.music.empty()) {
           check_asset(bag, layout, loc_for(pack, "campaign", id, room.immersion.music),
                       room.immersion.music, "rooms.immersion.music");
+        }
+      }
+      if (!room.rest.empty() && room.rest != "none" && room.rest != "short" && room.rest != "long") {
+        const FileLoc loc = loc_for(pack, "campaign", id, "rest:");
+        bag.error(loc.file, loc.line, loc.col, "rest must be none, short, or long", "rooms.rest");
+      }
+      if (!room.rest_interrupt.encounter.empty()) {
+        if (room.rest_interrupt.chance < 0 || room.rest_interrupt.chance > 100) {
+          const FileLoc loc = loc_for(pack, "campaign", id, "chance:");
+          bag.error(loc.file, loc.line, loc.col, "rest_interrupt chance must be between 0 and 100",
+                    "rooms.rest_interrupt.chance");
+        }
+        const std::string ref = room.rest_interrupt.encounter;
+        const bool known = pack.encounters.count(ref) != 0 || pack.encounters_by_rel.count(ref) != 0;
+        if (!known) {
+          const FileLoc loc = loc_for(pack, "campaign", id, ref);
+          bag.error(loc.file, loc.line, loc.col, "unknown rest_interrupt encounter: " + ref,
+                    "rooms.rest_interrupt.encounter");
         }
       }
       const EncounterDef& encounter = found->second;

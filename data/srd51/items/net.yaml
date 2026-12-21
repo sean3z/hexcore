@@ -9,3 +9,5 @@ damage_type: bludgeoning
 properties: [special, thrown]
 range_normal: 5
 range_long: 15
+cost:
+  gp: 1

@@ -1,0 +1,37 @@
+schema_version: 1
+id: mothwick.encounter.unlit_spire
+name: Unlit Spire
+map:
+  scene: res://maps/manor_sanctum.tscn
+  width: 16
+  height: 12
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
+  - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}
+  - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
+
+enemies:
+  - {file: creatures/lantern_warden.yaml, id: lantern-warden, x: 4, y: 6}
+containers:
+  - {id: spire-chest, name: Spire Chest, loot_table: loot/spire_chest.yaml, x: 3, y: 9}
+triggers:
+  - {id: spire-notice, kind: notice}
+
+immersion:
+  ambient: res://assets/audio/ambient_crypt.ogg
+  music: res://assets/audio/music_combat.ogg
+  read_aloud: "The spire chamber holds a dark lantern. The Warden waits where the last oath was sworn."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#1a1014"
+    ambient_energy: 0.15
+    fog_enabled: true
+    fog_color: "#0c080a"
+    fog_density: 0.036
+    volumetric: false
+    volumetric_density: 0.0
+

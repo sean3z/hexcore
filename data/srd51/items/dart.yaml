@@ -9,3 +9,5 @@ damage_type: piercing
 properties: [finesse, thrown]
 range_normal: 20
 range_long: 60
+cost:
+  cp: 5

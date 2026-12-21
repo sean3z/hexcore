@@ -7,3 +7,5 @@ category: light
 ac_base: 12
 dex_cap: -1
 stealth_disadvantage: false
+cost:
+  gp: 45

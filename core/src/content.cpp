@@ -747,6 +747,23 @@ Character character_from_tree(ryml::ConstNodeRef root) {
   yaml_io::require_range(root, "armor_class", character.armor_class, 1, 40);
   character.armor_note = yaml_io::optional_string(root, "armor_note");
   character.equipment = optional_string_seq(root, "equipment");
+  if (yaml_io::has_child(root, "gold")) {
+    const auto gold = root["gold"];
+    if (!gold.is_map()) {
+      throw Error("character gold must be a map of gp/sp/cp");
+    }
+    const int gp = yaml_io::optional_int(gold, "gp", 0);
+    const int sp = yaml_io::optional_int(gold, "sp", 0);
+    const int cp = yaml_io::optional_int(gold, "cp", 0);
+    if (gp < 0 || sp < 0 || cp < 0) {
+      throw Error("character gold amounts must be >= 0");
+    }
+    character.copper = gp * 100 + sp * 10 + cp;
+  }
+  character.xp = yaml_io::optional_int(root, "xp", 0);
+  if (character.xp < 0) {
+    throw Error("character xp must be >= 0");
+  }
   character.armor_proficiencies = optional_string_seq(root, "armor_proficiencies");
   character.weapon_proficiencies = optional_string_seq(root, "weapon_proficiencies");
   character.fighting_style = yaml_io::optional_string(root, "fighting_style");
@@ -1149,6 +1166,24 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
   }
   if (yaml_io::has_child(root, "immersion")) {
     encounter.immersion = parse_immersion(root["immersion"]);
+  }
+  if (yaml_io::has_child(root, "rest")) {
+    encounter.rest = yaml_io::require_string(root, "rest");
+    if (encounter.rest != "none" && encounter.rest != "short" && encounter.rest != "long") {
+      yaml_io::fail(root["rest"], "rest", "rest must be none, short, or long");
+    }
+  }
+  if (yaml_io::has_child(root, "rest_interrupt")) {
+    const auto interrupt = root["rest_interrupt"];
+    if (!interrupt.is_map()) {
+      yaml_io::fail(interrupt, "rest_interrupt", "rest_interrupt must be a map");
+    }
+    encounter.rest_interrupt.encounter = yaml_io::require_string(interrupt, "encounter");
+    encounter.rest_interrupt.chance = yaml_io::require_int(interrupt, "chance");
+    if (encounter.rest_interrupt.chance < 0 || encounter.rest_interrupt.chance > 100) {
+      yaml_io::fail(interrupt["chance"], "rest_interrupt.chance",
+                    "rest_interrupt chance must be between 0 and 100");
+    }
   }
   return encounter;
 }

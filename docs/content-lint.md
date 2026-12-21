@@ -45,6 +45,8 @@ flag that is read but never set, do not fail the lint by themselves.
 - Immersion audio paths, portrait files, lighting colors, and out-of-range
   fog or camera values
 - Pack `theme` ids and pack-relative Theme `.tres` paths
+- Shop ids, stock item refs, and `open_shop` dialogue effects
+- Rest permissions (`none`, `short`, `long`) and `rest_interrupt` encounter refs
 
 The shipped Briarwatch pack is lint-clean.
 

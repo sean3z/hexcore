@@ -7,3 +7,5 @@ weapon_kind: melee
 damage: 2d6
 damage_type: bludgeoning
 properties: [heavy, two_handed]
+cost:
+  gp: 10

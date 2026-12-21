@@ -10,3 +10,5 @@ properties: [ammunition, light, loading]
 range_normal: 30
 range_long: 120
 ammunition: bolts
+cost:
+  gp: 75

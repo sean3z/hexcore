@@ -4,8 +4,19 @@
 
 [node name="LevelUp" type="PanelContainer"]
 theme_type_variation = &"OpaquePanel"
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -260.0
+offset_right = 280.0
+offset_bottom = 260.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1")
-custom_minimum_size = Vector2(340, 0)
+custom_minimum_size = Vector2(560, 520)
 
 [node name="Box" type="VBoxContainer" parent="."]
 
@@ -15,7 +26,7 @@ theme_type_variation = &"TitleLabel"
 text = "Level up"
 
 [node name="Scroll" type="ScrollContainer" parent="Box"]
-custom_minimum_size = Vector2(320, 180)
+custom_minimum_size = Vector2(520, 360)
 horizontal_scroll_mode = 0
 
 [node name="Body" type="VBoxContainer" parent="Box/Scroll"]

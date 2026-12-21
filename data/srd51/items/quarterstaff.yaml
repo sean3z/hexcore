@@ -8,3 +8,5 @@ damage: 1d6
 damage_type: bludgeoning
 properties: [versatile]
 versatile_damage: 1d8
+cost:
+  sp: 2

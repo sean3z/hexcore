@@ -6,3 +6,5 @@ category: martial
 weapon_kind: melee
 damage: 1d8
 damage_type: bludgeoning
+cost:
+  gp: 10

@@ -1,0 +1,63 @@
+schema_version: 1
+id: hexcore.campaign.mothwick_vale
+name: Mothwick Vale
+start_room: mothwick_square
+starting_gold:
+  gp: 20
+rooms:
+  - {id: pasture, name: Pasture, encounter: srd51/encounters/pasture.yaml, rest: long, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}, {id: from_camp, x: 8, y: 1}]}
+  - {id: campsite, name: Campsite, encounter: srd51/encounters/campsite.yaml, rest: long, rest_interrupt: {encounter: srd51/encounters/campsite_interrupt.yaml, chance: 25}, entries: [{id: start, x: 8, y: 10}, {id: from_pasture, x: 8, y: 10}]}
+  - {id: mothwick_chapel, name: Chapel, encounter: srd51/encounters/mothwick_chapel.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: mothwick_inn, name: Inn, encounter: srd51/encounters/mothwick_inn.yaml, rest: long, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: mothwick_market, name: Market, encounter: srd51/encounters/mothwick_market.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: mothwick_square, name: Town Square, encounter: srd51/encounters/mothwick_square.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: mill_yard, name: Mill Yard, encounter: srd51/encounters/mill_yard.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: mill_cellar, name: Mill Cellar, encounter: srd51/encounters/mill_cellar.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 22, y: 6}]}
+  - {id: barrow_gate, name: Barrow Gate, encounter: srd51/encounters/barrow_gate.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: thorn_barrow, name: Thorn Barrow, encounter: srd51/encounters/thorn_barrow.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: salt_cistern, name: Salt Cistern, encounter: srd51/encounters/salt_cistern.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 22, y: 6}]}
+  - {id: cistern_deep, name: Cistern Deep, encounter: srd51/encounters/cistern_deep.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: spire_approach, name: Spire Approach, encounter: srd51/encounters/spire_approach.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: unlit_spire, name: Unlit Spire, encounter: srd51/encounters/unlit_spire.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+doors:
+  - {id: pasture_to_campsite, from_room: pasture, to_room: campsite, to_entry: from_pasture, closed: false, locked: false, cells: [[7, 0], [8, 0]]}
+  - {id: campsite_to_pasture, from_room: campsite, to_room: pasture, to_entry: from_camp, closed: false, locked: false, cells: [[7, 11], [8, 11]]}
+  - {id: pasture_to_mothwick_chapel, from_room: pasture, to_room: mothwick_chapel, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: mothwick_chapel_to_pasture, from_room: mothwick_chapel, to_room: pasture, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: mothwick_chapel_to_mothwick_inn, from_room: mothwick_chapel, to_room: mothwick_inn, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: mothwick_inn_to_mothwick_chapel, from_room: mothwick_inn, to_room: mothwick_chapel, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: mothwick_inn_to_mothwick_market, from_room: mothwick_inn, to_room: mothwick_market, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: mothwick_market_to_mothwick_inn, from_room: mothwick_market, to_room: mothwick_inn, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: mothwick_market_to_mothwick_square, from_room: mothwick_market, to_room: mothwick_square, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: mothwick_square_to_mothwick_market, from_room: mothwick_square, to_room: mothwick_market, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: mothwick_square_to_mill_yard, from_room: mothwick_square, to_room: mill_yard, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: mill_yard_to_mothwick_square, from_room: mill_yard, to_room: mothwick_square, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: mill_yard_to_mill_cellar, from_room: mill_yard, to_room: mill_cellar, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: mill_cellar_to_mill_yard, from_room: mill_cellar, to_room: mill_yard, to_entry: from_east, closed: false, locked: false, cells: [[0, 6], [0, 7]]}
+  - {id: cellar_to_barrow, from_room: mill_cellar, to_room: barrow_gate, to_entry: from_west, closed: true, locked: true, cells: [[23, 6], [23, 7]]}
+  - {id: barrow_to_cellar, from_room: barrow_gate, to_room: mill_cellar, to_entry: from_east, closed: true, locked: true, cells: [[0, 5], [0, 6]]}
+  - {id: barrow_gate_to_thorn_barrow, from_room: barrow_gate, to_room: thorn_barrow, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: thorn_barrow_to_barrow_gate, from_room: thorn_barrow, to_room: barrow_gate, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: barrow_to_cistern, from_room: thorn_barrow, to_room: salt_cistern, to_entry: from_west, closed: true, locked: true, cells: [[15, 5], [15, 6]]}
+  - {id: cistern_to_barrow, from_room: salt_cistern, to_room: thorn_barrow, to_entry: from_east, closed: true, locked: true, cells: [[0, 6], [0, 7]]}
+  - {id: salt_cistern_to_cistern_deep, from_room: salt_cistern, to_room: cistern_deep, to_entry: from_west, closed: false, locked: false, cells: [[23, 6], [23, 7]]}
+  - {id: cistern_deep_to_salt_cistern, from_room: cistern_deep, to_room: salt_cistern, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: deep_to_spire, from_room: cistern_deep, to_room: spire_approach, to_entry: from_west, closed: true, locked: true, cells: [[15, 5], [15, 6]]}
+  - {id: spire_to_deep, from_room: spire_approach, to_room: cistern_deep, to_entry: from_east, closed: true, locked: true, cells: [[0, 5], [0, 6]]}
+  - {id: spire_approach_to_unlit_spire, from_room: spire_approach, to_room: unlit_spire, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: unlit_spire_to_spire_approach, from_room: unlit_spire, to_room: spire_approach, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+ending:
+  room: unlit_spire
+  boss: lantern-warden
+  title: The Lantern Breaks
+  epilogue: The Lantern Warden falls and the dark lantern gutters out. Mothwick sleeps without that hungry light.
+  victory_flag: vale_quiet
+  variants:
+    - flag: bind_lantern
+      title: The Lantern Bound
+      epilogue: The Warden falls and the party binds the lantern. Mothwick's lights return, watched and kept.
+      outcome: bound
+    - flag: break_lantern
+      title: The Lantern Breaks
+      epilogue: The Warden falls and the lantern is broken. The vale is quiet, and the spire is only stone.
+      outcome: broken

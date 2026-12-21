@@ -3,3 +3,5 @@ id: spellbook
 name: Spellbook
 kind: gear
 quantity: 1
+cost:
+  gp: 50

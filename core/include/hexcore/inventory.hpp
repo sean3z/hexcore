@@ -40,6 +40,7 @@ struct ItemDef {
   std::string ammunition;
   int default_quantity = 1;
   int magic_bonus = 0;
+  int cost_copper = 0;
 };
 
 struct ItemStack {
@@ -78,6 +79,7 @@ struct LootTable {
   std::string id;
   std::vector<LootEntry> fixed;
   std::vector<LootRoll> rolls;
+  int gold_copper = 0;
 };
 
 struct ItemCatalog {
@@ -94,6 +96,7 @@ struct ContainerState {
   int y = 0;
   bool opened = false;
   std::vector<ItemStack> contents;
+  int gold_copper = 0;
 };
 
 struct WorldDrop {
@@ -102,6 +105,7 @@ struct WorldDrop {
   int x = 0;
   int y = 0;
   std::vector<ItemStack> items;
+  int gold_copper = 0;
 };
 
 ItemDef load_item_file(const std::string& path, const std::string& schema_path);

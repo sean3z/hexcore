@@ -12,6 +12,8 @@
 #include "hexcore/inventory.hpp"
 #include "hexcore/modifier.hpp"
 #include "hexcore/narrative.hpp"
+#include "hexcore/rest.hpp"
+#include "hexcore/shop.hpp"
 #include "hexcore/rules.hpp"
 #include "hexcore/vision.hpp"
 
@@ -67,7 +69,15 @@ enum class IntentType {
   RecklessAttack,
   LayOnHands,
   BardicInspiration,
-  StunningStrike
+  StunningStrike,
+  ShopBuy,
+  ShopSell,
+  GiveGold,
+  CloseShop,
+  RestReady,
+  RestDecline,
+  RestCancel,
+  RestHitDice
 };
 
 // Client-submitted intent. The host validates and resolves it.
@@ -89,6 +99,8 @@ struct Intent {
   int hit_dice = 1;
   std::string item_instance;
   std::string slot;
+  int quantity = 1;
+  int copper = 0;
 };
 
 struct IntentResult {
@@ -164,6 +176,14 @@ class Encounter {
   const std::string& map_scene() const { return map_scene_; }
   const ImmersionDef& immersion() const { return immersion_; }
   void apply_immersion_overlay(const ImmersionDef& overlay);
+  void apply_rest_overlay(const std::string& rest, const RestInterrupt& interrupt);
+  void set_connected_players(const std::vector<std::string>& players,
+                             const std::string& host_player_id);
+  const RestState& rest() const { return rest_; }
+  const std::string& rest_permission() const { return rest_permission_; }
+  int hours_since_long_rest() const { return hours_since_long_rest_; }
+  void set_hours_since_long_rest(int hours) { hours_since_long_rest_ = hours; }
+  void set_rest_permission_for_test(const std::string& rest) { rest_permission_ = rest; }
   int pending_xp_share() const { return pending_xp_share_; }
   bool xp_ready() const { return xp_ready_; }
   void mark_xp_claimed() { xp_ready_ = false; }
@@ -181,6 +201,7 @@ class Encounter {
   Actor* find_actor(const std::string& id);
   const Actor* find_actor(const std::string& id) const;
   void replace_party_character(const std::string& actor_id, const Character& character);
+  void apply_leveled_character(const std::string& actor_id, const Character& character, int xp);
   std::vector<Actor> party_members() const;
   void install_carried_party(const std::vector<Actor>& party, GridPos anchor);
   void set_actor_hp(const std::string& actor_id, int hp);
@@ -197,6 +218,13 @@ class Encounter {
   const PendingReaction& pending_reaction() const { return pending_; }
   const RulesConfig& rules() const { return rules_; }
   const ItemCatalog& items() const { return items_; }
+  const ShopView& shop() const { return shop_; }
+  const std::unordered_map<std::string, ShopDef>& shops() const { return shops_; }
+  const std::unordered_map<std::string, std::vector<ShopStockRuntime>>& shop_stock() const {
+    return shop_stock_;
+  }
+  void restore_shop_stock(
+      const std::unordered_map<std::string, std::vector<ShopStockRuntime>>& stock);
   const std::vector<ContainerState>& containers() const { return containers_; }
   const std::vector<WorldDrop>& drops() const { return drops_; }
   ContainerState* find_container(const std::string& id);
@@ -270,9 +298,23 @@ class Encounter {
   IntentResult resolve_action_surge(Actor& actor);
   IntentResult resolve_channel_divinity(Actor& actor);
   IntentResult resolve_arcane_recovery(Actor& actor, const Intent& intent);
-  IntentResult resolve_short_rest(Actor& actor);
-  IntentResult resolve_long_rest(Actor& actor);
+  IntentResult resolve_short_rest(Actor& actor, const Intent& intent);
+  IntentResult resolve_long_rest(Actor& actor, const Intent& intent);
   IntentResult resolve_spend_hit_die(Actor& actor, const Intent& intent);
+  IntentResult resolve_rest_ready(Actor& actor, const Intent& intent);
+  IntentResult resolve_rest_decline(Actor& actor, const Intent& intent);
+  IntentResult resolve_rest_cancel(Actor& actor, const Intent& intent);
+  IntentResult resolve_rest_hit_dice(Actor& actor, const Intent& intent);
+  IntentResult propose_rest(Actor& actor, const Intent& intent, const std::string& kind);
+  IntentResult begin_rest();
+  IntentResult finish_short_rest();
+  IntentResult finish_long_rest();
+  IntentResult cancel_rest(const std::string& reason);
+  bool rest_ready_needed() const;
+  bool all_rest_ready() const;
+  bool all_hit_dice_submitted() const;
+  void maybe_interrupt_rest();
+  void spawn_interrupt_encounter(const std::string& encounter_ref);
   IntentResult resolve_reaction(const Intent& intent, bool accept);
   IntentResult resolve_open_container(Actor& actor, const Intent& intent);
   IntentResult resolve_take_item(Actor& actor, const Intent& intent);
@@ -284,6 +326,17 @@ class Encounter {
   IntentResult resolve_start_dialogue(Actor& actor, const Intent& intent);
   IntentResult resolve_choose_dialogue(Actor& actor, const Intent& intent);
   IntentResult resolve_end_dialogue(Actor& actor, const Intent& intent);
+  IntentResult resolve_shop_buy(Actor& actor, const Intent& intent);
+  IntentResult resolve_shop_sell(Actor& actor, const Intent& intent);
+  IntentResult resolve_give_gold(Actor& actor, const Intent& intent);
+  IntentResult resolve_close_shop(Actor& actor, const Intent& intent);
+  void open_shop(Actor& actor, const std::string& shop_id);
+  void close_shop();
+  void refresh_shop_view(const Actor& actor);
+  void grant_gold(Actor& actor, int copper, const std::string& reason);
+  bool spend_gold(Actor& actor, int copper, const std::string& reason);
+  void apply_gold_effect(Actor& speaker, const DialogueEffect& effect, bool give);
+  void split_gold_among_party(Actor& picker, int copper, const std::string& source);
   IntentResult resolve_search(Actor& actor, const Intent& intent);
   IntentResult resolve_disarm_trap(Actor& actor, const Intent& intent);
   IntentResult resolve_legendary_action(Actor& actor, const Intent& intent);
@@ -433,10 +486,19 @@ class Encounter {
   std::string encounter_name_;
   std::string map_scene_;
   ImmersionDef immersion_;
+  std::string rest_permission_ = "short";
+  RestInterrupt rest_interrupt_;
+  RestState rest_;
+  int hours_since_long_rest_ = 24;
+  std::vector<std::string> connected_players_;
+  std::string host_player_id_;
   std::string data_root_;
   NarrativeState narrative_;
   std::unordered_map<std::string, DialogueDef> dialogues_;
   std::unordered_map<std::string, QuestDef> quest_defs_;
+  std::unordered_map<std::string, ShopDef> shops_;
+  std::unordered_map<std::string, std::vector<ShopStockRuntime>> shop_stock_;
+  ShopView shop_;
   std::unordered_map<std::string, NpcDef> npc_defs_;
   bool advancing_quests_ = false;
   std::vector<EncounterTrigger> triggers_;

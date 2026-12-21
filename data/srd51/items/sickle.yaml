@@ -7,3 +7,5 @@ weapon_kind: melee
 damage: 1d4
 damage_type: slashing
 properties: [light]
+cost:
+  gp: 1

@@ -1,0 +1,37 @@
+schema_version: 1
+id: mothwick.encounter.mothwick_inn
+name: Mothwick Inn
+rest: long
+map:
+  scene: res://maps/manor_dining_hall.tscn
+  width: 16
+  height: 12
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
+  - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}
+  - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
+
+enemies: []
+npcs:
+  - {file: npcs/branna.yaml, id: branna, x: 8, y: 6}
+lights:
+  - {id: inn-hearth, kind: lantern, x: 8, y: 6, bright_feet: 30, dim_feet: 30}
+
+immersion:
+  ambient: res://assets/audio/ambient_manor.ogg
+  music: res://assets/audio/music_manor.ogg
+  read_aloud: "The inn hall is warm. A long rest here is safe, and Branna keeps a small pantry."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#2c2218"
+    ambient_energy: 0.3
+    fog_enabled: true
+    fog_color: "#16120c"
+    fog_density: 0.014
+    volumetric: false
+    volumetric_density: 0.0
+

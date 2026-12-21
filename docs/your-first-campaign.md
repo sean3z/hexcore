@@ -122,6 +122,95 @@ godot --path sample -- --campaign campaigns/my_den --demo-party
 From a source checkout, build the GDExtension first. See the repository
 README.
 
+## Shops and gold
+
+Each character carries their own purse in gold, silver, and copper. The host
+logs every change. Base SRD items list an optional `cost` in gp/sp/cp.
+
+A shop is a YAML file under `shops/`:
+
+```yaml
+schema_version: 1
+id: my_campaign.shop.stall
+name: Market Stall
+buy_markup: 1.0
+sell_ratio: 0.5
+stock:
+  - item: potion_of_healing
+    quantity: 4
+  - item: antitoxin
+    infinite: true
+    price:
+      gp: 40
+    conditions:
+      - kind: flag
+        key: mill_cleared
+```
+
+`buy_markup` defaults to 1.0. `sell_ratio` defaults to 0.5, so the shop buys
+goods back at half the item cost. Stock can be a finite quantity or
+`infinite: true`. An optional `price` overrides the item cost. Optional
+`conditions` hide a row until a flag, quest, item, or gold check passes.
+
+Any NPC can open a shop from dialogue:
+
+```yaml
+effects:
+  - type: open_shop
+    key: my_campaign.shop.stall
+```
+
+The Shop screen lists buy and sell rows, shows the active character's gold,
+and can hand gold to another party member. `hexcore-lint` checks shop ids and
+stock item refs.
+
+Dialogue can also move gold:
+
+```yaml
+- type: give_gold
+  gp: 5
+  each: true
+- type: take_gold
+  gp: 2
+- kind: gold
+  min: 5
+```
+
+`give_gold` and `take_gold` target the speaking character by default. Set
+`split: true` to divide the amount evenly among the party, with the remainder
+going to the speaker, or `each: true` to give or take the full amount from
+every member. A `gold` condition uses `min` as gold pieces of that
+character's purse. Loot tables may include a `gold` map; picked-up loot gold
+splits evenly among the party, with the remainder going to the character who
+picked it up.
+
+## Resting
+
+Any player can propose a short or long rest from the exploration bar. In
+solo play the rest starts immediately. In co-op every connected player gets
+a ready-check; the rest starts only when all accept. A decline cancels it,
+and the host can cancel.
+
+A short rest asks each player how many of their own Hit Dice to spend. The
+host rolls each die plus Constitution, then recharges short-rest features.
+A long rest follows SRD limits: once per 24 in-game hours, and the
+character must have at least 1 hit point.
+
+Rooms and encounters can set rest permissions:
+
+```yaml
+rest: long
+rest_interrupt:
+  encounter: srd51/encounters/campsite_interrupt.yaml
+  chance: 25
+```
+
+`rest` is `none`, `short`, or `long`. When omitted, a room allows a short
+rest only. Town, inn, and campsite rooms should set `rest: long`. An
+optional `rest_interrupt` rolls on the host after the rest; `chance` is a
+percent from 0 to 100. The sample rest screen is `sample/ui/rest.tscn` and
+is styled only through the Theme.
+
 ## Next steps
 
 - [campaign-packs.md](campaign-packs.md) — pack layout, merge rules, and zip limits

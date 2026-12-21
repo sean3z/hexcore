@@ -3,3 +3,5 @@ id: bolts
 name: Bolts
 kind: ammunition
 quantity: 20
+cost:
+  gp: 1

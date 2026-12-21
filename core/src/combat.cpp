@@ -158,6 +158,22 @@ const char* intent_type_name(IntentType type) {
       return "bardic_inspiration";
     case IntentType::StunningStrike:
       return "stunning_strike";
+    case IntentType::ShopBuy:
+      return "shop_buy";
+    case IntentType::ShopSell:
+      return "shop_sell";
+    case IntentType::GiveGold:
+      return "give_gold";
+    case IntentType::CloseShop:
+      return "close_shop";
+    case IntentType::RestReady:
+      return "rest_ready";
+    case IntentType::RestDecline:
+      return "rest_decline";
+    case IntentType::RestCancel:
+      return "rest_cancel";
+    case IntentType::RestHitDice:
+      return "rest_hit_dice";
   }
   throw Error("unknown intent type");
 }
@@ -287,6 +303,30 @@ IntentType parse_intent_type(std::string_view text) {
   if (key == "stunning_strike") {
     return IntentType::StunningStrike;
   }
+  if (key == "shop_buy" || key == "buy") {
+    return IntentType::ShopBuy;
+  }
+  if (key == "shop_sell" || key == "sell") {
+    return IntentType::ShopSell;
+  }
+  if (key == "give_gold" || key == "transfer_gold") {
+    return IntentType::GiveGold;
+  }
+  if (key == "close_shop") {
+    return IntentType::CloseShop;
+  }
+  if (key == "rest_ready") {
+    return IntentType::RestReady;
+  }
+  if (key == "rest_decline") {
+    return IntentType::RestDecline;
+  }
+  if (key == "rest_cancel") {
+    return IntentType::RestCancel;
+  }
+  if (key == "rest_hit_dice") {
+    return IntentType::RestHitDice;
+  }
   throw Error("unknown intent type");
 }
 
@@ -337,6 +377,29 @@ void Encounter::replace_party_character(const std::string& actor_id, const Chara
   *actor = rebuilt;
   seed_actor_inventory(*actor, character);
   filter_class_spells();
+}
+
+void Encounter::apply_leveled_character(const std::string& actor_id, const Character& character,
+                                        int xp) {
+  Actor* actor = find_actor(actor_id);
+  if (actor == nullptr || actor->side != Side::Party) {
+    throw Error("can only level a party character");
+  }
+  const Inventory inventory = actor->inventory;
+  const int copper = actor->copper;
+  const int old_max = actor->max_hp;
+  replace_party_character(actor_id, character);
+  actor = find_actor(actor_id);
+  if (actor == nullptr) {
+    return;
+  }
+  actor->inventory = inventory;
+  actor->copper = copper;
+  actor->xp = xp;
+  actor->level = character.level;
+  const int gained = std::max(0, actor->max_hp - old_max);
+  actor->hp = std::min(actor->max_hp, actor->hp + gained);
+  recompute_loadout(*actor, items_, bus_);
 }
 
 std::vector<Actor> Encounter::party_members() const {
@@ -538,6 +601,9 @@ void Encounter::load_from_data_root(const std::string& data_root,
   encounter_name_ = def.name;
   map_scene_ = def.map_scene;
   immersion_ = def.immersion;
+  rest_permission_ = def.rest.empty() ? "short" : def.rest;
+  rest_interrupt_ = def.rest_interrupt;
+  rest_ = RestState{};
   triggers_ = def.triggers;
   pending_xp_share_ = 0;
   xp_ready_ = false;
@@ -1045,6 +1111,11 @@ void Encounter::award_pending_xp() {
   pending_xp_share_ = party_xp_share(actors_);
   xp_ready_ = pending_xp_share_ > 0;
   if (xp_ready_) {
+    for (Actor& actor : actors_) {
+      if (actor.side == Side::Party) {
+        actor.xp += pending_xp_share_;
+      }
+    }
     log_line("Each party member gains " + std::to_string(pending_xp_share_) + " XP");
   }
 }
@@ -1108,6 +1179,12 @@ IntentResult Encounter::submit(const Intent& intent) {
     }
     return reject("a reaction is pending");
   }
+  if (rest_.active && intent.type != IntentType::RestReady &&
+      intent.type != IntentType::RestDecline && intent.type != IntentType::RestCancel &&
+      intent.type != IntentType::RestHitDice && intent.type != IntentType::ClaimControl &&
+      intent.type != IntentType::SelectLeader) {
+    return reject("a rest is pending");
+  }
   if (intent.type == IntentType::ClaimControl) {
     return resolve_claim_control(intent);
   }
@@ -1125,7 +1202,9 @@ IntentResult Encounter::submit(const Intent& intent) {
 
   const bool roaming = !actor->in_combat;
   if (roaming) {
-    if (!actor->conscious() && intent.type != IntentType::EndTurn) {
+    if (!actor->conscious() && intent.type != IntentType::EndTurn &&
+        intent.type != IntentType::RestReady && intent.type != IntentType::RestDecline &&
+        intent.type != IntentType::RestCancel && intent.type != IntentType::RestHitDice) {
       return reject("actor cannot act");
     }
     switch (intent.type) {
@@ -1145,11 +1224,19 @@ IntentResult Encounter::submit(const Intent& intent) {
       case IntentType::Unhide:
         return resolve_hide(*actor, false);
       case IntentType::ShortRest:
-        return resolve_short_rest(*actor);
+        return resolve_short_rest(*actor, intent);
       case IntentType::LongRest:
-        return resolve_long_rest(*actor);
+        return resolve_long_rest(*actor, intent);
       case IntentType::SpendHitDie:
         return resolve_spend_hit_die(*actor, intent);
+      case IntentType::RestReady:
+        return resolve_rest_ready(*actor, intent);
+      case IntentType::RestDecline:
+        return resolve_rest_decline(*actor, intent);
+      case IntentType::RestCancel:
+        return resolve_rest_cancel(*actor, intent);
+      case IntentType::RestHitDice:
+        return resolve_rest_hit_dice(*actor, intent);
       case IntentType::ArcaneRecovery:
         return resolve_arcane_recovery(*actor, intent);
       case IntentType::OpenContainer:
@@ -1172,6 +1259,14 @@ IntentResult Encounter::submit(const Intent& intent) {
         return resolve_choose_dialogue(*actor, intent);
       case IntentType::EndDialogue:
         return resolve_end_dialogue(*actor, intent);
+      case IntentType::ShopBuy:
+        return resolve_shop_buy(*actor, intent);
+      case IntentType::ShopSell:
+        return resolve_shop_sell(*actor, intent);
+      case IntentType::GiveGold:
+        return resolve_give_gold(*actor, intent);
+      case IntentType::CloseShop:
+        return resolve_close_shop(*actor, intent);
       case IntentType::Search:
         return resolve_search(*actor, intent);
       case IntentType::DisarmTrap:
@@ -1263,6 +1358,10 @@ IntentResult Encounter::submit(const Intent& intent) {
     case IntentType::UnequipItem:
     case IntentType::TransferItem:
     case IntentType::PickupDrop:
+    case IntentType::ShopBuy:
+    case IntentType::ShopSell:
+    case IntentType::GiveGold:
+    case IntentType::CloseShop:
       return reject("inventory management is blocked during combat");
     case IntentType::StartDialogue:
     case IntentType::ChooseDialogue:
@@ -2367,7 +2466,8 @@ void Encounter::maybe_drop_loot(Actor& target) {
   drop.x = target.position.x;
   drop.y = target.position.y;
   drop.items = roll_loot_table(dice_, found->second, ids);
-  if (drop.items.empty()) {
+  drop.gold_copper = found->second.gold_copper;
+  if (drop.items.empty() && drop.gold_copper <= 0) {
     return;
   }
   log_line(target.name + " drops loot");
@@ -2410,6 +2510,7 @@ IntentResult Encounter::resolve_open_container(Actor& actor, const Intent& inten
       return reject("unknown loot table");
     }
     container->contents = roll_loot_table(dice_, found->second, actor.inventory);
+    container->gold_copper = found->second.gold_copper;
     container->opened = true;
     log_line(actor.name + " opens " + container->name);
   }
@@ -2432,6 +2533,10 @@ IntentResult Encounter::resolve_take_item(Actor& actor, const Intent& intent) {
       add_item(actor.inventory, items_, stack.item_id, stack.quantity);
     }
     container->contents.clear();
+    if (container->gold_copper > 0) {
+      split_gold_among_party(actor, container->gold_copper, container->name);
+      container->gold_copper = 0;
+    }
     log_line(actor.name + " takes the contents of " + container->name);
   } else {
     auto it = std::find_if(container->contents.begin(), container->contents.end(),
@@ -2631,6 +2736,9 @@ IntentResult Encounter::resolve_pickup_drop(Actor& actor, const Intent& intent) 
   }
   for (const ItemStack& stack : it->items) {
     add_item(actor.inventory, items_, stack.item_id, stack.quantity);
+  }
+  if (it->gold_copper > 0) {
+    split_gold_among_party(actor, it->gold_copper, "loot");
   }
   log_line(actor.name + " picks up loot");
   drops_.erase(it);

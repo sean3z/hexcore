@@ -122,6 +122,8 @@ void write_intent(Writer& out, const Intent& intent) {
   out.i32(intent.hit_dice);
   out.str(intent.item_instance);
   out.str(intent.slot);
+  out.i32(intent.quantity);
+  out.i32(intent.copper);
 }
 
 Intent read_intent(Reader& in) {
@@ -149,6 +151,8 @@ Intent read_intent(Reader& in) {
   intent.hit_dice = in.i32();
   intent.item_instance = in.str();
   intent.slot = in.str();
+  intent.quantity = in.i32();
+  intent.copper = in.i32();
   return intent;
 }
 
@@ -245,6 +249,10 @@ void write_actor(Writer& out, const ViewActor& actor) {
   }
   out.i32(actor.legendary_remaining);
   out.i32(actor.legendary_max);
+  out.i32(actor.copper);
+  out.i32(actor.xp);
+  out.i32(actor.level);
+  out.boolean(actor.can_level_up);
 }
 
 ViewActor read_actor(Reader& in) {
@@ -303,6 +311,10 @@ ViewActor read_actor(Reader& in) {
   }
   actor.legendary_remaining = in.i32();
   actor.legendary_max = in.i32();
+  actor.copper = in.i32();
+  actor.xp = in.i32();
+  actor.level = in.i32();
+  actor.can_level_up = in.boolean();
   return actor;
 }
 
@@ -450,6 +462,42 @@ void write_view(Writer& out, const ViewState& view) {
   out.f32(view.immersion_fog_density);
   out.boolean(view.immersion_volumetric);
   out.f32(view.immersion_volumetric_density);
+  out.boolean(view.shop_active);
+  out.str(view.shop_id);
+  out.str(view.shop_name);
+  out.str(view.shop_buyer_id);
+  out.u16(static_cast<std::uint16_t>(view.shop_stock.size()));
+  for (const ViewShopItem& item : view.shop_stock) {
+    out.str(item.item_id);
+    out.str(item.name);
+    out.i32(item.remaining);
+    out.boolean(item.infinite);
+    out.i32(item.price_copper);
+    out.str(item.price_text);
+  }
+  out.boolean(view.rest_active);
+  out.str(view.rest_phase);
+  out.str(view.rest_kind);
+  out.str(view.rest_proposer);
+  out.str(view.rest_permission);
+  out.i32(view.hours_since_long_rest);
+  out.str(view.rest_event);
+  out.i32(view.rest_event_seq);
+  out.u16(static_cast<std::uint16_t>(view.rest_ready_players.size()));
+  for (const std::string& id : view.rest_ready_players) {
+    out.str(id);
+  }
+  out.u16(static_cast<std::uint16_t>(view.rest_waiting_players.size()));
+  for (const std::string& id : view.rest_waiting_players) {
+    out.str(id);
+  }
+  out.u16(static_cast<std::uint16_t>(view.rest_hit_dice.size()));
+  for (const RestHitDiceChoice& row : view.rest_hit_dice) {
+    out.str(row.actor_id);
+    out.i32(row.remaining);
+    out.boolean(row.submitted);
+    out.i32(row.chosen);
+  }
 }
 
 ViewState read_view(Reader& in) {
@@ -615,6 +663,46 @@ ViewState read_view(Reader& in) {
   view.immersion_fog_density = in.f32();
   view.immersion_volumetric = in.boolean();
   view.immersion_volumetric_density = in.f32();
+  view.shop_active = in.boolean();
+  view.shop_id = in.str();
+  view.shop_name = in.str();
+  view.shop_buyer_id = in.str();
+  const std::uint16_t shop_stock = in.u16();
+  for (std::uint16_t i = 0; i < shop_stock; ++i) {
+    ViewShopItem item;
+    item.item_id = in.str();
+    item.name = in.str();
+    item.remaining = in.i32();
+    item.infinite = in.boolean();
+    item.price_copper = in.i32();
+    item.price_text = in.str();
+    view.shop_stock.push_back(std::move(item));
+  }
+  view.rest_active = in.boolean();
+  view.rest_phase = in.str();
+  view.rest_kind = in.str();
+  view.rest_proposer = in.str();
+  view.rest_permission = in.str();
+  view.hours_since_long_rest = in.i32();
+  view.rest_event = in.str();
+  view.rest_event_seq = in.i32();
+  const std::uint16_t ready_players = in.u16();
+  for (std::uint16_t i = 0; i < ready_players; ++i) {
+    view.rest_ready_players.push_back(in.str());
+  }
+  const std::uint16_t waiting_players = in.u16();
+  for (std::uint16_t i = 0; i < waiting_players; ++i) {
+    view.rest_waiting_players.push_back(in.str());
+  }
+  const std::uint16_t hit_dice = in.u16();
+  for (std::uint16_t i = 0; i < hit_dice; ++i) {
+    RestHitDiceChoice row;
+    row.actor_id = in.str();
+    row.remaining = in.i32();
+    row.submitted = in.boolean();
+    row.chosen = in.i32();
+    view.rest_hit_dice.push_back(std::move(row));
+  }
   return view;
 }
 

@@ -104,6 +104,24 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
     if (yaml_io::has_child(child, "immersion")) {
       room.immersion = parse_immersion(child["immersion"]);
     }
+    if (yaml_io::has_child(child, "rest")) {
+      room.rest = yaml_io::require_string(child, "rest");
+      if (room.rest != "none" && room.rest != "short" && room.rest != "long") {
+        yaml_io::fail(child["rest"], "rooms.rest", "rest must be none, short, or long");
+      }
+    }
+    if (yaml_io::has_child(child, "rest_interrupt")) {
+      const auto interrupt = child["rest_interrupt"];
+      if (!interrupt.is_map()) {
+        yaml_io::fail(interrupt, "rooms.rest_interrupt", "rest_interrupt must be a map");
+      }
+      room.rest_interrupt.encounter = yaml_io::require_string(interrupt, "encounter");
+      room.rest_interrupt.chance = yaml_io::require_int(interrupt, "chance");
+      if (room.rest_interrupt.chance < 0 || room.rest_interrupt.chance > 100) {
+        yaml_io::fail(interrupt["chance"], "rooms.rest_interrupt.chance",
+                      "rest_interrupt chance must be between 0 and 100");
+      }
+    }
     campaign.rooms.push_back(std::move(room));
   }
 
@@ -152,6 +170,19 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
   if (!start_found) {
     throw Error("start_room is not in rooms");
   }
+  if (yaml_io::has_child(root, "starting_gold")) {
+    const auto gold = root["starting_gold"];
+    if (!gold.is_map()) {
+      throw Error("starting_gold must be a map of gp/sp/cp");
+    }
+    const int gp = yaml_io::optional_int(gold, "gp", 0);
+    const int sp = yaml_io::optional_int(gold, "sp", 0);
+    const int cp = yaml_io::optional_int(gold, "cp", 0);
+    if (gp < 0 || sp < 0 || cp < 0) {
+      throw Error("starting_gold amounts must be >= 0");
+    }
+    campaign.starting_copper = gp * 100 + sp * 10 + cp;
+  }
   if (yaml_io::has_child(root, "ending")) {
     const auto ending = root["ending"];
     if (!ending.is_map()) {
@@ -163,6 +194,20 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
     campaign.ending.epilogue = yaml_io::optional_string(ending, "epilogue");
     campaign.ending.victory_flag =
         yaml_io::optional_string(ending, "victory_flag", "manor_cleansed");
+    if (yaml_io::has_child(ending, "variants")) {
+      const auto variants = ending["variants"];
+      if (!variants.is_seq()) {
+        throw Error("ending variants must be a sequence");
+      }
+      for (ryml::ConstNodeRef child : variants.children()) {
+        CampaignEndingVariant variant;
+        variant.flag = yaml_io::require_string(child, "flag");
+        variant.title = yaml_io::optional_string(child, "title");
+        variant.epilogue = yaml_io::optional_string(child, "epilogue");
+        variant.outcome = yaml_io::optional_string(child, "outcome");
+        campaign.ending.variants.push_back(std::move(variant));
+      }
+    }
     bool ending_room = false;
     for (const CampaignRoom& room : campaign.rooms) {
       if (room.id == campaign.ending.room) {
@@ -290,6 +335,7 @@ std::string campaign_save_to_json(const CampaignSave& save) {
     if (!member.inventory_json.empty()) {
       out += ",\"inventory\":" + member.inventory_json;
     }
+    out += ",\"copper\":" + std::to_string(member.copper);
     out += "}";
   }
   out += "],\"room_containers\":{";
@@ -425,6 +471,28 @@ std::string campaign_save_to_json(const CampaignSave& save) {
   out += "},\"ending_complete\":";
   out += save.ending_complete ? "true" : "false";
   out += ",\"ending_outcome\":" + json_escape(save.ending_outcome);
+  out += ",\"shop_stock\":{";
+  bool first_shop = true;
+  for (const auto& shop : save.shop_stock) {
+    if (!first_shop) {
+      out += ",";
+    }
+    first_shop = false;
+    out += json_escape(shop.first) + ":[";
+    for (std::size_t i = 0; i < shop.second.size(); ++i) {
+      if (i != 0) {
+        out += ",";
+      }
+      const ShopStockRuntime& row = shop.second[i];
+      out += "{\"item\":" + json_escape(row.item_id);
+      out += ",\"remaining\":" + std::to_string(row.remaining);
+      out += ",\"infinite\":";
+      out += row.infinite ? "true" : "false";
+      out += "}";
+    }
+    out += "]";
+  }
+  out += "},\"hours_since_long_rest\":" + std::to_string(save.hours_since_long_rest);
   out += "}";
   return out;
 }
@@ -492,6 +560,10 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       member.channel_divinity_remaining =
           yaml_io::optional_int(child, "channel_divinity_remaining", 0);
       member.hit_dice_remaining = yaml_io::optional_int(child, "hit_dice_remaining", 1);
+      member.copper = yaml_io::optional_int(child, "copper", 0);
+      if (member.copper < 0) {
+        throw Error("save copper must be >= 0");
+      }
       if (yaml_io::has_child(child, "inventory")) {
         std::string dumped;
         // Inventory is stored as a nested JSON object.
@@ -707,6 +779,26 @@ CampaignSave campaign_save_from_json(const std::string& json) {
   }
   save.ending_complete = yaml_io::optional_bool(root, "ending_complete", false);
   save.ending_outcome = yaml_io::optional_string(root, "ending_outcome");
+  save.hours_since_long_rest = yaml_io::optional_int(root, "hours_since_long_rest", 24);
+  if (yaml_io::has_child(root, "shop_stock")) {
+    const auto shops = root["shop_stock"];
+    if (!shops.is_map()) {
+      throw Error("shop_stock must be a map");
+    }
+    for (ryml::ConstNodeRef shop : shops.children()) {
+      const std::string shop_id = yaml_io::as_string(shop.key());
+      if (!shop.is_seq()) {
+        throw Error("shop_stock entries must be sequences");
+      }
+      for (ryml::ConstNodeRef child : shop.children()) {
+        ShopStockRuntime row;
+        row.item_id = yaml_io::require_string(child, "item");
+        row.remaining = yaml_io::optional_int(child, "remaining", 0);
+        row.infinite = yaml_io::optional_bool(child, "infinite", false);
+        save.shop_stock[shop_id].push_back(std::move(row));
+      }
+    }
+  }
   if (save.version < kCampaignSaveVersion) {
     save.version = kCampaignSaveVersion;
   }
@@ -801,6 +893,7 @@ PartySaveRecord CampaignSession::record_from_actor(const Actor& actor) const {
   record.channel_divinity_remaining = actor.channel_divinity_remaining;
   record.hit_dice_remaining = actor.hit_dice_remaining;
   record.inventory_json = inventory_to_json(actor.inventory);
+  record.copper = actor.copper;
   auto sheet = party_sheets_.find(actor.id);
   if (sheet != party_sheets_.end()) {
     record.sheet_json = sheet->second;
@@ -831,6 +924,7 @@ void CampaignSession::apply_record_to_actor(Actor& actor, const PartySaveRecord&
   if (!record.inventory_json.empty()) {
     encounter_.apply_inventory(actor, inventory_from_json(record.inventory_json));
   }
+  actor.copper = record.copper;
 }
 
 void CampaignSession::apply_party_records(const std::vector<PartySaveRecord>& party) {
@@ -917,8 +1011,11 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
   if (room == nullptr) {
     throw Error("unknown campaign room: " + room_id);
   }
+  const int hours = encounter_.hours_since_long_rest();
   encounter_.load_from_data_root(data_root_, room->encounter);
+  encounter_.set_hours_since_long_rest(hours);
   encounter_.apply_immersion_overlay(room->immersion);
+  encounter_.apply_rest_overlay(room->rest, room->rest_interrupt);
   current_room_ = room_id;
   if (!carried_party.empty()) {
     GridPos anchor{1, 1};
@@ -1014,6 +1111,14 @@ void CampaignSession::start(const std::string& data_root, const std::string& cam
   ending_outcome_.clear();
   encounter_.narrative() = NarrativeState{};
   load_room(campaign_.start_room, {}, {});
+  if (campaign_.starting_copper > 0) {
+    for (const Actor& member : encounter_.party_members()) {
+      Actor* actor = encounter_.find_actor(member.id);
+      if (actor != nullptr) {
+        actor->copper += campaign_.starting_copper;
+      }
+    }
+  }
 }
 
 void CampaignSession::start_single_encounter(const std::string& data_root,
@@ -1196,6 +1301,24 @@ void CampaignSession::maybe_complete_ending() {
   }
   ending_complete_ = true;
   ending_outcome_ = "victory";
+  ending_title_ = campaign_.ending.title;
+  ending_epilogue_ = campaign_.ending.epilogue;
+  for (const CampaignEndingVariant& variant : campaign_.ending.variants) {
+    auto found = encounter_.narrative().flags.find(variant.flag);
+    if (found != encounter_.narrative().flags.end() && found->second != "false" &&
+        found->second != "0" && !found->second.empty()) {
+      if (!variant.title.empty()) {
+        ending_title_ = variant.title;
+      }
+      if (!variant.epilogue.empty()) {
+        ending_epilogue_ = variant.epilogue;
+      }
+      if (!variant.outcome.empty()) {
+        ending_outcome_ = variant.outcome;
+      }
+      break;
+    }
+  }
   encounter_.narrative().flags[campaign_.ending.victory_flag] = "true";
 }
 
@@ -1308,6 +1431,8 @@ CampaignSave CampaignSession::capture_save() const {
   save.room_traps = room_traps_;
   save.ending_complete = ending_complete_;
   save.ending_outcome = ending_outcome_;
+  save.shop_stock = encounter_.shop_stock();
+  save.hours_since_long_rest = encounter_.hours_since_long_rest();
   return save;
 }
 
@@ -1374,6 +1499,10 @@ void CampaignSession::apply_save(const CampaignSave& save) {
   room_traps_ = save.room_traps;
   ending_complete_ = save.ending_complete;
   ending_outcome_ = save.ending_outcome;
+  ending_title_ = campaign_.ending.title;
+  ending_epilogue_ = campaign_.ending.epilogue;
+  encounter_.restore_shop_stock(save.shop_stock);
+  encounter_.set_hours_since_long_rest(save.hours_since_long_rest);
   cleared_.clear();
   for (const std::string& id : save.cleared_encounters) {
     cleared_.insert(id);
@@ -1518,6 +1647,7 @@ CampaignSave capture_encounter_save(const Encounter& encounter, const std::strin
     record.channel_divinity_remaining = actor.channel_divinity_remaining;
     record.hit_dice_remaining = actor.hit_dice_remaining;
     record.inventory_json = inventory_to_json(actor.inventory);
+    record.copper = actor.copper;
     save.party.push_back(std::move(record));
   }
   return save;
@@ -1544,7 +1674,10 @@ void apply_encounter_save(Encounter& encounter, const CampaignSave& save) {
     if (!record.inventory_json.empty()) {
       encounter.apply_inventory(*actor, inventory_from_json(record.inventory_json));
     }
+    actor->copper = record.copper;
   }
+  encounter.restore_shop_stock(save.shop_stock);
+  encounter.set_hours_since_long_rest(save.hours_since_long_rest);
   if (!save.cleared_encounters.empty()) {
     for (const Actor& actor : encounter.actors()) {
       if (actor.side == Side::Enemy) {

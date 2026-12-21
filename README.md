@@ -19,6 +19,7 @@ Authors: download the author SDK, copy `examples/goblin_den` or
 `examples/briarwatch_manor`, edit YAML, run `hexcore-lint`, then launch with
 `--campaign`. See [docs/your-first-campaign.md](docs/your-first-campaign.md)
 and [docs/getting-started-authors.md](docs/getting-started-authors.md).
+The longer demo campaign is [Mothwick Vale](docs/demo-campaign.md).
 
 From a source checkout:
 
@@ -185,6 +186,7 @@ read-aloud text, lighting, and portraits are documented in
 [docs/immersion.md](docs/immersion.md). Validate a pack
 with `hexcore-lint` before loading it; see
 [docs/content-lint.md](docs/content-lint.md). A 15-minute YAML walkthrough is
-[docs/your-first-campaign.md](docs/your-first-campaign.md).
+[docs/your-first-campaign.md](docs/your-first-campaign.md). The multi-session demo is
+[docs/demo-campaign.md](docs/demo-campaign.md).
 
 This work is 5E compatible.

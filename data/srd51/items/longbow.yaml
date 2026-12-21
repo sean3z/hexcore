@@ -10,3 +10,5 @@ properties: [ammunition, heavy, two_handed]
 range_normal: 150
 range_long: 600
 ammunition: arrows
+cost:
+  gp: 50

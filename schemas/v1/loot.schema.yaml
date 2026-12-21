@@ -21,3 +21,9 @@ optional:
         entries: seq
       optional:
         count: int
+  gold:
+    type: map
+    optional:
+      gp: int
+      sp: int
+      cp: int

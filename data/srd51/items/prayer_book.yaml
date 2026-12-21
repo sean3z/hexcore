@@ -3,3 +3,5 @@ id: prayer_book
 name: Prayer Book
 kind: gear
 quantity: 1
+cost:
+  gp: 25

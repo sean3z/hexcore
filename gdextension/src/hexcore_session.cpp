@@ -267,6 +267,9 @@ hexcore::Intent HexcoreSession::intent_from_dict(const Dictionary& intent) const
   out.slot_level = int(intent.get("slot_level", 0));
   out.item_instance = std::string(String(intent.get("item_instance", "")).utf8().get_data());
   out.slot = std::string(String(intent.get("slot", "")).utf8().get_data());
+  out.quantity = int(intent.get("quantity", 1));
+  out.copper = int(intent.get("copper", 0));
+  out.hit_dice = int(intent.get("hit_dice", 1));
   return out;
 }
 
@@ -452,6 +455,54 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
     revealed.push_back(String(id.c_str()));
   }
   state["revealed_doors"] = revealed;
+  Dictionary shop;
+  shop["active"] = view.shop_active;
+  shop["id"] = String(view.shop_id.c_str());
+  shop["name"] = String(view.shop_name.c_str());
+  shop["buyer_id"] = String(view.shop_buyer_id.c_str());
+  Array stock;
+  for (const hexcore::ViewShopItem& item : view.shop_stock) {
+    Dictionary row;
+    row["item_id"] = String(item.item_id.c_str());
+    row["name"] = String(item.name.c_str());
+    row["remaining"] = item.remaining;
+    row["infinite"] = item.infinite;
+    row["price_copper"] = item.price_copper;
+    row["price_text"] = String(item.price_text.c_str());
+    stock.push_back(row);
+  }
+  shop["stock"] = stock;
+  state["shop"] = shop;
+  Dictionary rest;
+  rest["active"] = view.rest_active;
+  rest["phase"] = String(view.rest_phase.c_str());
+  rest["kind"] = String(view.rest_kind.c_str());
+  rest["proposer"] = String(view.rest_proposer.c_str());
+  rest["permission"] = String(view.rest_permission.c_str());
+  rest["hours_since_long_rest"] = view.hours_since_long_rest;
+  rest["event"] = String(view.rest_event.c_str());
+  rest["event_seq"] = view.rest_event_seq;
+  Array ready_players;
+  for (const std::string& id : view.rest_ready_players) {
+    ready_players.push_back(String(id.c_str()));
+  }
+  rest["ready_players"] = ready_players;
+  Array waiting_players;
+  for (const std::string& id : view.rest_waiting_players) {
+    waiting_players.push_back(String(id.c_str()));
+  }
+  rest["waiting_players"] = waiting_players;
+  Array hit_dice;
+  for (const hexcore::RestHitDiceChoice& row : view.rest_hit_dice) {
+    Dictionary entry;
+    entry["actor_id"] = String(row.actor_id.c_str());
+    entry["remaining"] = row.remaining;
+    entry["submitted"] = row.submitted;
+    entry["chosen"] = row.chosen;
+    hit_dice.push_back(entry);
+  }
+  rest["hit_dice"] = hit_dice;
+  state["rest"] = rest;
 
   Array blocked;
   for (const hexcore::ViewCell& cell : view.blocked) {
@@ -554,6 +605,10 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
       keep.push_back(String(piece.c_str()));
     }
     entry["model_keep"] = keep;
+    entry["copper"] = actor.copper;
+    entry["xp"] = actor.xp;
+    entry["level"] = actor.level;
+    entry["can_level_up"] = actor.can_level_up;
     actors.push_back(entry);
   }
   state["actors"] = actors;

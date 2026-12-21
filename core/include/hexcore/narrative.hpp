@@ -38,7 +38,7 @@ struct NpcDef {
 };
 
 struct DialogueCondition {
-  std::string kind;  // flag, quest, item, class, race, skill, ability
+  std::string kind;  // flag, quest, item, class, race, skill, ability, gold
   std::string key;
   std::string value;
   int min = 0;
@@ -58,6 +58,8 @@ struct DialogueEffect {
   std::string value;
   int amount = 0;
   bool each = false;
+  bool split = false;
+  int copper = 0;
 };
 
 struct DialogueResponse {
@@ -151,6 +153,7 @@ struct NarrativeState {
   std::unordered_map<std::string, NpcRuntime> npcs;
   DialogueView dialogue;
   std::vector<std::string> pending_door_unlocks;
+  std::string pending_shop_id;
 };
 
 const char* disposition_name(Disposition disposition);

@@ -1,0 +1,39 @@
+schema_version: 1
+id: mothwick.encounter.pasture
+name: Mothwick Pasture
+rest: long
+map:
+  scene: res://maps/sample_skirmish.tscn
+  width: 16
+  height: 12
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
+  - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}
+  - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
+
+enemies:
+  - {file: creatures/wolf.yaml, id: pasture-wolf-1, x: 12, y: 5}
+  - {file: creatures/wolf.yaml, id: pasture-wolf-2, x: 13, y: 7}
+containers:
+  - {id: pasture-cache, name: Pasture Cache, loot_table: loot/pasture_cache.yaml, x: 14, y: 10}
+triggers:
+  - {id: pasture-notice, kind: notice}
+
+immersion:
+  ambient: res://assets/audio/ambient_den.ogg
+  music: res://assets/audio/music_den.ogg
+  read_aloud: "Goat tracks braid through the pasture grass. Something larger has been circling the fold."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#1a2014"
+    ambient_energy: 0.22
+    fog_enabled: true
+    fog_color: "#0c100a"
+    fog_density: 0.024
+    volumetric: false
+    volumetric_density: 0.0
+

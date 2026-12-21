@@ -19,6 +19,12 @@ required:
   enemies: seq
 optional:
   ambient: string
+  rest: string
+  rest_interrupt:
+    type: map
+    required:
+      encounter: string
+      chance: int
   join_radius_feet: int
   lights: seq
   triggers: seq

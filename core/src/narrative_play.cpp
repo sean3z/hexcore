@@ -201,6 +201,7 @@ void Encounter::load_narrative_content(const std::string& data_root,
       quest_defs_[entry.path().stem().string()] = std::move(quest);
     }
   }
+  shops_ = load_shop_catalog(data_root, schema_root);
 }
 
 void Encounter::refresh_dialogue_view(const Actor& actor) {
@@ -322,6 +323,12 @@ void Encounter::apply_dialogue_effects(Actor& actor, const std::vector<DialogueE
       if (mode_ != PlayMode::Combat) {
         enter_combat("dialogue");
       }
+    } else if (type == "give_gold") {
+      apply_gold_effect(actor, effect, true);
+    } else if (type == "take_gold") {
+      apply_gold_effect(actor, effect, false);
+    } else if (type == "open_shop") {
+      open_shop(actor, effect.key);
     }
   }
   maybe_advance_quests(&actor);

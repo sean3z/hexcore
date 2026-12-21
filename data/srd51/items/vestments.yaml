@@ -3,3 +3,5 @@ id: vestments
 name: Vestments
 kind: gear
 quantity: 1
+cost:
+  gp: 5

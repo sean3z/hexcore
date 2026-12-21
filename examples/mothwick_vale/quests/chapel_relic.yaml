@@ -1,0 +1,13 @@
+schema_version: 1
+id: mothwick.quest.chapel_relic
+name: The Chapel Relic
+summary: Recover Caldra's stolen relic.
+stages:
+  - id: speak
+    description: Talk to Caldra in the chapel.
+    objectives:
+      - {id: talk_caldra, kind: talk, target: caldra, text: Talk to Caldra}
+  - id: recover
+    description: Recover the chapel relic.
+    objectives:
+      - {id: get_relic, kind: collect, target: chapel_relic, text: Obtain the chapel relic}

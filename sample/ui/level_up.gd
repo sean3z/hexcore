@@ -11,11 +11,14 @@ signal confirmed(choice: Dictionary)
 
 var flow
 var choice: Dictionary = {}
+var buttons_bound := false
 
 func bind(controller) -> void:
 	flow = controller
-	close_button.pressed.connect(func(): closed.emit())
-	confirm_button.pressed.connect(_confirm)
+	if not buttons_bound:
+		close_button.pressed.connect(func(): closed.emit())
+		confirm_button.pressed.connect(_confirm)
+		buttons_bound = true
 	_reset_choice()
 	_rebuild()
 

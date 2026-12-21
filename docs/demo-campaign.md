@@ -37,8 +37,8 @@ The party starts in **Mothwick Square**.
 | --- | --- |
 | Town Square | Reeve Harl starts the main quest. Sera offers the pasture side quest. |
 | Market | Tovin opens the market shop. |
-| Inn | Branna keeps the taproom, a short rest, and a small pantry shop. Ambient patrons sit at the bar and tables. One carter offers a rumor about the mill cellar and the unlit lanterns. |
-| Inn Upstairs | Guest rooms. A long rest is safe here. |
+| Inn | Hesta tends the bar from behind the counter. Branna keeps the pantry shop and a short rest. Named patrons sit at the bar, tables, and hearth. Odo the carter offers a rumor about the mill cellar and the unlit lanterns. |
+| Inn Upstairs | Guest rooms stay hidden behind closed doors until opened. Ulric the guest shouts if his door is opened. A long rest is safe here. |
 | Chapel | Caldra starts the relic side quest. |
 | Pasture | Wolves for Sera's side quest. |
 | Campsite | A long rest is allowed, with a chance the host rolls a wolf interrupt. |
@@ -77,4 +77,4 @@ lantern or break it. That choice changes the ending title and epilogue.
 - 4 main-quest locations east of town, plus the town hub
 - 3 side quests
 - 2 shops
-- 6 NPCs with branching dialogue, plus ambient taproom patrons
+- 6 NPCs with branching dialogue, plus named taproom patrons, the bartender, and one upstairs guest

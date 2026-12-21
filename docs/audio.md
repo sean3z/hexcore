@@ -45,8 +45,8 @@ dice, gold, rest, dialogue, and level-up cues play without a world position.
 The core emits keys for attacks, hits, misses, crits, damage, death, spell
 casts, healing, footsteps, movement, door open and close, dice rolls, loot,
 gold, level-up, rest, dialogue open, and UI. `door_open` and `door_close`
-are mapped now. Room travel already emits `door_open`. A later door
-visibility hook can emit the same keys.
+are mapped now. Room travel emits `door_open`. Opening a guest-room door
+emits `door_open`, and closing that door emits `door_close`.
 
 Press F8 in play for master, ambient, music, and SFX sliders. The sample
 stores those values in `user://hexcore_audio.cfg`. Slider styling comes from

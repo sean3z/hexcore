@@ -400,6 +400,32 @@ Dictionary HexcoreEncounter::get_state() const {
     }
   }
   state["doors"] = doors;
+  Array area_doors;
+  Array hidden_area_cells;
+  for (const hexcore::AreaDoorRuntime& door : encounter_->area_doors()) {
+    Dictionary entry;
+    entry["id"] = String(door.def.id.c_str());
+    entry["name"] = String(door.def.name.c_str());
+    entry["closed"] = door.closed;
+    entry["locked"] = door.locked;
+    entry["revealed"] = door.revealed;
+    Array cells;
+    for (const auto& cell : door.def.cells) {
+      cells.push_back(Vector2i(cell.first, cell.second));
+    }
+    entry["cells"] = cells;
+    Array area;
+    for (const auto& cell : door.def.area) {
+      area.push_back(Vector2i(cell.first, cell.second));
+      if (!door.revealed && door.closed) {
+        hidden_area_cells.push_back(Vector2i(cell.first, cell.second));
+      }
+    }
+    entry["area"] = area;
+    area_doors.push_back(entry);
+  }
+  state["area_doors"] = area_doors;
+  state["hidden_area_cells"] = hidden_area_cells;
   state["xp_share"] = encounter_->pending_xp_share();
   state["xp_ready"] = encounter_->xp_ready();
   const hexcore::WorldPos zone = encounter_->combat_zone_center();
@@ -601,6 +627,9 @@ Dictionary HexcoreEncounter::get_state() const {
   state["actors"] = actors;
   Array containers;
   for (const hexcore::ContainerState& container : encounter_->containers()) {
+    if (encounter_->cell_hidden_by_closed_door(hexcore::GridPos{container.x, container.y})) {
+      continue;
+    }
     Dictionary entry;
     entry["id"] = String(container.id.c_str());
     entry["name"] = String(container.name.c_str());

@@ -41,6 +41,7 @@ var vfx_root: Node3D
 var hover_label: Label3D
 var lights_root: Node3D
 var fog_root: Node3D
+var area_cover_root: Node3D
 var zone_root: Node3D
 var nav_region: NavigationRegion3D
 var player_id := "player-1"
@@ -179,6 +180,7 @@ var mothwick_level_shot := false
 var mothwick_level_ui_smoke := false
 var mothwick_inn_shot := false
 var mothwick_inn_upstairs_shot := false
+var mothwick_inn_feature_shots := false
 var mothwick_shop_shot := false
 var mothwick_rest_shot := false
 var goblin_den_shot := false
@@ -428,6 +430,8 @@ func _build_world() -> void:
 	add_child(lights_root)
 	fog_root = Node3D.new()
 	add_child(fog_root)
+	area_cover_root = Node3D.new()
+	add_child(area_cover_root)
 	zone_root = Node3D.new()
 	add_child(zone_root)
 	hover_label = Label3D.new()
@@ -793,6 +797,7 @@ func _refresh(animate: bool) -> void:
 	_sync_units(previous, animate)
 	_separate_nameplates()
 	_update_fog()
+	_update_area_doors()
 	_update_zone_ring()
 	_sync_dialogue()
 	_sync_level_up()
@@ -1620,6 +1625,14 @@ func _handle_explore_click() -> void:
 	if hit.is_empty():
 		return
 	var cell: Vector2i = hit.get("cell", Vector2i(-1, -1))
+	var closed_door := _closed_area_door_at(cell)
+	if not closed_door.is_empty():
+		_open_area_door(closed_door)
+		return
+	var open_door := _open_area_door_at(cell)
+	if not open_door.is_empty():
+		_close_area_door(open_door)
+		return
 	var container := _container_at(cell)
 	if not container.is_empty():
 		_open_container(container)
@@ -3140,6 +3153,8 @@ func _parse_party_args() -> void:
 			mothwick_inn_shot = true
 		elif arg == "--mothwick-inn-upstairs-shot":
 			mothwick_inn_upstairs_shot = true
+		elif arg == "--mothwick-inn-feature-shots":
+			mothwick_inn_feature_shots = true
 		elif arg == "--mothwick-shop-shot":
 			mothwick_shop_shot = true
 		elif arg == "--mothwick-rest-shot":
@@ -3477,6 +3492,9 @@ func _start_solo_encounter() -> void:
 		return
 	if mothwick_inn_upstairs_shot:
 		_run_mothwick_inn_upstairs_shot()
+		return
+	if mothwick_inn_feature_shots:
+		_run_mothwick_inn_feature_shots()
 		return
 	if mothwick_shop_shot:
 		_run_mothwick_shop_shot()
@@ -6762,12 +6780,20 @@ func _run_mothwick_smoke() -> void:
 		print("MOTHWICK_SMOKE_FAILED taproom patrons")
 		get_tree().quit(1)
 		return
+	if not _assert_taproom_bartender():
+		print("MOTHWICK_SMOKE_FAILED bartender")
+		get_tree().quit(1)
+		return
 	if not _walk_campaign_to(42.5, 57.5, "mothwick_inn_upstairs"):
 		print("MOTHWICK_SMOKE_FAILED upstairs")
 		get_tree().quit(1)
 		return
 	if str(state.get("rest", {}).get("permission", "")) != "long":
 		print("MOTHWICK_SMOKE_FAILED upstairs rest ", state.get("rest", {}).get("permission", ""))
+		get_tree().quit(1)
+		return
+	if not _assert_upstairs_doors():
+		print("MOTHWICK_SMOKE_FAILED upstairs doors")
 		get_tree().quit(1)
 		return
 	print("MOTHWICK_SMOKE_OK")
@@ -6781,7 +6807,7 @@ func _assert_taproom_patrons() -> bool:
 	var hearth_seated := 0
 	for actor in state.get("actors", []):
 		var id := str(actor.get("id", ""))
-		if not id.begins_with("patron-"):
+		if id != "ned" and id != "tamsin" and id != "elowen" and id != "wenna" and id != "garrick" and id != "odo":
 			continue
 		if str(actor.get("pose", "")) != "sit":
 			push_error("patron %s is not sitting" % id)
@@ -6800,11 +6826,11 @@ func _assert_taproom_patrons() -> bool:
 			push_error("patron %s is not using a sit pose" % id)
 			return false
 		seated += 1
-		if id.begins_with("patron-bar"):
+		if id == "ned" or id == "tamsin":
 			bar_seated += 1
-		elif id.begins_with("patron-table") or id == "patron-rumor":
+		elif id == "elowen" or id == "wenna" or id == "odo":
 			table_seated += 1
-		elif id == "patron-hearth":
+		elif id == "garrick":
 			hearth_seated += 1
 		var plate: Node = figure.get("nameplate")
 		if plate != null:
@@ -6838,6 +6864,184 @@ func _assert_taproom_patrons() -> bool:
 			return false
 	if seated < 5 or bar_seated < 2 or table_seated < 2 or hearth_seated < 1:
 		push_error("taproom seating counts bar=%s table=%s hearth=%s" % [bar_seated, table_seated, hearth_seated])
+		return false
+	return true
+
+func _closed_area_door_at(cell: Vector2i) -> Dictionary:
+	for door in state.get("area_doors", []):
+		if not bool(door.get("closed", false)):
+			continue
+		for door_cell in door.get("cells", []):
+			if door_cell is Vector2i and door_cell.x == cell.x and door_cell.y == cell.y:
+				return door
+			if typeof(door_cell) == TYPE_VECTOR2I and door_cell.x == cell.x and door_cell.y == cell.y:
+				return door
+			if door_cell is Array and door_cell.size() >= 2 and int(door_cell[0]) == cell.x and int(door_cell[1]) == cell.y:
+				return door
+	return {}
+
+func _open_area_door_at(cell: Vector2i) -> Dictionary:
+	for door in state.get("area_doors", []):
+		if bool(door.get("closed", false)):
+			continue
+		for door_cell in door.get("cells", []):
+			if door_cell is Vector2i and door_cell.x == cell.x and door_cell.y == cell.y:
+				return door
+			if typeof(door_cell) == TYPE_VECTOR2I and door_cell.x == cell.x and door_cell.y == cell.y:
+				return door
+			if door_cell is Array and door_cell.size() >= 2 and int(door_cell[0]) == cell.x and int(door_cell[1]) == cell.y:
+				return door
+	return {}
+
+func _open_area_door(door: Dictionary) -> void:
+	var result := _submit_inventory_intent({
+		"type": "open_door",
+		"actor_id": _explore_actor_id(),
+		"action_id": str(door.get("id", "")),
+		"player_id": player_id,
+	})
+	if not result.get("ok", false):
+		_set_error_status(str(result.get("error", "failed")))
+		return
+	_refresh(false)
+
+func _close_area_door(door: Dictionary) -> void:
+	var result := _submit_inventory_intent({
+		"type": "close_door",
+		"actor_id": _explore_actor_id(),
+		"action_id": str(door.get("id", "")),
+		"player_id": player_id,
+	})
+	if not result.get("ok", false):
+		_set_error_status(str(result.get("error", "failed")))
+		return
+	_refresh(false)
+
+func _hidden_area_cell(cell: Vector2i) -> bool:
+	for hidden in state.get("hidden_area_cells", []):
+		if hidden is Vector2i and hidden.x == cell.x and hidden.y == cell.y:
+			return true
+	return false
+
+func _update_area_doors() -> void:
+	if area_cover_root == null:
+		return
+	for child in area_cover_root.get_children():
+		child.queue_free()
+	var hidden := {}
+	for cell in state.get("hidden_area_cells", []):
+		var pos := Vector2i(-1, -1)
+		if cell is Vector2i:
+			pos = cell
+		if pos.x < 0:
+			continue
+		hidden["%s:%s" % [pos.x, pos.y]] = true
+		var cover := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(CELL - 0.04, 2.4, CELL - 0.04)
+		cover.mesh = mesh
+		cover.position = _cell_world(pos.x, pos.y) + Vector3(0.0, 1.2, 0.0)
+		var mat := _mat(_pal("fog_unseen"), 1.0)
+		cover.material_override = mat
+		area_cover_root.add_child(cover)
+	for door in state.get("area_doors", []):
+		if not bool(door.get("closed", false)):
+			continue
+		for door_cell in door.get("cells", []):
+			var pos := Vector2i(-1, -1)
+			if door_cell is Vector2i:
+				pos = door_cell
+			if pos.x < 0:
+				continue
+			var leaf := MeshInstance3D.new()
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(1.5, 2.2, 0.12)
+			leaf.mesh = mesh
+			leaf.position = _cell_world(pos.x, pos.y) + Vector3(0.0, 1.1, 0.0)
+			leaf.material_override = _mat(Color(0.36, 0.22, 0.12), 0.9)
+			area_cover_root.add_child(leaf)
+	var board := get_node_or_null("Board")
+	if board == null:
+		return
+	_hide_covered_props(board, hidden)
+
+func _hide_covered_props(node: Node, hidden: Dictionary) -> void:
+	if node is Node3D and node != area_cover_root:
+		var body := node as Node3D
+		var cell := Vector2i(int(floor(body.global_position.x / CELL)), int(floor(body.global_position.z / CELL)))
+		var key := "%s:%s" % [cell.x, cell.y]
+		if hidden.has(key) and (str(node.name).begins_with("UpstairsProp_") or str(node.name).begins_with("InnProp_")):
+			body.visible = false
+		elif str(node.name).begins_with("UpstairsProp_") or str(node.name).begins_with("InnProp_"):
+			body.visible = true
+	for child in node.get_children():
+		_hide_covered_props(child, hidden)
+
+func _assert_taproom_bartender() -> bool:
+	_refresh(false)
+	var found := false
+	for actor in state.get("actors", []):
+		if str(actor.get("id", "")) != "hesta":
+			continue
+		found = true
+		if str(actor.get("name", "")) != "Hesta":
+			push_error("bartender name is %s" % actor.get("name", ""))
+			return false
+		if int(actor.get("y", -1)) != 0:
+			push_error("bartender is not behind the bar")
+			return false
+	if not found:
+		push_error("bartender Hesta is missing")
+		return false
+	return true
+
+func _assert_upstairs_doors() -> bool:
+	_refresh(false)
+	var closed := 0
+	for door in state.get("area_doors", []):
+		if bool(door.get("closed", false)):
+			closed += 1
+	if closed < 4:
+		push_error("upstairs closed doors %s" % closed)
+		return false
+	for actor in state.get("actors", []):
+		if str(actor.get("id", "")) == "ulric" and bool(actor.get("visible", true)):
+			push_error("grumpy guest is visible through a closed door")
+			return false
+	_approach_leader(17.5, 32.5, "mothwick_inn_upstairs", 80)
+	_refresh(false)
+	var opened: Dictionary = encounter.submit_intent_dict({
+		"type": "open_door",
+		"actor_id": "fighter",
+		"action_id": "guest_sw",
+		"player_id": player_id,
+	})
+	if not opened.get("ok", false):
+		print("MOTHWICK_SMOKE_FAILED open guest_sw ", opened.get("error", ""))
+		return false
+	_refresh(false)
+	if not bool(state.get("dialogue", {}).get("active", false)):
+		push_error("opening the guest door did not start dialogue")
+		return false
+	if str(state.get("dialogue", {}).get("text", "")).find("Get out") < 0:
+		push_error("guest dialogue is %s" % state.get("dialogue", {}).get("text", ""))
+		return false
+	encounter.submit_intent_dict({
+		"type": "choose_dialogue",
+		"actor_id": "fighter",
+		"action_id": "apologize",
+		"player_id": player_id,
+	})
+	_refresh(false)
+	if str(state.get("dialogue", {}).get("active", false)):
+		encounter.submit_simple("fighter", "end_dialogue")
+		_refresh(false)
+	var guest_visible := false
+	for actor in state.get("actors", []):
+		if str(actor.get("id", "")) == "ulric" and bool(actor.get("visible", false)):
+			guest_visible = true
+	if not guest_visible:
+		push_error("guest stayed hidden after the door opened")
 		return false
 	return true
 
@@ -6939,13 +7143,13 @@ func _save_mothwick_shot(name: String) -> void:
 		camera_rig.skip_entry_pan()
 	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
 		read_aloud_screen.hide_text()
-	if mothwick_inn_shot or mothwick_inn_upstairs_shot or mothwick_camp_shot:
-		var hud_layer := get_node_or_null("HudLayer")
-		if hud_layer is CanvasLayer:
-			(hud_layer as CanvasLayer).visible = false
-		var dice_layer := get_node_or_null("DiceLayer")
-		if dice_layer is CanvasLayer:
-			(dice_layer as CanvasLayer).visible = false
+	var hide_shot_hud := mothwick_inn_shot or mothwick_inn_upstairs_shot or mothwick_camp_shot or (mothwick_inn_feature_shots and name != "mothwick_inn_guest_dialogue")
+	var hud_layer := get_node_or_null("HudLayer")
+	if hud_layer is CanvasLayer:
+		(hud_layer as CanvasLayer).visible = not hide_shot_hud
+	var dice_layer := get_node_or_null("DiceLayer")
+	if dice_layer is CanvasLayer:
+		(dice_layer as CanvasLayer).visible = not hide_shot_hud
 	_follow_active()
 	if mothwick_pasture_combat_shot and camera_rig != null:
 		camera_rig.distance = 8.0
@@ -7454,6 +7658,76 @@ func _run_mothwick_inn_upstairs_shot() -> void:
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	await _save_mothwick_shot("mothwick_inn_upstairs")
+	get_tree().quit()
+
+func _run_mothwick_inn_feature_shots() -> void:
+	if not _settle_room_after_entry():
+		get_tree().quit(1)
+		return
+	if not _walk_campaign_to(2.5, 27.5, "mothwick_market") or not _walk_campaign_to(2.5, 27.5, "mothwick_inn"):
+		get_tree().quit(1)
+		return
+	_approach_leader(42.5, 17.5, "mothwick_inn", 80)
+	_refresh(false)
+	if camera_rig != null:
+		camera_rig.set_follow(Vector3(16.0, 0.0, 6.0))
+		camera_rig.distance = 12.0
+		camera_rig.pitch = -32.0
+		camera_rig.yaw = 8.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
+	await _save_mothwick_shot("mothwick_inn_taproom")
+	if not _walk_campaign_to(42.5, 57.5, "mothwick_inn_upstairs"):
+		get_tree().quit(1)
+		return
+	_approach_leader(42.5, 42.5, "mothwick_inn_upstairs", 80)
+	_refresh(false)
+	if camera_rig != null:
+		camera_rig.set_follow(Vector3(16.0, 0.0, 11.0))
+		camera_rig.distance = 18.0
+		camera_rig.pitch = -46.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
+	await _save_mothwick_shot("mothwick_inn_upstairs_closed")
+	_approach_leader(17.5, 32.5, "mothwick_inn_upstairs", 80)
+	_refresh(false)
+	var opened: Dictionary = encounter.submit_intent_dict({
+		"type": "open_door",
+		"actor_id": "fighter",
+		"action_id": "guest_sw",
+		"player_id": player_id,
+	})
+	if not opened.get("ok", false):
+		print("MOTHWICK_SHOT_FAIL open ", opened.get("error", ""))
+		get_tree().quit(1)
+		return
+	_refresh(false)
+	if str(state.get("dialogue", {}).get("active", false)):
+		encounter.submit_simple("fighter", "end_dialogue")
+		_refresh(false)
+	if not _approach_leader(17.5, 42.5, "mothwick_inn_upstairs", 120):
+		print("MOTHWICK_SHOT_FAIL enter guest room")
+		get_tree().quit(1)
+		return
+	_refresh(false)
+	_follow_active()
+	if camera_rig != null and camera_rig.has_method("snap_to_follow"):
+		camera_rig.distance = 8.0
+		camera_rig.pitch = -46.0
+		camera_rig.snap_to_follow()
+	await get_tree().create_timer(1.2).timeout
+	await _save_mothwick_shot("mothwick_inn_upstairs_open")
+	_refresh(false)
+	encounter.submit_intent_dict({
+		"type": "start_dialogue",
+		"actor_id": "fighter",
+		"target_id": "ulric",
+		"player_id": player_id,
+	})
+	_refresh(false)
+	_sync_dialogue()
+	await get_tree().process_frame
+	await _save_mothwick_shot("mothwick_inn_guest_dialogue")
 	get_tree().quit()
 
 func _run_mothwick_shop_shot() -> void:

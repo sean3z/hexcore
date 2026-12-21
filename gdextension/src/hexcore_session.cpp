@@ -472,6 +472,32 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
     revealed.push_back(String(id.c_str()));
   }
   state["revealed_doors"] = revealed;
+  Array area_doors;
+  for (const hexcore::ViewAreaDoor& door : view.area_doors) {
+    Dictionary entry;
+    entry["id"] = String(door.id.c_str());
+    entry["name"] = String(door.name.c_str());
+    entry["closed"] = door.closed;
+    entry["locked"] = door.locked;
+    entry["revealed"] = door.revealed;
+    Array cells;
+    for (const hexcore::ViewCell& cell : door.cells) {
+      cells.push_back(Vector2i(cell.x, cell.y));
+    }
+    entry["cells"] = cells;
+    Array area;
+    for (const hexcore::ViewCell& cell : door.area) {
+      area.push_back(Vector2i(cell.x, cell.y));
+    }
+    entry["area"] = area;
+    area_doors.push_back(entry);
+  }
+  state["area_doors"] = area_doors;
+  Array hidden_area_cells;
+  for (const hexcore::ViewCell& cell : view.hidden_area_cells) {
+    hidden_area_cells.push_back(Vector2i(cell.x, cell.y));
+  }
+  state["hidden_area_cells"] = hidden_area_cells;
   Dictionary shop;
   shop["active"] = view.shop_active;
   shop["id"] = String(view.shop_id.c_str());

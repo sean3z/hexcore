@@ -493,7 +493,31 @@ std::string campaign_save_to_json(const CampaignSave& save) {
     out += "]";
   }
   out += "},\"hours_since_long_rest\":" + std::to_string(save.hours_since_long_rest);
-  out += "}";
+  out += ",\"room_area_doors\":{";
+  bool first_area_room = true;
+  for (const auto& room : save.room_area_doors) {
+    if (!first_area_room) {
+      out += ",";
+    }
+    first_area_room = false;
+    out += json_escape(room.first) + ":[";
+    for (std::size_t i = 0; i < room.second.size(); ++i) {
+      if (i != 0) {
+        out += ",";
+      }
+      const AreaDoorSaveState& door = room.second[i];
+      out += "{\"id\":" + json_escape(door.id);
+      out += ",\"closed\":";
+      out += door.closed ? "true" : "false";
+      out += ",\"locked\":";
+      out += door.locked ? "true" : "false";
+      out += ",\"revealed\":";
+      out += door.revealed ? "true" : "false";
+      out += "}";
+    }
+    out += "]";
+  }
+  out += "}}";
   return out;
 }
 
@@ -799,6 +823,26 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       }
     }
   }
+  if (yaml_io::has_child(root, "room_area_doors")) {
+    const auto rooms = root["room_area_doors"];
+    if (!rooms.is_map()) {
+      throw Error("room_area_doors must be a map");
+    }
+    for (ryml::ConstNodeRef room : rooms.children()) {
+      const std::string room_id = yaml_io::as_string(room.key());
+      if (!room.is_seq()) {
+        throw Error("room_area_doors entries must be sequences");
+      }
+      for (ryml::ConstNodeRef child : room.children()) {
+        AreaDoorSaveState state;
+        state.id = yaml_io::require_string(child, "id");
+        state.closed = yaml_io::optional_bool(child, "closed", true);
+        state.locked = yaml_io::optional_bool(child, "locked", false);
+        state.revealed = yaml_io::optional_bool(child, "revealed", !state.closed);
+        save.room_area_doors[room_id].push_back(std::move(state));
+      }
+    }
+  }
   if (save.version < kCampaignSaveVersion) {
     save.version = kCampaignSaveVersion;
   }
@@ -962,6 +1006,7 @@ void CampaignSession::snapshot_current_room() {
   room_containers_[current_room_] = encounter_.containers();
   room_drops_[current_room_] = encounter_.drops();
   snapshot_room_traps();
+  snapshot_room_area_doors();
   mark_cleared_if_needed();
 }
 
@@ -1033,6 +1078,7 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
   restore_room_enemies();
   restore_room_loot();
   restore_room_traps();
+  restore_room_area_doors();
   encounter_.restore_npc_runtime();
   encounter_.refresh_npc_hostility();
   encounter_.start_exploration();
@@ -1073,6 +1119,7 @@ void CampaignSession::continue_from_save(const std::string& data_root,
   room_containers_.clear();
   room_drops_.clear();
   room_traps_.clear();
+  room_area_doors_.clear();
   ending_complete_ = false;
   ending_outcome_.clear();
   encounter_.narrative() = NarrativeState{};
@@ -1107,6 +1154,7 @@ void CampaignSession::start(const std::string& data_root, const std::string& cam
   room_containers_.clear();
   room_drops_.clear();
   room_traps_.clear();
+  room_area_doors_.clear();
   ending_complete_ = false;
   ending_outcome_.clear();
   encounter_.narrative() = NarrativeState{};
@@ -1356,6 +1404,21 @@ void CampaignSession::snapshot_room_traps() const {
   room_traps_[current_room_] = std::move(saved);
 }
 
+void CampaignSession::snapshot_room_area_doors() const {
+  if (current_room_.empty()) {
+    return;
+  }
+  room_area_doors_[current_room_] = encounter_.capture_area_doors();
+}
+
+void CampaignSession::restore_room_area_doors() {
+  auto found = room_area_doors_.find(current_room_);
+  if (found == room_area_doors_.end()) {
+    return;
+  }
+  encounter_.restore_area_doors(found->second);
+}
+
 void CampaignSession::restore_room_traps() {
   auto found = room_traps_.find(current_room_);
   if (found == room_traps_.end()) {
@@ -1433,6 +1496,8 @@ CampaignSave CampaignSession::capture_save() const {
     snapshot_room_traps();
   }
   save.room_traps = room_traps_;
+  snapshot_room_area_doors();
+  save.room_area_doors = room_area_doors_;
   save.ending_complete = ending_complete_;
   save.ending_outcome = ending_outcome_;
   save.shop_stock = encounter_.shop_stock();
@@ -1501,6 +1566,7 @@ void CampaignSession::apply_save(const CampaignSave& save) {
   room_containers_ = save.room_containers;
   room_drops_ = save.room_drops;
   room_traps_ = save.room_traps;
+  room_area_doors_ = save.room_area_doors;
   ending_complete_ = save.ending_complete;
   ending_outcome_ = save.ending_outcome;
   ending_title_ = campaign_.ending.title;
@@ -1654,6 +1720,7 @@ CampaignSave capture_encounter_save(const Encounter& encounter, const std::strin
     record.copper = actor.copper;
     save.party.push_back(std::move(record));
   }
+  save.room_area_doors[save.current_room] = encounter.capture_area_doors();
   return save;
 }
 
@@ -1682,6 +1749,12 @@ void apply_encounter_save(Encounter& encounter, const CampaignSave& save) {
   }
   encounter.restore_shop_stock(save.shop_stock);
   encounter.set_hours_since_long_rest(save.hours_since_long_rest);
+  auto area = save.room_area_doors.find(save.current_room);
+  if (area != save.room_area_doors.end()) {
+    encounter.restore_area_doors(area->second);
+  } else if (!save.room_area_doors.empty()) {
+    encounter.restore_area_doors(save.room_area_doors.begin()->second);
+  }
   if (!save.cleared_encounters.empty()) {
     for (const Actor& actor : encounter.actors()) {
       if (actor.side == Side::Enemy) {

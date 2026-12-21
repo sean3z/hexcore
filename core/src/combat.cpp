@@ -175,6 +175,10 @@ const char* intent_type_name(IntentType type) {
       return "rest_cancel";
     case IntentType::RestHitDice:
       return "rest_hit_dice";
+    case IntentType::OpenDoor:
+      return "open_door";
+    case IntentType::CloseDoor:
+      return "close_door";
   }
   throw Error("unknown intent type");
 }
@@ -327,6 +331,12 @@ IntentType parse_intent_type(std::string_view text) {
   }
   if (key == "rest_hit_dice") {
     return IntentType::RestHitDice;
+  }
+  if (key == "open_door") {
+    return IntentType::OpenDoor;
+  }
+  if (key == "close_door") {
+    return IntentType::CloseDoor;
   }
   throw Error("unknown intent type");
 }
@@ -833,6 +843,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
     join_radius_feet_ = def.join_radius_feet;
   }
   load_hazards(def);
+  load_area_doors(def);
 
   lights_.clear();
   const std::string light_schema = join_path(schema_root, "light.schema.yaml");
@@ -1285,6 +1296,10 @@ IntentResult Encounter::submit(const Intent& intent) {
         return resolve_arcane_recovery(*actor, intent);
       case IntentType::OpenContainer:
         return resolve_open_container(*actor, intent);
+      case IntentType::OpenDoor:
+        return resolve_open_door(*actor, intent);
+      case IntentType::CloseDoor:
+        return resolve_close_door(*actor, intent);
       case IntentType::TakeItem:
         return resolve_take_item(*actor, intent);
       case IntentType::EquipItem:
@@ -1396,6 +1411,10 @@ IntentResult Encounter::submit(const Intent& intent) {
       return resolve_stand(*actor);
     case IntentType::UseItem:
       return resolve_use_item(*actor, intent);
+    case IntentType::OpenDoor:
+      return resolve_open_door(*actor, intent);
+    case IntentType::CloseDoor:
+      return resolve_close_door(*actor, intent);
     case IntentType::OpenContainer:
     case IntentType::TakeItem:
     case IntentType::EquipItem:
@@ -2635,6 +2654,9 @@ IntentResult Encounter::resolve_open_container(Actor& actor, const Intent& inten
   }
   if (grid_distance_feet(actor.position, GridPos{container->x, container->y}) > 15) {
     return reject("container is too far away");
+  }
+  if (cell_hidden_by_closed_door(GridPos{container->x, container->y})) {
+    return reject("that container is behind a closed door");
   }
   if (!container->opened) {
     auto found = items_.loot_tables.find(container->loot_table);

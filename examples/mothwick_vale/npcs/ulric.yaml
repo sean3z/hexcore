@@ -1,0 +1,12 @@
+schema_version: 1
+id: mothwick.npc.ulric
+name: Ulric the guest
+model: bandit
+portrait: res://assets/portraits/fighter.png
+model_tint: "#6a4030"
+disposition: neutral
+pose: idle
+facing: 180
+dialogue: mothwick.dialogue.ulric
+stat_block: srd51/creatures/bandit.yaml
+hostile_flag: ulric_angered

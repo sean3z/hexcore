@@ -1,9 +1,9 @@
 schema_version: 1
-id: mothwick.dialogue.patron_bar_b
+id: mothwick.dialogue.tamsin
 start: bark
 nodes:
   - id: bark
-    speaker: Barfly
+    speaker: Tamsin
     text: "Branna's stew is the only warm thing left on this road."
     responses:
       - id: leave

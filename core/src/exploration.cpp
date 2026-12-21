@@ -440,6 +440,11 @@ bool Encounter::can_see_point(const Actor& viewer, WorldPos point) const {
   if (!viewer.conscious()) {
     return false;
   }
+  const GridPos target = feet_to_cell(point);
+  if (cell_hidden_by_closed_door(target) &&
+      !cell_hidden_by_closed_door(feet_to_cell(actor_world(viewer)))) {
+    return false;
+  }
   return hexcore::can_see_point(map_, ambient_, lights_, actor_world(viewer), viewer.senses(),
                                 point);
 }
@@ -477,6 +482,9 @@ Obscurement Encounter::obscurement_of(const Actor& viewer, const Actor& target) 
 bool Encounter::party_can_see_actor(const Actor& target) const {
   if (target.side == Side::Party) {
     return true;
+  }
+  if (actor_hidden_by_closed_door(target)) {
+    return false;
   }
   for (const Actor& actor : actors_) {
     if (actor.side == Side::Party && actor.conscious() && can_see(actor, target)) {
@@ -523,6 +531,9 @@ bool Encounter::actor_contributes_vision_to(const Actor& viewer,
 
 bool Encounter::player_can_see_actor(const std::string& player_id,
                                      const Actor& target) const {
+  if (actor_hidden_by_closed_door(target) && target.side != Side::Party) {
+    return false;
+  }
   if (rules_.shared_party_vision) {
     return party_can_see_actor(target);
   }
@@ -541,6 +552,9 @@ bool Encounter::player_can_see_actor(const std::string& player_id,
 
 FogState Encounter::party_fog_at(GridPos cell) const {
   if (!map_.in_bounds(cell)) {
+    return FogState::Unseen;
+  }
+  if (cell_hidden_by_closed_door(cell)) {
     return FogState::Unseen;
   }
   const WorldPos point = cell_center_feet(cell);
@@ -562,6 +576,9 @@ FogState Encounter::player_fog_at(const std::string& player_id, GridPos cell) co
     return party_fog_at(cell);
   }
   if (!map_.in_bounds(cell)) {
+    return FogState::Unseen;
+  }
+  if (cell_hidden_by_closed_door(cell)) {
     return FogState::Unseen;
   }
   const WorldPos point = cell_center_feet(cell);

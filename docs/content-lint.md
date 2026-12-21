@@ -48,6 +48,7 @@ flag that is read but never set, do not fail the lint by themselves.
 - Pack `theme` ids and pack-relative Theme `.tres` paths
 - Shop ids, stock item refs, and `open_shop` dialogue effects
 - Rest permissions (`none`, `short`, `long`) and `rest_interrupt` encounter refs
+- Encounter doors: cells, hidden area lists, and `on_open` NPC or encounter refs
 
 The shipped Briarwatch pack is lint-clean.
 

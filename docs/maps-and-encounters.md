@@ -104,6 +104,16 @@ Trigger kinds:
 If `triggers` is omitted, the core keeps the default notice-and-attack
 behavior.
 
+Optional `doors` describe doors inside the same map. Each door lists
+`cells` for the doorway and `area` for the interior. Doors start closed
+unless `closed: false`. While a door is closed, the host hides the area:
+those cells stay unseen, and units or containers inside are not visible
+or targetable. Opening the door is a host intent and emits the `door_open`
+sound key. Closing it emits `door_close`. Once opened, the area stays
+revealed even if the door is closed again. Optional `on_open` effects can `set_flag`,
+`start_dialogue` with an NPC id, `set_hostile`, `start_combat`, or
+`start_encounter`.
+
 Load the new file with `--encounter=` or point a campaign host at that
 relative path under `data/`. The C++ loader rejects files that fail the
 schema, leave the map, or use an unknown trigger kind.
@@ -124,11 +134,12 @@ gallery. The chapel north door is hidden until a Perception check finds it.
 ## Campaign saves
 
 The C++ core writes a versioned JSON save to a host path (the sample uses
-`user://saves/briarwatch_manor.json`). Save version 4 stores party HP, XP,
+`user://saves/briarwatch_manor.json`). Save version 7 stores party HP, XP,
 level, spent resources, inventory and equipment, opened containers, loot
-drops, cleared encounters, door states, flags, quests, NPC state, trap
-state, hidden-door reveals, the ending outcome, and the current room.
-Version 1-3 saves migrate on load. Co-op writes that file on the host.
+drops, cleared encounters, campaign door states, encounter door reveals,
+flags, quests, NPC state, trap state, hidden-door reveals, the ending
+outcome, and the current room. Version 1-6 saves migrate on load. Co-op
+writes that file on the host.
 
 ## Reference room
 

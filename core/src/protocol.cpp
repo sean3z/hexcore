@@ -466,6 +466,29 @@ void write_view(Writer& out, const ViewState& view) {
   for (const std::string& id : view.revealed_doors) {
     out.str(id);
   }
+  out.u16(static_cast<std::uint16_t>(view.area_doors.size()));
+  for (const ViewAreaDoor& door : view.area_doors) {
+    out.str(door.id);
+    out.str(door.name);
+    out.boolean(door.closed);
+    out.boolean(door.locked);
+    out.boolean(door.revealed);
+    out.u16(static_cast<std::uint16_t>(door.cells.size()));
+    for (const ViewCell& cell : door.cells) {
+      out.i32(cell.x);
+      out.i32(cell.y);
+    }
+    out.u16(static_cast<std::uint16_t>(door.area.size()));
+    for (const ViewCell& cell : door.area) {
+      out.i32(cell.x);
+      out.i32(cell.y);
+    }
+  }
+  out.u16(static_cast<std::uint16_t>(view.hidden_area_cells.size()));
+  for (const ViewCell& cell : view.hidden_area_cells) {
+    out.i32(cell.x);
+    out.i32(cell.y);
+  }
   out.str(view.immersion_ambient);
   out.str(view.immersion_music);
   out.str(view.immersion_read_aloud);
@@ -680,6 +703,37 @@ ViewState read_view(Reader& in) {
   const std::uint16_t revealed = in.u16();
   for (std::uint16_t i = 0; i < revealed; ++i) {
     view.revealed_doors.push_back(in.str());
+  }
+  const std::uint16_t area_doors = in.u16();
+  for (std::uint16_t i = 0; i < area_doors; ++i) {
+    ViewAreaDoor door;
+    door.id = in.str();
+    door.name = in.str();
+    door.closed = in.boolean();
+    door.locked = in.boolean();
+    door.revealed = in.boolean();
+    const std::uint16_t cells = in.u16();
+    for (std::uint16_t c = 0; c < cells; ++c) {
+      ViewCell cell;
+      cell.x = in.i32();
+      cell.y = in.i32();
+      door.cells.push_back(cell);
+    }
+    const std::uint16_t area = in.u16();
+    for (std::uint16_t c = 0; c < area; ++c) {
+      ViewCell cell;
+      cell.x = in.i32();
+      cell.y = in.i32();
+      door.area.push_back(cell);
+    }
+    view.area_doors.push_back(std::move(door));
+  }
+  const std::uint16_t hidden_cells = in.u16();
+  for (std::uint16_t i = 0; i < hidden_cells; ++i) {
+    ViewCell cell;
+    cell.x = in.i32();
+    cell.y = in.i32();
+    view.hidden_area_cells.push_back(cell);
   }
   view.immersion_ambient = in.str();
   view.immersion_music = in.str();

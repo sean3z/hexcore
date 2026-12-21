@@ -78,7 +78,9 @@ enum class IntentType {
   RestReady,
   RestDecline,
   RestCancel,
-  RestHitDice
+  RestHitDice,
+  OpenDoor,
+  CloseDoor
 };
 
 // Client-submitted intent. The host validates and resolves it.
@@ -132,6 +134,20 @@ struct TrapRuntime {
   bool detected = false;
   bool disarmed = false;
   bool triggered = false;
+};
+
+struct AreaDoorRuntime {
+  EncounterDoor def;
+  bool closed = true;
+  bool locked = false;
+  bool revealed = false;
+};
+
+struct AreaDoorSaveState {
+  std::string id;
+  bool closed = true;
+  bool locked = false;
+  bool revealed = false;
 };
 
 struct NoticeResult {
@@ -273,6 +289,14 @@ class Encounter {
   const std::vector<TrapRuntime>& traps() const { return traps_; }
   std::vector<TrapRuntime>& traps() { return traps_; }
   void restore_traps(const std::vector<TrapRuntime>& traps);
+  const std::vector<AreaDoorRuntime>& area_doors() const { return area_doors_; }
+  void restore_area_doors(const std::vector<AreaDoorSaveState>& doors);
+  std::vector<AreaDoorSaveState> capture_area_doors() const;
+  bool cell_hidden_by_closed_door(GridPos cell) const;
+  bool actor_hidden_by_closed_door(const Actor& actor) const;
+  const AreaDoorRuntime* area_door_at(GridPos cell) const;
+  bool open_area_door(const std::string& door_id, Actor* opener);
+  bool close_area_door(const std::string& door_id, Actor* closer);
   void detect_traps_passive();
   const EncounterLair& lair() const { return lair_; }
   int legendary_remaining_of(const std::string& actor_id) const;
@@ -342,10 +366,17 @@ class Encounter {
   bool spend_gold(Actor& actor, int copper, const std::string& reason);
   void apply_gold_effect(Actor& speaker, const DialogueEffect& effect, bool give);
   void split_gold_among_party(Actor& picker, int copper, const std::string& source);
+  IntentResult resolve_open_door(Actor& actor, const Intent& intent);
+  IntentResult resolve_close_door(Actor& actor, const Intent& intent);
   IntentResult resolve_search(Actor& actor, const Intent& intent);
   IntentResult resolve_disarm_trap(Actor& actor, const Intent& intent);
   IntentResult resolve_legendary_action(Actor& actor, const Intent& intent);
   void load_hazards(const EncounterDef& def);
+  void load_area_doors(const EncounterDef& def);
+  void apply_area_door_blocks();
+  void fire_door_open_hooks(Actor& actor, const AreaDoorRuntime& door);
+  void begin_dialogue_with(Actor& actor, const std::string& npc_id, bool ignore_range);
+  void spawn_encounter_enemies(const std::string& encounter_ref);
   void trigger_traps_at(Actor& actor);
   void maybe_legendary_actions(const Actor* ended);
   void maybe_lair_action(const Actor* ended);
@@ -514,6 +545,7 @@ class Encounter {
   int pending_xp_share_ = 0;
   bool xp_ready_ = false;
   std::vector<TrapRuntime> traps_;
+  std::vector<AreaDoorRuntime> area_doors_;
   EncounterLair lair_;
   std::string last_lair_action_;
   bool lair_used_this_round_ = false;

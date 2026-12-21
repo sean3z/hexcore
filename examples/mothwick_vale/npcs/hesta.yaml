@@ -1,0 +1,10 @@
+schema_version: 1
+id: mothwick.npc.hesta
+name: Hesta
+model: farmer_b
+portrait: res://assets/portraits/cleric.png
+model_tint: "#b8894a"
+disposition: friendly
+pose: idle
+facing: 180
+dialogue: mothwick.dialogue.hesta

@@ -133,6 +133,11 @@ Objective kinds: `talk`, `kill`, `collect`, `reach` (a room id), and
 `flag`. The core advances a stage when every objective on that stage is
 met, then runs the stage `effects`.
 
+Encounter doors can start a conversation through `on_open`. The Mothwick
+inn upstairs uses that hook: opening Ulric's door starts his "Get out!"
+dialogue. An apology ends the talk with no penalty. Pushing twice sets
+him hostile and starts a small fight.
+
 The sample Quest Log is `sample/ui/quest_log.tscn`. Open it from the
 exploration HUD. Replace that scene to restyle it; keep the Theme resource
 and do not hardcode control colors in the script.

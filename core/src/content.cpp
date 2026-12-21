@@ -1049,6 +1049,68 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       encounter.npcs.push_back(std::move(npc));
     }
   }
+  if (yaml_io::has_child(root, "doors")) {
+    const auto doors = root["doors"];
+    if (!doors.is_seq()) {
+      throw Error("doors must be a sequence");
+    }
+    std::unordered_set<std::string> door_ids;
+    for (ryml::ConstNodeRef child : doors.children()) {
+      EncounterDoor door;
+      door.id = yaml_io::require_string(child, "id");
+      if (!door_ids.insert(door.id).second) {
+        yaml_io::fail(child["id"], "doors.id", "duplicate door id: " + door.id);
+      }
+      door.name = yaml_io::optional_string(child, "name", door.id);
+      door.closed = yaml_io::optional_bool(child, "closed", true);
+      door.locked = yaml_io::optional_bool(child, "locked", false);
+      if (!yaml_io::has_child(child, "cells")) {
+        yaml_io::fail(child, "doors.cells", "door needs cells");
+      }
+      door.cells = read_cell_seq(child["cells"]);
+      if (door.cells.empty()) {
+        yaml_io::fail(child, "doors.cells", "door needs at least one cell");
+      }
+      for (const auto& cell : door.cells) {
+        in_bounds(child, cell.first, cell.second, "door cell");
+      }
+      if (!yaml_io::has_child(child, "area")) {
+        yaml_io::fail(child, "doors.area", "door needs an area cell list");
+      }
+      door.area = read_cell_seq(child["area"]);
+      if (door.area.empty()) {
+        yaml_io::fail(child, "doors.area", "door needs at least one area cell");
+      }
+      for (const auto& cell : door.area) {
+        in_bounds(child, cell.first, cell.second, "door area cell");
+      }
+      if (yaml_io::has_child(child, "on_open")) {
+        const auto effects = child["on_open"];
+        if (!effects.is_seq()) {
+          yaml_io::fail(child, "doors.on_open", "on_open must be a sequence");
+        }
+        for (ryml::ConstNodeRef effect_node : effects.children()) {
+          DoorOpenEffect effect;
+          effect.type = yaml_io::require_string(effect_node, "type");
+          effect.key = yaml_io::optional_string(effect_node, "key");
+          effect.value = yaml_io::optional_string(effect_node, "value");
+          const std::string type = effect.type;
+          if (type != "set_flag" && type != "start_dialogue" && type != "start_combat" &&
+              type != "start_encounter" && type != "set_hostile") {
+            yaml_io::fail(effect_node, "doors.on_open.type",
+                          "unknown on_door_open effect type: " + effect.type);
+          }
+          if ((type == "set_flag" || type == "start_dialogue" || type == "start_encounter" ||
+               type == "set_hostile") &&
+              effect.key.empty()) {
+            yaml_io::fail(effect_node, "doors.on_open.key", type + " needs a key");
+          }
+          door.on_open.push_back(std::move(effect));
+        }
+      }
+      encounter.doors.push_back(std::move(door));
+    }
+  }
   if (yaml_io::has_child(root, "traps")) {
     const auto traps = root["traps"];
     if (!traps.is_seq()) {

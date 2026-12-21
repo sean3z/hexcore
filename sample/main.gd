@@ -6717,8 +6717,11 @@ func _run_spell_vfx_shot() -> void:
 		dice_tray.visible = false
 	var focus := _actor_in(state, caster)
 	if camera_rig != null and not focus.is_empty():
+		if shot == "spirit_guardians":
+			camera_rig.distance = 11.0
+			camera_rig.pitch = -52.0
 		camera_rig.snap_to_party(_cell_world(int(focus.get("x", 0)), int(focus.get("y", 0))))
-	await get_tree().create_timer(0.22).timeout
+	await get_tree().create_timer(0.45 if shot == "spirit_guardians" else 0.22).timeout
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var image := get_viewport().get_texture().get_image()

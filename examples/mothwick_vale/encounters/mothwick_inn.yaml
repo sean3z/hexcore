@@ -32,9 +32,9 @@ npcs:
   - {file: npcs/ned.yaml, id: ned, x: 6, y: 2}
   - {file: npcs/tamsin.yaml, id: tamsin, x: 9, y: 2}
   - {file: npcs/elowen.yaml, id: elowen, x: 4, y: 6}
-  - {file: npcs/wenna.yaml, id: wenna, x: 11, y: 6}
+  - {file: npcs/wenna.yaml, id: wenna, x: 10, y: 6}
   - {file: npcs/garrick.yaml, id: garrick, x: 3, y: 2}
-  - {file: npcs/odo.yaml, id: odo, x: 8, y: 6}
+  - {file: npcs/odo.yaml, id: odo, x: 7, y: 6}
 lights:
   - {id: inn-hearth, kind: lantern, x: 4, y: 10, bright_feet: 30, dim_feet: 30}
 

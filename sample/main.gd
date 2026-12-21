@@ -2079,6 +2079,27 @@ func _separate_nameplates() -> void:
 			continue
 		unit.set_nameplate_offset(Vector3.ZERO)
 	_separate_overlapping_nameplates()
+	_clamp_nameplates_to_view()
+
+func _clamp_nameplates_to_view() -> void:
+	var camera := _active_camera()
+	if camera == null:
+		return
+	var ids: Array = units.keys()
+	for unit_id in ids:
+		var unit: Node3D = units[str(unit_id)]
+		if unit == null or not unit.visible or not unit.has_method("set_nameplate_offset"):
+			continue
+		if unit.get("nameplate") == null:
+			continue
+		for _step in 6:
+			var rect := _nameplate_screen_rect(unit, camera)
+			if rect.position.y >= 10.0:
+				break
+			var current: Vector3 = unit.get("nameplate_offset")
+			if current.y <= 0.0:
+				break
+			unit.set_nameplate_offset(Vector3(0.0, maxf(0.0, current.y - 0.36), 0.0))
 
 func _nameplate_screen_rect(unit: Node3D, camera: Camera3D) -> Rect2:
 	var anchor := Vector3.ZERO
@@ -2088,14 +2109,27 @@ func _nameplate_screen_rect(unit: Node3D, camera: Camera3D) -> Rect2:
 		var plate: Node3D = unit.get("nameplate")
 		anchor = plate.global_position if plate != null else unit.global_position
 	var screen := camera.unproject_position(anchor)
-	var width := 128.0
-	var height := 52.0
+	var caption := ""
 	var plate: Node = unit.get("nameplate")
+	if plate != null:
+		var caption_node: Node = plate.get_node_or_null("Caption")
+		if caption_node != null:
+			caption = str(caption_node.get("text"))
+	var width := clampf(28.0 + float(caption.length()) * 11.0, 148.0, 320.0)
+	var height := 58.0
 	if plate != null:
 		var status := plate.get_node_or_null("StatusText") as Label3D
 		if status != null and status.visible and status.text != "":
-			height = 72.0
+			height = 78.0
 	return Rect2(screen.x - width * 0.5, screen.y - height * 0.5, width, height)
+
+func _unit_head_screen_rect(unit: Node3D, camera: Camera3D) -> Rect2:
+	var head := unit.global_position + Vector3(0.0, 1.45, 0.0)
+	if unit.has_method("label_anchor"):
+		var anchor: Vector3 = unit.label_anchor()
+		head = Vector3(anchor.x, anchor.y - 0.15, anchor.z)
+	var screen := camera.unproject_position(head)
+	return Rect2(screen.x - 36.0, screen.y - 28.0, 72.0, 56.0)
 
 func _separate_overlapping_nameplates() -> void:
 	var camera := _active_camera()
@@ -2121,9 +2155,22 @@ func _separate_overlapping_nameplates() -> void:
 				if a_rect.position.y < b_rect.position.y:
 					raise_unit = a
 				var current: Vector3 = raise_unit.get("nameplate_offset")
-				raise_unit.set_nameplate_offset(Vector3(0.0, current.y + 0.42, 0.0))
+				raise_unit.set_nameplate_offset(Vector3(0.0, current.y + 0.72, 0.0))
 				moved = true
 				a_rect = _nameplate_screen_rect(a, camera)
+			for other_id in ids:
+				if str(other_id) == str(ids[i]):
+					continue
+				var other: Node3D = units[str(other_id)]
+				if other == null or not other.visible:
+					continue
+				if a_rect.intersects(_unit_head_screen_rect(other, camera)):
+					var current_head: Vector3 = a.get("nameplate_offset")
+					if current_head.y >= 2.8:
+						continue
+					a.set_nameplate_offset(Vector3(0.0, current_head.y + 0.72, 0.0))
+					moved = true
+					a_rect = _nameplate_screen_rect(a, camera)
 		if not moved:
 			break
 
@@ -6628,6 +6675,17 @@ func _force_turn(actor_id: String) -> void:
 		_refresh(false)
 		guard += 1
 
+func _spell_shot_party_center() -> Vector3:
+	var total := Vector3.ZERO
+	var count := 0
+	for actor_id in ["fighter", "wizard", "cleric"]:
+		if units.has(actor_id):
+			total += (units[actor_id] as Node3D).global_position
+			count += 1
+	if count == 0:
+		return Vector3(16, 0, 12)
+	return total / float(count)
+
 func _run_spell_vfx_shot() -> void:
 	encounter = HexcoreEncounter.new()
 	var started: Dictionary = encounter.start_encounter(_data_root(), "srd51/encounters/pasture.yaml", 7)
@@ -6667,7 +6725,7 @@ func _run_spell_vfx_shot() -> void:
 			target = ""
 		"lightning_bolt":
 			spell = "srd51.lightning_bolt"
-			target = ""
+			target = "pasture-wolf-1"
 		"cure_wounds":
 			caster = "cleric"
 			spell = "srd51.cure_wounds"
@@ -6774,18 +6832,21 @@ func _run_spell_vfx_shot() -> void:
 				aim_point = _cell_world(int(zone.get("origin_x", aim.x)), int(zone.get("origin_y", aim.y)))
 		else:
 			aim_point = _cell_world(aim.x, aim.y)
-		focus_point = aim_point
+		var party_point := focus_point
+		if units.has(caster):
+			party_point = (units[caster] as Node3D).global_position
+		focus_point = ((_spell_shot_party_center() + aim_point) * 0.5).lerp(aim_point, 0.12)
 	elif shot == "fireball":
 		focus_point = aim_point
 	elif shot == "lightning_bolt" or shot == "burning_hands":
-		focus_point = focus_point.lerp(aim_point, 0.7)
+		focus_point = (_spell_shot_party_center() + aim_point) * 0.5
 	elif shot != "cast_start" and shot != "spirit_guardians" and shot != "cure_wounds":
 		focus_point = (focus_point + aim_point) * 0.5
 	var shot_distance := 12.5
 	var shot_pitch := -38.0
 	if shot == "spirit_guardians":
-		shot_distance = 14.0
-		shot_pitch = -50.0
+		shot_distance = 20.0
+		shot_pitch = -42.0
 	elif shot == "cast_start":
 		shot_distance = 15.5
 		shot_pitch = -38.0
@@ -6795,13 +6856,22 @@ func _run_spell_vfx_shot() -> void:
 		shot_distance = 18.0
 		shot_pitch = -46.0
 	elif shot == "lightning_bolt":
-		shot_distance = 18.5
-		shot_pitch = -42.0
-		focus_point = (focus_point + aim_point) * 0.5
-	elif shot == "web" or shot == "fog_cloud" or shot == "burning_hands":
-		shot_distance = 15.0
-	if camera_rig != null and camera_rig.has_method("snap_shot"):
-		camera_rig.snap_shot(focus_point, shot_distance, shot_pitch)
+		shot_distance = 26.5
+		shot_pitch = -40.0
+	elif shot == "burning_hands":
+		shot_distance = 28.0
+		shot_pitch = -40.0
+	elif shot == "web" or shot == "fog_cloud":
+		shot_distance = 28.0
+		shot_pitch = -40.0
+	if camera_rig != null:
+		if shot == "spirit_guardians":
+			camera_rig.yaw = 18.0
+		elif shot == "lightning_bolt" or shot == "burning_hands" or shot == "web":
+			camera_rig.yaw = 16.0
+		if camera_rig.has_method("snap_shot"):
+			camera_rig.snap_shot(focus_point, shot_distance, shot_pitch)
+	_separate_nameplates()
 	var wait := 0.28
 	match shot:
 		"cast_start":
@@ -6811,7 +6881,7 @@ func _run_spell_vfx_shot() -> void:
 		"fireball":
 			wait = 0.78
 		"lightning_bolt":
-			wait = 0.1
+			wait = 0.12
 		"burning_hands":
 			wait = 0.22
 		"spirit_guardians", "web", "fog_cloud":
@@ -6821,12 +6891,24 @@ func _run_spell_vfx_shot() -> void:
 	await get_tree().create_timer(wait).timeout
 	await get_tree().process_frame
 	await get_tree().process_frame
+	_separate_nameplates()
+	await get_tree().process_frame
 	var image := get_viewport().get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
 	var path := "/opt/cursor/artifacts/spell_vfx_%s.png" % shot
 	if image != null:
 		image.save_png(path)
 		print("SPELL_VFX_SHOT ", path)
+		var spell_alias := {
+			"spirit_guardians": "spell_spirit_guardians",
+			"burning_hands": "spell_burning_hands",
+			"lightning_bolt": "spell_lightning_bolt",
+			"web": "spell_web",
+		}
+		if spell_alias.has(shot):
+			var alias_path := "/opt/cursor/artifacts/%s.png" % str(spell_alias[shot])
+			image.save_png(alias_path)
+			print("SPELL_VFX_SHOT ", alias_path)
 	get_tree().quit()
 
 func _run_immersion_smoke() -> void:
@@ -7416,6 +7498,25 @@ func _save_mothwick_shot(name: String) -> void:
 	if dice_layer is CanvasLayer:
 		(dice_layer as CanvasLayer).visible = not hide_shot_hud
 	_follow_active()
+	if mothwick_inn_feature_shots and camera_rig != null:
+		if name == "mothwick_inn_taproom":
+			camera_rig.set_follow(Vector3(16.0, 0.0, 10.6))
+			camera_rig.distance = 23.0
+			camera_rig.pitch = -40.0
+			camera_rig.yaw = 22.0
+		elif name == "mothwick_inn_upstairs_closed":
+			camera_rig.set_follow(Vector3(16.2, 0.0, 12.8))
+			camera_rig.distance = 21.0
+			camera_rig.pitch = -44.0
+			camera_rig.yaw = 22.0
+		elif name == "mothwick_inn_upstairs_open" or name == "mothwick_inn_guest_dialogue":
+			camera_rig.set_follow(Vector3(8.4, 0.0, 16.6))
+			camera_rig.distance = 11.5
+			camera_rig.pitch = -32.0
+			camera_rig.yaw = 28.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
+		_separate_nameplates()
 	if mothwick_pasture_combat_shot and camera_rig != null:
 		camera_rig.distance = 8.0
 		if camera_rig.has_method("snap_to_follow"):
@@ -7428,9 +7529,10 @@ func _save_mothwick_shot(name: String) -> void:
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	if mothwick_inn_upstairs_shot and camera_rig != null:
-		camera_rig.set_follow(Vector3(16.0, 0.0, 11.0))
-		camera_rig.distance = 18.0
-		camera_rig.pitch = -46.0
+		camera_rig.set_follow(Vector3(16.2, 0.0, 12.8))
+		camera_rig.distance = 21.0
+		camera_rig.pitch = -44.0
+		camera_rig.yaw = 22.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	if mothwick_inn_feature_shots and name == "mothwick_inn_guest_dialogue" and camera_rig != null and units.has("ulric"):
@@ -7444,14 +7546,35 @@ func _save_mothwick_shot(name: String) -> void:
 		camera_rig.distance = 16.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
+	if mothwick_rest_shot and camera_rig != null:
+		camera_rig.set_follow(Vector3(8.0, 0.0, 14.8))
+		camera_rig.distance = 19.5
+		camera_rig.pitch = -42.0
+		camera_rig.yaw = 16.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
+		_separate_nameplates()
+	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().create_timer(0.4).timeout
+	_separate_nameplates()
+	await get_tree().process_frame
 	var image := get_viewport().get_texture().get_image()
 	if image != null:
 		DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
 		var path := "/opt/cursor/artifacts/%s.png" % name
 		image.save_png(path)
 		print("MOTHWICK_SHOT %s" % path)
+		var alias := {
+			"mothwick_inn_taproom": "mothwick_taproom",
+			"mothwick_inn_upstairs_closed": "mothwick_upstairs",
+			"mothwick_inn_guest_dialogue": "mothwick_guest_dialogue",
+			"mothwick_rest": "rest_prompt",
+		}
+		if alias.has(name):
+			var alias_path := "/opt/cursor/artifacts/%s.png" % str(alias[name])
+			image.save_png(alias_path)
+			print("MOTHWICK_SHOT %s" % alias_path)
 	shot_camera_lock = false
 
 func _run_mothwick_shot() -> void:
@@ -7943,10 +8066,10 @@ func _run_mothwick_inn_feature_shots() -> void:
 	_approach_leader(42.5, 17.5, "mothwick_inn", 80)
 	_refresh(false)
 	if camera_rig != null:
-		camera_rig.set_follow(Vector3(18.8, 0.0, 6.0))
-		camera_rig.distance = 15.5
-		camera_rig.pitch = -46.0
-		camera_rig.yaw = 18.0
+		camera_rig.set_follow(Vector3(16.0, 0.0, 10.6))
+		camera_rig.distance = 23.0
+		camera_rig.pitch = -40.0
+		camera_rig.yaw = 22.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	await _save_mothwick_shot("mothwick_inn_taproom")
@@ -7956,9 +8079,10 @@ func _run_mothwick_inn_feature_shots() -> void:
 	_approach_leader(42.5, 42.5, "mothwick_inn_upstairs", 80)
 	_refresh(false)
 	if camera_rig != null:
-		camera_rig.set_follow(Vector3(16.0, 0.0, 11.0))
-		camera_rig.distance = 18.0
-		camera_rig.pitch = -46.0
+		camera_rig.set_follow(Vector3(16.2, 0.0, 12.8))
+		camera_rig.distance = 21.0
+		camera_rig.pitch = -44.0
+		camera_rig.yaw = 22.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	await _save_mothwick_shot("mothwick_inn_upstairs_closed")
@@ -7985,8 +8109,10 @@ func _run_mothwick_inn_feature_shots() -> void:
 	_refresh(false)
 	_follow_active()
 	if camera_rig != null and camera_rig.has_method("snap_to_follow"):
-		camera_rig.distance = 8.0
-		camera_rig.pitch = -46.0
+		camera_rig.set_follow(Vector3(8.4, 0.0, 16.6))
+		camera_rig.distance = 11.5
+		camera_rig.pitch = -32.0
+		camera_rig.yaw = 28.0
 		camera_rig.snap_to_follow()
 	await get_tree().create_timer(1.2).timeout
 	await _save_mothwick_shot("mothwick_inn_upstairs_open")
@@ -8040,6 +8166,8 @@ func _run_mothwick_rest_shot() -> void:
 	_refresh(false)
 	_propose_rest("short_rest")
 	_refresh(false)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	await get_tree().process_frame
 	await _save_mothwick_shot("mothwick_rest")
 	get_tree().quit()

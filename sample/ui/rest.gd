@@ -42,6 +42,7 @@ func show_rest(rest_state: Dictionary, actors: Array, player_id: String, is_host
 	var phase := str(rest.get("phase", ""))
 	title_label.text = "Short rest" if kind == "short" else "Long rest"
 	_rebuild(phase, player_id, is_host)
+	call_deferred("_fit_to_content")
 
 func _rebuild(phase: String, player_id: String, is_host: bool) -> void:
 	for child in body.get_children():
@@ -112,6 +113,19 @@ func _character_names_for(player_id: String) -> String:
 	if names.is_empty():
 		return player_id
 	return ", ".join(names)
+
+func _fit_to_content() -> void:
+	custom_minimum_size = Vector2(400, 0)
+	reset_size()
+	var fitted := get_combined_minimum_size()
+	fitted.x = maxf(fitted.x, 400.0)
+	fitted.y = maxf(fitted.y, 1.0)
+	custom_minimum_size = fitted
+	offset_left = -fitted.x * 0.5
+	offset_right = fitted.x * 0.5
+	offset_top = -fitted.y * 0.5
+	offset_bottom = fitted.y * 0.5
+	size = fitted
 
 func _on_confirm() -> void:
 	var choices := {}

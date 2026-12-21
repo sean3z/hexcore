@@ -166,7 +166,21 @@ func play_cast(event: Dictionary, vfx: Dictionary, units: Dictionary) -> void:
 			_cone(start, finish, color_for_impact(impact if impact != "" else "fire"), cells)
 		"line":
 			var line_end := finish
-			if not cells.is_empty():
+			if not targets.is_empty():
+				line_end = _actor_point(units, str(targets[0]), 1.0)
+				var farthest := line_end
+				var best := start.distance_to(line_end)
+				for target_id in targets:
+					var at := _actor_point(units, str(target_id), 1.0)
+					var dist := start.distance_to(at)
+					if dist >= best:
+						best = dist
+						farthest = at
+				var overshoot := (farthest - start).normalized() * 0.55
+				line_end = farthest + overshoot
+			elif bool(event.get("has_point", false)):
+				line_end = cell_world(int(event.get("point_x", 0)), int(event.get("point_y", 0))) + Vector3(0, 0.9, 0)
+			elif not cells.is_empty():
 				var last: Variant = cells.back()
 				var lx: int = last.x if last is Vector2i else int(last.get("x", 0))
 				var ly: int = last.y if last is Vector2i else int(last.get("y", 0))
@@ -495,8 +509,8 @@ func _lightning(start: Vector3, finish: Vector3, cells: Array, units: Dictionary
 	_flash(start.lerp(finish, 0.5), color, 7.0, 8.0)
 	var glow := MeshInstance3D.new()
 	var core := MeshInstance3D.new()
-	glow.mesh = _bolt_mesh(start, finish, 0.16)
-	core.mesh = _bolt_mesh(start, finish, 0.05)
+	glow.mesh = _bolt_mesh(start, finish, 0.22)
+	core.mesh = _bolt_mesh(start, finish, 0.07)
 	var glow_mat := _bolt_mat(Color(0.55, 0.78, 1.0, 0.55), Color(0.45, 0.72, 1.0), 3.2)
 	var core_mat := _bolt_mat(Color(0.92, 0.97, 1.0, 0.95), Color(0.85, 0.94, 1.0), 6.5)
 	glow.material_override = glow_mat
@@ -507,18 +521,18 @@ func _lightning(start: Vector3, finish: Vector3, cells: Array, units: Dictionary
 	for i in frames:
 		get_tree().create_timer(0.06 * float(i + 1)).timeout.connect(func() -> void:
 			if is_instance_valid(glow):
-				glow.mesh = _bolt_mesh(start, finish, 0.14 + 0.03 * float(i % 2))
+				glow.mesh = _bolt_mesh(start, finish, 0.20 + 0.04 * float(i % 2))
 			if is_instance_valid(core):
-				core.mesh = _bolt_mesh(start, finish, 0.03)
+				core.mesh = _bolt_mesh(start, finish, 0.05)
 		)
 	var fade := create_tween()
-	fade.tween_interval(0.28)
+	fade.tween_interval(0.85)
 	fade.tween_method(func(alpha: float) -> void:
 		if is_instance_valid(glow):
 			glow_mat.albedo_color.a = alpha * 0.55
 		if is_instance_valid(core):
 			core_mat.albedo_color.a = alpha
-	, 1.0, 0.0, 0.18)
+	, 1.0, 0.0, 0.22)
 	fade.tween_callback(func() -> void:
 		if is_instance_valid(glow):
 			glow.queue_free()
@@ -526,10 +540,12 @@ func _lightning(start: Vector3, finish: Vector3, cells: Array, units: Dictionary
 			core.queue_free()
 	)
 	_particles(finish, color, load(TEX.spark_b), 20 if not reduced else 8, Vector3(0, 1, 0), 0.4, 0.18, 0.45)
+	_hit_flash(finish, color)
 	for target_id in targets:
 		var at := _actor_point(units, str(target_id), 1.0)
-		_flash(at, color, 5.0, 4.0)
-		_particles(at, color, load(TEX.spark), 12 if not reduced else 6, Vector3(0, 1, 0), 0.3, 0.14, 0.35)
+		_flash(at, color, 6.5, 5.0)
+		_hit_flash(at, color)
+		_particles(at, color, load(TEX.spark), 16 if not reduced else 6, Vector3(0, 1, 0), 0.35, 0.16, 0.4)
 	if targets.is_empty():
 		for cell in cells:
 			var xy := _cell_xy(cell)
@@ -606,6 +622,24 @@ func _area_burst(cells: Array, color: Color, impact: String) -> void:
 func _burst(at: Vector3, color: Color, impact: String, amount: int) -> void:
 	_particles(at, color, texture_for_impact(impact), amount if not reduced else max(6, amount / 2), Vector3(0, 1, 0), 0.45, 0.18, 0.42)
 	_flash(at, color, 3.4 if not reduced else 1.6, 4.0)
+
+func _hit_flash(at: Vector3, color: Color) -> void:
+	var flash := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.42
+	sphere.height = 0.84
+	flash.mesh = sphere
+	var mat := _bolt_mat(Color(color.r, color.g, color.b, 0.9), color.lightened(0.35), 7.5)
+	flash.material_override = mat
+	flash.position = at
+	add_child(flash)
+	var tween := create_tween()
+	tween.tween_property(flash, "scale", Vector3(1.55, 1.55, 1.55), 0.1)
+	tween.tween_method(func(alpha: float) -> void:
+		if is_instance_valid(flash):
+			mat.albedo_color.a = alpha
+	, 0.9, 0.0, 0.38)
+	tween.tween_callback(flash.queue_free)
 
 func _flash(at: Vector3, color: Color, energy: float, radius: float) -> void:
 	var light := OmniLight3D.new()

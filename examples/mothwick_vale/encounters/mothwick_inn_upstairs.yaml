@@ -65,7 +65,7 @@ lights:
   - {id: upstairs-lantern, kind: lantern, x: 8, y: 6, bright_feet: 30, dim_feet: 30}
 
 immersion:
-  ambient: res://assets/audio/ambient_manor.ogg
+  ambient: res://assets/audio/ambient_tavern.ogg
   music: res://assets/audio/music_manor.ogg
   read_aloud: "The upstairs hall is quiet. Guest rooms wait behind plain doors, and a long rest here is safe."
   camera:

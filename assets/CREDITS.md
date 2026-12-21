@@ -1,7 +1,8 @@
 # Asset credits
 
-Default sample figures come from CC0 packs. Attribution is not required, but
-the authors are credited here. License texts are in `assets/licenses/`.
+Default sample figures and audio come from CC0 packs. Attribution is not
+required, but the authors are credited here. License texts are in
+`assets/licenses/`.
 
 ## KayKit Character Pack: Adventurers 1.0
 
@@ -127,6 +128,75 @@ the Coast art and they are not SRD product identity.
 - Source: https://kenney.nl
 - Files: `audio/music_crypt.ogg` (Sad Descent), `audio/music_den.ogg` (Flowing Rocks),
   `audio/music_combat.ogg` (Infinite Descent), re-encoded short loops
+
+## Kenney RPG Audio
+
+- Author: Kenney
+- License: CC0 1.0 Universal
+- Official page: https://kenney.nl/assets/rpg-audio
+- Redistributable source used: https://opengameart.org/content/50-rpg-sound-effects
+- Files: `audio/sfx/footstep_00.ogg`, `footstep_01.ogg`, `footstep_indoor_00.ogg`,
+  `footstep_indoor_01.ogg`, `attack_draw_01.ogg`, `attack_draw_02.ogg`,
+  `attack_slice_01.ogg`, `attack_slice_02.ogg`, `attack_chop.ogg`,
+  `miss_cloth_01.ogg`, `miss_cloth_02.ogg`, `door_open_01.ogg`, `door_open_02.ogg`,
+  `door_close_01.ogg`, `door_close_02.ogg`, `gold_01.ogg`, `gold_02.ogg`,
+  `loot_01.ogg`, `loot_02.ogg`, `dialogue_open.ogg`, `rest_01.ogg`, `crit_latch.ogg`
+- Also used in the tavern mix: Kenney `metalPot1.ogg` and `metalPot2.ogg`
+
+## Kenney Impact Sounds
+
+- Author: Kenney
+- License: CC0 1.0 Universal
+- Official page: https://kenney.nl/assets/impact-sounds
+- Files: `audio/sfx/hit_punch_01.ogg`, `hit_punch_02.ogg`, `hit_metal_01.ogg`,
+  `crit_metal.ogg`, `hit_wood_01.ogg`, `damage_soft_01.ogg`, `death_01.ogg`,
+  `footstep_grass_00.ogg`, `footstep_grass_01.ogg`, `footstep_wood_00.ogg`,
+  `level_up_bell.ogg`
+
+## Kenney Interface Sounds
+
+- Author: Kenney
+- License: CC0 1.0 Universal
+- Official page: https://kenney.nl/assets/interface-sounds
+- Redistributable source used: https://opengameart.org/content/interface-sounds
+- Files: `audio/sfx/ui_click_01.ogg`, `ui_click_02.ogg`, `heal_01.ogg`,
+  `level_up_01.ogg`, `spell_01.ogg`, `spell_02.ogg`, `ui_open.ogg`
+
+## Kenney Casino Audio
+
+- Author: Kenney
+- License: CC0 1.0 Universal
+- Official page: https://kenney.nl/assets/casino-audio
+- Redistributable source used: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+- Files: `audio/sfx/dice_01.ogg`, `dice_02.ogg`, `dice_shake.ogg`
+
+## Fire Crackling
+
+- Author: AntumDeluge
+- License: CC0 1.0 Universal
+- Source: https://opengameart.org/content/fire-crackling
+- Files: hearth layer in `audio/ambient_tavern.ogg`
+
+## Athens tavern chatter
+
+- Author: SpyrosPolitis
+- License: CC0 1.0 Universal
+- Source: https://freesound.org/people/SpyrosPolitis/sounds/648208/
+- Files: murmur layer in `audio/ambient_tavern.ogg` (re-encoded short loop)
+
+## AMB Morning Sounds (Perfect Loop)
+
+- Author: Kresiek The Furry
+- License: CC0 1.0 Universal
+- Source: https://opengameart.org/content/amb-morning-sounds-perfect-loop
+- Files: `audio/ambient_village.ogg` (re-encoded short loop)
+
+## Crickets Ambient Noise - loopable
+
+- Author: Wolfgang_
+- License: CC0 1.0 Universal
+- Source: https://opengameart.org/content/crickets-ambient-noise-loopable
+- Files: `audio/ambient_forest_night.ogg` (re-encoded short loop)
 
 ## Hexcore portraits
 

@@ -672,6 +672,13 @@ IntentResult Encounter::resolve_start_dialogue(Actor& actor, const Intent& inten
   narrative_.npcs[npc->id].talked = true;
   narrative_.npcs[npc->id].id = npc->id;
   log_line(actor.name + " talks with " + npc->name);
+  GameplayEvent event;
+  event.key = "dialogue_open";
+  event.source_id = actor.id;
+  event.target_id = npc->id;
+  event.x_feet = npc->world.x;
+  event.y_feet = npc->world.y;
+  emit_gameplay(std::move(event));
   enter_dialogue_node(actor, graph->start);
   bump_objective("talk", npc->id);
   bump_objective("talk", npc->content_id);

@@ -38,7 +38,7 @@ lights:
   - {id: inn-hearth, kind: lantern, x: 4, y: 10, bright_feet: 30, dim_feet: 30}
 
 immersion:
-  ambient: res://assets/audio/ambient_manor.ogg
+  ambient: res://assets/audio/ambient_tavern.ogg
   music: res://assets/audio/music_manor.ogg
   read_aloud: "The taproom is warm. Branna keeps the bar, and a stair at the south wall climbs to the guest rooms."
   camera:

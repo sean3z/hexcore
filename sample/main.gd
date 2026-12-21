@@ -159,6 +159,8 @@ var entry_hall_shot := false
 var world_env: WorldEnvironment
 var sun_light: DirectionalLight3D
 var immersion_audio: Node
+var sfx_audio: Node
+var gameplay_events_seen := 0
 var read_aloud_screen: Node
 var dice_tray: Node
 var visited_read_aloud: Dictionary = {}
@@ -611,6 +613,7 @@ func _build_hud() -> void:
 	lobby_panel = hud_root.slot("lobby")
 	if hotbar_panel != null and hotbar_panel.has_signal("action_pressed"):
 		hotbar_panel.action_pressed.connect(_on_hotbar_action)
+		hotbar_panel.action_pressed.connect(func(_action_id: String): _play_ui_sfx())
 	if hotbar_panel != null and hotbar_panel.has_signal("save_pressed"):
 		hotbar_panel.save_pressed.connect(_on_save_pressed)
 	if reaction_panel != null:
@@ -753,6 +756,7 @@ func _resolve_pending_reactions() -> void:
 func _refresh(animate: bool) -> void:
 	var previous := state.duplicate(true)
 	state = _live_state()
+	_play_gameplay_sfx()
 	var width := int(state.get("width", 0))
 	var height := int(state.get("height", 0))
 	if width <= 0 or height <= 0:
@@ -916,6 +920,7 @@ func _present_transition(before: Dictionary, after: Dictionary) -> void:
 		figure.apply_state(shown, id == str(after.get("current", "")))
 		_snap_sitting_figure(figure, actor)
 	_consume_combat_events(before)
+	_play_gameplay_sfx()
 	_play_log_vfx(before, after)
 	_rebuild_hud()
 
@@ -927,6 +932,50 @@ func _tween_unit(figure: Node3D, dest: Vector3) -> void:
 	await tween.finished
 	if figure.has_method("set_moving"):
 		figure.set_moving(false)
+
+func _play_ui_sfx() -> void:
+	_play_sound_event({"key": "ui"})
+
+func _play_sound_event(event: Dictionary) -> void:
+	if headless or sfx_audio == null:
+		return
+	var cue: Dictionary = {}
+	if encounter != null and encounter.has_method("resolve_sound"):
+		cue = encounter.resolve_sound(event)
+	elif pack_api != null and pack_api.has_method("resolve_sound"):
+		cue = pack_api.resolve_sound(event)
+	else:
+		return
+	if not bool(cue.get("ok", false)):
+		return
+	var world := Vector3.ZERO
+	var actor_id := str(event.get("target_id", event.get("source_id", "")))
+	if actor_id != "" and units.has(actor_id):
+		world = (units[actor_id] as Node3D).global_position
+	elif event.has("x_feet"):
+		world = Vector3(float(event.get("x_feet", 0.0)), 0.0, float(event.get("y_feet", 0.0)))
+	if sfx_audio.has_method("play_cue"):
+		sfx_audio.play_cue(cue, world)
+
+func _play_gameplay_sfx() -> void:
+	if headless:
+		return
+	var events: Array = []
+	if not coop and encounter != null and encounter.has_method("get_gameplay_events"):
+		events = encounter.get_gameplay_events()
+	else:
+		events = state.get("gameplay_events", [])
+	if events.is_empty():
+		return
+	var latest := int(events[events.size() - 1].get("sequence", 0))
+	if latest < gameplay_events_seen:
+		gameplay_events_seen = 0
+	for event in events:
+		var seq := int(event.get("sequence", 0))
+		if seq <= gameplay_events_seen:
+			continue
+		_play_sound_event(event)
+		gameplay_events_seen = seq
 
 func _consume_combat_events(before: Dictionary) -> void:
 	if headless:
@@ -1520,7 +1569,8 @@ func _process(delta: float) -> void:
 		return
 	if str(state.get("mode", "")) == "exploration" or _has_roamer():
 		encounter.advance_exploration(delta)
-		_refresh(false)
+		_play_gameplay_sfx()
+	_refresh(false)
 	_update_hover()
 	_separate_nameplates()
 	_fade_occluders()
@@ -3378,6 +3428,7 @@ func _start_solo_encounter() -> void:
 	game_started = true
 	autosave_enabled = true
 	combat_events_seen = encounter.get_combat_log().size()
+	gameplay_events_seen = 0
 	print("HEXCORE_SAMPLE_READY")
 	if manor_smoke:
 		_run_manor_smoke()
@@ -6245,6 +6296,17 @@ func _setup_immersion_nodes() -> void:
 		immersion_audio.name = "ImmersionAudio"
 		immersion_audio.set_script(load("res://immersion_audio.gd"))
 		add_child(immersion_audio)
+	if sfx_audio == null:
+		sfx_audio = Node.new()
+		sfx_audio.name = "SfxAudio"
+		sfx_audio.set_script(load("res://sfx_audio.gd"))
+		add_child(sfx_audio)
+		if headless:
+			sfx_audio.set("enabled", false)
+	if pack_api == null:
+		pack_api = HexcorePack.new()
+	if pack_api.has_method("load_sound_map"):
+		pack_api.load_sound_map(_data_root())
 	read_aloud_screen = get_node_or_null("ReadAloudLayer/ReadAloud")
 	dice_tray = get_node_or_null("DiceLayer/DiceTray")
 	if read_aloud_screen != null and read_aloud_screen.has_signal("skipped"):
@@ -6264,7 +6326,7 @@ func _build_volume_panel() -> void:
 	volume_panel.offset_left = -260
 	volume_panel.offset_top = 16
 	volume_panel.offset_right = -16
-	volume_panel.offset_bottom = 168
+	volume_panel.offset_bottom = 204
 	var box := VBoxContainer.new()
 	volume_panel.add_child(box)
 	var title := Label.new()
@@ -6274,6 +6336,7 @@ func _build_volume_panel() -> void:
 	box.add_child(_volume_slider("Master", "master"))
 	box.add_child(_volume_slider("Ambient", "ambient"))
 	box.add_child(_volume_slider("Music", "music"))
+	box.add_child(_volume_slider("SFX", "sfx"))
 	hud.add_child(volume_panel)
 
 func _volume_slider(caption: String, key: String) -> HBoxContainer:
@@ -6292,6 +6355,8 @@ func _volume_slider(caption: String, key: String) -> HBoxContainer:
 			slider.value = float(immersion_audio.get("master_volume"))
 		elif key == "ambient":
 			slider.value = float(immersion_audio.get("ambient_volume"))
+		elif key == "sfx":
+			slider.value = float(immersion_audio.get("sfx_volume"))
 		else:
 			slider.value = float(immersion_audio.get("music_volume"))
 	slider.value_changed.connect(func(value: float):
@@ -6300,13 +6365,18 @@ func _volume_slider(caption: String, key: String) -> HBoxContainer:
 		var master := float(immersion_audio.get("master_volume"))
 		var ambient := float(immersion_audio.get("ambient_volume"))
 		var music := float(immersion_audio.get("music_volume"))
+		var sfx := float(immersion_audio.get("sfx_volume"))
 		if key == "master":
 			master = value
 		elif key == "ambient":
 			ambient = value
+		elif key == "sfx":
+			sfx = value
 		else:
 			music = value
-		immersion_audio.set_volumes(master, ambient, music)
+		immersion_audio.set_volumes(master, ambient, music, sfx)
+		if sfx_audio != null and sfx_audio.has_method("set_volumes"):
+			sfx_audio.set_volumes(master, sfx)
 	)
 	row.add_child(slider)
 	return row

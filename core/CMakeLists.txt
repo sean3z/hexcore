@@ -56,6 +56,7 @@ add_library(hexcore STATIC
   src/models.cpp
   src/hazards.cpp
   src/immersion.cpp
+  src/sounds.cpp
   src/pack.cpp
   src/zip_io.cpp
 )

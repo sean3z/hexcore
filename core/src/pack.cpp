@@ -3,6 +3,7 @@
 
 #include "hexcore/error.hpp"
 #include "hexcore/lint.hpp"
+#include "hexcore/sounds.hpp"
 #include "hexcore/zip_io.hpp"
 #include "yaml_io.hpp"
 
@@ -517,6 +518,15 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
     fs::copy_file(fs::path(mount.pack_root) / "model_fallbacks.yaml",
                   play / "data" / "srd51" / "model_fallbacks.yaml",
                   fs::copy_options::overwrite_existing);
+  }
+  if (fs::exists(fs::path(mount.pack_root) / "sounds.yaml")) {
+    const fs::path schema = root / "schemas" / "v1" / "sounds.schema.yaml";
+    SoundMap merged = load_sound_map_file((play / "data" / "srd51" / "sounds.yaml").string(),
+                                          schema.string());
+    merged = merge_sound_maps(
+        merged, load_sound_map_file((fs::path(mount.pack_root) / "sounds.yaml").string(),
+                                    schema.string()));
+    write_sound_map_file((play / "data" / "srd51" / "sounds.yaml").string(), merged);
   }
   fs::remove(play / "data" / "srd51" / "pack.yaml", pack_ec);
   if (fs::exists(fs::path(mount.pack_root) / "models")) {

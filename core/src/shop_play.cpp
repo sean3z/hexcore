@@ -32,6 +32,12 @@ void Encounter::grant_gold(Actor& actor, int copper, const std::string& reason) 
   actor.copper += copper;
   log_line(actor.name + " gains " + format_coins(copper) +
            (reason.empty() ? "" : " (" + reason + ")"));
+  GameplayEvent event;
+  event.key = "gold";
+  event.source_id = actor.id;
+  event.x_feet = actor.world.x;
+  event.y_feet = actor.world.y;
+  emit_gameplay(std::move(event));
 }
 
 bool Encounter::spend_gold(Actor& actor, int copper, const std::string& reason) {

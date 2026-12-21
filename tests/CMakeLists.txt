@@ -21,6 +21,7 @@ add_executable(hexcore_tests
   test_pack.cpp
   test_class_features.cpp
   test_immersion.cpp
+  test_sounds.cpp
   test_shop.cpp
   test_rest.cpp
 )

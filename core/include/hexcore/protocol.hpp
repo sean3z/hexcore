@@ -11,7 +11,7 @@
 
 namespace hexcore {
 
-inline constexpr std::uint16_t kProtocolVersion = 8;
+inline constexpr std::uint16_t kProtocolVersion = 9;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
 inline constexpr const char* kGameVersion = "0.1.0";
 
@@ -169,6 +169,18 @@ struct ViewDice {
   std::vector<int> faces;
 };
 
+struct ViewGameplayEvent {
+  std::uint64_t sequence = 0;
+  std::string key;
+  std::string source_id;
+  std::string target_id;
+  std::string weapon;
+  std::string damage_type;
+  std::string spell_school;
+  float x_feet = 0.0f;
+  float y_feet = 0.0f;
+};
+
 struct ViewDialogueResponse {
   std::string id;
   std::string text;
@@ -253,6 +265,7 @@ struct ViewState {
   std::vector<ViewLight> lights;
   std::vector<std::string> log;
   std::vector<ViewDice> dice;
+  std::vector<ViewGameplayEvent> gameplay_events;
   LobbyMsg lobby;
   ViewDialogue dialogue;
   std::vector<ViewQuest> quests;

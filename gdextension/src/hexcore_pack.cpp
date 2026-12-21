@@ -65,6 +65,8 @@ void HexcorePack::_bind_methods() {
   ClassDB::bind_method(D_METHOD("resolve_model", "model_path"), &HexcorePack::resolve_model);
   ClassDB::bind_method(D_METHOD("pck_contains_scripts", "pck_path"), &HexcorePack::pck_contains_scripts);
   ClassDB::bind_method(D_METHOD("validate_pck", "pck_path"), &HexcorePack::validate_pck);
+  ClassDB::bind_method(D_METHOD("load_sound_map", "data_root"), &HexcorePack::load_sound_map);
+  ClassDB::bind_method(D_METHOD("resolve_sound", "event"), &HexcorePack::resolve_sound);
 }
 
 HexcorePack::HexcorePack() = default;
@@ -176,4 +178,46 @@ bool HexcorePack::pck_contains_scripts(const String& pck_path) const {
 
 String HexcorePack::validate_pck(const String& pck_path) const {
   return String(hexcore::validate_resource_pack(utf8(pck_path)).c_str());
+}
+
+bool HexcorePack::load_sound_map(const String& data_root) {
+  try {
+    const std::filesystem::path root(hexcore::play_data_root(utf8(data_root)));
+    const std::filesystem::path sounds = root / "srd51" / "sounds.yaml";
+    const std::filesystem::path schema = root.parent_path() / "schemas" / "v1" / "sounds.schema.yaml";
+    if (!std::filesystem::exists(sounds) || !std::filesystem::exists(schema)) {
+      return false;
+    }
+    sound_map_ = hexcore::load_sound_map_file(sounds.string(), schema.string());
+    return true;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcorePack: ") + ex.what());
+    return false;
+  }
+}
+
+Dictionary HexcorePack::resolve_sound(const Dictionary& event) const {
+  Dictionary cue;
+  cue["ok"] = false;
+  hexcore::SoundQuery query;
+  query.event = utf8(String(event.get("key", event.get("event", ""))));
+  query.weapon = utf8(String(event.get("weapon", "")));
+  query.damage_type = utf8(String(event.get("damage_type", "")));
+  query.school = utf8(String(event.get("spell_school", event.get("school", ""))));
+  const hexcore::SoundCue* found = hexcore::resolve_sound_cue(sound_map_, query);
+  if (found == nullptr) {
+    return cue;
+  }
+  cue["ok"] = true;
+  cue["event"] = String(found->event.c_str());
+  Array files;
+  for (const std::string& file : found->files) {
+    files.push_back(String(file.c_str()));
+  }
+  cue["files"] = files;
+  cue["pitch_jitter"] = found->pitch_jitter;
+  cue["volume_jitter"] = found->volume_jitter;
+  cue["volume"] = found->volume;
+  cue["spatial"] = found->spatial;
+  return cue;
 }

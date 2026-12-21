@@ -58,6 +58,8 @@ class HexcoreEncounter : public RefCounted {
   Dictionary run_ai();
   Array get_combat_log() const;
   Array get_dice_log() const;
+  Array get_gameplay_events() const;
+  Dictionary resolve_sound(const Dictionary& event) const;
 
  private:
   Dictionary result_dict(const hexcore::IntentResult& result) const;

@@ -19,6 +19,14 @@ Apache-2.0 repository.
 | Quaternius Easy Enemy Pack | Quaternius | CC0 1.0 | https://quaternius.com/packs/easyenemy.html | CC0 1.0 |
 | Quaternius Animated Monster Pack | Quaternius | CC0 1.0 | https://opengameart.org/content/lowpoly-animated-monsters | [licenses/Quaternius-Animated-Monsters-LICENSE.txt](licenses/Quaternius-Animated-Monsters-LICENSE.txt) |
 | Quaternius Cute Animated Monsters | Quaternius | CC0 1.0 | https://opengameart.org/content/textured-cute-monster-pack | CC0 1.0 |
+| Kenney RPG Audio | Kenney | CC0 1.0 | https://kenney.nl/assets/rpg-audio | [licenses/Kenney-RPG-Audio-LICENSE.txt](licenses/Kenney-RPG-Audio-LICENSE.txt) |
+| Kenney Impact Sounds | Kenney | CC0 1.0 | https://kenney.nl/assets/impact-sounds | [licenses/Kenney-Impact-Sounds-LICENSE.txt](licenses/Kenney-Impact-Sounds-LICENSE.txt) |
+| Kenney Interface Sounds | Kenney | CC0 1.0 | https://kenney.nl/assets/interface-sounds | [licenses/Kenney-Interface-Sounds-LICENSE.txt](licenses/Kenney-Interface-Sounds-LICENSE.txt) |
+| Kenney Casino Audio | Kenney | CC0 1.0 | https://kenney.nl/assets/casino-audio | [licenses/Kenney-Casino-Audio-LICENSE.txt](licenses/Kenney-Casino-Audio-LICENSE.txt) |
+| Fire Crackling | AntumDeluge | CC0 1.0 | https://opengameart.org/content/fire-crackling | [licenses/CC0-1.0.txt](licenses/CC0-1.0.txt) |
+| Athens tavern chatter | SpyrosPolitis | CC0 1.0 | https://freesound.org/people/SpyrosPolitis/sounds/648208/ | [licenses/CC0-1.0.txt](licenses/CC0-1.0.txt) |
+| AMB Morning Sounds | Kresiek The Furry | CC0 1.0 | https://opengameart.org/content/amb-morning-sounds-perfect-loop | [licenses/CC0-1.0.txt](licenses/CC0-1.0.txt) |
+| Crickets Ambient Noise | Wolfgang_ | CC0 1.0 | https://opengameart.org/content/crickets-ambient-noise-loopable | [licenses/CC0-1.0.txt](licenses/CC0-1.0.txt) |
 
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 

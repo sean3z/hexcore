@@ -183,7 +183,8 @@ dialogue, and quests are documented in
 doors, legendary actions, and the manor ending are documented in
 [docs/traps-legendary-ending.md](docs/traps-legendary-ending.md). Room audio,
 read-aloud text, lighting, and portraits are documented in
-[docs/immersion.md](docs/immersion.md). Validate a pack
+[docs/immersion.md](docs/immersion.md). Sound-effect mapping is documented in
+[docs/audio.md](docs/audio.md). Validate a pack
 with `hexcore-lint` before loading it; see
 [docs/content-lint.md](docs/content-lint.md). A 15-minute YAML walkthrough is
 [docs/your-first-campaign.md](docs/your-first-campaign.md). The multi-session demo is

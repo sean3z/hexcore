@@ -1,0 +1,6 @@
+schema_version: 1
+id: hexcore.sounds.srd51
+cues:
+  - event: hit
+    files:
+      - res://assets/audio/sfx/missing_hit.ogg

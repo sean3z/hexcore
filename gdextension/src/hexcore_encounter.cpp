@@ -12,6 +12,7 @@
 #include "hexcore/narrative.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/shop.hpp"
+#include "hexcore/sounds.hpp"
 #include "hexcore/vision.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
@@ -76,6 +77,8 @@ void HexcoreEncounter::_bind_methods() {
   ClassDB::bind_method(D_METHOD("run_ai"), &HexcoreEncounter::run_ai);
   ClassDB::bind_method(D_METHOD("get_combat_log"), &HexcoreEncounter::get_combat_log);
   ClassDB::bind_method(D_METHOD("get_dice_log"), &HexcoreEncounter::get_dice_log);
+  ClassDB::bind_method(D_METHOD("get_gameplay_events"), &HexcoreEncounter::get_gameplay_events);
+  ClassDB::bind_method(D_METHOD("resolve_sound", "event"), &HexcoreEncounter::resolve_sound);
 }
 
 HexcoreEncounter::HexcoreEncounter() = default;
@@ -367,6 +370,23 @@ Dictionary HexcoreEncounter::get_state() const {
     lighting["volumetric_density"] = immersion.lighting.volumetric_density;
     block["lighting"] = lighting;
     state["immersion"] = block;
+  }
+  {
+    Array events;
+    for (const hexcore::GameplayEvent& event : encounter_->gameplay_events()) {
+      Dictionary row;
+      row["sequence"] = static_cast<int64_t>(event.sequence);
+      row["key"] = String(event.key.c_str());
+      row["source_id"] = String(event.source_id.c_str());
+      row["target_id"] = String(event.target_id.c_str());
+      row["weapon"] = String(event.weapon.c_str());
+      row["damage_type"] = String(event.damage_type.c_str());
+      row["spell_school"] = String(event.spell_school.c_str());
+      row["x_feet"] = event.x_feet;
+      row["y_feet"] = event.y_feet;
+      events.push_back(row);
+    }
+    state["gameplay_events"] = events;
   }
   state["campaign_id"] = campaign_ ? String(campaign_->campaign_id().c_str()) : String();
   Array doors;
@@ -1070,6 +1090,66 @@ Array HexcoreEncounter::get_combat_log() const {
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return lines;
+  }
+}
+
+Array HexcoreEncounter::get_gameplay_events() const {
+  Array events;
+  if (!encounter_) {
+    return events;
+  }
+  try {
+    for (const hexcore::GameplayEvent& event : encounter_->gameplay_events()) {
+      Dictionary row;
+      row["sequence"] = static_cast<int64_t>(event.sequence);
+      row["key"] = String(event.key.c_str());
+      row["source_id"] = String(event.source_id.c_str());
+      row["target_id"] = String(event.target_id.c_str());
+      row["weapon"] = String(event.weapon.c_str());
+      row["damage_type"] = String(event.damage_type.c_str());
+      row["spell_school"] = String(event.spell_school.c_str());
+      row["x_feet"] = event.x_feet;
+      row["y_feet"] = event.y_feet;
+      events.push_back(row);
+    }
+    return events;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return events;
+  }
+}
+
+Dictionary HexcoreEncounter::resolve_sound(const Dictionary& event) const {
+  Dictionary cue;
+  cue["ok"] = false;
+  if (!encounter_) {
+    return cue;
+  }
+  try {
+    hexcore::SoundQuery query;
+    query.event = std::string(String(event.get("key", event.get("event", ""))).utf8().get_data());
+    query.weapon = std::string(String(event.get("weapon", "")).utf8().get_data());
+    query.damage_type = std::string(String(event.get("damage_type", "")).utf8().get_data());
+    query.school = std::string(String(event.get("spell_school", event.get("school", ""))).utf8().get_data());
+    const hexcore::SoundCue* found = hexcore::resolve_sound_cue(encounter_->sound_map(), query);
+    if (found == nullptr) {
+      return cue;
+    }
+    cue["ok"] = true;
+    cue["event"] = String(found->event.c_str());
+    Array files;
+    for (const std::string& file : found->files) {
+      files.push_back(String(file.c_str()));
+    }
+    cue["files"] = files;
+    cue["pitch_jitter"] = found->pitch_jitter;
+    cue["volume_jitter"] = found->volume_jitter;
+    cue["volume"] = found->volume;
+    cue["spatial"] = found->spatial;
+    return cue;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return cue;
   }
 }
 

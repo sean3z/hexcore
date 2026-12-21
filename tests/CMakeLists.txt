@@ -22,6 +22,7 @@ add_executable(hexcore_tests
   test_class_features.cpp
   test_immersion.cpp
   test_sounds.cpp
+  test_spell_vfx.cpp
   test_shop.cpp
   test_rest.cpp
   test_doors.cpp

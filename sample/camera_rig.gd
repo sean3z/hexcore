@@ -28,6 +28,9 @@ var framing_combat := false
 var combat_focus_radius_feet := 40.0
 var min_unit_height_px := 70.0
 var reference_view_height := 900.0
+var shake_time := 0.0
+var shake_strength := 0.0
+var locked := false
 
 func _ready() -> void:
 	camera = get_node_or_null("Camera3D") as Camera3D
@@ -39,6 +42,10 @@ func _ready() -> void:
 	camera.fov = 42.0
 	_load_camera_config()
 	_apply_camera()
+
+func add_shake(amount: float) -> void:
+	shake_strength = max(shake_strength, clampf(amount, 0.0, 1.0))
+	shake_time = 0.28
 
 func _load_camera_config() -> void:
 	var yaml := load("res://ui/yaml_config.gd")
@@ -67,6 +74,20 @@ func _load_camera_config() -> void:
 func set_follow(point: Vector3) -> void:
 	framing_combat = false
 	follow_point = point + follow_offset
+
+func snap_shot(point: Vector3, shot_distance: float, shot_pitch: float) -> void:
+	entry_skip_requested = true
+	entry_panning = false
+	if entry_tween != null and entry_tween.is_valid():
+		entry_tween.kill()
+	locked = true
+	framing_combat = false
+	follow_enabled = false
+	follow_point = point
+	global_position = point
+	distance = shot_distance
+	pitch = shot_pitch
+	_apply_camera()
 
 func snap_to_party(point: Vector3) -> void:
 	framing_combat = false
@@ -303,10 +324,13 @@ func _points_inside_safe(points: Array, safe: Rect2) -> bool:
 
 var entry_panning := false
 var entry_skip_requested := false
+var entry_tween: Tween
 
 func skip_entry_pan() -> void:
 	entry_skip_requested = true
 	entry_panning = false
+	if entry_tween != null and entry_tween.is_valid():
+		entry_tween.kill()
 	snap_to_follow()
 
 func play_entry_pan(from_point: Vector3, to_point: Vector3, duration: float) -> void:
@@ -316,7 +340,10 @@ func play_entry_pan(from_point: Vector3, to_point: Vector3, duration: float) -> 
 	global_position = from_point
 	follow_point = to_point
 	_apply_camera()
-	var tween := create_tween()
+	if entry_tween != null and entry_tween.is_valid():
+		entry_tween.kill()
+	entry_tween = create_tween()
+	var tween := entry_tween
 	tween.tween_property(self, "global_position", to_point, maxf(duration, 0.05))
 	tween.tween_callback(func():
 		if not entry_skip_requested:
@@ -331,6 +358,9 @@ func snap_to_follow() -> void:
 	_apply_camera()
 
 func _process(delta: float) -> void:
+	if locked:
+		_apply_camera()
+		return
 	var pan := Vector3.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		pan.x -= 1.0
@@ -360,6 +390,12 @@ func _process(delta: float) -> void:
 		yaw += 70.0 * delta
 	if Input.is_key_pressed(KEY_E):
 		yaw -= 70.0 * delta
+	if shake_time > 0.0:
+		shake_time = max(0.0, shake_time - delta)
+		var mag := shake_strength * shake_time * 1.8
+		global_position += Vector3(randf_range(-mag, mag), 0.0, randf_range(-mag, mag))
+		if shake_time <= 0.0:
+			shake_strength = 0.0
 	_apply_camera()
 
 func _unhandled_input(event: InputEvent) -> void:

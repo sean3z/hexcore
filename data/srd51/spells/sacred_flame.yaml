@@ -21,3 +21,8 @@ cantrip_scaling:
   5: 2d8
   11: 3d8
   17: 4d8
+vfx:
+  delivery: none
+  cast_color: "#ffe666"
+  impact: radiant
+  camera_shake: 0.06

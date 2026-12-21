@@ -24,11 +24,12 @@ const PROPS := [
 	{"path": LIGHT + "lantern_standing.glb", "pos": Vector3(22.4, 0.0, 2.0), "yaw": 0.0, "scale": 0.45},
 	# South-west guest room
 	{"path": FURN + "bed_single_b.glb", "pos": Vector3(4.2, 0.0, 16.6), "yaw": 90.0, "scale": 1.0},
-	{"path": FURN + "cabinet_medium_decorated.glb", "pos": Vector3(2.3, 0.0, 18.8), "yaw": 90.0, "scale": 1.0},
+	{"path": FURN + "cabinet_medium.glb", "pos": Vector3(2.3, 0.0, 18.8), "yaw": 90.0, "scale": 1.0},
 	{"path": FURN + "table_low.glb", "pos": Vector3(6.6, 0.0, 18.4), "yaw": 0.0, "scale": 0.8},
 	{"path": FURN + "chair_a_wood.glb", "pos": Vector3(6.6, 0.0, 17.2), "yaw": 180.0, "scale": 1.0},
 	{"path": FURN + "pictureframe_large_a.glb", "pos": Vector3(4.2, 2.0, 14.8), "yaw": 180.0, "scale": 1.0},
 	{"path": LIGHT + "candle_triple.glb", "pos": Vector3(6.6, 0.52, 18.4), "yaw": 10.0, "scale": 0.45},
+	{"path": "res://assets/kaykit/restaurant/pot_a.glb", "pos": Vector3(2.3, 1.05, 18.8), "yaw": 20.0, "scale": 0.28},
 	# South-east guest room
 	{"path": FURN + "bed_single_a.glb", "pos": Vector3(26.6, 0.0, 16.6), "yaw": -90.0, "scale": 1.0},
 	{"path": FURN + "cabinet_small.glb", "pos": Vector3(29.4, 0.0, 18.6), "yaw": -90.0, "scale": 1.0},

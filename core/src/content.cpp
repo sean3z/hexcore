@@ -4,6 +4,7 @@
 #include "hexcore/ability.hpp"
 #include "hexcore/dice.hpp"
 #include "hexcore/error.hpp"
+#include "hexcore/spell_vfx.hpp"
 #include "yaml_io.hpp"
 
 #include <algorithm>
@@ -535,6 +536,20 @@ Spell spell_from_tree(ryml::ConstNodeRef root) {
   spell.upcast_damage = yaml_io::optional_string(root, "upcast_damage");
   spell.upcast_healing = yaml_io::optional_string(root, "upcast_healing");
   spell.reaction_trigger = yaml_io::optional_string(root, "reaction_trigger");
+  if (yaml_io::has_child(root, "vfx")) {
+    const auto node = root["vfx"];
+    if (!node.is_map()) {
+      throw Error("vfx must be a map");
+    }
+    spell.vfx.present = true;
+    spell.vfx.delivery = yaml_io::optional_string(node, "delivery");
+    spell.vfx.cast_color = yaml_io::optional_string(node, "cast_color");
+    spell.vfx.impact = yaml_io::optional_string(node, "impact");
+    spell.vfx.linger = yaml_io::optional_string(node, "linger");
+    if (yaml_io::has_child(node, "camera_shake")) {
+      spell.vfx.camera_shake = yaml_io::optional_float(node, "camera_shake", 0.0f);
+    }
+  }
   if (yaml_io::has_child(root, "cantrip_scaling")) {
     const auto scaling = root["cantrip_scaling"];
     if (!scaling.is_map()) {
@@ -578,6 +593,7 @@ Spell spell_from_tree(ryml::ConstNodeRef root) {
       spell.concentration = true;
     }
   }
+  validate_spell_vfx(spell);
   return spell;
 }
 

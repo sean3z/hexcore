@@ -14,3 +14,9 @@ area: sphere
 concentration: true
 ritual: false
 area_size_feet: 20
+vfx:
+  delivery: sphere
+  cast_color: "#c5cdd6"
+  impact: none
+  linger: fog
+  camera_shake: 0.0

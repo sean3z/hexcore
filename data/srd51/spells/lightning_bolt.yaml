@@ -15,5 +15,12 @@ resolution: save
 save_ability: dex
 half_on_save: true
 upcast_damage: 1d6
+area: line
+area_size_feet: 100
 concentration: false
 ritual: false
+vfx:
+  delivery: line
+  cast_color: "#9ad7ff"
+  impact: lightning
+  camera_shake: 0.42

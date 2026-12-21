@@ -438,6 +438,7 @@ void Encounter::close_legendary_window_and_advance() {
     turn_index_ = 0;
     round_ += 1;
     lair_used_this_round_ = false;
+    tick_linger_zones();
   }
   begin_turn();
 }

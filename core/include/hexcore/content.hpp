@@ -197,6 +197,15 @@ struct Character {
   int xp = 0;
 };
 
+struct SpellVfxDef {
+  bool present = false;
+  std::string delivery;
+  std::string cast_color;
+  std::string impact;
+  std::string linger;
+  float camera_shake = -1.0f;
+};
+
 struct Spell {
   int schema_version = 0;
   std::string id;
@@ -230,6 +239,7 @@ struct Spell {
   std::string cantrip_scale_11;
   std::string cantrip_scale_17;
   std::string reaction_trigger;
+  SpellVfxDef vfx;
 };
 
 struct EquipmentBundle {

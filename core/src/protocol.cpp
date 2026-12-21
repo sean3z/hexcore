@@ -407,6 +407,56 @@ void write_view(Writer& out, const ViewState& view) {
     out.f32(event.x_feet);
     out.f32(event.y_feet);
   }
+  out.u16(static_cast<std::uint16_t>(view.spell_events.size()));
+  for (const ViewSpellEvent& event : view.spell_events) {
+    out.u64(event.sequence);
+    out.str(event.kind);
+    out.str(event.caster_id);
+    out.str(event.spell_id);
+    out.str(event.school);
+    out.i32(event.level);
+    out.u16(static_cast<std::uint16_t>(event.target_ids.size()));
+    for (const std::string& id : event.target_ids) {
+      out.str(id);
+    }
+    out.i32(event.point_x);
+    out.i32(event.point_y);
+    out.boolean(event.has_point);
+    out.str(event.area);
+    out.i32(event.area_size_feet);
+    out.u16(static_cast<std::uint16_t>(event.cells.size()));
+    for (const ViewCell& cell : event.cells) {
+      out.i32(cell.x);
+      out.i32(cell.y);
+    }
+    out.str(event.target_id);
+    out.str(event.outcome);
+    out.str(event.damage_type);
+    out.i32(event.amount);
+    out.str(event.linger_id);
+    out.str(event.linger);
+    out.boolean(event.concentration);
+  }
+  out.u16(static_cast<std::uint16_t>(view.linger_zones.size()));
+  for (const ViewLingerZone& zone : view.linger_zones) {
+    out.str(zone.id);
+    out.str(zone.caster_id);
+    out.str(zone.spell_id);
+    out.str(zone.school);
+    out.str(zone.preset);
+    out.str(zone.area);
+    out.i32(zone.area_size_feet);
+    out.i32(zone.origin_x);
+    out.i32(zone.origin_y);
+    out.boolean(zone.follow_caster);
+    out.boolean(zone.concentration);
+    out.i32(zone.rounds_remaining);
+    out.u16(static_cast<std::uint16_t>(zone.cells.size()));
+    for (const ViewCell& cell : zone.cells) {
+      out.i32(cell.x);
+      out.i32(cell.y);
+    }
+  }
   write_lobby(out, view.lobby);
   out.str(view.encounter_id);
   out.str(view.map_scene);
@@ -636,6 +686,64 @@ ViewState read_view(Reader& in) {
     event.x_feet = in.f32();
     event.y_feet = in.f32();
     view.gameplay_events.push_back(std::move(event));
+  }
+  const std::uint16_t spell_events = in.u16();
+  for (std::uint16_t i = 0; i < spell_events; ++i) {
+    ViewSpellEvent event;
+    event.sequence = in.u64();
+    event.kind = in.str();
+    event.caster_id = in.str();
+    event.spell_id = in.str();
+    event.school = in.str();
+    event.level = in.i32();
+    const std::uint16_t targets = in.u16();
+    for (std::uint16_t t = 0; t < targets; ++t) {
+      event.target_ids.push_back(in.str());
+    }
+    event.point_x = in.i32();
+    event.point_y = in.i32();
+    event.has_point = in.boolean();
+    event.area = in.str();
+    event.area_size_feet = in.i32();
+    const std::uint16_t cells = in.u16();
+    for (std::uint16_t c = 0; c < cells; ++c) {
+      ViewCell cell;
+      cell.x = in.i32();
+      cell.y = in.i32();
+      event.cells.push_back(cell);
+    }
+    event.target_id = in.str();
+    event.outcome = in.str();
+    event.damage_type = in.str();
+    event.amount = in.i32();
+    event.linger_id = in.str();
+    event.linger = in.str();
+    event.concentration = in.boolean();
+    view.spell_events.push_back(std::move(event));
+  }
+  const std::uint16_t linger_zones = in.u16();
+  for (std::uint16_t i = 0; i < linger_zones; ++i) {
+    ViewLingerZone zone;
+    zone.id = in.str();
+    zone.caster_id = in.str();
+    zone.spell_id = in.str();
+    zone.school = in.str();
+    zone.preset = in.str();
+    zone.area = in.str();
+    zone.area_size_feet = in.i32();
+    zone.origin_x = in.i32();
+    zone.origin_y = in.i32();
+    zone.follow_caster = in.boolean();
+    zone.concentration = in.boolean();
+    zone.rounds_remaining = in.i32();
+    const std::uint16_t cells = in.u16();
+    for (std::uint16_t c = 0; c < cells; ++c) {
+      ViewCell cell;
+      cell.x = in.i32();
+      cell.y = in.i32();
+      zone.cells.push_back(cell);
+    }
+    view.linger_zones.push_back(std::move(zone));
   }
   view.lobby = read_lobby(in);
   view.encounter_id = in.str();

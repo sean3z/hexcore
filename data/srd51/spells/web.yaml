@@ -16,3 +16,9 @@ half_on_save: false
 concentration: true
 ritual: false
 area_size_feet: 20
+vfx:
+  delivery: cube
+  cast_color: "#e8e0c8"
+  impact: none
+  linger: web
+  camera_shake: 0.04

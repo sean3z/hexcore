@@ -95,6 +95,62 @@ cues:
     pitch_jitter: 0.04
     volume_jitter: 0.05
     spatial: true
+  - event: spell_cast
+    school: conjuration
+    files:
+      - res://assets/audio/sfx/spell_02.ogg
+    pitch_jitter: 0.05
+    volume_jitter: 0.05
+    spatial: true
+  - event: spell_cast
+    school: enchantment
+    files:
+      - res://assets/audio/sfx/spell_02.ogg
+    pitch_jitter: 0.06
+    volume_jitter: 0.05
+    spatial: true
+  - event: hit
+    damage_type: fire
+    files:
+      - res://assets/audio/sfx/spell_01.ogg
+    pitch_jitter: 0.05
+    volume_jitter: 0.06
+    spatial: true
+  - event: hit
+    damage_type: lightning
+    files:
+      - res://assets/audio/sfx/crit_latch.ogg
+    pitch_jitter: 0.04
+    volume_jitter: 0.05
+    spatial: true
+  - event: hit
+    damage_type: thunder
+    files:
+      - res://assets/audio/sfx/hit_wood_01.ogg
+    pitch_jitter: 0.04
+    volume_jitter: 0.06
+    spatial: true
+  - event: hit
+    damage_type: radiant
+    files:
+      - res://assets/audio/sfx/spell_02.ogg
+    pitch_jitter: 0.03
+    volume_jitter: 0.04
+    spatial: true
+  - event: hit
+    damage_type: force
+    files:
+      - res://assets/audio/sfx/spell_01.ogg
+    pitch_jitter: 0.05
+    volume_jitter: 0.05
+    spatial: true
+  - event: hit
+    damage_type: cold
+    files:
+      - res://assets/audio/sfx/miss_cloth_02.ogg
+    pitch_jitter: 0.06
+    volume_jitter: 0.05
+    spatial: true
   - event: heal
     files:
       - res://assets/audio/sfx/heal_01.ogg

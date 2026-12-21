@@ -19,3 +19,8 @@ half_on_save: true
 concentration: false
 ritual: false
 area_size_feet: 10
+vfx:
+  delivery: sphere
+  cast_color: "#cfd8ea"
+  impact: thunder
+  camera_shake: 0.32

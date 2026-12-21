@@ -19,3 +19,8 @@ area_size_feet: 20
 upcast_damage: 1d6
 concentration: false
 ritual: false
+vfx:
+  delivery: sphere
+  cast_color: "#ff731f"
+  impact: fire
+  camera_shake: 0.48

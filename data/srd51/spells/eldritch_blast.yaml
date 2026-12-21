@@ -19,3 +19,8 @@ cantrip_scaling:
   5: 1d10
   11: 1d10
   17: 1d10
+vfx:
+  delivery: beam
+  cast_color: "#b48cff"
+  impact: force
+  camera_shake: 0.08

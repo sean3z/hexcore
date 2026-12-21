@@ -75,7 +75,9 @@ merged pack. Base SRD files stay available unless the campaign overrides them.
 YAML `portrait` values may be `res://assets/portraits/...` or a pack-relative
 PNG. Missing portraits fall back to the letter tile. Room `immersion` fields
 are documented in [immersion.md](immersion.md). A pack `sounds.yaml` can
-override or extend the shipped sound map; see [audio.md](audio.md).
+override or extend the shipped sound map; see [audio.md](audio.md). A pack
+spell file can replace a base spell, including its optional `vfx` block; see
+[spell-vfx.md](spell-vfx.md).
 
 YAML `model` values may be:
 

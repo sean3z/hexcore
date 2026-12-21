@@ -19,3 +19,8 @@ cantrip_scaling:
   5: 2d10
   11: 3d10
   17: 4d10
+vfx:
+  delivery: projectile
+  cast_color: "#ff731f"
+  impact: fire
+  camera_shake: 0.08

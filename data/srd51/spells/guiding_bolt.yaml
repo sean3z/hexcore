@@ -16,3 +16,8 @@ attack_kind: ranged
 upcast_damage: 1d6
 concentration: false
 ritual: false
+vfx:
+  delivery: projectile
+  cast_color: "#ffe666"
+  impact: radiant
+  camera_shake: 0.12

@@ -162,6 +162,11 @@ var sun_light: DirectionalLight3D
 var immersion_audio: Node
 var sfx_audio: Node
 var gameplay_events_seen := 0
+var spell_events_seen := 0
+var spell_vfx: Node3D
+var spell_effects_reduced := false
+var camera_shake_enabled := true
+var spell_vfx_shot := ""
 var read_aloud_screen: Node
 var dice_tray: Node
 var visited_read_aloud: Dictionary = {}
@@ -302,6 +307,9 @@ func _ready() -> void:
 	if reaction_smoke:
 		_run_reaction_smoke()
 		return
+	if spell_vfx_shot != "":
+		_run_spell_vfx_shot()
+		return
 	if _wants_continue() or _wants_continue_shot():
 		_continue_from_save()
 		return
@@ -426,6 +434,13 @@ func _build_world() -> void:
 	add_child(overlays)
 	vfx_root = Node3D.new()
 	add_child(vfx_root)
+	spell_vfx = Node3D.new()
+	spell_vfx.name = "SpellVfx"
+	spell_vfx.set_script(load("res://spell_vfx.gd"))
+	add_child(spell_vfx)
+	if spell_vfx.has_method("setup"):
+		spell_vfx.setup(palette, yaml_color)
+	_load_vfx_settings()
 	lights_root = Node3D.new()
 	add_child(lights_root)
 	fog_root = Node3D.new()
@@ -804,6 +819,7 @@ func _refresh(animate: bool) -> void:
 	_sync_ending()
 	_sync_immersion()
 	_sync_dice_tray()
+	_play_spell_vfx()
 	_rebuild_hud()
 	_update_reaction_prompt()
 	last_overlay_key = ""
@@ -818,7 +834,7 @@ func _refresh(animate: bool) -> void:
 		_persist_campaign_save()
 	if bool(state.get("pending_reaction", {}).get("active", false)):
 		return
-	if not coop and not manor_campaign_shot and str(state.get("current_side", "")) == "enemy" and not state.get("finished", false) and not headless:
+	if not coop and spell_vfx_shot == "" and not manor_campaign_shot and str(state.get("current_side", "")) == "enemy" and not state.get("finished", false) and not headless:
 		call_deferred("_run_enemy")
 
 func _on_ending_closed() -> void:
@@ -926,7 +942,8 @@ func _present_transition(before: Dictionary, after: Dictionary) -> void:
 		_snap_sitting_figure(figure, actor)
 	_consume_combat_events(before)
 	_play_gameplay_sfx()
-	_play_log_vfx(before, after)
+	_play_spell_vfx()
+	_play_attack_flash(before, after)
 	_rebuild_hud()
 
 func _tween_unit(figure: Node3D, dest: Vector3) -> void:
@@ -1151,23 +1168,64 @@ func _actor_for_floater(actor_name: String, prefer_hp_change: bool) -> Dictionar
 		return hovered
 	return matches[0]
 
-func _play_log_vfx(before: Dictionary, after: Dictionary) -> void:
+func _spell_events() -> Array:
+	if not coop and encounter != null and encounter.has_method("get_spell_events"):
+		return encounter.get_spell_events()
+	return state.get("spell_events", [])
+
+func _linger_zones() -> Array:
+	if not coop and encounter != null and encounter.has_method("get_linger_zones"):
+		return encounter.get_linger_zones()
+	return state.get("linger_zones", [])
+
+func _resolved_spell_vfx(spell_id: String) -> Dictionary:
+	if encounter != null and encounter.has_method("resolve_spell_vfx"):
+		return encounter.resolve_spell_vfx(spell_id)
+	return {}
+
+func _play_spell_vfx() -> void:
+	if spell_vfx != null and spell_vfx.has_method("sync_lingers"):
+		spell_vfx.sync_lingers(_linger_zones(), units)
 	if headless:
 		return
-	var old_log: Array = before.get("log_size", [])
+	var events: Array = _spell_events()
+	if events.is_empty():
+		return
+	var latest := int(events[events.size() - 1].get("sequence", 0))
+	if latest < spell_events_seen:
+		spell_events_seen = 0
+	for event in events:
+		var seq := int(event.get("sequence", 0))
+		if seq <= spell_events_seen:
+			continue
+		var kind := str(event.get("kind", ""))
+		var vfx: Dictionary = _resolved_spell_vfx(str(event.get("spell_id", "")))
+		if kind == "cast_start" and spell_vfx != null and spell_vfx.has_method("play_cast"):
+			spell_vfx.play_cast(event, vfx, units)
+			_play_sound_event({
+				"key": "spell_cast",
+				"source_id": str(event.get("caster_id", "")),
+				"spell_school": str(event.get("school", "")),
+				"damage_type": str(event.get("damage_type", "")),
+			})
+		elif kind == "resolve" and spell_vfx != null and spell_vfx.has_method("play_resolve"):
+			spell_vfx.play_resolve(event, vfx, units)
+			var shake := float(vfx.get("camera_shake", 0.0))
+			if camera_shake_enabled and not spell_effects_reduced and shake > 0.12 and camera_rig != null and camera_rig.has_method("add_shake"):
+				camera_rig.add_shake(shake)
+		spell_events_seen = seq
+
+func _play_attack_flash(before: Dictionary, after: Dictionary) -> void:
+	if headless:
+		return
 	var lines: Array = _combat_log()
 	if lines.is_empty():
 		return
 	var last := str(lines.back())
-	if last.contains("Fire Bolt") or last.contains("Magic Missile"):
-		_spawn_projectile(last.contains("Magic Missile"))
-	elif last.contains("Sacred Flame"):
-		_flash_current_target(_pal("vfx_holy"))
-	elif last.contains("Burning Hands"):
-		_cone_burst()
-	elif last.contains("HIT") or last.contains("attacks"):
+	if last.contains(" casts "):
+		return
+	if last.contains("HIT") or last.contains("attacks"):
 		_flash_current_target(_pal("vfx_hit"))
-	_spawn_damage_type_vfx(before, after)
 
 func _spawn_projectile(missile: bool) -> void:
 	var current := _current_actor()
@@ -3219,6 +3277,8 @@ func _parse_party_args() -> void:
 			coop_connect_smoke = true
 		elif arg == "--coop-connect-shot":
 			coop_connect_shot = true
+		elif arg.begins_with("--spell-vfx-shot="):
+			spell_vfx_shot = arg.get_slice("=", 1)
 		elif arg == "--immersion-smoke":
 			immersion_smoke = true
 		elif arg == "--immersion-shot":
@@ -3444,6 +3504,7 @@ func _start_solo_encounter() -> void:
 	autosave_enabled = true
 	combat_events_seen = encounter.get_combat_log().size()
 	gameplay_events_seen = 0
+	spell_events_seen = 0
 	print("HEXCORE_SAMPLE_READY")
 	if manor_smoke:
 		_run_manor_smoke()
@@ -3543,6 +3604,9 @@ func _start_solo_encounter() -> void:
 		return
 	if glb_smoke:
 		_run_glb_smoke()
+		return
+	if spell_vfx_shot != "":
+		_run_spell_vfx_shot()
 		return
 	if headless and not hud_layout_smoke:
 		_headless_smoke()
@@ -6355,6 +6419,29 @@ func _build_volume_panel() -> void:
 	box.add_child(_volume_slider("Ambient", "ambient"))
 	box.add_child(_volume_slider("Music", "music"))
 	box.add_child(_volume_slider("SFX", "sfx"))
+	var fx_label := Label.new()
+	fx_label.text = "Spell effects"
+	box.add_child(fx_label)
+	var fx := OptionButton.new()
+	fx.add_item("Full")
+	fx.add_item("Reduced")
+	fx.selected = 1 if spell_effects_reduced else 0
+	fx.item_selected.connect(func(index: int) -> void:
+		spell_effects_reduced = index == 1
+		if spell_vfx != null and spell_vfx.has_method("set_reduced"):
+			spell_vfx.set_reduced(spell_effects_reduced)
+		_save_vfx_settings()
+	)
+	box.add_child(fx)
+	var shake := CheckBox.new()
+	shake.text = "Camera shake"
+	shake.button_pressed = camera_shake_enabled
+	shake.toggled.connect(func(pressed: bool) -> void:
+		camera_shake_enabled = pressed
+		_save_vfx_settings()
+	)
+	box.add_child(shake)
+	volume_panel.offset_bottom = 280
 	hud.add_child(volume_panel)
 
 func _volume_slider(caption: String, key: String) -> HBoxContainer:
@@ -6505,65 +6592,227 @@ func _sync_dice_tray() -> void:
 		return
 	dice_tray.present_host_rolls(entries)
 
-func _spawn_damage_type_vfx(_before: Dictionary, _after: Dictionary) -> void:
-	if headless:
+func _load_vfx_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://hexcore_vfx.cfg") != OK:
 		return
-	var lines: Array = _combat_log()
-	if lines.is_empty():
-		return
-	var last := str(lines.back())
-	if not last.contains(" takes ") or not last.contains(" damage"):
-		return
-	var damage_type := last.get_slice(" takes ", 1).get_slice(" damage", 0).get_slice(" ", 1)
-	var color := _damage_type_color(damage_type)
-	var target_name := last.get_slice(" takes ", 0)
-	var figure := _figure_named(target_name)
-	if figure == null:
-		return
-	var particles := GPUParticles3D.new()
-	particles.amount = 28
-	particles.lifetime = 0.45
-	particles.one_shot = true
-	particles.emitting = true
-	particles.position = figure.position + Vector3(0, 1.1, 0)
-	var mat := ParticleProcessMaterial.new()
-	mat.direction = Vector3(0, 1, 0)
-	mat.spread = 50.0
-	mat.initial_velocity_min = 1.2
-	mat.initial_velocity_max = 2.8
-	mat.color = color
-	particles.process_material = mat
-	var draw := SphereMesh.new()
-	draw.radius = 0.07
-	draw.height = 0.14
-	particles.draw_pass_1 = draw
-	vfx_root.add_child(particles)
-	get_tree().create_timer(0.7).timeout.connect(particles.queue_free)
+	spell_effects_reduced = str(cfg.get_value("vfx", "spell_effects", "full")) == "reduced"
+	camera_shake_enabled = bool(cfg.get_value("vfx", "camera_shake", true))
+	if spell_vfx != null and spell_vfx.has_method("set_reduced"):
+		spell_vfx.set_reduced(spell_effects_reduced)
 
-func _damage_type_color(damage_type: String) -> Color:
-	match damage_type:
-		"fire":
-			return _pal("vfx_bolt")
-		"cold":
-			return _pal("vfx_missile")
-		"lightning":
-			return _pal("vfx_holy")
-		"radiant":
-			return _pal("vfx_holy")
-		"necrotic":
-			return _pal("vfx_cone")
-		"poison":
-			return _pal("hp_fill")
-		"acid":
-			return _pal("torch_flame")
-		"thunder":
-			return _pal("vfx_hit")
-		"force":
-			return _pal("vfx_missile")
-		"psychic":
-			return _pal("overlay_aoe_friendly")
+func _save_vfx_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("vfx", "spell_effects", "reduced" if spell_effects_reduced else "full")
+	cfg.set_value("vfx", "camera_shake", camera_shake_enabled)
+	cfg.save("user://hexcore_vfx.cfg")
+
+func _force_turn(actor_id: String) -> void:
+	var guard := 0
+	while guard < 24 and str(state.get("current", "")) != actor_id:
+		var current := str(state.get("current", ""))
+		if current == "":
+			break
+		encounter.submit_simple(current, "end_turn")
+		_refresh(false)
+		guard += 1
+
+func _run_spell_vfx_shot() -> void:
+	encounter = HexcoreEncounter.new()
+	var started: Dictionary = encounter.start_encounter(_data_root(), "srd51/encounters/pasture.yaml", 7)
+	if not started.get("ok", false):
+		push_error("spell vfx shot failed to start")
+		print("SPELL_VFX_SHOT_FAILED ", started.get("error", ""))
+		get_tree().quit(1)
+		return
+	_refresh(false)
+	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+		read_aloud_screen.hide_text()
+	_set_hud_visible(false)
+	if zone_root != null:
+		zone_root.visible = false
+	if overlays != null:
+		overlays.visible = false
+	var hud_layer := get_node_or_null("HudLayer")
+	if hud_layer is CanvasLayer:
+		(hud_layer as CanvasLayer).visible = false
+	var dice_layer := get_node_or_null("DiceLayer")
+	if dice_layer is CanvasLayer:
+		(dice_layer as CanvasLayer).visible = false
+	var shot := spell_vfx_shot
+	var caster := "wizard"
+	var spell := "srd51.fire_bolt"
+	var target := "pasture-wolf-1"
+	var aim := Vector2i(12, 5)
+	match shot:
+		"cast_start", "fire_bolt":
+			spell = "srd51.fire_bolt"
+		"scorching_ray":
+			spell = "srd51.scorching_ray"
+		"fireball":
+			spell = "srd51.fireball"
+		"burning_hands":
+			spell = "srd51.burning_hands"
+			target = ""
+		"lightning_bolt":
+			spell = "srd51.lightning_bolt"
+			target = ""
+		"cure_wounds":
+			caster = "cleric"
+			spell = "srd51.cure_wounds"
+			target = "fighter"
+		"spirit_guardians":
+			caster = "cleric"
+			spell = "srd51.spirit_guardians"
+			target = "cleric"
+		"web":
+			spell = "srd51.web"
+		"fog_cloud":
+			spell = "srd51.fog_cloud"
+			target = "cleric"
 		_:
-			return _pal("vfx_hit")
+			spell = "srd51.fire_bolt"
+	var guard := 0
+	while str(state.get("mode", "")) != "combat" and guard < 40:
+		encounter.advance_exploration(0.35)
+		_refresh(false)
+		guard += 1
+	if str(state.get("mode", "")) != "combat":
+		encounter.submit_attack("fighter", "pasture-wolf-2", "")
+		_refresh(false)
+	_force_turn(caster)
+	var foe := _actor_in(state, "pasture-wolf-1")
+	if foe.is_empty() or int(foe.get("hp", 0)) <= 0:
+		foe = _actor_in(state, "pasture-wolf-2")
+		target = str(foe.get("id", target))
+	var dest := Vector2i(8, 6)
+	if shot == "burning_hands" and not foe.is_empty():
+		dest = Vector2i(int(foe.get("x", 12)) - 2, int(foe.get("y", 5)))
+	elif shot == "lightning_bolt":
+		dest = Vector2i(4, 5)
+	elif shot == "cure_wounds":
+		dest = Vector2i(3, 5)
+	elif shot == "spirit_guardians":
+		dest = Vector2i(7, 6)
+	elif shot == "fog_cloud":
+		dest = Vector2i(6, 6)
+	var approach := 0
+	while approach < 16:
+		_force_turn(caster)
+		var here := _actor_in(state, caster)
+		if here.is_empty():
+			break
+		var hx := int(here.get("x", 0))
+		var hy := int(here.get("y", 0))
+		if hx == dest.x and hy == dest.y:
+			break
+		var step := Vector2i(hx + clampi(dest.x - hx, -1, 1), hy + clampi(dest.y - hy, -1, 1))
+		var moved: Dictionary = encounter.submit_move(caster, step.x, step.y)
+		if not bool(moved.get("ok", false)):
+			moved = encounter.submit_move(caster, dest.x, dest.y)
+		_refresh(false)
+		if not bool(moved.get("ok", false)):
+			encounter.submit_simple(caster, "end_turn")
+			_refresh(false)
+		approach += 1
+	if shot == "cure_wounds":
+		_force_turn("fighter")
+		encounter.submit_move("fighter", dest.x + 1, dest.y)
+		_refresh(false)
+	_force_turn(caster)
+	foe = _actor_in(state, "pasture-wolf-1")
+	if shot == "burning_hands" and not foe.is_empty():
+		aim = Vector2i(int(foe.get("x", 12)), int(foe.get("y", 5)))
+	elif shot == "lightning_bolt" and not foe.is_empty():
+		aim = Vector2i(int(foe.get("x", 12)), int(foe.get("y", 5)))
+	elif (shot == "fireball" or shot == "web" or shot == "fog_cloud") and not foe.is_empty():
+		aim = Vector2i(int(foe.get("x", 12)), int(foe.get("y", 5)))
+		if shot == "fog_cloud":
+			target = "cleric"
+	var cast: Dictionary = encounter.submit_cast(caster, spell, target, aim.x, aim.y)
+	if not bool(cast.get("ok", false)):
+		push_error("spell vfx shot cast failed: %s" % cast.get("error", ""))
+		print("SPELL_VFX_SHOT_FAILED ", cast.get("error", ""))
+	_refresh(true)
+	if zone_root != null:
+		zone_root.visible = false
+	if overlays != null:
+		overlays.visible = false
+	shot_camera_lock = true
+	var focus_point := Vector3(16, 0, 12)
+	if units.has(caster):
+		focus_point = (units[caster] as Node3D).global_position
+	var aim_point := focus_point
+	if units.has(target):
+		aim_point = (units[target] as Node3D).global_position
+	elif not foe.is_empty() and units.has(str(foe.get("id", ""))):
+		aim_point = (units[str(foe.get("id", ""))] as Node3D).global_position
+	else:
+		aim_point = _cell_world(aim.x, aim.y)
+	if shot == "web" or shot == "fog_cloud":
+		var zones: Array = _linger_zones()
+		if not zones.is_empty():
+			var zone: Dictionary = zones[0]
+			var cells: Array = zone.get("cells", [])
+			if not cells.is_empty():
+				var cell: Variant = cells[cells.size() / 2]
+				var cx: int = cell.x if cell is Vector2i else int(cell.get("x", aim.x))
+				var cy: int = cell.y if cell is Vector2i else int(cell.get("y", aim.y))
+				aim_point = _cell_world(cx, cy)
+			else:
+				aim_point = _cell_world(int(zone.get("origin_x", aim.x)), int(zone.get("origin_y", aim.y)))
+		else:
+			aim_point = _cell_world(aim.x, aim.y)
+		focus_point = aim_point
+	elif shot == "fireball":
+		focus_point = aim_point
+	elif shot == "lightning_bolt" or shot == "burning_hands":
+		focus_point = focus_point.lerp(aim_point, 0.7)
+	elif shot != "cast_start" and shot != "spirit_guardians" and shot != "cure_wounds":
+		focus_point = (focus_point + aim_point) * 0.5
+	var shot_distance := 12.5
+	var shot_pitch := -38.0
+	if shot == "spirit_guardians":
+		shot_distance = 14.0
+		shot_pitch = -50.0
+	elif shot == "cast_start":
+		shot_distance = 15.5
+		shot_pitch = -38.0
+	elif shot == "fire_bolt" or shot == "scorching_ray":
+		shot_distance = 15.5
+	elif shot == "fireball":
+		shot_distance = 18.0
+		shot_pitch = -46.0
+	elif shot == "lightning_bolt" or shot == "web" or shot == "fog_cloud" or shot == "burning_hands":
+		shot_distance = 15.0
+	if camera_rig != null and camera_rig.has_method("snap_shot"):
+		camera_rig.snap_shot(focus_point, shot_distance, shot_pitch)
+	var wait := 0.28
+	match shot:
+		"cast_start":
+			wait = 0.16
+		"fire_bolt", "scorching_ray":
+			wait = 0.28
+		"fireball":
+			wait = 0.78
+		"lightning_bolt":
+			wait = 0.1
+		"burning_hands":
+			wait = 0.22
+		"spirit_guardians", "web", "fog_cloud":
+			wait = 0.55
+		"cure_wounds":
+			wait = 0.28
+	await get_tree().create_timer(wait).timeout
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var image := get_viewport().get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
+	var path := "/opt/cursor/artifacts/spell_vfx_%s.png" % shot
+	if image != null:
+		image.save_png(path)
+		print("SPELL_VFX_SHOT ", path)
+	get_tree().quit()
 
 func _run_immersion_smoke() -> void:
 	_refresh(false)

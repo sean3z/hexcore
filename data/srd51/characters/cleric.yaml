@@ -4,13 +4,13 @@ name: Dwarf Cleric
 race: dwarf
 class: cleric
 subclass: life
-level: 3
+level: 5
 size: Medium
 alignment: unaligned
 armor_class: 18
 armor_note: chain mail, shield
-hit_points: 24
-hit_dice: 3d8
+hit_points: 38
+hit_dice: 5d8
 speed:
   walk: 30
 abilities:
@@ -45,12 +45,16 @@ spellcasting:
   ability: wis
   save_dc: 13
   attack_bonus: 5
-  slots: [4, 2]
+  slots: [4, 3, 2]
   spells:
     - srd51.sacred_flame
     - srd51.cure_wounds
     - srd51.bless
     - srd51.shield_of_faith
+    - srd51.guiding_bolt
+    - srd51.healing_word
+    - srd51.hold_person
+    - srd51.spirit_guardians
 features:
   - disciple_of_life
   - channel_divinity

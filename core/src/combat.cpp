@@ -12,6 +12,7 @@
 #include "hexcore/initiative.hpp"
 #include "hexcore/rules.hpp"
 #include "hexcore/sounds.hpp"
+#include "hexcore/spell_vfx.hpp"
 #include "hexcore/world.hpp"
 
 #include <algorithm>
@@ -373,6 +374,151 @@ void Encounter::sync_dice_sound_events() const {
 const std::vector<GameplayEvent>& Encounter::gameplay_events() const {
   sync_dice_sound_events();
   return gameplay_events_;
+}
+
+void Encounter::emit_spell_event(SpellEvent event) {
+  event.sequence = static_cast<std::uint64_t>(spell_events_.size() + 1);
+  spell_events_.push_back(std::move(event));
+  if (spell_events_.size() > 128) {
+    spell_events_.erase(spell_events_.begin());
+  }
+}
+
+ResolvedSpellVfx Encounter::spell_vfx_for(const std::string& spell_id) const {
+  const Spell* spell = find_spell(spell_id);
+  if (spell == nullptr) {
+    return {};
+  }
+  return resolve_spell_vfx(*spell);
+}
+
+void Encounter::expire_lingers_for(const std::string& caster_id, const std::string& spell_id,
+                                   const std::string& reason) {
+  std::vector<LingerZone> kept;
+  for (LingerZone& zone : linger_zones_) {
+    if (zone.caster_id == caster_id && (spell_id.empty() || zone.spell_id == spell_id)) {
+      SpellEvent event;
+      event.kind = "linger_expire";
+      event.caster_id = zone.caster_id;
+      event.spell_id = zone.spell_id;
+      event.school = zone.school;
+      event.linger_id = zone.id;
+      event.linger = zone.preset;
+      event.area = zone.area;
+      event.area_size_feet = zone.area_size_feet;
+      event.cells = zone.cells;
+      event.point_x = zone.origin.x;
+      event.point_y = zone.origin.y;
+      event.has_point = true;
+      event.concentration = zone.concentration;
+      event.outcome = reason;
+      emit_spell_event(std::move(event));
+    } else {
+      kept.push_back(std::move(zone));
+    }
+  }
+  linger_zones_ = std::move(kept);
+}
+
+void Encounter::tick_linger_zones() {
+  refresh_follow_lingers();
+  std::vector<LingerZone> kept;
+  for (LingerZone& zone : linger_zones_) {
+    if (zone.concentration) {
+      kept.push_back(std::move(zone));
+      continue;
+    }
+    if (zone.rounds_remaining > 0) {
+      zone.rounds_remaining -= 1;
+    }
+    if (zone.rounds_remaining <= 0) {
+      SpellEvent event;
+      event.kind = "linger_expire";
+      event.caster_id = zone.caster_id;
+      event.spell_id = zone.spell_id;
+      event.school = zone.school;
+      event.linger_id = zone.id;
+      event.linger = zone.preset;
+      event.area = zone.area;
+      event.area_size_feet = zone.area_size_feet;
+      event.cells = zone.cells;
+      event.point_x = zone.origin.x;
+      event.point_y = zone.origin.y;
+      event.has_point = true;
+      event.outcome = "duration";
+      emit_spell_event(std::move(event));
+    } else {
+      kept.push_back(std::move(zone));
+    }
+  }
+  linger_zones_ = std::move(kept);
+}
+
+void Encounter::refresh_follow_lingers() {
+  for (LingerZone& zone : linger_zones_) {
+    if (!zone.follow_caster) {
+      continue;
+    }
+    const Actor* caster = find_actor(zone.caster_id);
+    if (caster == nullptr) {
+      continue;
+    }
+    zone.origin = caster->position;
+    zone.aim = caster->position;
+    zone.cells = spell_area_cells(map_, zone.area, zone.origin, zone.aim, zone.area_size_feet);
+  }
+}
+
+void Encounter::maybe_create_linger(Actor& actor, const Spell& spell, GridPos origin, GridPos aim,
+                                    const std::vector<GridPos>& cells) {
+  const ResolvedSpellVfx vfx = resolve_spell_vfx(spell);
+  const int rounds = linger_rounds_from_duration(spell.duration);
+  if (vfx.linger.empty() && !spell.concentration) {
+    return;
+  }
+  if (vfx.linger.empty() && rounds <= 0 && !spell.concentration) {
+    return;
+  }
+  if (vfx.linger.empty() && spell.area.empty() && !spell.concentration) {
+    return;
+  }
+  if (vfx.linger.empty()) {
+    return;
+  }
+  LingerZone zone;
+  zone.id = "linger-" + std::to_string(next_linger_id_++);
+  zone.caster_id = actor.id;
+  zone.spell_id = spell.id;
+  zone.school = spell.school;
+  zone.preset = vfx.linger;
+  zone.area = spell.area.empty() ? "sphere" : spell.area;
+  zone.area_size_feet = spell.area_size_feet > 0 ? spell.area_size_feet : 5;
+  zone.origin = origin;
+  zone.aim = aim;
+  zone.follow_caster = spell_is_self_origin(spell);
+  zone.concentration = spell.concentration;
+  zone.rounds_remaining = spell.concentration ? 0 : std::max(1, rounds);
+  zone.cells = cells;
+  if (zone.cells.empty()) {
+    zone.cells = spell_area_cells(map_, zone.area, origin, aim, zone.area_size_feet);
+  }
+  linger_zones_.push_back(zone);
+  SpellEvent event;
+  event.kind = "linger_create";
+  event.caster_id = actor.id;
+  event.spell_id = spell.id;
+  event.school = spell.school;
+  event.level = spell.level;
+  event.linger_id = zone.id;
+  event.linger = zone.preset;
+  event.area = zone.area;
+  event.area_size_feet = zone.area_size_feet;
+  event.cells = zone.cells;
+  event.point_x = origin.x;
+  event.point_y = origin.y;
+  event.has_point = true;
+  event.concentration = spell.concentration;
+  emit_spell_event(std::move(event));
 }
 
 Actor* Encounter::find_actor(const std::string& id) {
@@ -1572,6 +1718,7 @@ IntentResult Encounter::resolve_move(Actor& actor, const Intent& intent) {
   event.x_feet = actor.world.x;
   event.y_feet = actor.world.y;
   emit_gameplay(std::move(event));
+  refresh_follow_lingers();
   IntentResult result;
   result.ok = true;
   result.needs_reaction = pending_.active;
@@ -2139,6 +2286,128 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
   const std::string resolution = lower_copy(spell->resolution);
   const int range_feet = parse_range_feet(*spell);
   const std::string damage_notation = current_spell_damage(actor, *spell, slot_level);
+  const std::string area_kind = lower_copy(spell->area);
+  const bool self_origin = spell_is_self_origin(*spell);
+
+  GridPos point = actor.position;
+  bool has_point = false;
+  std::vector<std::string> declared_targets;
+  if (!intent.target_id.empty()) {
+    declared_targets.push_back(intent.target_id);
+  }
+  for (const std::string& id : intent.missile_targets) {
+    declared_targets.push_back(id);
+  }
+  for (const std::string& id : intent.bless_targets) {
+    declared_targets.push_back(id);
+  }
+
+  auto cell_of = [&](const std::string& id) -> GridPos {
+    const Actor* found = find_actor(id);
+    return found == nullptr ? actor.position : found->position;
+  };
+
+  if (self_origin) {
+    point = actor.position;
+    has_point = true;
+  } else if (map_.in_bounds(intent.aim) && (intent.aim.x != 0 || intent.aim.y != 0 || !intent.target_id.empty() ||
+                                            area_kind == "cone" || !area_kind.empty())) {
+    if (map_.in_bounds(intent.aim)) {
+      point = intent.aim;
+      has_point = true;
+    }
+  }
+  if (!has_point && !intent.target_id.empty()) {
+    point = cell_of(intent.target_id);
+    has_point = true;
+  }
+  if (!has_point) {
+    point = actor.position;
+    has_point = true;
+  }
+
+  GridPos origin = self_origin ? actor.position : point;
+  GridPos aim = intent.aim;
+  if (!map_.in_bounds(aim) || (aim.x == 0 && aim.y == 0 && intent.target_id.empty() && area_kind != "cone")) {
+    aim = point;
+  }
+  if (area_kind == "cone" || area_kind == "line" || (area_kind == "cube" && self_origin)) {
+    origin = actor.position;
+    if (map_.in_bounds(intent.aim) && intent.aim != actor.position) {
+      aim = intent.aim;
+    } else if (!intent.target_id.empty()) {
+      aim = cell_of(intent.target_id);
+    }
+  }
+  if ((area_kind == "sphere" || area_kind == "cylinder" || area_kind == "square" ||
+       (area_kind == "cube" && !self_origin)) &&
+      !self_origin) {
+    origin = point;
+    aim = point;
+  }
+
+  std::vector<GridPos> cells;
+  if (!area_kind.empty()) {
+    const int size = spell->area_size_feet > 0 ? spell->area_size_feet : 5;
+    cells = spell_area_cells(map_, area_kind, origin, aim, size);
+  }
+
+  auto emit_cast_start = [&](const std::vector<std::string>& targets) {
+    SpellEvent event;
+    event.kind = "cast_start";
+    event.caster_id = actor.id;
+    event.spell_id = spell->id;
+    event.school = spell->school;
+    event.level = slot_level > 0 ? slot_level : spell->level;
+    event.target_ids = targets;
+    event.point_x = point.x;
+    event.point_y = point.y;
+    event.has_point = has_point;
+    event.area = spell->area;
+    event.area_size_feet = spell->area_size_feet;
+    event.cells = cells;
+    event.concentration = spell->concentration;
+    event.damage_type = spell->damage_type;
+    emit_spell_event(std::move(event));
+  };
+
+  auto emit_resolve = [&](const Actor& target, const std::string& outcome, int amount,
+                          const std::string& damage_type) {
+    SpellEvent event;
+    event.kind = "resolve";
+    event.caster_id = actor.id;
+    event.spell_id = spell->id;
+    event.school = spell->school;
+    event.level = slot_level > 0 ? slot_level : spell->level;
+    event.target_id = target.id;
+    event.target_ids = {target.id};
+    event.point_x = target.position.x;
+    event.point_y = target.position.y;
+    event.has_point = true;
+    event.outcome = outcome;
+    event.damage_type = damage_type;
+    event.amount = amount;
+    event.area = spell->area;
+    event.area_size_feet = spell->area_size_feet;
+    event.cells = cells;
+    emit_spell_event(std::move(event));
+    GameplayEvent sound;
+    if (outcome == "heal") {
+      sound.key = "heal";
+    } else if (outcome == "miss" || outcome == "save_success") {
+      sound.key = "miss";
+    } else {
+      sound.key = "hit";
+    }
+    sound.source_id = actor.id;
+    sound.target_id = target.id;
+    sound.damage_type = damage_type;
+    sound.spell_school = spell->school;
+    sound.x_feet = target.world.x;
+    sound.y_feet = target.world.y;
+    emit_gameplay(std::move(sound));
+  };
+
   if (resolution != "spell_attack") {
     GameplayEvent cast;
     cast.key = "spell_cast";
@@ -2159,6 +2428,7 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     if (grid_distance_feet(actor.position, target->position) > range_feet) {
       return reject("target is out of spell range");
     }
+    emit_cast_start({target->id});
     WeaponAttack dummy;
     dummy.kind = spell->attack_kind.empty() ? "ranged" : spell->attack_kind;
     dummy.range_normal = range_feet;
@@ -2211,10 +2481,12 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       outcome.y_feet = target->world.y;
       emit_gameplay(std::move(outcome));
     }
+    int dealt = 0;
     if (hit) {
-      const int damage = roll_damage_notation(damage_notation, crit);
-      apply_damage(*target, damage, parse_damage_type(spell->damage_type), crit, actor.id);
+      dealt = roll_damage_notation(damage_notation, crit);
+      apply_damage(*target, dealt, parse_damage_type(spell->damage_type), crit, actor.id);
     }
+    emit_resolve(*target, hit ? "hit" : "miss", dealt, spell->damage_type);
   } else if (resolution == "auto") {
     std::vector<std::string> targets = intent.missile_targets;
     if (targets.empty() && !intent.target_id.empty()) {
@@ -2233,6 +2505,7 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
         return reject("Magic Missile target is out of range");
       }
     }
+    emit_cast_start(targets);
     std::unordered_map<std::string, int> damage_by_target;
     for (const std::string& target_id : targets) {
       Actor* target = find_actor(target_id);
@@ -2245,16 +2518,51 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
         spell->damage_type.empty() ? "force" : spell->damage_type);
     for (const auto& entry : damage_by_target) {
       apply_damage(*find_actor(entry.first), entry.second, type, false, actor.id);
+      emit_resolve(*find_actor(entry.first), "auto", entry.second,
+                   spell->damage_type.empty() ? "force" : spell->damage_type);
     }
   } else if (resolution == "save") {
     std::vector<Actor*> victims;
-    if (!spell->area.empty() && lower_copy(spell->area) == "cone") {
-      if (!map_.in_bounds(intent.aim) || intent.aim == actor.position) {
-        return reject("cone aim cell is invalid");
+    if (!area_kind.empty()) {
+      if (area_kind == "cone" || area_kind == "line" || (self_origin && area_kind == "cube")) {
+        if (!map_.in_bounds(aim) || aim == actor.position) {
+          return reject(area_kind + " aim cell is invalid");
+        }
+      } else if (!self_origin) {
+        if (!intent.target_id.empty()) {
+          Actor* target = find_actor(intent.target_id);
+          if (target == nullptr || !target->alive()) {
+            return reject("invalid spell target");
+          }
+          if (range_feet > 0 &&
+              grid_distance_feet(actor.position, target->position) > range_feet) {
+            return reject("target is out of spell range");
+          }
+          point = target->position;
+          origin = point;
+          aim = point;
+          cells = spell_area_cells(map_, area_kind, origin, aim,
+                                   spell->area_size_feet > 0 ? spell->area_size_feet : 5);
+        } else if (!map_.in_bounds(intent.aim)) {
+          return reject("area aim cell is invalid");
+        } else if (range_feet > 0 &&
+                   grid_distance_feet(actor.position, intent.aim) > range_feet) {
+          return reject("target is out of spell range");
+        }
       }
+      std::unordered_set<std::string> seen;
       for (Actor& other : actors_) {
-        if (other.alive() && other.hp > 0 &&
-            in_cone(actor.position, intent.aim, other.position, spell->area_size_feet)) {
+        if (!other.alive() || other.hp <= 0) {
+          continue;
+        }
+        bool inside = false;
+        for (const GridPos& cell : cells) {
+          if (other.position == cell) {
+            inside = true;
+            break;
+          }
+        }
+        if (inside && seen.insert(other.id).second) {
           victims.push_back(&other);
         }
       }
@@ -2269,6 +2577,11 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       }
       victims.push_back(target);
     }
+    std::vector<std::string> victim_ids;
+    for (Actor* victim : victims) {
+      victim_ids.push_back(victim->id);
+    }
+    emit_cast_start(victim_ids);
     const Ability save_ability = parse_ability(spell->save_ability);
     for (Actor* victim : victims) {
       CheckRequest request;
@@ -2278,9 +2591,6 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       request.level = victim->level;
       request.proficient = victim->proficient_in_save(save_ability);
       request.source_id = victim->id;
-      if (has_condition(victim->conditions, Condition::Poisoned)) {
-        // Poisoned affects attacks and ability checks, not saves.
-      }
       CheckResult save = saving_throw(dice_, request, bus_);
       if (!victim->blessed_by.empty()) {
         save.total += dice_.roll("1d4").total;
@@ -2295,14 +2605,19 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       log_line(victim->name + " " + ability_abbrev(save_ability) + " save vs " +
                spell->name + ": " + std::to_string(save.total) + " vs DC " +
                std::to_string(save.dc) + (save.success ? " SUCCESS" : " FAIL"));
-      int damage = dice_.roll(damage_notation.empty() ? spell->damage : damage_notation).total;
-      if (save.success) {
-        damage = spell->half_on_save ? damage / 2 : 0;
+      int damage = 0;
+      if (!damage_notation.empty() || !spell->damage.empty()) {
+        damage = dice_.roll(damage_notation.empty() ? spell->damage : damage_notation).total;
+        if (save.success) {
+          damage = spell->half_on_save ? damage / 2 : 0;
+        }
+        if (damage > 0) {
+          apply_damage(*victim, damage, parse_damage_type(spell->damage_type), false,
+                       actor.id);
+        }
       }
-      if (damage > 0) {
-        apply_damage(*victim, damage, parse_damage_type(spell->damage_type), false,
-                     actor.id);
-      }
+      emit_resolve(*victim, save.success ? "save_success" : "save_fail", damage,
+                   spell->damage_type);
     }
   } else if (resolution == "heal") {
     Actor* target = find_actor(intent.target_id.empty() ? actor.id : intent.target_id);
@@ -2313,12 +2628,15 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
         grid_distance_feet(actor.position, target->position) > std::max(5, range_feet)) {
       return reject("heal target is out of range");
     }
+    emit_cast_start({target->id});
     int healing = dice_.roll(scaled_spell_healing(*spell, slot_level)).total;
     healing += actor.abilities.modifier(actor.spellcasting.ability);
     if (actor.has_feature("disciple_of_life") && spell->level > 0) {
       healing += 2 + slot_level;
     }
+    const int before = target->hp;
     apply_healing(*target, healing, actor.id);
+    emit_resolve(*target, "heal", target->hp - before, "heal");
   } else if (resolution == "buff") {
     std::vector<std::string> targets = intent.bless_targets;
     if (targets.empty() && !intent.target_id.empty()) {
@@ -2327,7 +2645,7 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     if (targets.empty()) {
       targets.push_back(actor.id);
     }
-    if (static_cast<int>(targets.size()) > std::max(1, spell->max_targets)) {
+    if (static_cast<int>(targets.size()) > std::max(1, spell->max_targets) && area_kind.empty()) {
       return reject("too many targets for that spell");
     }
     for (const std::string& target_id : targets) {
@@ -2344,6 +2662,7 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
         actor.bless_targets.push_back(target->id);
       }
     }
+    emit_cast_start(targets);
     log_line(actor.name + " casts " + spell->name);
     GameplayEvent cast;
     cast.key = "spell_cast";
@@ -2352,9 +2671,17 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     cast.x_feet = actor.world.x;
     cast.y_feet = actor.world.y;
     emit_gameplay(std::move(cast));
+    for (const std::string& target_id : targets) {
+      Actor* target = find_actor(target_id);
+      if (target != nullptr) {
+        emit_resolve(*target, "auto", 0, spell->damage_type);
+      }
+    }
   } else {
     return reject("spell resolution is not implemented");
   }
+
+  maybe_create_linger(actor, *spell, origin, aim, cells);
 
   if (spell->concentration) {
     actor.concentrating_spell = spell->id;
@@ -2493,6 +2820,14 @@ void Encounter::apply_condition_for_test(const std::string& actor_id, Condition 
   if (condition == Condition::Frightened) {
     actor->fear_source_id = source_id;
   }
+}
+
+void Encounter::break_concentration_for_test(const std::string& actor_id) {
+  Actor* actor = find_actor(actor_id);
+  if (actor == nullptr) {
+    throw Error("unknown actor");
+  }
+  end_concentration(*actor, "test");
 }
 
 void Encounter::set_hp_for_test(const std::string& actor_id, int hp) {

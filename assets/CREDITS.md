@@ -162,6 +162,18 @@ the Coast art and they are not SRD product identity.
 - Files: `audio/sfx/ui_click_01.ogg`, `ui_click_02.ogg`, `heal_01.ogg`,
   `level_up_01.ogg`, `spell_01.ogg`, `spell_02.ogg`, `ui_open.ogg`
 
+## Kenney Particle Pack
+
+- Author: Kenney
+- License: CC0 1.0 Universal
+- Official page: https://kenney.nl/assets/particle-pack
+- Redistributable source used: https://opengameart.org/content/particle-pack-80-sprites
+- Files: `particles/circle_05.png`, `magic_01.png`, `magic_04.png`, `fire_01.png`,
+  `flame_01.png`, `smoke_01.png`, `smoke_04.png`, `spark_04.png`,
+  `spark_05.png`, `light_01.png`, `flare_01.png`, `star_01.png`, `dirt_01.png`,
+  `slash_01.png`, `trace_01.png`, `muzzle_02.png`,
+  `symbol_01.png`, `twirl_01.png`, `scratch_01.png`
+
 ## Kenney Casino Audio
 
 - Author: Kenney

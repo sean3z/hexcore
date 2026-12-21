@@ -24,3 +24,4 @@ First playable Hexcore slice.
 - Mothwick Vale outdoor maps dressed with KayKit forest props, optional extras terrain, and visible equipped weapons
 - Data-driven sound effects, SFX volume, and tavern, village, and forest-night ambience
 - Inn taproom bartender, named patrons, and closed-door guest-room visibility with an `on_door_open` hook
+- Structured spell events, SRD spell VFX defaults, and sample spell particles

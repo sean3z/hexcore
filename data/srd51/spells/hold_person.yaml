@@ -13,3 +13,9 @@ resolution: save
 save_ability: wis
 concentration: true
 ritual: false
+vfx:
+  delivery: none
+  cast_color: "#f0a0d8"
+  impact: psychic
+  linger: hold_person
+  camera_shake: 0.05

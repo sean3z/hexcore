@@ -491,6 +491,51 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
     shown.y_feet = event.y_feet;
     view.gameplay_events.push_back(std::move(shown));
   }
+  for (const SpellEvent& event : encounter_->spell_events()) {
+    ViewSpellEvent shown;
+    shown.sequence = event.sequence;
+    shown.kind = event.kind;
+    shown.caster_id = event.caster_id;
+    shown.spell_id = event.spell_id;
+    shown.school = event.school;
+    shown.level = event.level;
+    shown.target_ids = event.target_ids;
+    shown.point_x = event.point_x;
+    shown.point_y = event.point_y;
+    shown.has_point = event.has_point;
+    shown.area = event.area;
+    shown.area_size_feet = event.area_size_feet;
+    for (const GridPos& cell : event.cells) {
+      shown.cells.push_back(ViewCell{cell.x, cell.y});
+    }
+    shown.target_id = event.target_id;
+    shown.outcome = event.outcome;
+    shown.damage_type = event.damage_type;
+    shown.amount = event.amount;
+    shown.linger_id = event.linger_id;
+    shown.linger = event.linger;
+    shown.concentration = event.concentration;
+    view.spell_events.push_back(std::move(shown));
+  }
+  for (const LingerZone& zone : encounter_->linger_zones()) {
+    ViewLingerZone shown;
+    shown.id = zone.id;
+    shown.caster_id = zone.caster_id;
+    shown.spell_id = zone.spell_id;
+    shown.school = zone.school;
+    shown.preset = zone.preset;
+    shown.area = zone.area;
+    shown.area_size_feet = zone.area_size_feet;
+    shown.origin_x = zone.origin.x;
+    shown.origin_y = zone.origin.y;
+    shown.follow_caster = zone.follow_caster;
+    shown.concentration = zone.concentration;
+    shown.rounds_remaining = zone.rounds_remaining;
+    for (const GridPos& cell : zone.cells) {
+      shown.cells.push_back(ViewCell{cell.x, cell.y});
+    }
+    view.linger_zones.push_back(std::move(shown));
+  }
   view.lobby = lobby();
   const DialogueView& dialogue = encounter_->dialogue();
   view.dialogue.active = dialogue.active;

@@ -58,6 +58,7 @@ add_library(hexcore STATIC
   src/doors.cpp
   src/immersion.cpp
   src/sounds.cpp
+  src/spell_vfx.cpp
   src/pack.cpp
   src/zip_io.cpp
 )

@@ -53,8 +53,8 @@ letter tile.
 ## Dice and VFX
 
 The dice tray animates the latest host roll. It never rolls its own dice.
-Spell and attack particles use the damage type already written in the combat
-log.
+Spell effects follow structured host events: cast start, per-target resolve,
+and linger create or expire. See [spell-vfx.md](spell-vfx.md).
 
 ## HUD readability
 

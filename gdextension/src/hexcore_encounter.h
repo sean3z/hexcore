@@ -59,6 +59,9 @@ class HexcoreEncounter : public RefCounted {
   Array get_combat_log() const;
   Array get_dice_log() const;
   Array get_gameplay_events() const;
+  Array get_spell_events() const;
+  Array get_linger_zones() const;
+  Dictionary resolve_spell_vfx(const String& spell_id) const;
   Dictionary resolve_sound(const Dictionary& event) const;
 
  private:

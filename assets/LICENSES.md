@@ -23,6 +23,7 @@ Apache-2.0 repository.
 | Kenney Impact Sounds | Kenney | CC0 1.0 | https://kenney.nl/assets/impact-sounds | [licenses/Kenney-Impact-Sounds-LICENSE.txt](licenses/Kenney-Impact-Sounds-LICENSE.txt) |
 | Kenney Interface Sounds | Kenney | CC0 1.0 | https://kenney.nl/assets/interface-sounds | [licenses/Kenney-Interface-Sounds-LICENSE.txt](licenses/Kenney-Interface-Sounds-LICENSE.txt) |
 | Kenney Casino Audio | Kenney | CC0 1.0 | https://kenney.nl/assets/casino-audio | [licenses/Kenney-Casino-Audio-LICENSE.txt](licenses/Kenney-Casino-Audio-LICENSE.txt) |
+| Kenney Particle Pack | Kenney | CC0 1.0 | https://kenney.nl/assets/particle-pack | [licenses/Kenney-Particle-Pack-LICENSE.txt](licenses/Kenney-Particle-Pack-LICENSE.txt) |
 | Fire Crackling | AntumDeluge | CC0 1.0 | https://opengameart.org/content/fire-crackling | [licenses/CC0-1.0.txt](licenses/CC0-1.0.txt) |
 | Athens tavern chatter | SpyrosPolitis | CC0 1.0 | https://freesound.org/people/SpyrosPolitis/sounds/648208/ | [licenses/CC0-1.0.txt](licenses/CC0-1.0.txt) |
 | AMB Morning Sounds | Kresiek The Furry | CC0 1.0 | https://opengameart.org/content/amb-morning-sounds-perfect-loop | [licenses/CC0-1.0.txt](licenses/CC0-1.0.txt) |

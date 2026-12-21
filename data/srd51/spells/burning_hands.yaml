@@ -19,3 +19,8 @@ area_size_feet: 15
 concentration: false
 ritual: false
 upcast_damage: 1d6
+vfx:
+  delivery: cone
+  cast_color: "#ff661a"
+  impact: fire
+  camera_shake: 0.18

@@ -28,6 +28,8 @@ var framing_combat := false
 var combat_focus_radius_feet := 40.0
 var min_unit_height_px := 70.0
 var reference_view_height := 900.0
+var shake_time := 0.0
+var shake_strength := 0.0
 
 func _ready() -> void:
 	camera = get_node_or_null("Camera3D") as Camera3D
@@ -39,6 +41,10 @@ func _ready() -> void:
 	camera.fov = 42.0
 	_load_camera_config()
 	_apply_camera()
+
+func add_shake(amount: float) -> void:
+	shake_strength = max(shake_strength, clampf(amount, 0.0, 1.0))
+	shake_time = 0.28
 
 func _load_camera_config() -> void:
 	var yaml := load("res://ui/yaml_config.gd")
@@ -360,6 +366,12 @@ func _process(delta: float) -> void:
 		yaw += 70.0 * delta
 	if Input.is_key_pressed(KEY_E):
 		yaw -= 70.0 * delta
+	if shake_time > 0.0:
+		shake_time = max(0.0, shake_time - delta)
+		var mag := shake_strength * shake_time * 1.8
+		global_position += Vector3(randf_range(-mag, mag), 0.0, randf_range(-mag, mag))
+		if shake_time <= 0.0:
+			shake_strength = 0.0
 	_apply_camera()
 
 func _unhandled_input(event: InputEvent) -> void:

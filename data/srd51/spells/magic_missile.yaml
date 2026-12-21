@@ -16,3 +16,8 @@ missiles: 3
 concentration: false
 ritual: false
 upcast_missiles: 1
+vfx:
+  delivery: projectile
+  cast_color: "#8cbfff"
+  impact: force
+  camera_shake: 0.06

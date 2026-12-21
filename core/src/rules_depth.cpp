@@ -100,6 +100,7 @@ void Encounter::end_concentration(Actor& actor, const std::string& reason) {
   }
   log_line(actor.name + " loses concentration on " + spell_id +
            (reason.empty() ? "" : " (" + reason + ")"));
+  expire_lingers_for(actor.id, spell_id, reason.empty() ? "concentration" : reason);
 }
 
 void Encounter::check_concentration_after_damage(Actor& target, int applied) {

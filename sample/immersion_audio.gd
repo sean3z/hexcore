@@ -59,9 +59,9 @@ func set_volumes(master: float, ambient: float, music: float, sfx: float = -1.0)
 	_apply_volumes()
 	var parent := get_parent()
 	if parent != null:
-		var sfx := parent.get_node_or_null("SfxAudio")
-		if sfx != null and sfx.has_method("set_volumes"):
-			sfx.set_volumes(master_volume, sfx_volume)
+		var sfx_node := parent.get_node_or_null("SfxAudio")
+		if sfx_node != null and sfx_node.has_method("set_volumes"):
+			sfx_node.set_volumes(master_volume, sfx_volume)
 	save_settings()
 
 func play_room(ambient_path: String, music_path: String) -> void:

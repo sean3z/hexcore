@@ -6,6 +6,7 @@ void test_shop();
 void test_rest();
 void test_sounds();
 void test_doors();
+void test_spell_vfx();
 
 int main() {
   test_dice();
@@ -30,6 +31,7 @@ int main() {
   test_pack();
   test_immersion();
   test_sounds();
+  test_spell_vfx();
   test_shop();
   test_rest();
   test_doors();

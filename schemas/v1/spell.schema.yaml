@@ -32,3 +32,11 @@ optional:
   upcast_healing: string
   cantrip_scaling: map
   reaction_trigger: string
+  vfx:
+    type: map
+    optional:
+      delivery: string
+      cast_color: string
+      impact: string
+      linger: string
+      camera_shake: float

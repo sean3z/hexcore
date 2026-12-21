@@ -15,5 +15,12 @@ resolution: save
 save_ability: con
 half_on_save: true
 upcast_damage: 1d8
+area: cube
+area_size_feet: 15
 concentration: false
 ritual: false
+vfx:
+  delivery: cube
+  cast_color: "#d8e4ff"
+  impact: thunder
+  camera_shake: 0.28

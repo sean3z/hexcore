@@ -16,6 +16,7 @@
 #include "hexcore/shop.hpp"
 #include "hexcore/rules.hpp"
 #include "hexcore/sounds.hpp"
+#include "hexcore/spell_vfx.hpp"
 #include "hexcore/vision.hpp"
 
 #include <cstdint>
@@ -182,8 +183,11 @@ class Encounter {
   const std::vector<std::string>& turn_order() const { return turn_order_; }
   const std::vector<CombatLogLine>& combat_log() const { return combat_log_; }
   const std::vector<GameplayEvent>& gameplay_events() const;
+  const std::vector<SpellEvent>& spell_events() const { return spell_events_; }
+  const std::vector<LingerZone>& linger_zones() const { return linger_zones_; }
   const SoundMap& sound_map() const { return sound_map_; }
   void emit_gameplay(GameplayEvent event) const;
+  ResolvedSpellVfx spell_vfx_for(const std::string& spell_id) const;
   const DiceEngine& dice() const { return dice_; }
   const std::vector<LightSource>& lights() const { return lights_; }
   AmbientLight ambient() const { return ambient_; }
@@ -233,6 +237,7 @@ class Encounter {
   void apply_condition_for_test(const std::string& actor_id, Condition condition,
                                 const std::string& source_id = {});
   void set_hp_for_test(const std::string& actor_id, int hp);
+  void break_concentration_for_test(const std::string& actor_id);
   void set_world_for_test(const std::string& actor_id, WorldPos world);
   void set_prompt_reactions(bool enabled) { prompt_reactions_ = enabled; }
   bool prompt_reactions() const { return prompt_reactions_; }
@@ -411,6 +416,13 @@ class Encounter {
   void maybe_drop_loot(Actor& target);
   bool inventory_intent_allowed(const Actor& actor, IntentType type) const;
   void determine_surprise();
+  void emit_spell_event(SpellEvent event);
+  void tick_linger_zones();
+  void refresh_follow_lingers();
+  void expire_lingers_for(const std::string& caster_id, const std::string& spell_id,
+                          const std::string& reason);
+  void maybe_create_linger(Actor& actor, const Spell& spell, GridPos origin, GridPos aim,
+                           const std::vector<GridPos>& cells);
   void end_concentration(Actor& actor, const std::string& reason);
   void check_concentration_after_damage(Actor& target, int applied);
   void apply_on_hit_rider(Actor& attacker, Actor& target, const WeaponAttack& attack);
@@ -510,6 +522,9 @@ class Encounter {
   std::vector<std::string> turn_order_;
   std::vector<CombatLogLine> combat_log_;
   mutable std::vector<GameplayEvent> gameplay_events_;
+  std::vector<SpellEvent> spell_events_;
+  std::vector<LingerZone> linger_zones_;
+  int next_linger_id_ = 1;
   SoundMap sound_map_;
   mutable std::size_t dice_sound_seen_ = 0;
   void sync_dice_sound_events() const;

@@ -10,5 +10,13 @@ components: V, S, M
 duration: 1 minute
 description: This spell sends creatures into a magical slumber. Roll 5d8; the total is how many hit points of creatures this spell can affect.
 damage: 5d8
+area: sphere
+area_size_feet: 20
 concentration: false
 ritual: false
+vfx:
+  delivery: sphere
+  cast_color: "#b8a0ff"
+  impact: psychic
+  linger: sleep
+  camera_shake: 0.04

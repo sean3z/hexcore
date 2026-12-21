@@ -1,0 +1,1 @@
+spells/fire_bolt.yaml:1:1: error: vfx.delivery must be projectile, beam, cone, sphere, cube, line, cylinder, touch, self, or none

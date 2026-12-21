@@ -13,6 +13,7 @@
 #include "hexcore/pack.hpp"
 #include "hexcore/shop.hpp"
 #include "hexcore/sounds.hpp"
+#include "hexcore/spell_vfx.hpp"
 #include "hexcore/vision.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
@@ -78,6 +79,9 @@ void HexcoreEncounter::_bind_methods() {
   ClassDB::bind_method(D_METHOD("get_combat_log"), &HexcoreEncounter::get_combat_log);
   ClassDB::bind_method(D_METHOD("get_dice_log"), &HexcoreEncounter::get_dice_log);
   ClassDB::bind_method(D_METHOD("get_gameplay_events"), &HexcoreEncounter::get_gameplay_events);
+  ClassDB::bind_method(D_METHOD("get_spell_events"), &HexcoreEncounter::get_spell_events);
+  ClassDB::bind_method(D_METHOD("get_linger_zones"), &HexcoreEncounter::get_linger_zones);
+  ClassDB::bind_method(D_METHOD("resolve_spell_vfx", "spell_id"), &HexcoreEncounter::resolve_spell_vfx);
   ClassDB::bind_method(D_METHOD("resolve_sound", "event"), &HexcoreEncounter::resolve_sound);
 }
 
@@ -388,6 +392,8 @@ Dictionary HexcoreEncounter::get_state() const {
     }
     state["gameplay_events"] = events;
   }
+  state["spell_events"] = get_spell_events();
+  state["linger_zones"] = get_linger_zones();
   state["campaign_id"] = campaign_ ? String(campaign_->campaign_id().c_str()) : String();
   Array doors;
   if (campaign_) {
@@ -1145,6 +1151,119 @@ Array HexcoreEncounter::get_gameplay_events() const {
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return events;
+  }
+}
+
+namespace {
+
+Dictionary spell_event_dict(const hexcore::SpellEvent& event) {
+  Dictionary row;
+  row["sequence"] = static_cast<int64_t>(event.sequence);
+  row["kind"] = String(event.kind.c_str());
+  row["caster_id"] = String(event.caster_id.c_str());
+  row["spell_id"] = String(event.spell_id.c_str());
+  row["school"] = String(event.school.c_str());
+  row["level"] = event.level;
+  Array targets;
+  for (const std::string& id : event.target_ids) {
+    targets.push_back(String(id.c_str()));
+  }
+  row["target_ids"] = targets;
+  row["point_x"] = event.point_x;
+  row["point_y"] = event.point_y;
+  row["has_point"] = event.has_point;
+  row["area"] = String(event.area.c_str());
+  row["area_size_feet"] = event.area_size_feet;
+  Array cells;
+  for (const hexcore::GridPos& cell : event.cells) {
+    cells.push_back(Vector2i(cell.x, cell.y));
+  }
+  row["cells"] = cells;
+  row["target_id"] = String(event.target_id.c_str());
+  row["outcome"] = String(event.outcome.c_str());
+  row["damage_type"] = String(event.damage_type.c_str());
+  row["amount"] = event.amount;
+  row["linger_id"] = String(event.linger_id.c_str());
+  row["linger"] = String(event.linger.c_str());
+  row["concentration"] = event.concentration;
+  return row;
+}
+
+Dictionary linger_zone_dict(const hexcore::LingerZone& zone) {
+  Dictionary row;
+  row["id"] = String(zone.id.c_str());
+  row["caster_id"] = String(zone.caster_id.c_str());
+  row["spell_id"] = String(zone.spell_id.c_str());
+  row["school"] = String(zone.school.c_str());
+  row["preset"] = String(zone.preset.c_str());
+  row["area"] = String(zone.area.c_str());
+  row["area_size_feet"] = zone.area_size_feet;
+  row["origin_x"] = zone.origin.x;
+  row["origin_y"] = zone.origin.y;
+  row["follow_caster"] = zone.follow_caster;
+  row["concentration"] = zone.concentration;
+  row["rounds_remaining"] = zone.rounds_remaining;
+  Array cells;
+  for (const hexcore::GridPos& cell : zone.cells) {
+    cells.push_back(Vector2i(cell.x, cell.y));
+  }
+  row["cells"] = cells;
+  return row;
+}
+
+}  // namespace
+
+Array HexcoreEncounter::get_spell_events() const {
+  Array events;
+  if (!encounter_) {
+    return events;
+  }
+  try {
+    for (const hexcore::SpellEvent& event : encounter_->spell_events()) {
+      events.push_back(spell_event_dict(event));
+    }
+    return events;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return events;
+  }
+}
+
+Array HexcoreEncounter::get_linger_zones() const {
+  Array zones;
+  if (!encounter_) {
+    return zones;
+  }
+  try {
+    for (const hexcore::LingerZone& zone : encounter_->linger_zones()) {
+      zones.push_back(linger_zone_dict(zone));
+    }
+    return zones;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return zones;
+  }
+}
+
+Dictionary HexcoreEncounter::resolve_spell_vfx(const String& spell_id) const {
+  Dictionary out;
+  out["ok"] = false;
+  if (!encounter_) {
+    return out;
+  }
+  try {
+    const hexcore::ResolvedSpellVfx vfx =
+        encounter_->spell_vfx_for(std::string(spell_id.utf8().get_data()));
+    out["ok"] = !vfx.delivery.empty();
+    out["delivery"] = String(vfx.delivery.c_str());
+    out["cast_color"] = String(vfx.cast_color.c_str());
+    out["impact"] = String(vfx.impact.c_str());
+    out["linger"] = String(vfx.linger.c_str());
+    out["camera_shake"] = vfx.camera_shake;
+    return out;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return out;
   }
 }
 

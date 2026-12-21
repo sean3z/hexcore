@@ -440,6 +440,67 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
     }
     state["gameplay_events"] = events;
   }
+  {
+    Array events;
+    for (const hexcore::ViewSpellEvent& event : view.spell_events) {
+      Dictionary row;
+      row["sequence"] = static_cast<int64_t>(event.sequence);
+      row["kind"] = String(event.kind.c_str());
+      row["caster_id"] = String(event.caster_id.c_str());
+      row["spell_id"] = String(event.spell_id.c_str());
+      row["school"] = String(event.school.c_str());
+      row["level"] = event.level;
+      Array targets;
+      for (const std::string& id : event.target_ids) {
+        targets.push_back(String(id.c_str()));
+      }
+      row["target_ids"] = targets;
+      row["point_x"] = event.point_x;
+      row["point_y"] = event.point_y;
+      row["has_point"] = event.has_point;
+      row["area"] = String(event.area.c_str());
+      row["area_size_feet"] = event.area_size_feet;
+      Array cells;
+      for (const hexcore::ViewCell& cell : event.cells) {
+        cells.push_back(Vector2i(cell.x, cell.y));
+      }
+      row["cells"] = cells;
+      row["target_id"] = String(event.target_id.c_str());
+      row["outcome"] = String(event.outcome.c_str());
+      row["damage_type"] = String(event.damage_type.c_str());
+      row["amount"] = event.amount;
+      row["linger_id"] = String(event.linger_id.c_str());
+      row["linger"] = String(event.linger.c_str());
+      row["concentration"] = event.concentration;
+      events.push_back(row);
+    }
+    state["spell_events"] = events;
+  }
+  {
+    Array zones;
+    for (const hexcore::ViewLingerZone& zone : view.linger_zones) {
+      Dictionary row;
+      row["id"] = String(zone.id.c_str());
+      row["caster_id"] = String(zone.caster_id.c_str());
+      row["spell_id"] = String(zone.spell_id.c_str());
+      row["school"] = String(zone.school.c_str());
+      row["preset"] = String(zone.preset.c_str());
+      row["area"] = String(zone.area.c_str());
+      row["area_size_feet"] = zone.area_size_feet;
+      row["origin_x"] = zone.origin_x;
+      row["origin_y"] = zone.origin_y;
+      row["follow_caster"] = zone.follow_caster;
+      row["concentration"] = zone.concentration;
+      row["rounds_remaining"] = zone.rounds_remaining;
+      Array cells;
+      for (const hexcore::ViewCell& cell : zone.cells) {
+        cells.push_back(Vector2i(cell.x, cell.y));
+      }
+      row["cells"] = cells;
+      zones.push_back(row);
+    }
+    state["linger_zones"] = zones;
+  }
   state["current_room"] = String(view.current_room.c_str());
   {
     Dictionary block;

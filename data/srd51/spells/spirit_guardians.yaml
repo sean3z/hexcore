@@ -14,6 +14,14 @@ damage_type: radiant
 resolution: save
 save_ability: wis
 half_on_save: true
+area: sphere
+area_size_feet: 15
 concentration: true
 upcast_damage: 1d8
 ritual: false
+vfx:
+  delivery: self
+  cast_color: "#ffe9a0"
+  impact: radiant
+  linger: spirit_guardians
+  camera_shake: 0.1

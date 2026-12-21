@@ -4,6 +4,7 @@
 #include "hexcore/combat.hpp"
 #include "hexcore/rest.hpp"
 #include "hexcore/dice.hpp"
+#include "hexcore/spell_vfx.hpp"
 
 #include <cstdint>
 #include <string>
@@ -11,7 +12,7 @@
 
 namespace hexcore {
 
-inline constexpr std::uint16_t kProtocolVersion = 10;
+inline constexpr std::uint16_t kProtocolVersion = 11;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
 inline constexpr const char* kGameVersion = "0.1.0";
 
@@ -191,6 +192,45 @@ struct ViewGameplayEvent {
   float y_feet = 0.0f;
 };
 
+struct ViewSpellEvent {
+  std::uint64_t sequence = 0;
+  std::string kind;
+  std::string caster_id;
+  std::string spell_id;
+  std::string school;
+  int level = 0;
+  std::vector<std::string> target_ids;
+  int point_x = 0;
+  int point_y = 0;
+  bool has_point = false;
+  std::string area;
+  int area_size_feet = 0;
+  std::vector<ViewCell> cells;
+  std::string target_id;
+  std::string outcome;
+  std::string damage_type;
+  int amount = 0;
+  std::string linger_id;
+  std::string linger;
+  bool concentration = false;
+};
+
+struct ViewLingerZone {
+  std::string id;
+  std::string caster_id;
+  std::string spell_id;
+  std::string school;
+  std::string preset;
+  std::string area;
+  int area_size_feet = 0;
+  int origin_x = 0;
+  int origin_y = 0;
+  bool follow_caster = false;
+  bool concentration = false;
+  int rounds_remaining = 0;
+  std::vector<ViewCell> cells;
+};
+
 struct ViewDialogueResponse {
   std::string id;
   std::string text;
@@ -276,6 +316,8 @@ struct ViewState {
   std::vector<std::string> log;
   std::vector<ViewDice> dice;
   std::vector<ViewGameplayEvent> gameplay_events;
+  std::vector<ViewSpellEvent> spell_events;
+  std::vector<ViewLingerZone> linger_zones;
   LobbyMsg lobby;
   ViewDialogue dialogue;
   std::vector<ViewQuest> quests;

@@ -76,6 +76,10 @@ func set_follow(point: Vector3) -> void:
 	follow_point = point + follow_offset
 
 func snap_shot(point: Vector3, shot_distance: float, shot_pitch: float) -> void:
+	entry_skip_requested = true
+	entry_panning = false
+	if entry_tween != null and entry_tween.is_valid():
+		entry_tween.kill()
 	locked = true
 	framing_combat = false
 	follow_enabled = false
@@ -320,10 +324,13 @@ func _points_inside_safe(points: Array, safe: Rect2) -> bool:
 
 var entry_panning := false
 var entry_skip_requested := false
+var entry_tween: Tween
 
 func skip_entry_pan() -> void:
 	entry_skip_requested = true
 	entry_panning = false
+	if entry_tween != null and entry_tween.is_valid():
+		entry_tween.kill()
 	snap_to_follow()
 
 func play_entry_pan(from_point: Vector3, to_point: Vector3, duration: float) -> void:
@@ -333,7 +340,10 @@ func play_entry_pan(from_point: Vector3, to_point: Vector3, duration: float) -> 
 	global_position = from_point
 	follow_point = to_point
 	_apply_camera()
-	var tween := create_tween()
+	if entry_tween != null and entry_tween.is_valid():
+		entry_tween.kill()
+	entry_tween = create_tween()
+	var tween := entry_tween
 	tween.tween_property(self, "global_position", to_point, maxf(duration, 0.05))
 	tween.tween_callback(func():
 		if not entry_skip_requested:

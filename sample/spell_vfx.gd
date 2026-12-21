@@ -493,24 +493,38 @@ func _beam(start: Vector3, finish: Vector3, color: Color) -> void:
 func _lightning(start: Vector3, finish: Vector3, cells: Array, units: Dictionary, targets: Array) -> void:
 	var color := color_for_impact("lightning")
 	_flash(start.lerp(finish, 0.5), color, 7.0, 8.0)
-	var bolt := MeshInstance3D.new()
-	bolt.mesh = _bolt_mesh(start, finish, 0.28)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.85, 0.95, 1.0)
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = 6.0
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	bolt.material_override = mat
-	add_child(bolt)
-	var flickers := 5 if not reduced else 3
-	for i in flickers:
-		get_tree().create_timer(0.05 * float(i)).timeout.connect(func() -> void:
-			if is_instance_valid(bolt):
-				bolt.mesh = _bolt_mesh(start, finish, 0.22 + 0.08 * float(i % 2))
+	var glow := MeshInstance3D.new()
+	var core := MeshInstance3D.new()
+	glow.mesh = _bolt_mesh(start, finish, 0.16)
+	core.mesh = _bolt_mesh(start, finish, 0.05)
+	var glow_mat := _bolt_mat(Color(0.55, 0.78, 1.0, 0.55), Color(0.45, 0.72, 1.0), 3.2)
+	var core_mat := _bolt_mat(Color(0.92, 0.97, 1.0, 0.95), Color(0.85, 0.94, 1.0), 6.5)
+	glow.material_override = glow_mat
+	core.material_override = core_mat
+	add_child(glow)
+	add_child(core)
+	var frames := 3 if not reduced else 2
+	for i in frames:
+		get_tree().create_timer(0.06 * float(i + 1)).timeout.connect(func() -> void:
+			if is_instance_valid(glow):
+				glow.mesh = _bolt_mesh(start, finish, 0.14 + 0.03 * float(i % 2))
+			if is_instance_valid(core):
+				core.mesh = _bolt_mesh(start, finish, 0.03)
 		)
-	get_tree().create_timer(0.55).timeout.connect(bolt.queue_free)
+	var fade := create_tween()
+	fade.tween_interval(0.28)
+	fade.tween_method(func(alpha: float) -> void:
+		if is_instance_valid(glow):
+			glow_mat.albedo_color.a = alpha * 0.55
+		if is_instance_valid(core):
+			core_mat.albedo_color.a = alpha
+	, 1.0, 0.0, 0.18)
+	fade.tween_callback(func() -> void:
+		if is_instance_valid(glow):
+			glow.queue_free()
+		if is_instance_valid(core):
+			core.queue_free()
+	)
 	_particles(finish, color, load(TEX.spark_b), 20 if not reduced else 8, Vector3(0, 1, 0), 0.4, 0.18, 0.45)
 	for target_id in targets:
 		var at := _actor_point(units, str(target_id), 1.0)
@@ -521,6 +535,17 @@ func _lightning(start: Vector3, finish: Vector3, cells: Array, units: Dictionary
 			var xy := _cell_xy(cell)
 			if (xy.x + xy.y) % 3 == 0:
 				_particles(cell_world(xy.x, xy.y) + Vector3(0, 0.6, 0), color, load(TEX.spark_b), 4, Vector3(0, 1, 0), 0.25, 0.1, 0.22)
+
+func _bolt_mat(albedo: Color, emission: Color, energy: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = albedo
+	mat.emission_enabled = true
+	mat.emission = emission
+	mat.emission_energy_multiplier = energy
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
 
 func _bolt_mesh(start: Vector3, finish: Vector3, width: float) -> ArrayMesh:
 	var points: PackedVector3Array = PackedVector3Array()
@@ -695,32 +720,45 @@ func _build_spirit(root: Node3D, zone: Dictionary) -> void:
 		root.add_child(light)
 
 func _build_web(root: Node3D, cells: Array) -> void:
-	var color := pal("vfx_linger_web")
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.93, 0.91, 0.84, 0.95)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var centers: Array[Vector3] = []
 	for cell in cells:
 		var xy := _cell_xy(cell)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.98, 0.97, 0.9, 0.9)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var a := MeshInstance3D.new()
-		var box_a := BoxMesh.new()
-		box_a.size = Vector3(1.85, 0.08, 0.16)
-		a.mesh = box_a
-		a.material_override = mat
-		a.position = cell_world(xy.x, xy.y) + Vector3(0, 0.35, 0)
-		a.rotation_degrees.y = 25.0 + float(xy.x * 11)
-		root.add_child(a)
+		var at := cell_world(xy.x, xy.y) + Vector3(0, 0.18, 0)
+		centers.append(at)
+		_web_strand(root, at + Vector3(-0.85, 0, -0.85), at + Vector3(0.85, 0, 0.85), mat)
+		_web_strand(root, at + Vector3(-0.85, 0, 0.85), at + Vector3(0.85, 0, -0.85), mat)
 		if reduced:
 			continue
-		var b := MeshInstance3D.new()
-		var box_b := BoxMesh.new()
-		box_b.size = Vector3(1.7, 0.08, 0.16)
-		b.mesh = box_b
-		b.material_override = mat
-		b.position = cell_world(xy.x, xy.y) + Vector3(0, 0.55, 0)
-		b.rotation_degrees.y = 110.0 + float(xy.y * 9)
-		root.add_child(b)
+		_web_strand(root, at + Vector3(-0.9, 0, 0), at + Vector3(0.9, 0, 0), mat)
+		_web_strand(root, at + Vector3(0, 0, -0.9), at + Vector3(0, 0, 0.9), mat)
+	if reduced:
+		return
+	for i in centers.size():
+		var a: Vector3 = centers[i]
+		for j in range(i + 1, centers.size()):
+			var b: Vector3 = centers[j]
+			if a.distance_to(b) < 2.3:
+				_web_strand(root, a, b, mat)
+
+func _web_strand(root: Node3D, start: Vector3, finish: Vector3, mat: Material) -> void:
+	var strand := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	var delta := finish - start
+	box.size = Vector3(0.18, 0.06, max(delta.length(), 0.05))
+	strand.mesh = box
+	strand.material_override = mat
+	var mid := (start + finish) * 0.5
+	mid.y = 0.42
+	strand.position = mid
+	root.add_child(strand)
+	if delta.length() > 0.01:
+		var flat := Vector3(delta.x, 0.0, delta.z)
+		strand.rotation.y = atan2(flat.x, flat.z)
 
 func _build_fog(root: Node3D, cells: Array) -> void:
 	var color := pal("vfx_linger_fog")

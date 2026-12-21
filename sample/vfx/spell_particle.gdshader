@@ -11,6 +11,8 @@ void vertex() {
 
 void fragment() {
 	vec4 tex = texture(albedo_tex, UV);
-	ALBEDO = tex.rgb * tint.rgb * energy;
-	ALPHA = tex.a * tint.a;
+	float lum = max(tex.r, max(tex.g, tex.b));
+	float mask = lum * tex.a;
+	ALBEDO = tex.rgb * tint.rgb * energy * mask;
+	ALPHA = mask * tint.a;
 }

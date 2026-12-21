@@ -6764,7 +6764,9 @@ func _run_spell_vfx_shot() -> void:
 		else:
 			aim_point = _cell_world(aim.x, aim.y)
 		focus_point = aim_point
-	elif shot == "fireball" or shot == "lightning_bolt" or shot == "burning_hands":
+	elif shot == "fireball":
+		focus_point = aim_point
+	elif shot == "lightning_bolt" or shot == "burning_hands":
 		focus_point = focus_point.lerp(aim_point, 0.7)
 	elif shot != "cast_start" and shot != "spirit_guardians" and shot != "cure_wounds":
 		focus_point = (focus_point + aim_point) * 0.5
@@ -6778,7 +6780,10 @@ func _run_spell_vfx_shot() -> void:
 		shot_pitch = -38.0
 	elif shot == "fire_bolt" or shot == "scorching_ray":
 		shot_distance = 15.5
-	elif shot == "fireball" or shot == "lightning_bolt" or shot == "web" or shot == "fog_cloud" or shot == "burning_hands":
+	elif shot == "fireball":
+		shot_distance = 18.0
+		shot_pitch = -46.0
+	elif shot == "lightning_bolt" or shot == "web" or shot == "fog_cloud" or shot == "burning_hands":
 		shot_distance = 15.0
 	if camera_rig != null and camera_rig.has_method("snap_shot"):
 		camera_rig.snap_shot(focus_point, shot_distance, shot_pitch)
@@ -6791,7 +6796,7 @@ func _run_spell_vfx_shot() -> void:
 		"fireball":
 			wait = 0.78
 		"lightning_bolt":
-			wait = 0.18
+			wait = 0.1
 		"burning_hands":
 			wait = 0.22
 		"spirit_guardians", "web", "fog_cloud":

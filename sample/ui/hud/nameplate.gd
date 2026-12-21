@@ -227,6 +227,27 @@ func set_shown(shown: bool) -> void:
 		hp_text.visible = shown
 	set_bar_visible(shown)
 
+func set_vitals_visible(shown: bool) -> void:
+	_bind()
+	_ensure_hp_text()
+	_ensure_sprite()
+	if hp_text != null:
+		hp_text.visible = shown
+	set_bar_visible(shown)
+	if hp_bar != null:
+		hp_bar.visible = false
+	if hp_fill != null:
+		hp_fill.visible = false
+
+func set_name_visible(shown: bool) -> void:
+	_bind()
+	if caption != null:
+		caption.visible = shown
+	if not shown:
+		visible = caption != null and caption.visible or (hp_text != null and hp_text.visible) or (bar_sprite != null and bar_sprite.visible)
+	else:
+		visible = true
+
 func _theme_color(name: String, fallback: Color) -> Color:
 	_ensure_theme()
 	if theme_res != null and theme_res.has_color(name, "HealthBar"):

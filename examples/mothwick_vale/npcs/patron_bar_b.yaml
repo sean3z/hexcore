@@ -6,5 +6,5 @@ portrait: res://assets/portraits/fighter.png
 model_tint: "#8a7040"
 disposition: neutral
 pose: sit
-facing: 180
+facing: 0
 dialogue: mothwick.dialogue.patron_bar_b

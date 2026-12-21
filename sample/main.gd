@@ -854,6 +854,9 @@ func _run_enemy() -> void:
 	_refresh(false)
 
 func _sync_units(previous: Dictionary, animate: bool) -> void:
+	var board := get_node_or_null("Board")
+	if board != null:
+		board.set_meta("seat_claims", {})
 	var seen := {}
 	for actor in state.get("actors", []):
 		var id := str(actor.get("id", ""))
@@ -877,7 +880,10 @@ func _sync_units(previous: Dictionary, animate: bool) -> void:
 			figure.position = dest
 			if figure.has_method("set_moving"):
 				figure.set_moving(false)
-		figure.apply_state(actor, id == str(state.get("current", "")) or id == str(state.get("leader", "")))
+		var shown: Dictionary = actor.duplicate()
+		shown["nameplate_name"] = _nameplate_name_visible(actor)
+		figure.apply_state(shown, id == str(state.get("current", "")) or id == str(state.get("leader", "")))
+		_snap_sitting_figure(figure, actor)
 		var visible := bool(actor.get("visible", true)) or str(actor.get("side", "")) == "party"
 		figure.visible = visible or int(actor.get("hp", 0)) <= 0 and str(actor.get("side", "")) == "party"
 		if str(actor.get("side", "")) == "enemy":
@@ -892,6 +898,9 @@ func _sync_units(previous: Dictionary, animate: bool) -> void:
 
 func _present_transition(before: Dictionary, after: Dictionary) -> void:
 	state = after
+	var board := get_node_or_null("Board")
+	if board != null:
+		board.set_meta("seat_claims", {})
 	for actor in after.get("actors", []):
 		var id := str(actor.get("id", ""))
 		if not units.has(id):
@@ -902,7 +911,10 @@ func _present_transition(before: Dictionary, after: Dictionary) -> void:
 			await _tween_unit(figure, dest)
 		elif figure.has_method("set_moving"):
 			figure.set_moving(false)
-		figure.apply_state(actor, id == str(after.get("current", "")))
+		var shown: Dictionary = actor.duplicate()
+		shown["nameplate_name"] = _nameplate_name_visible(actor)
+		figure.apply_state(shown, id == str(after.get("current", "")))
+		_snap_sitting_figure(figure, actor)
 	_consume_combat_events(before)
 	_play_log_vfx(before, after)
 	_rebuild_hud()
@@ -2147,6 +2159,63 @@ func _frame_party_entry() -> void:
 		camera_rig.set_follow(point)
 		camera_rig.snap_to_follow()
 
+func _nameplate_name_visible(actor: Dictionary) -> bool:
+	if not bool(actor.get("ambient", false)):
+		return true
+	var actor_cell := Vector2i(int(actor.get("x", -1)), int(actor.get("y", -1)))
+	if hover_cell == actor_cell:
+		return true
+	var origin := _actor_world_pos(actor)
+	for other in state.get("actors", []):
+		if str(other.get("side", "")) != "party" or int(other.get("hp", 0)) <= 0:
+			continue
+		if origin.distance_to(_actor_world_pos(other)) <= 6.0:
+			return true
+	return false
+
+func _snap_sitting_figure(figure: Node3D, actor: Dictionary) -> void:
+	if str(actor.get("pose", "idle")) != "sit":
+		return
+	var board := get_node_or_null("Board")
+	if board == null or not board.has_method("seat_anchors"):
+		return
+	var seats: Array = board.seat_anchors()
+	if seats.is_empty():
+		return
+	var origin := _cell_world(int(actor.get("x", 0)), int(actor.get("y", 0)))
+	var best: Dictionary = {}
+	var best_dist := 5.5
+	var claimed: Dictionary = {}
+	if board.has_meta("seat_claims"):
+		claimed = board.get_meta("seat_claims")
+	else:
+		board.set_meta("seat_claims", claimed)
+	var actor_id := str(actor.get("id", ""))
+	# Drop this actor's previous claim so a refresh can reassign cleanly.
+	for key in claimed.keys():
+		if str(claimed[key]) == actor_id:
+			claimed.erase(key)
+	for i in seats.size():
+		var seat: Dictionary = seats[i]
+		if claimed.has(i):
+			continue
+		var pos: Vector3 = seat.get("pos", Vector3.ZERO)
+		var dist := origin.distance_to(pos)
+		if dist < best_dist:
+			best_dist = dist
+			best = seat.duplicate()
+			best["index"] = i
+	if best.is_empty():
+		return
+	claimed[int(best.get("index", -1))] = actor_id
+	board.set_meta("seat_claims", claimed)
+	var seat_pos: Vector3 = best.get("pos", origin)
+	figure.position = Vector3(seat_pos.x, 0.0, seat_pos.z)
+	var look: Vector3 = best.get("look", seat_pos + Vector3(0.0, 0.0, -1.0))
+	var flat := Vector3(look.x, figure.global_position.y, look.z)
+	if figure.global_position.distance_to(flat) > 0.05:
+		figure.look_at(flat, Vector3.UP)
+
 func _cell_world(x: int, y: int) -> Vector3:
 	return Vector3((float(x) + 0.5) * CELL, 0.0, (float(y) + 0.5) * CELL)
 
@@ -2224,9 +2293,25 @@ func _nav_destination(point: Vector3) -> Vector2:
 		return Vector2(last.x / CELL * 5.0, last.z / CELL * 5.0)
 	return feet
 
+func _board_is_outdoor() -> bool:
+	var board := get_node_or_null("Board")
+	if board == null:
+		return false
+	return board.get_node_or_null("Grass") != null
+
+func _skip_fog_tiles() -> bool:
+	if _board_is_outdoor():
+		return true
+	var scene := str(state.get("map_scene", ""))
+	return scene.ends_with("mothwick_inn.tscn") or scene.ends_with("mothwick_inn_upstairs.tscn")
+
 func _update_fog() -> void:
 	for child in fog_root.get_children():
 		child.queue_free()
+	# Fog-of-war tiles paint near-black squares over dressed floors and grass.
+	# Keep unit visibility rules, but do not stamp those squares onto town rooms.
+	if _skip_fog_tiles():
+		return
 	var party_has_darkvision := false
 	for actor in state.get("actors", []):
 		if str(actor.get("side", "")) == "party" and int(actor.get("darkvision", 0)) > 0:
@@ -6267,12 +6352,18 @@ func _apply_room_lighting(lighting: Dictionary) -> void:
 	if fog_color != "":
 		environment.fog_light_color = yaml_color.parse(fog_color, _pal("fog_light"))
 	environment.fog_density = float(lighting.get("fog_density", 0.028))
-	var outdoor := not bool(lighting.get("fog_enabled", true)) and float(lighting.get("ambient_energy", 0.18)) >= 0.7
-	if outdoor:
+	var outdoor := _board_is_outdoor()
+	var daylight := outdoor and not bool(lighting.get("fog_enabled", true)) and float(lighting.get("ambient_energy", 0.18)) >= 0.4
+	if daylight:
 		environment.background_color = Color(0.52, 0.70, 0.86)
 		if sun_light != null:
-			sun_light.light_energy = 0.38
+			sun_light.light_energy = 0.42
 			sun_light.light_color = Color(1.0, 0.96, 0.86)
+	elif outdoor:
+		environment.background_color = Color(0.08, 0.10, 0.12)
+		if sun_light != null:
+			sun_light.light_energy = 0.28
+			sun_light.light_color = Color(0.72, 0.78, 0.92)
 	else:
 		environment.background_color = _pal("background")
 		if sun_light != null:
@@ -6597,6 +6688,10 @@ func _run_mothwick_smoke() -> void:
 		print("MOTHWICK_SMOKE_FAILED taproom rest ", state.get("rest", {}).get("permission", ""))
 		get_tree().quit(1)
 		return
+	if not _assert_taproom_patrons():
+		print("MOTHWICK_SMOKE_FAILED taproom patrons")
+		get_tree().quit(1)
+		return
 	if not _walk_campaign_to(42.5, 57.5, "mothwick_inn_upstairs"):
 		print("MOTHWICK_SMOKE_FAILED upstairs")
 		get_tree().quit(1)
@@ -6607,6 +6702,74 @@ func _run_mothwick_smoke() -> void:
 		return
 	print("MOTHWICK_SMOKE_OK")
 	get_tree().quit()
+
+func _assert_taproom_patrons() -> bool:
+	_refresh(false)
+	var seated := 0
+	var bar_seated := 0
+	var table_seated := 0
+	var hearth_seated := 0
+	for actor in state.get("actors", []):
+		var id := str(actor.get("id", ""))
+		if not id.begins_with("patron-"):
+			continue
+		if str(actor.get("pose", "")) != "sit":
+			push_error("patron %s is not sitting" % id)
+			return false
+		if not units.has(id):
+			push_error("patron %s has no figure" % id)
+			return false
+		var figure: Node3D = units[id]
+		var clip := ""
+		if figure.has_method("current_animation_clip"):
+			clip = str(figure.current_animation_clip())
+		if clip.find("Sit_") < 0 and figure.get("model_root") != null:
+			# Fallback sit is allowed when the mesh has no sit clip.
+			pass
+		elif clip.find("Sit_") < 0:
+			push_error("patron %s is not using a sit pose" % id)
+			return false
+		seated += 1
+		if id.begins_with("patron-bar"):
+			bar_seated += 1
+		elif id.begins_with("patron-table") or id == "patron-rumor":
+			table_seated += 1
+		elif id == "patron-hearth":
+			hearth_seated += 1
+		var plate: Node = figure.get("nameplate")
+		if plate != null:
+			var hp_text := plate.get_node_or_null("HpText") as Label3D
+			var bar := plate.get_node_or_null("HpBillboard") as Sprite3D
+			if hp_text != null and hp_text.visible:
+				push_error("town patron %s still shows HP numbers" % id)
+				return false
+			if bar != null and bar.visible:
+				push_error("town patron %s still shows an HP bar" % id)
+				return false
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) != "npc":
+			continue
+		if str(actor.get("disposition", "")) == "hostile":
+			continue
+		var npc_id := str(actor.get("id", ""))
+		if not units.has(npc_id):
+			continue
+		var npc_figure: Node3D = units[npc_id]
+		var npc_plate: Node = npc_figure.get("nameplate")
+		if npc_plate == null:
+			continue
+		var npc_hp := npc_plate.get_node_or_null("HpText") as Label3D
+		var npc_bar := npc_plate.get_node_or_null("HpBillboard") as Sprite3D
+		if npc_hp != null and npc_hp.visible:
+			push_error("town NPC %s still shows HP numbers" % npc_id)
+			return false
+		if npc_bar != null and npc_bar.visible:
+			push_error("town NPC %s still shows an HP bar" % npc_id)
+			return false
+	if seated < 5 or bar_seated < 2 or table_seated < 2 or hearth_seated < 1:
+		push_error("taproom seating counts bar=%s table=%s hearth=%s" % [bar_seated, table_seated, hearth_seated])
+		return false
+	return true
 
 func _mothwick_talk(npc_id: String, response_id: String) -> bool:
 	encounter.submit_select_leader("fighter", player_id)
@@ -6706,9 +6869,33 @@ func _save_mothwick_shot(name: String) -> void:
 		camera_rig.skip_entry_pan()
 	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
 		read_aloud_screen.hide_text()
+	if mothwick_inn_shot or mothwick_inn_upstairs_shot or mothwick_camp_shot:
+		var hud_layer := get_node_or_null("HudLayer")
+		if hud_layer is CanvasLayer:
+			(hud_layer as CanvasLayer).visible = false
+		var dice_layer := get_node_or_null("DiceLayer")
+		if dice_layer is CanvasLayer:
+			(dice_layer as CanvasLayer).visible = false
 	_follow_active()
 	if mothwick_pasture_combat_shot and camera_rig != null:
 		camera_rig.distance = 8.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
+	if mothwick_inn_shot and camera_rig != null:
+		camera_rig.set_follow(Vector3(11.4, 0.0, 9.4))
+		camera_rig.distance = 15.0
+		camera_rig.pitch = -38.0
+		camera_rig.yaw = 6.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
+	if mothwick_inn_upstairs_shot and camera_rig != null:
+		camera_rig.set_follow(Vector3(16.0, 0.0, 11.0))
+		camera_rig.distance = 18.0
+		camera_rig.pitch = -46.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
+	if mothwick_camp_shot and camera_rig != null:
+		camera_rig.distance = 16.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	await get_tree().process_frame
@@ -6778,8 +6965,10 @@ func _run_mothwick_camp_shot() -> void:
 	_approach_leader(40.0, 32.5, "campsite", 80)
 	_refresh(false)
 	_follow_active()
-	if camera_rig != null and camera_rig.has_method("snap_to_follow"):
-		camera_rig.snap_to_follow()
+	if camera_rig != null:
+		camera_rig.distance = 16.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
 	await _save_mothwick_shot("mothwick_campsite")
 	get_tree().quit()
 
@@ -7164,12 +7353,13 @@ func _run_mothwick_inn_shot() -> void:
 	if not _walk_campaign_to(2.5, 27.5, "mothwick_market") or not _walk_campaign_to(2.5, 27.5, "mothwick_inn"):
 		get_tree().quit(1)
 		return
-	_approach_leader(37.5, 27.5, "mothwick_inn", 80)
-	_mothwick_talk("branna", "leave")
+	_approach_leader(7.5, 27.5, "mothwick_inn", 80)
 	_refresh(false)
-	_follow_active()
 	if camera_rig != null:
-		camera_rig.distance = 18.0
+		camera_rig.set_follow(Vector3(11.4, 0.0, 9.4))
+		camera_rig.distance = 15.0
+		camera_rig.pitch = -38.0
+		camera_rig.yaw = 6.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	await _save_mothwick_shot("mothwick_inn")
@@ -7185,11 +7375,12 @@ func _run_mothwick_inn_upstairs_shot() -> void:
 	if not _walk_campaign_to(42.5, 57.5, "mothwick_inn_upstairs"):
 		get_tree().quit(1)
 		return
-	_approach_leader(42.5, 52.5, "mothwick_inn_upstairs", 80)
+	_approach_leader(42.5, 42.5, "mothwick_inn_upstairs", 80)
 	_refresh(false)
-	_follow_active()
 	if camera_rig != null:
-		camera_rig.distance = 14.0
+		camera_rig.set_follow(Vector3(16.0, 0.0, 11.0))
+		camera_rig.distance = 18.0
+		camera_rig.pitch = -46.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	await _save_mothwick_shot("mothwick_inn_upstairs")

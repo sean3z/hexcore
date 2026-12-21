@@ -10,7 +10,6 @@ map:
     - [5, 1]
     - [6, 1]
     - [7, 1]
-    - [8, 1]
     - [9, 1]
     - [10, 1]
     - [2, 1]
@@ -28,12 +27,12 @@ party:
 
 enemies: []
 npcs:
-  - {file: npcs/branna.yaml, id: branna, x: 8, y: 2}
+  - {file: npcs/branna.yaml, id: branna, x: 8, y: 1}
   - {file: npcs/patron_bar_a.yaml, id: patron-bar-a, x: 6, y: 2}
   - {file: npcs/patron_bar_b.yaml, id: patron-bar-b, x: 9, y: 2}
   - {file: npcs/patron_table_a.yaml, id: patron-table-a, x: 4, y: 6}
   - {file: npcs/patron_table_b.yaml, id: patron-table-b, x: 11, y: 6}
-  - {file: npcs/patron_hearth.yaml, id: patron-hearth, x: 3, y: 9}
+  - {file: npcs/patron_hearth.yaml, id: patron-hearth, x: 3, y: 2}
   - {file: npcs/patron_rumor.yaml, id: patron-rumor, x: 8, y: 6}
 lights:
   - {id: inn-hearth, kind: lantern, x: 4, y: 10, bright_feet: 30, dim_feet: 30}

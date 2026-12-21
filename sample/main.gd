@@ -157,6 +157,7 @@ var immersion_shot := false
 var vision_smoke := false
 var entry_hall_shot := false
 var world_env: WorldEnvironment
+var sun_light: DirectionalLight3D
 var immersion_audio: Node
 var read_aloud_screen: Node
 var dice_tray: Node
@@ -171,6 +172,10 @@ var mothwick_campaign_smoke := false
 var mothwick_shot := false
 var mothwick_combat_shot := false
 var mothwick_level_shot := false
+var mothwick_level_ui_smoke := false
+var mothwick_inn_shot := false
+var mothwick_shop_shot := false
+var mothwick_rest_shot := false
 var goblin_den_shot := false
 var goblin_den_guide_shots := false
 var theme_smoke := false
@@ -400,6 +405,7 @@ func _build_world() -> void:
 	sun.light_energy = 0.12
 	sun.light_color = _pal("sun")
 	sun.shadow_enabled = true
+	sun_light = sun
 	add_child(sun)
 
 	camera_rig = Node3D.new()
@@ -2984,6 +2990,14 @@ func _parse_party_args() -> void:
 			mothwick_combat_shot = true
 		elif arg == "--mothwick-level-shot":
 			mothwick_level_shot = true
+		elif arg == "--mothwick-level-ui-smoke":
+			mothwick_level_ui_smoke = true
+		elif arg == "--mothwick-inn-shot":
+			mothwick_inn_shot = true
+		elif arg == "--mothwick-shop-shot":
+			mothwick_shop_shot = true
+		elif arg == "--mothwick-rest-shot":
+			mothwick_rest_shot = true
 		elif arg == "--goblin-den-shot":
 			goblin_den_shot = true
 		elif arg == "--goblin-den-guide-shots":
@@ -3301,6 +3315,18 @@ func _start_solo_encounter() -> void:
 		return
 	if mothwick_level_shot:
 		_run_mothwick_level_shot()
+		return
+	if mothwick_level_ui_smoke:
+		_run_mothwick_level_ui_smoke()
+		return
+	if mothwick_inn_shot:
+		_run_mothwick_inn_shot()
+		return
+	if mothwick_shop_shot:
+		_run_mothwick_shop_shot()
+		return
+	if mothwick_rest_shot:
+		_run_mothwick_rest_shot()
 		return
 	if goblin_den_shot:
 		_run_goblin_den_shot()
@@ -4168,6 +4194,8 @@ func _apply_campaign_theme() -> void:
 		(shop_screen as Control).theme = theme_select.load_active_theme()
 	if rest_screen is Control:
 		(rest_screen as Control).theme = theme_select.load_active_theme()
+	if level_up_screen is Control:
+		(level_up_screen as Control).theme = theme_select.load_active_theme()
 	if inventory_screen is Control:
 		(inventory_screen as Control).theme = theme_select.load_active_theme()
 	if volume_panel != null:
@@ -4431,6 +4459,25 @@ func _wants_continue() -> bool:
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--continue":
 			return true
+	return false
+
+func _approach_leader(x_feet: float, y_feet: float, room_id: String, limit: int = 80) -> bool:
+	if encounter == null:
+		return false
+	encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, x_feet, y_feet)
+	for _guard in limit:
+		encounter.advance_exploration(0.35)
+		state = encounter.get_state()
+		if str(state.get("current_room", "")) != room_id:
+			_refresh(false)
+			return false
+		var leader := _actor_in(state, str(state.get("leader", "fighter")))
+		var dx := float(leader.get("world_x_feet", 0.0)) - x_feet
+		var dy := float(leader.get("world_y_feet", 0.0)) - y_feet
+		if dx * dx + dy * dy <= 16.0:
+			_refresh(false)
+			return true
+		_refresh(false)
 	return false
 
 func _walk_leader_to(x_feet: float, y_feet: float, room_id: String, limit: int = 48) -> bool:
@@ -6200,6 +6247,17 @@ func _apply_room_lighting(lighting: Dictionary) -> void:
 	if fog_color != "":
 		environment.fog_light_color = yaml_color.parse(fog_color, _pal("fog_light"))
 	environment.fog_density = float(lighting.get("fog_density", 0.028))
+	var outdoor := not bool(lighting.get("fog_enabled", true)) and float(lighting.get("ambient_energy", 0.18)) >= 0.7
+	if outdoor:
+		environment.background_color = Color(0.52, 0.70, 0.86)
+		if sun_light != null:
+			sun_light.light_energy = 0.38
+			sun_light.light_color = Color(1.0, 0.96, 0.86)
+	else:
+		environment.background_color = _pal("background")
+		if sun_light != null:
+			sun_light.light_energy = 0.12
+			sun_light.light_color = _pal("sun")
 	var renderer := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
 	var allow_volumetric := renderer != "gl_compatibility" and bool(lighting.get("volumetric", false))
 	environment.volumetric_fog_enabled = allow_volumetric
@@ -6624,9 +6682,11 @@ func _save_mothwick_shot(name: String) -> void:
 
 func _run_mothwick_shot() -> void:
 	_settle_room_after_entry()
-	_walk_leader_to(22.5, 32.5, "mothwick_square", 80)
+	_approach_leader(40.0, 32.5, "mothwick_square", 80)
 	_refresh(false)
 	_follow_active()
+	if camera_rig != null and camera_rig.has_method("snap_to_follow"):
+		camera_rig.snap_to_follow()
 	await _save_mothwick_shot("mothwick_town_hub")
 	get_tree().quit()
 
@@ -6821,7 +6881,7 @@ func _sync_level_up() -> void:
 	if not _any_level_up_available():
 		level_up_prompted = false
 		return
-	if headless:
+	if headless and not mothwick_level_ui_smoke:
 		_auto_level_pending()
 		return
 	if not level_up_prompted:
@@ -6926,8 +6986,92 @@ func _run_mothwick_level_shot() -> void:
 	if level_up_screen != null:
 		var scroll := level_up_screen.get_node_or_null("Box/Scroll")
 		if scroll is ScrollContainer:
-			(scroll as ScrollContainer).scroll_vertical = 220
+			(scroll as ScrollContainer).scroll_vertical = 108
 	await _save_mothwick_shot("mothwick_level_up")
+	get_tree().quit()
+
+func _run_mothwick_level_ui_smoke() -> void:
+	_ensure_play_sheets()
+	var sheets: Dictionary = party_sheets
+	if not sheets.has("wizard"):
+		print("MOTHWICK_LEVEL_UI_FAILED missing wizard sheet")
+		get_tree().quit(1)
+		return
+	var sheet: Dictionary = _build_sheet_at_level("wizard", 2, 0)
+	if sheet.is_empty():
+		print("MOTHWICK_LEVEL_UI_FAILED sheet")
+		get_tree().quit(1)
+		return
+	var awarded: Dictionary = creator.award_xp(sheet, int(creator.xp_for_level(3)) - int(sheet.get("xp", 0)))
+	sheet = awarded.get("sheet", awarded)
+	sheets["wizard"]["sheet"] = sheet
+	party_sheets = sheets
+	encounter.apply_leveled_sheet("wizard", creator.sheet_to_json(sheet))
+	_refresh(false)
+	_open_pending_level_up()
+	await get_tree().process_frame
+	if level_up_screen == null or not level_up_screen.visible:
+		print("MOTHWICK_LEVEL_UI_FAILED screen closed")
+		get_tree().quit(1)
+		return
+	var title := str(level_up_screen.title.text)
+	if title.find("Level 2 -> 3") < 0:
+		print("MOTHWICK_LEVEL_UI_FAILED title ", title)
+		get_tree().quit(1)
+		return
+	for text in level_up_screen.choice_button_texts():
+		if str(text).begins_with("+2 ") or str(text).begins_with("Feat:"):
+			print("MOTHWICK_LEVEL_UI_FAILED asi shown ", text)
+			get_tree().quit(1)
+			return
+	var sections: PackedStringArray = level_up_screen.section_texts()
+	var joined := " ".join(sections)
+	if joined.find("Hit Points") < 0 or joined.find("Spells") < 0:
+		print("MOTHWICK_LEVEL_UI_FAILED sections ", joined)
+		get_tree().quit(1)
+		return
+	print("MOTHWICK_LEVEL_UI_OK")
+	get_tree().quit()
+
+func _run_mothwick_inn_shot() -> void:
+	if not _settle_room_after_entry():
+		get_tree().quit(1)
+		return
+	if not _walk_campaign_to(2.5, 27.5, "mothwick_market") or not _walk_campaign_to(2.5, 27.5, "mothwick_inn"):
+		get_tree().quit(1)
+		return
+	_approach_leader(37.5, 32.5, "mothwick_inn", 80)
+	_mothwick_talk("branna", "leave")
+	_refresh(false)
+	_follow_active()
+	await _save_mothwick_shot("mothwick_inn")
+	get_tree().quit()
+
+func _run_mothwick_shop_shot() -> void:
+	if not _settle_room_after_entry():
+		get_tree().quit(1)
+		return
+	if not _walk_campaign_to(2.5, 27.5, "mothwick_market"):
+		get_tree().quit(1)
+		return
+	_approach_leader(37.5, 32.5, "mothwick_market", 80)
+	if not _mothwick_talk("tovin", "shop"):
+		get_tree().quit(1)
+		return
+	_refresh(false)
+	await get_tree().process_frame
+	await _save_mothwick_shot("mothwick_shop")
+	get_tree().quit()
+
+func _run_mothwick_rest_shot() -> void:
+	if not _settle_room_after_entry():
+		get_tree().quit(1)
+		return
+	encounter.set_connected_players(PackedStringArray(["player-1", "player-2"]), "player-1")
+	_propose_rest("long_rest")
+	_refresh(false)
+	await get_tree().process_frame
+	await _save_mothwick_shot("mothwick_rest")
 	get_tree().quit()
 
 

@@ -13,7 +13,8 @@ See [theming.md](theming.md). Assign that theme on the screen root, or
 replace the resource with a campaign theme that keeps the same type names:
 
 - `Label`, `Button`, `LineEdit`, `PanelContainer`, `RichTextLabel`
-- variations `TitleLabel`, `ErrorLabel`, and `OpaquePanel`
+- variations `TitleLabel`, `ErrorLabel`, `OpaquePanel`, `SectionLabel`,
+  `ChoiceButton`, and `ChoiceSelected`
 - HUD variations `StatusLabel`, `ModeLabel`, `HudTitle`, `FloaterLabel`,
   `InitiativeChip`, `HudLog`, `HudDice`, `ReadAloudLabel`, `Nameplate`,
   `NameplateHp`, `HealthBar`, `DiceFace`, `DiceFaceLabel`, `PortraitFrame`,

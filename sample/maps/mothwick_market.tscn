@@ -1,0 +1,643 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/floor_wood_large.gltf.glb" id="1"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/column.gltf.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/table_long.gltf.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/chair.gltf.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/banner_brown.gltf.glb" id="5"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/halloween/lantern_standing.glb" id="6"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/chest.glb" id="7"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(48.0, 0.3, 40.0)
+
+[sub_resource type="StandardMaterial3D" id="Grass"]
+albedo_color = Color(0.34, 0.48, 0.24, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="GrassMesh"]
+size = Vector3(48.0, 0.08, 40.0)
+material = SubResource("Grass")
+
+[node name="MothwickMarket" type="Node3D"]
+
+[node name="Ground" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="GroundShape" type="CollisionShape3D" parent="Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.0000, -0.16, 12.0000)
+shape = SubResource("BoxShape3D_ground")
+
+[node name="Grass" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.0000, -0.06, 12.0000)
+mesh = SubResource("GrassMesh")
+
+[node name="Floors" type="Node3D" parent="."]
+
+[node name="Floor_0_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 1.0000)
+
+[node name="Floor_1_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 1.0000)
+
+[node name="Floor_2_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 1.0000)
+
+[node name="Floor_3_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 1.0000)
+
+[node name="Floor_4_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 1.0000)
+
+[node name="Floor_5_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 1.0000)
+
+[node name="Floor_6_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 1.0000)
+
+[node name="Floor_7_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 1.0000)
+
+[node name="Floor_8_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 1.0000)
+
+[node name="Floor_9_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 1.0000)
+
+[node name="Floor_10_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 1.0000)
+
+[node name="Floor_11_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 1.0000)
+
+[node name="Floor_12_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 1.0000)
+
+[node name="Floor_13_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 1.0000)
+
+[node name="Floor_14_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 1.0000)
+
+[node name="Floor_15_0" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 1.0000)
+
+[node name="Floor_0_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 3.0000)
+
+[node name="Floor_1_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 3.0000)
+
+[node name="Floor_2_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 3.0000)
+
+[node name="Floor_3_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 3.0000)
+
+[node name="Floor_4_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 3.0000)
+
+[node name="Floor_5_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 3.0000)
+
+[node name="Floor_6_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 3.0000)
+
+[node name="Floor_7_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 3.0000)
+
+[node name="Floor_8_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 3.0000)
+
+[node name="Floor_9_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 3.0000)
+
+[node name="Floor_10_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 3.0000)
+
+[node name="Floor_11_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 3.0000)
+
+[node name="Floor_12_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 3.0000)
+
+[node name="Floor_13_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 3.0000)
+
+[node name="Floor_14_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 3.0000)
+
+[node name="Floor_15_1" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 3.0000)
+
+[node name="Floor_0_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 5.0000)
+
+[node name="Floor_1_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 5.0000)
+
+[node name="Floor_2_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 5.0000)
+
+[node name="Floor_3_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 5.0000)
+
+[node name="Floor_4_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 5.0000)
+
+[node name="Floor_5_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 5.0000)
+
+[node name="Floor_6_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 5.0000)
+
+[node name="Floor_7_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 5.0000)
+
+[node name="Floor_8_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 5.0000)
+
+[node name="Floor_9_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 5.0000)
+
+[node name="Floor_10_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 5.0000)
+
+[node name="Floor_11_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 5.0000)
+
+[node name="Floor_12_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 5.0000)
+
+[node name="Floor_13_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 5.0000)
+
+[node name="Floor_14_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 5.0000)
+
+[node name="Floor_15_2" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 5.0000)
+
+[node name="Floor_0_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 7.0000)
+
+[node name="Floor_1_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 7.0000)
+
+[node name="Floor_2_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 7.0000)
+
+[node name="Floor_3_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 7.0000)
+
+[node name="Floor_4_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 7.0000)
+
+[node name="Floor_5_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 7.0000)
+
+[node name="Floor_6_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 7.0000)
+
+[node name="Floor_7_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 7.0000)
+
+[node name="Floor_8_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 7.0000)
+
+[node name="Floor_9_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 7.0000)
+
+[node name="Floor_10_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 7.0000)
+
+[node name="Floor_11_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 7.0000)
+
+[node name="Floor_12_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 7.0000)
+
+[node name="Floor_13_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 7.0000)
+
+[node name="Floor_14_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 7.0000)
+
+[node name="Floor_15_3" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 7.0000)
+
+[node name="Floor_0_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 9.0000)
+
+[node name="Floor_1_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 9.0000)
+
+[node name="Floor_2_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 9.0000)
+
+[node name="Floor_3_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 9.0000)
+
+[node name="Floor_4_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 9.0000)
+
+[node name="Floor_5_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 9.0000)
+
+[node name="Floor_6_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 9.0000)
+
+[node name="Floor_7_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 9.0000)
+
+[node name="Floor_8_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 9.0000)
+
+[node name="Floor_9_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 9.0000)
+
+[node name="Floor_10_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 9.0000)
+
+[node name="Floor_11_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 9.0000)
+
+[node name="Floor_12_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 9.0000)
+
+[node name="Floor_13_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 9.0000)
+
+[node name="Floor_14_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 9.0000)
+
+[node name="Floor_15_4" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 9.0000)
+
+[node name="Floor_0_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 11.0000)
+
+[node name="Floor_1_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 11.0000)
+
+[node name="Floor_2_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 11.0000)
+
+[node name="Floor_3_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 11.0000)
+
+[node name="Floor_4_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 11.0000)
+
+[node name="Floor_5_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 11.0000)
+
+[node name="Floor_6_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 11.0000)
+
+[node name="Floor_7_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 11.0000)
+
+[node name="Floor_8_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 11.0000)
+
+[node name="Floor_9_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 11.0000)
+
+[node name="Floor_10_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 11.0000)
+
+[node name="Floor_11_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 11.0000)
+
+[node name="Floor_12_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 11.0000)
+
+[node name="Floor_13_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 11.0000)
+
+[node name="Floor_14_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 11.0000)
+
+[node name="Floor_15_5" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 11.0000)
+
+[node name="Floor_0_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 13.0000)
+
+[node name="Floor_1_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 13.0000)
+
+[node name="Floor_2_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 13.0000)
+
+[node name="Floor_3_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 13.0000)
+
+[node name="Floor_4_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 13.0000)
+
+[node name="Floor_5_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 13.0000)
+
+[node name="Floor_6_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 13.0000)
+
+[node name="Floor_7_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 13.0000)
+
+[node name="Floor_8_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 13.0000)
+
+[node name="Floor_9_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 13.0000)
+
+[node name="Floor_10_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 13.0000)
+
+[node name="Floor_11_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 13.0000)
+
+[node name="Floor_12_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 13.0000)
+
+[node name="Floor_13_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 13.0000)
+
+[node name="Floor_14_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 13.0000)
+
+[node name="Floor_15_6" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 13.0000)
+
+[node name="Floor_0_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 15.0000)
+
+[node name="Floor_1_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 15.0000)
+
+[node name="Floor_2_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 15.0000)
+
+[node name="Floor_3_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 15.0000)
+
+[node name="Floor_4_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 15.0000)
+
+[node name="Floor_5_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 15.0000)
+
+[node name="Floor_6_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 15.0000)
+
+[node name="Floor_7_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 15.0000)
+
+[node name="Floor_8_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 15.0000)
+
+[node name="Floor_9_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 15.0000)
+
+[node name="Floor_10_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 15.0000)
+
+[node name="Floor_11_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 15.0000)
+
+[node name="Floor_12_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 15.0000)
+
+[node name="Floor_13_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 15.0000)
+
+[node name="Floor_14_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 15.0000)
+
+[node name="Floor_15_7" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 15.0000)
+
+[node name="Floor_0_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 17.0000)
+
+[node name="Floor_1_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 17.0000)
+
+[node name="Floor_2_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 17.0000)
+
+[node name="Floor_3_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 17.0000)
+
+[node name="Floor_4_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 17.0000)
+
+[node name="Floor_5_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 17.0000)
+
+[node name="Floor_6_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 17.0000)
+
+[node name="Floor_7_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 17.0000)
+
+[node name="Floor_8_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 17.0000)
+
+[node name="Floor_9_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 17.0000)
+
+[node name="Floor_10_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 17.0000)
+
+[node name="Floor_11_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 17.0000)
+
+[node name="Floor_12_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 17.0000)
+
+[node name="Floor_13_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 17.0000)
+
+[node name="Floor_14_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 17.0000)
+
+[node name="Floor_15_8" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 17.0000)
+
+[node name="Floor_0_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 19.0000)
+
+[node name="Floor_1_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 19.0000)
+
+[node name="Floor_2_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 19.0000)
+
+[node name="Floor_3_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 19.0000)
+
+[node name="Floor_4_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 19.0000)
+
+[node name="Floor_5_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 19.0000)
+
+[node name="Floor_6_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 19.0000)
+
+[node name="Floor_7_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 19.0000)
+
+[node name="Floor_8_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 19.0000)
+
+[node name="Floor_9_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 19.0000)
+
+[node name="Floor_10_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 19.0000)
+
+[node name="Floor_11_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 19.0000)
+
+[node name="Floor_12_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 19.0000)
+
+[node name="Floor_13_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 19.0000)
+
+[node name="Floor_14_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 19.0000)
+
+[node name="Floor_15_9" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 19.0000)
+
+[node name="Floor_0_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 21.0000)
+
+[node name="Floor_1_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 21.0000)
+
+[node name="Floor_2_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 21.0000)
+
+[node name="Floor_3_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 21.0000)
+
+[node name="Floor_4_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 21.0000)
+
+[node name="Floor_5_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 21.0000)
+
+[node name="Floor_6_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 21.0000)
+
+[node name="Floor_7_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 21.0000)
+
+[node name="Floor_8_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 21.0000)
+
+[node name="Floor_9_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 21.0000)
+
+[node name="Floor_10_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 21.0000)
+
+[node name="Floor_11_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 21.0000)
+
+[node name="Floor_12_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 21.0000)
+
+[node name="Floor_13_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 21.0000)
+
+[node name="Floor_14_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 21.0000)
+
+[node name="Floor_15_10" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 21.0000)
+
+[node name="Floor_0_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 1.0000, 0.0000, 23.0000)
+
+[node name="Floor_1_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 3.0000, 0.0000, 23.0000)
+
+[node name="Floor_2_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 5.0000, 0.0000, 23.0000)
+
+[node name="Floor_3_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 7.0000, 0.0000, 23.0000)
+
+[node name="Floor_4_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 9.0000, 0.0000, 23.0000)
+
+[node name="Floor_5_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 11.0000, 0.0000, 23.0000)
+
+[node name="Floor_6_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 13.0000, 0.0000, 23.0000)
+
+[node name="Floor_7_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 15.0000, 0.0000, 23.0000)
+
+[node name="Floor_8_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 17.0000, 0.0000, 23.0000)
+
+[node name="Floor_9_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 19.0000, 0.0000, 23.0000)
+
+[node name="Floor_10_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 21.0000, 0.0000, 23.0000)
+
+[node name="Floor_11_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 23.0000, 0.0000, 23.0000)
+
+[node name="Floor_12_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 25.0000, 0.0000, 23.0000)
+
+[node name="Floor_13_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 27.0000, 0.0000, 23.0000)
+
+[node name="Floor_14_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 29.0000, 0.0000, 23.0000)
+
+[node name="Floor_15_11" parent="Floors" instance=ExtResource("1")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 31.0000, 0.0000, 23.0000)
+
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="StallA" parent="Props" instance=ExtResource("3")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 10.0000, 0.0000, 8.0000)
+
+[node name="StallB" parent="Props" instance=ExtResource("3")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 18.0000, 0.0000, 8.0000)
+
+[node name="StallC" parent="Props" instance=ExtResource("3")]
+transform = Transform3D(0.0000, 0.0000, 0.5000, 0.0000, 0.5000, 0.0000, -0.5000, 0.0000, 0.0000, 24.0000, 0.0000, 14.0000)
+
+[node name="CrateA" parent="Props" instance=ExtResource("7")]
+transform = Transform3D(0.4500, 0.0000, 0.0000, 0.0000, 0.4500, 0.0000, 0.0000, 0.0000, 0.4500, 8.0000, 0.0000, 10.0000)
+
+[node name="CrateB" parent="Props" instance=ExtResource("7")]
+transform = Transform3D(0.4500, 0.0000, 0.0000, 0.0000, 0.4500, 0.0000, 0.0000, 0.0000, 0.4500, 20.0000, 0.0000, 10.0000)
+
+[node name="Banner" parent="Props" instance=ExtResource("5")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 16.0000, 0.0000, 4.0000)
+
+[node name="PostA" parent="Props" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 6.0000, 0.0000, 6.0000)
+
+[node name="PostB" parent="Props" instance=ExtResource("2")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 26.0000, 0.0000, 6.0000)
+
+[node name="Lantern" parent="Props" instance=ExtResource("6")]
+transform = Transform3D(0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 0.0000, 0.0000, 0.0000, 0.5000, 16.0000, 0.0000, 16.0000)
+

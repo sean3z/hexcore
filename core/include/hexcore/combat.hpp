@@ -179,6 +179,7 @@ class Encounter {
   void apply_rest_overlay(const std::string& rest, const RestInterrupt& interrupt);
   void set_connected_players(const std::vector<std::string>& players,
                              const std::string& host_player_id);
+  const std::vector<std::string>& connected_players() const { return connected_players_; }
   const RestState& rest() const { return rest_; }
   const std::string& rest_permission() const { return rest_permission_; }
   int hours_since_long_rest() const { return hours_since_long_rest_; }

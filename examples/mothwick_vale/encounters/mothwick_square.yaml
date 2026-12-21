@@ -3,7 +3,7 @@ id: mothwick.encounter.mothwick_square
 name: Mothwick Square
 rest: long
 map:
-  scene: res://maps/manor_entry_hall.tscn
+  scene: res://maps/mothwick_square.tscn
   width: 16
   height: 12
 party:
@@ -28,11 +28,11 @@ immersion:
     duration: 1.5
     skippable: true
   lighting:
-    ambient_color: "#2a2418"
-    ambient_energy: 0.28
-    fog_enabled: true
-    fog_color: "#14110c"
-    fog_density: 0.018
+    ambient_color: "#c5d4b4"
+    ambient_energy: 0.48
+    fog_enabled: false
+    fog_color: "#c5d6e4"
+    fog_density: 0.0
     volumetric: false
     volumetric_density: 0.0
 

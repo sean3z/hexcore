@@ -67,6 +67,8 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::submit_simple);
   ClassDB::bind_method(D_METHOD("submit_intent_dict", "intent"),
                        &HexcoreEncounter::submit_intent_dict);
+  ClassDB::bind_method(D_METHOD("set_connected_players", "players", "host_player_id"),
+                       &HexcoreEncounter::set_connected_players);
   ClassDB::bind_method(D_METHOD("submit_reaction", "actor_id", "accept"),
                        &HexcoreEncounter::submit_reaction);
   ClassDB::bind_method(D_METHOD("get_cover", "attacker_id", "target_id"),
@@ -671,6 +673,14 @@ Dictionary HexcoreEncounter::get_state() const {
     }
   }
   rest["ready_players"] = ready_players;
+  Array waiting_players;
+  for (const std::string& player : encounter_->connected_players()) {
+    auto found = rest_state.ready.find(player);
+    if (found == rest_state.ready.end() || !found->second) {
+      waiting_players.push_back(String(player.c_str()));
+    }
+  }
+  rest["waiting_players"] = waiting_players;
   Array hit_dice;
   for (const hexcore::Actor& member : encounter_->party_members()) {
     Dictionary row;
@@ -998,6 +1008,18 @@ Dictionary HexcoreEncounter::submit_intent_dict(const Dictionary& intent_dict) {
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return fail(String(ex.what()));
   }
+}
+
+void HexcoreEncounter::set_connected_players(const PackedStringArray& players,
+                                            const String& host_player_id) {
+  if (!encounter_) {
+    return;
+  }
+  std::vector<std::string> ids;
+  for (int i = 0; i < players.size(); ++i) {
+    ids.push_back(std::string(players[i].utf8().get_data()));
+  }
+  encounter_->set_connected_players(ids, std::string(host_player_id.utf8().get_data()));
 }
 
 Dictionary HexcoreEncounter::run_ai() {

@@ -3,7 +3,7 @@ id: mothwick.encounter.mothwick_inn
 name: Mothwick Inn
 rest: long
 map:
-  scene: res://maps/manor_dining_hall.tscn
+  scene: res://maps/mothwick_inn.tscn
   width: 16
   height: 12
 party:
@@ -27,11 +27,11 @@ immersion:
     duration: 1.5
     skippable: true
   lighting:
-    ambient_color: "#2c2218"
-    ambient_energy: 0.3
+    ambient_color: "#4a3424"
+    ambient_energy: 0.55
     fog_enabled: true
-    fog_color: "#16120c"
-    fog_density: 0.014
+    fog_color: "#2a1c12"
+    fog_density: 0.008
     volumetric: false
     volumetric_density: 0.0
 

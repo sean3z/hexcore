@@ -49,6 +49,7 @@ class HexcoreEncounter : public RefCounted {
                               const String& target_id, int aim_x, int aim_y, int slot_level);
   Dictionary submit_simple(const String& actor_id, const String& action);
   Dictionary submit_intent_dict(const Dictionary& intent);
+  void set_connected_players(const PackedStringArray& players, const String& host_player_id);
   Dictionary submit_reaction(const String& actor_id, bool accept);
   Dictionary get_cover(const String& attacker_id, const String& target_id) const;
   Dictionary submit_select_leader(const String& actor_id, const String& player_id);

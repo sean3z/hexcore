@@ -1,50 +1,62 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://ui/level_up.gd" id="1"]
+[ext_resource type="Theme" path="res://ui/hexcore_theme.tres" id="2"]
 
 [node name="LevelUp" type="PanelContainer"]
+theme = ExtResource("2")
 theme_type_variation = &"OpaquePanel"
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -280.0
-offset_top = -260.0
-offset_right = 280.0
-offset_bottom = 260.0
+offset_left = -340.0
+offset_top = -300.0
+offset_right = 340.0
+offset_bottom = 300.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1")
-custom_minimum_size = Vector2(560, 520)
+custom_minimum_size = Vector2(680, 600)
 
 [node name="Box" type="VBoxContainer" parent="."]
+layout_mode = 2
 
 [node name="Title" type="Label" parent="Box"]
 unique_name_in_owner = true
 theme_type_variation = &"TitleLabel"
+layout_mode = 2
+horizontal_alignment = 0
 text = "Level up"
 
 [node name="Scroll" type="ScrollContainer" parent="Box"]
-custom_minimum_size = Vector2(520, 360)
+layout_mode = 2
+custom_minimum_size = Vector2(640, 440)
+size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
 [node name="Body" type="VBoxContainer" parent="Box/Scroll"]
 unique_name_in_owner = true
+layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="ErrorLabel" type="Label" parent="Box"]
 unique_name_in_owner = true
 theme_type_variation = &"ErrorLabel"
+layout_mode = 2
 
 [node name="Buttons" type="HBoxContainer" parent="Box"]
+layout_mode = 2
 
 [node name="ConfirmButton" type="Button" parent="Box/Buttons"]
 unique_name_in_owner = true
+layout_mode = 2
 custom_minimum_size = Vector2(140, 36)
 text = "Confirm"
 
 [node name="CloseButton" type="Button" parent="Box/Buttons"]
 unique_name_in_owner = true
+layout_mode = 2
 custom_minimum_size = Vector2(140, 36)
 text = "Close"

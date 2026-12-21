@@ -61,6 +61,20 @@ func _place(parent: Node3D, prop: Dictionary, index: int) -> void:
 	node.rotation_degrees.y = float(prop.get("yaw", 0.0))
 	node.scale = Vector3.ONE * float(prop.get("scale", 1.0))
 	parent.add_child(node)
+	if str(prop.get("path", "")).contains("rug_"):
+		_dress_rug(node)
+
+func _dress_rug(node: Node) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.42, 0.18, 0.16)
+	mat.roughness = 0.92
+	_paint_meshes(node, mat)
+
+func _paint_meshes(node: Node, mat: Material) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).material_override = mat
+	for child in node.get_children():
+		_paint_meshes(child, mat)
 
 func _place_stairs(parent: Node3D) -> void:
 	var stairs := Node3D.new()

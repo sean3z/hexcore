@@ -96,8 +96,10 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 		play_death()
 	elif hp > 0:
 		dying = false
-		if model_root == null:
-			rotation_degrees = Vector3.ZERO
+		# Death fallback tips the figure onto its side. Clear that tilt while alive
+		# so a wolf at full HP stays standing in its idle pose.
+		rotation_degrees.x = 0.0
+		rotation_degrees.z = 0.0
 		_set_alpha(1.0)
 		if not moving:
 			_play_rest_pose(actor)
@@ -127,7 +129,13 @@ func play_idle() -> void:
 		_apply_fallback_sit()
 	else:
 		_clear_fallback_sit()
-	_play_clip(["Idle", "Idle_Combat", "Unarmed_Idle", "Idle_A", "Rat_Idle", "Spider_Idle", "Bat_Flying", "Flying", "Slime_Idle"], true)
+	if _play_clip(["Idle", "Idle_Combat", "Unarmed_Idle", "Idle_A", "Rat_Idle", "Spider_Idle", "Bat_Flying", "Flying", "Slime_Idle"], true):
+		return
+	# Quaternius animals without a usable idle clip should stay in the bind pose
+	# instead of freezing on a death or T-pose frame.
+	if anim != null:
+		anim.stop()
+		current_clip = ""
 
 func _apply_fallback_sit() -> void:
 	if model_root == null:
@@ -205,7 +213,7 @@ func play_hit() -> void:
 func play_death() -> void:
 	dying = true
 	ring.visible = false
-	if _play_clip(["Death_A", "Death_B", "Death_C_Skeletons"], false):
+	if _play_clip(["Death_A", "Death_B", "Death_C_Skeletons", "Lie_Pose", "Lie_Idle"], false):
 		return
 	var tween := create_tween()
 	tween.tween_property(self, "rotation_degrees:z", 82.0, 0.45)
@@ -528,11 +536,11 @@ func _tint_model(node: Node, tint: String) -> void:
 func _tint_recursive(node: Node, color: Color) -> void:
 	if node is MeshInstance3D:
 		var mesh := node as MeshInstance3D
-		var mat := mesh.material_override as StandardMaterial3D
+		var mat := mesh.material_override as BaseMaterial3D
 		if mat == null:
 			var base := mesh.get_active_material(0)
-			if base is StandardMaterial3D:
-				mat = (base as StandardMaterial3D).duplicate()
+			if base is BaseMaterial3D:
+				mat = (base as BaseMaterial3D).duplicate()
 			else:
 				mat = StandardMaterial3D.new()
 			mesh.material_override = mat

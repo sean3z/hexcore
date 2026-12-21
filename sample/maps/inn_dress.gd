@@ -108,6 +108,22 @@ func _place(parent: Node3D, prop: Dictionary, index: int) -> void:
 	var scale := float(prop.get("scale", 1.0))
 	node.scale = Vector3.ONE * scale
 	parent.add_child(node)
+	if str(prop.get("path", "")).contains("rug_"):
+		_dress_rug(node)
+
+func _dress_rug(node: Node) -> void:
+	# KayKit rug UVs sample the furniture atlas orange swatch, which reads as a
+	# flat yellow plane. Paint a proper woven rug instead.
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.46, 0.16, 0.14)
+	mat.roughness = 0.92
+	_paint_meshes(node, mat)
+
+func _paint_meshes(node: Node, mat: Material) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).material_override = mat
+	for child in node.get_children():
+		_paint_meshes(child, mat)
 
 func _wood_mat(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()

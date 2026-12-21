@@ -32,7 +32,7 @@ lights:
   - {id: market-lantern, kind: lantern, x: 8, y: 6, bright_feet: 30, dim_feet: 30}
 
 immersion:
-  ambient: res://assets/audio/ambient_manor.ogg
+  ambient: res://assets/audio/ambient_village.ogg
   music: res://assets/audio/music_den.ogg
   read_aloud: "The market stall is stacked with oil, steel, and stoppered bottles."
   camera:

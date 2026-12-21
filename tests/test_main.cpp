@@ -4,6 +4,7 @@
 void test_models();
 void test_shop();
 void test_rest();
+void test_sounds();
 
 int main() {
   test_dice();
@@ -27,6 +28,7 @@ int main() {
   test_class_features();
   test_pack();
   test_immersion();
+  test_sounds();
   test_shop();
   test_rest();
 

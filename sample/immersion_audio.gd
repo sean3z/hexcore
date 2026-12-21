@@ -11,6 +11,7 @@ var current_music := ""
 var master_volume := 0.8
 var ambient_volume := 0.7
 var music_volume := 0.55
+var sfx_volume := 0.85
 var fade_seconds := 1.1
 
 func _ready() -> void:
@@ -33,20 +34,34 @@ func _load_settings() -> void:
 		master_volume = float(cfg.get_value("audio", "master", master_volume))
 		ambient_volume = float(cfg.get_value("audio", "ambient", ambient_volume))
 		music_volume = float(cfg.get_value("audio", "music", music_volume))
+		sfx_volume = float(cfg.get_value("audio", "sfx", sfx_volume))
 	_apply_volumes()
+	var parent := get_parent()
+	if parent != null:
+		var sfx := parent.get_node_or_null("SfxAudio")
+		if sfx != null and sfx.has_method("set_volumes"):
+			sfx.set_volumes(master_volume, sfx_volume)
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "master", master_volume)
 	cfg.set_value("audio", "ambient", ambient_volume)
 	cfg.set_value("audio", "music", music_volume)
+	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.save("user://hexcore_audio.cfg")
 
-func set_volumes(master: float, ambient: float, music: float) -> void:
+func set_volumes(master: float, ambient: float, music: float, sfx: float = -1.0) -> void:
 	master_volume = clampf(master, 0.0, 1.0)
 	ambient_volume = clampf(ambient, 0.0, 1.0)
 	music_volume = clampf(music, 0.0, 1.0)
+	if sfx >= 0.0:
+		sfx_volume = clampf(sfx, 0.0, 1.0)
 	_apply_volumes()
+	var parent := get_parent()
+	if parent != null:
+		var sfx := parent.get_node_or_null("SfxAudio")
+		if sfx != null and sfx.has_method("set_volumes"):
+			sfx.set_volumes(master_volume, sfx_volume)
 	save_settings()
 
 func play_room(ambient_path: String, music_path: String) -> void:

@@ -40,8 +40,9 @@ button, Escape, or Enter. Dialogue waits until that box is dismissed, so
 the two panels never cover each other. Camera pans are also skippable
 with a click or key.
 
-Press F8 in play to open volume sliders for master, ambient, and music.
-The sample stores those values in `user://hexcore_audio.cfg`.
+Press F8 in play to open volume sliders for master, ambient, music, and SFX.
+The sample stores those values in `user://hexcore_audio.cfg`. Sound-effect
+mapping is documented in [audio.md](audio.md).
 
 ## Portraits
 

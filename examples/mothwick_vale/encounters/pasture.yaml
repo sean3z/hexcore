@@ -36,7 +36,7 @@ triggers:
   - {id: pasture-notice, kind: notice}
 
 immersion:
-  ambient: res://assets/audio/ambient_den.ogg
+  ambient: res://assets/audio/ambient_village.ogg
   music: res://assets/audio/music_den.ogg
   read_aloud: "Goat tracks braid through the pasture grass. Something larger has been circling the fold."
   camera:

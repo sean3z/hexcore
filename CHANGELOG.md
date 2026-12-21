@@ -22,3 +22,4 @@ First playable Hexcore slice.
 - Per-character gold, shops, and the Mothwick Vale demo campaign
 - Party rest ready-checks, Hit Dice spending, room rest limits, and rest interrupts
 - Mothwick Vale outdoor maps dressed with KayKit forest props, optional extras terrain, and visible equipped weapons
+- Data-driven sound effects, SFX volume, and tavern, village, and forest-night ambience

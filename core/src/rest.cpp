@@ -129,6 +129,9 @@ IntentResult Encounter::begin_rest() {
   rest_.last_event = "started";
   rest_.event_seq += 1;
   log_line("The party begins a " + rest_.kind + " rest");
+  GameplayEvent event;
+  event.key = "rest";
+  emit_gameplay(std::move(event));
   if (rest_.kind == "short") {
     rest_.phase = "hit_dice";
     rest_.hit_dice.clear();

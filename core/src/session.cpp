@@ -478,6 +478,19 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
     roll.faces = entry.dice;
     view.dice.push_back(std::move(roll));
   }
+  for (const GameplayEvent& event : encounter_->gameplay_events()) {
+    ViewGameplayEvent shown;
+    shown.sequence = event.sequence;
+    shown.key = event.key;
+    shown.source_id = event.source_id;
+    shown.target_id = event.target_id;
+    shown.weapon = event.weapon;
+    shown.damage_type = event.damage_type;
+    shown.spell_school = event.spell_school;
+    shown.x_feet = event.x_feet;
+    shown.y_feet = event.y_feet;
+    view.gameplay_events.push_back(std::move(shown));
+  }
   view.lobby = lobby();
   const DialogueView& dialogue = encounter_->dialogue();
   view.dialogue.active = dialogue.active;

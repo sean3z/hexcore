@@ -1,0 +1,20 @@
+schema_version: 1
+kind: sounds
+required:
+  schema_version: int
+  id: string
+  cues:
+    type: seq
+    items:
+      type: map
+      required:
+        event: string
+        files: seq
+      optional:
+        weapon: string
+        damage_type: string
+        school: string
+        pitch_jitter: float
+        volume_jitter: float
+        volume: float
+        spatial: bool

@@ -423,6 +423,23 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
     traps.push_back(entry);
   }
   state["traps"] = traps;
+  {
+    Array events;
+    for (const hexcore::ViewGameplayEvent& event : view.gameplay_events) {
+      Dictionary row;
+      row["sequence"] = static_cast<int64_t>(event.sequence);
+      row["key"] = String(event.key.c_str());
+      row["source_id"] = String(event.source_id.c_str());
+      row["target_id"] = String(event.target_id.c_str());
+      row["weapon"] = String(event.weapon.c_str());
+      row["damage_type"] = String(event.damage_type.c_str());
+      row["spell_school"] = String(event.spell_school.c_str());
+      row["x_feet"] = event.x_feet;
+      row["y_feet"] = event.y_feet;
+      events.push_back(row);
+    }
+    state["gameplay_events"] = events;
+  }
   state["current_room"] = String(view.current_room.c_str());
   {
     Dictionary block;

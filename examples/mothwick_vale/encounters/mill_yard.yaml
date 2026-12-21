@@ -28,7 +28,7 @@ lights:
   - {id: mill-torch, kind: torch, x: 4, y: 4, bright_feet: 20, dim_feet: 20}
 
 immersion:
-  ambient: res://assets/audio/ambient_den.ogg
+  ambient: res://assets/audio/ambient_village.ogg
   music: res://assets/audio/music_den.ogg
   read_aloud: "The mill wheel is still. Joss waits by the sacks, and the cellar stair smells of wet grain."
   camera:

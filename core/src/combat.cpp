@@ -11,6 +11,7 @@
 #include "hexcore/xp.hpp"
 #include "hexcore/initiative.hpp"
 #include "hexcore/rules.hpp"
+#include "hexcore/sounds.hpp"
 #include "hexcore/world.hpp"
 
 #include <algorithm>
@@ -341,6 +342,29 @@ void Encounter::log_line(const std::string& text) {
   combat_log_.push_back(std::move(line));
 }
 
+void Encounter::emit_gameplay(GameplayEvent event) const {
+  event.sequence = static_cast<std::uint64_t>(gameplay_events_.size() + 1);
+  gameplay_events_.push_back(std::move(event));
+  if (gameplay_events_.size() > 64) {
+    gameplay_events_.erase(gameplay_events_.begin());
+  }
+}
+
+void Encounter::sync_dice_sound_events() const {
+  const auto& log = dice_.log();
+  while (dice_sound_seen_ < log.size()) {
+    GameplayEvent event;
+    event.key = "dice_roll";
+    emit_gameplay(std::move(event));
+    ++dice_sound_seen_;
+  }
+}
+
+const std::vector<GameplayEvent>& Encounter::gameplay_events() const {
+  sync_dice_sound_events();
+  return gameplay_events_;
+}
+
 Actor* Encounter::find_actor(const std::string& id) {
   for (Actor& actor : actors_) {
     if (actor.id == id) {
@@ -400,6 +424,12 @@ void Encounter::apply_leveled_character(const std::string& actor_id, const Chara
   const int gained = std::max(0, actor->max_hp - old_max);
   actor->hp = std::min(actor->max_hp, actor->hp + gained);
   recompute_loadout(*actor, items_, bus_);
+  GameplayEvent event;
+  event.key = "level_up";
+  event.source_id = actor_id;
+  event.x_feet = actor->world.x;
+  event.y_feet = actor->world.y;
+  emit_gameplay(std::move(event));
 }
 
 std::vector<Actor> Encounter::party_members() const {
@@ -608,6 +638,16 @@ void Encounter::load_from_data_root(const std::string& data_root,
   pending_xp_share_ = 0;
   xp_ready_ = false;
   items_ = load_item_catalog(load_root, schema_root);
+  data_root_ = load_root;
+  {
+    const std::filesystem::path sounds_path =
+        std::filesystem::path(load_root) / "srd51" / "sounds.yaml";
+    const std::filesystem::path sounds_schema =
+        std::filesystem::path(schema_root) / "sounds.schema.yaml";
+    if (std::filesystem::exists(sounds_path) && std::filesystem::exists(sounds_schema)) {
+      sound_map_ = load_sound_map_file(sounds_path.string(), sounds_schema.string());
+    }
+  }
   models_ = load_model_catalog((std::filesystem::path(load_root) / "srd51").string(), schema_root);
   for (auto& [id, item] : items_.items) {
     (void)id;
@@ -1507,6 +1547,12 @@ IntentResult Encounter::resolve_move(Actor& actor, const Intent& intent) {
   paused_move_.destination = intent.destination;
   paused_move_.step_reactions_resolved = false;
   continue_paused_move();
+  GameplayEvent event;
+  event.key = "move";
+  event.source_id = actor.id;
+  event.x_feet = actor.world.x;
+  event.y_feet = actor.world.y;
+  emit_gameplay(std::move(event));
   IntentResult result;
   result.ok = true;
   result.needs_reaction = pending_.active;
@@ -1648,6 +1694,12 @@ void Encounter::drop_to_zero(Actor& target, int leftover, bool critical) {
     add_condition(target.conditions, Condition::Unconscious);
     end_concentration(target, "died");
     log_line(target.name + " dies from massive damage");
+    GameplayEvent death;
+    death.key = "death";
+    death.target_id = target.id;
+    death.x_feet = target.world.x;
+    death.y_feet = target.world.y;
+    emit_gameplay(std::move(death));
     maybe_drop_loot(target);
     note_kill(target.id);
     capture_npc_runtime();
@@ -1658,6 +1710,12 @@ void Encounter::drop_to_zero(Actor& target, int leftover, bool critical) {
     add_condition(target.conditions, Condition::Dead);
     end_concentration(target, "died");
     log_line(target.name + " drops to 0 HP and dies");
+    GameplayEvent death;
+    death.key = "death";
+    death.target_id = target.id;
+    death.x_feet = target.world.x;
+    death.y_feet = target.world.y;
+    emit_gameplay(std::move(death));
     maybe_drop_loot(target);
     note_kill(target.id);
     capture_npc_runtime();
@@ -1706,6 +1764,16 @@ void Encounter::apply_damage(Actor& target, int amount, DamageType type, bool cr
     damage_log += " (from " + std::to_string(raw) + ")";
   }
   log_line(damage_log);
+  {
+    GameplayEvent event;
+    event.key = "damage";
+    event.source_id = source_id;
+    event.target_id = target.id;
+    event.damage_type = damage_type_name(type);
+    event.x_feet = target.world.x;
+    event.y_feet = target.world.y;
+    emit_gameplay(std::move(event));
+  }
 
   if (target.hp <= 0 && target.is_pc && target.alive()) {
     target.death_failures += critical ? 2 : 1;
@@ -1713,6 +1781,12 @@ void Encounter::apply_damage(Actor& target, int amount, DamageType type, bool cr
     if (target.death_failures >= 3) {
       add_condition(target.conditions, Condition::Dead);
       log_line(target.name + " dies");
+      GameplayEvent death;
+      death.key = "death";
+      death.target_id = target.id;
+      death.x_feet = target.world.x;
+      death.y_feet = target.world.y;
+      emit_gameplay(std::move(death));
     }
     return;
   }
@@ -1739,6 +1813,13 @@ void Encounter::apply_healing(Actor& target, int amount, const std::string& sour
   }
   log_line(source_id + " heals " + target.name + " for " +
            std::to_string(target.hp - before) + " HP");
+  GameplayEvent event;
+  event.key = "heal";
+  event.source_id = source_id;
+  event.target_id = target.id;
+  event.x_feet = target.world.x;
+  event.y_feet = target.world.y;
+  emit_gameplay(std::move(event));
 }
 
 void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
@@ -1790,6 +1871,26 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
     attack_log += " CRIT";
   }
   log_line(attack_log);
+  {
+    GameplayEvent attack_event;
+    attack_event.key = "attack";
+    attack_event.source_id = attacker.id;
+    attack_event.target_id = target.id;
+    attack_event.weapon = attack.name;
+    attack_event.damage_type = damage_type_name(attack.damage_type);
+    attack_event.x_feet = attacker.world.x;
+    attack_event.y_feet = attacker.world.y;
+    emit_gameplay(attack_event);
+    GameplayEvent outcome;
+    outcome.key = hit ? (crit ? "crit" : "hit") : "miss";
+    outcome.source_id = attacker.id;
+    outcome.target_id = target.id;
+    outcome.weapon = attack.name;
+    outcome.damage_type = damage_type_name(attack.damage_type);
+    outcome.x_feet = target.world.x;
+    outcome.y_feet = target.world.y;
+    emit_gameplay(std::move(outcome));
+  }
 
   if (!hit) {
     return;
@@ -2019,6 +2120,17 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
   const std::string resolution = lower_copy(spell->resolution);
   const int range_feet = parse_range_feet(*spell);
   const std::string damage_notation = current_spell_damage(actor, *spell, slot_level);
+  if (resolution != "spell_attack") {
+    GameplayEvent cast;
+    cast.key = "spell_cast";
+    cast.source_id = actor.id;
+    cast.target_id = intent.target_id;
+    cast.spell_school = spell->school;
+    cast.damage_type = spell->damage_type;
+    cast.x_feet = actor.world.x;
+    cast.y_feet = actor.world.y;
+    emit_gameplay(std::move(cast));
+  }
 
   if (resolution == "spell_attack") {
     Actor* target = find_actor(intent.target_id);
@@ -2060,6 +2172,26 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
              std::to_string(natural) + "+" + std::to_string(actor.spellcasting.attack_bonus) +
              "=" + std::to_string(total) + " vs AC " + std::to_string(ac) +
              (hit ? " HIT" : " MISS"));
+    {
+      GameplayEvent cast;
+      cast.key = "spell_cast";
+      cast.source_id = actor.id;
+      cast.target_id = target->id;
+      cast.spell_school = spell->school;
+      cast.damage_type = spell->damage_type;
+      cast.x_feet = actor.world.x;
+      cast.y_feet = actor.world.y;
+      emit_gameplay(std::move(cast));
+      GameplayEvent outcome;
+      outcome.key = hit ? (crit ? "crit" : "hit") : "miss";
+      outcome.source_id = actor.id;
+      outcome.target_id = target->id;
+      outcome.damage_type = spell->damage_type;
+      outcome.spell_school = spell->school;
+      outcome.x_feet = target->world.x;
+      outcome.y_feet = target->world.y;
+      emit_gameplay(std::move(outcome));
+    }
     if (hit) {
       const int damage = roll_damage_notation(damage_notation, crit);
       apply_damage(*target, damage, parse_damage_type(spell->damage_type), crit, actor.id);
@@ -2194,6 +2326,13 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       }
     }
     log_line(actor.name + " casts " + spell->name);
+    GameplayEvent cast;
+    cast.key = "spell_cast";
+    cast.source_id = actor.id;
+    cast.spell_school = spell->school;
+    cast.x_feet = actor.world.x;
+    cast.y_feet = actor.world.y;
+    emit_gameplay(std::move(cast));
   } else {
     return reject("spell resolution is not implemented");
   }
@@ -2517,6 +2656,12 @@ IntentResult Encounter::resolve_open_container(Actor& actor, const Intent& inten
     container->gold_copper = found->second.gold_copper;
     container->opened = true;
     log_line(actor.name + " opens " + container->name);
+    GameplayEvent event;
+    event.key = "loot";
+    event.source_id = actor.id;
+    event.x_feet = actor.world.x;
+    event.y_feet = actor.world.y;
+    emit_gameplay(std::move(event));
   }
   IntentResult result;
   result.ok = true;
@@ -2542,6 +2687,12 @@ IntentResult Encounter::resolve_take_item(Actor& actor, const Intent& intent) {
       container->gold_copper = 0;
     }
     log_line(actor.name + " takes the contents of " + container->name);
+    GameplayEvent event;
+    event.key = "loot";
+    event.source_id = actor.id;
+    event.x_feet = actor.world.x;
+    event.y_feet = actor.world.y;
+    emit_gameplay(std::move(event));
   } else {
     auto it = std::find_if(container->contents.begin(), container->contents.end(),
                            [&](const ItemStack& stack) { return stack.instance_id == instance; });
@@ -2551,6 +2702,12 @@ IntentResult Encounter::resolve_take_item(Actor& actor, const Intent& intent) {
     add_item(actor.inventory, items_, it->item_id, it->quantity);
     container->contents.erase(it);
     log_line(actor.name + " takes an item from " + container->name);
+    GameplayEvent event;
+    event.key = "loot";
+    event.source_id = actor.id;
+    event.x_feet = actor.world.x;
+    event.y_feet = actor.world.y;
+    emit_gameplay(std::move(event));
   }
   recompute_loadout(actor, items_, bus_);
   IntentResult result;
@@ -2745,6 +2902,12 @@ IntentResult Encounter::resolve_pickup_drop(Actor& actor, const Intent& intent) 
     split_gold_among_party(actor, it->gold_copper, "loot");
   }
   log_line(actor.name + " picks up loot");
+  GameplayEvent event;
+  event.key = "loot";
+  event.source_id = actor.id;
+  event.x_feet = actor.world.x;
+  event.y_feet = actor.world.y;
+  emit_gameplay(std::move(event));
   drops_.erase(it);
   IntentResult result;
   result.ok = true;

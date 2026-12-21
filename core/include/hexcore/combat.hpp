@@ -15,6 +15,7 @@
 #include "hexcore/rest.hpp"
 #include "hexcore/shop.hpp"
 #include "hexcore/rules.hpp"
+#include "hexcore/sounds.hpp"
 #include "hexcore/vision.hpp"
 
 #include <cstdint>
@@ -164,6 +165,9 @@ class Encounter {
   const std::vector<Actor>& actors() const { return actors_; }
   const std::vector<std::string>& turn_order() const { return turn_order_; }
   const std::vector<CombatLogLine>& combat_log() const { return combat_log_; }
+  const std::vector<GameplayEvent>& gameplay_events() const;
+  const SoundMap& sound_map() const { return sound_map_; }
+  void emit_gameplay(GameplayEvent event) const;
   const DiceEngine& dice() const { return dice_; }
   const std::vector<LightSource>& lights() const { return lights_; }
   AmbientLight ambient() const { return ambient_; }
@@ -474,6 +478,10 @@ class Encounter {
   } paused_hit_;
   std::vector<std::string> turn_order_;
   std::vector<CombatLogLine> combat_log_;
+  mutable std::vector<GameplayEvent> gameplay_events_;
+  SoundMap sound_map_;
+  mutable std::size_t dice_sound_seen_ = 0;
+  void sync_dice_sound_events() const;
   std::vector<LightSource> lights_;
   std::vector<char> party_explored_;
   std::unordered_map<std::string, std::vector<char>> player_explored_;

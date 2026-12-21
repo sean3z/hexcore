@@ -7,6 +7,8 @@
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/string.hpp>
 
+#include "hexcore/sounds.hpp"
+
 namespace godot {
 
 class HexcorePack : public RefCounted {
@@ -31,9 +33,12 @@ class HexcorePack : public RefCounted {
   String resolve_model(const String& model_path) const;
   bool pck_contains_scripts(const String& pck_path) const;
   String validate_pck(const String& pck_path) const;
+  bool load_sound_map(const String& data_root);
+  Dictionary resolve_sound(const Dictionary& event) const;
 
  private:
   Dictionary fail(const String& error) const;
+  hexcore::SoundMap sound_map_;
 };
 
 }  // namespace godot

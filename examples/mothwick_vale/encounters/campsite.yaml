@@ -34,7 +34,7 @@ lights:
   - {id: camp-fire, kind: torch, x: 8, y: 6, bright_feet: 20, dim_feet: 20}
 
 immersion:
-  ambient: res://assets/audio/ambient_den.ogg
+  ambient: res://assets/audio/ambient_forest_night.ogg
   music: res://assets/audio/music_den.ogg
   read_aloud: "A ring of stones holds last night's fire. The vale is quiet enough to camp, though something still hunts the grass."
   camera:

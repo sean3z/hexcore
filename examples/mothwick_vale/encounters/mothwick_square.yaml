@@ -43,7 +43,7 @@ lights:
   - {id: square-lantern, kind: lantern, x: 3, y: 6, bright_feet: 30, dim_feet: 30}
 
 immersion:
-  ambient: res://assets/audio/ambient_manor.ogg
+  ambient: res://assets/audio/ambient_village.ogg
   music: res://assets/audio/music_manor.ogg
   read_aloud: "Mothwick square smells of bread and wet thatch. The eastern road runs toward a silent mill."
   camera:

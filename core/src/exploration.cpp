@@ -369,6 +369,18 @@ IntentResult Encounter::resolve_explore_move(Actor& actor, const Intent& intent)
   actor.explore_path = path.waypoints;
   log_line(actor.name + " walks toward (" + std::to_string(dest.x) + ", " +
            std::to_string(dest.y) + ")");
+  GameplayEvent step;
+  step.key = "footstep";
+  step.source_id = actor.id;
+  step.x_feet = actor.world.x;
+  step.y_feet = actor.world.y;
+  emit_gameplay(std::move(step));
+  GameplayEvent move;
+  move.key = "move";
+  move.source_id = actor.id;
+  move.x_feet = dest.x;
+  move.y_feet = dest.y;
+  emit_gameplay(std::move(move));
   refresh_explore_paths();
   IntentResult result;
   result.ok = true;

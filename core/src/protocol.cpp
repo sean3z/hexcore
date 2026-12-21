@@ -395,6 +395,18 @@ void write_view(Writer& out, const ViewState& view) {
       out.i32(face);
     }
   }
+  out.u16(static_cast<std::uint16_t>(view.gameplay_events.size()));
+  for (const ViewGameplayEvent& event : view.gameplay_events) {
+    out.u64(event.sequence);
+    out.str(event.key);
+    out.str(event.source_id);
+    out.str(event.target_id);
+    out.str(event.weapon);
+    out.str(event.damage_type);
+    out.str(event.spell_school);
+    out.f32(event.x_feet);
+    out.f32(event.y_feet);
+  }
   write_lobby(out, view.lobby);
   out.str(view.encounter_id);
   out.str(view.map_scene);
@@ -587,6 +599,20 @@ ViewState read_view(Reader& in) {
       roll.faces.push_back(in.i32());
     }
     view.dice.push_back(std::move(roll));
+  }
+  const std::uint16_t gameplay_events = in.u16();
+  for (std::uint16_t i = 0; i < gameplay_events; ++i) {
+    ViewGameplayEvent event;
+    event.sequence = in.u64();
+    event.key = in.str();
+    event.source_id = in.str();
+    event.target_id = in.str();
+    event.weapon = in.str();
+    event.damage_type = in.str();
+    event.spell_school = in.str();
+    event.x_feet = in.f32();
+    event.y_feet = in.f32();
+    view.gameplay_events.push_back(std::move(event));
   }
   view.lobby = read_lobby(in);
   view.encounter_id = in.str();

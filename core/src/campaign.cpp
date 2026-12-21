@@ -1198,6 +1198,10 @@ bool CampaignSession::try_door_transition() {
   snapshot_current_room();
   const std::vector<Actor> party = copy_party();
   load_room(door->to_room, door->to_entry, party);
+  GameplayEvent event;
+  event.key = "door_open";
+  event.source_id = door->id;
+  encounter_.emit_gameplay(std::move(event));
   return true;
 }
 

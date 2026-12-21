@@ -9,6 +9,7 @@
 #include "hexcore/models.hpp"
 #include "hexcore/narrative.hpp"
 #include "hexcore/shop.hpp"
+#include "hexcore/sounds.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/rules.hpp"
 #include "yaml_io.hpp"
@@ -293,6 +294,8 @@ struct LoadedPack {
   std::unordered_map<std::string, QuestDef> quests;
   std::unordered_map<std::string, CampaignDef> campaigns;
   std::unordered_map<std::string, ShopDef> shops;
+  SoundMap sounds;
+  bool sounds_loaded = false;
   std::unordered_map<std::string, ClassDef> classes;
   std::unordered_map<std::string, RaceDef> races;
   ModelCatalog models;
@@ -528,6 +531,14 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
       bag.add_from_exception(file, ex);
       pack.campaign_failed = true;
     }
+  }
+
+  const fs::path sounds_path = layout.pack_root / "sounds.yaml";
+  if (fs::exists(sounds_path)) {
+    catch_load(bag, relative_to(layout.input, sounds_path), [&] {
+      pack.sounds = load_sound_map_file(sounds_path.string(), schema + "/sounds.schema.yaml");
+      pack.sounds_loaded = true;
+    });
   }
 
   const fs::path rules_path = layout.repo_root / "examples" / "rules.yaml";
@@ -1217,6 +1228,16 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
         }
       }
       bag.warning(loc.file, loc.line, loc.col, "flag is read but never set: " + flag, "flag");
+    }
+  }
+
+  if (pack.sounds_loaded && options.check_assets) {
+    const fs::path sounds_file = pack.layout.pack_root / "sounds.yaml";
+    const std::string rel = relative_to(pack.layout.input, sounds_file);
+    for (const SoundCue& cue : pack.sounds.cues) {
+      for (const std::string& file : cue.files) {
+        check_asset(bag, pack.layout, locate_text(sounds_file, rel, file), file, "cues.files");
+      }
     }
   }
 }

@@ -67,7 +67,8 @@ walls and door frames so they stay readable, and they stay hidden for
 units the viewing player cannot see. Each plate stays centered on its
 unit's model AABB, a short gap above the head, and only nudges vertically
 when neighboring labels would overlap. The unit name sits above the health
-bar, and the HP numbers sit just below the bar.
+bar, the HP numbers sit just below the bar, and status text such as
+Concentrating sits under the HP so the lines do not overlap.
 
 ## Examples
 

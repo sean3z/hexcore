@@ -28,7 +28,7 @@ party:
 enemies: []
 npcs:
   - {file: npcs/hesta.yaml, id: hesta, x: 8, y: 0}
-  - {file: npcs/branna.yaml, id: branna, x: 8, y: 1}
+  - {file: npcs/branna.yaml, id: branna, x: 10, y: 3}
   - {file: npcs/ned.yaml, id: ned, x: 6, y: 2}
   - {file: npcs/tamsin.yaml, id: tamsin, x: 9, y: 2}
   - {file: npcs/elowen.yaml, id: elowen, x: 4, y: 6}

@@ -16,8 +16,8 @@ const PROPS := [
 	{"path": FURN + "chair_stool_wood.glb", "pos": Vector3(16.6, 0.0, 4.35), "yaw": 180.0, "scale": 1.0},
 	{"path": FURN + "chair_stool_wood.glb", "pos": Vector3(18.4, 0.0, 4.35), "yaw": 180.0, "scale": 1.0},
 	{"path": FURN + "chair_stool_wood.glb", "pos": Vector3(20.2, 0.0, 4.35), "yaw": 180.0, "scale": 1.0},
-	{"path": REST + "stew_bowl.glb", "pos": Vector3(12.0, 1.18, 2.55), "yaw": 10.0, "scale": TABLEWARE},
-	{"path": REST + "plate_small.glb", "pos": Vector3(18.2, 1.18, 2.65), "yaw": 20.0, "scale": TABLEWARE},
+	{"path": REST + "stew_bowl.glb", "pos": Vector3(12.0, 0.94, 2.55), "yaw": 10.0, "scale": TABLEWARE},
+	{"path": REST + "plate_small.glb", "pos": Vector3(18.2, 0.94, 2.65), "yaw": 20.0, "scale": TABLEWARE},
 	{"path": FURN + "shelf_a_big.glb", "pos": Vector3(12.0, 0.0, 1.3), "yaw": 0.0, "scale": 1.0},
 	{"path": FURN + "shelf_b_large.glb", "pos": Vector3(18.0, 0.0, 1.3), "yaw": 0.0, "scale": 1.0},
 	{"path": FURN + "cabinet_medium.glb", "pos": Vector3(24.4, 0.0, 1.6), "yaw": 0.0, "scale": 1.0},
@@ -144,9 +144,9 @@ func _build_bar_counter(parent: Node3D) -> void:
 			return
 	var wood := _wood_mat(Color(0.38, 0.22, 0.12))
 	var top := _wood_mat(Color(0.48, 0.30, 0.16))
-	_box_mesh(bar, Vector3(12.4, 1.05, 1.15), Vector3(0.0, 0.52, 0.0), wood)
-	_box_mesh(bar, Vector3(12.7, 0.12, 1.35), Vector3(0.0, 1.10, 0.02), top)
-	_box_mesh(bar, Vector3(12.4, 0.10, 0.16), Vector3(0.0, 0.22, 0.62), wood)
+	_box_mesh(bar, Vector3(12.4, 0.82, 1.15), Vector3(0.0, 0.41, 0.0), wood)
+	_box_mesh(bar, Vector3(12.7, 0.10, 1.35), Vector3(0.0, 0.86, 0.02), top)
+	_box_mesh(bar, Vector3(12.4, 0.10, 0.16), Vector3(0.0, 0.18, 0.62), wood)
 
 func _build_hearth(parent: Node3D) -> void:
 	var hearth := Node3D.new()

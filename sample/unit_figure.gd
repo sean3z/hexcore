@@ -57,14 +57,17 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 	var hp := int(actor.get("hp", 0))
 	var max_hp: int = max(1, int(actor.get("max_hp", 1)))
 	var caption := str(actor.get("name", actor_id))
+	var status := ""
 	if str(actor.get("concentrating", "")) != "":
-		caption += "\nConcentrating"
-	if bool(actor.get("surprised", false)):
-		caption += "\nSurprised"
+		status = "Concentrating"
+	elif bool(actor.get("surprised", false)):
+		status = "Surprised"
 	if nameplate != null and nameplate.has_method("apply_caption"):
 		nameplate.apply_caption(caption)
+		if nameplate.has_method("apply_status"):
+			nameplate.apply_status(status)
 	else:
-		label.text = caption
+		label.text = caption if status == "" else caption + "\n" + status
 	ring.visible = active and hp > 0
 	var ratio: float = clamp(float(hp) / float(max_hp), 0.0, 1.0)
 	var temp_hp := int(actor.get("temp_hp", 0))

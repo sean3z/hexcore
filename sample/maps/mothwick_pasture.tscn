@@ -1,0 +1,40 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://maps/outdoor_dress.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/table_long.gltf.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/chest.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/halloween/lantern_standing.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/chair.gltf.glb" id="5"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(48.0, 0.3, 40.0)
+
+[sub_resource type="StandardMaterial3D" id="Grass"]
+albedo_color = Color(0.32, 0.46, 0.22, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="GrassMesh"]
+size = Vector3(48.0, 0.08, 40.0)
+material = SubResource("Grass")
+
+[node name="MothwickPasture" type="Node3D"]
+script = ExtResource("1")
+layout_id = "pasture"
+
+[node name="Ground" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="GroundShape" type="CollisionShape3D" parent="Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.0000, -0.16, 12.0000)
+shape = SubResource("BoxShape3D_ground")
+
+[node name="Grass" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.0000, -0.06, 12.0000)
+mesh = SubResource("GrassMesh")
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="Cache" parent="Props" instance=ExtResource("3")]
+transform = Transform3D(0.4500, 0.0000, 0.0000, 0.0000, 0.4500, 0.0000, 0.0000, 0.0000, 0.4500, 29.0000, 0.0000, 21.0000)
+

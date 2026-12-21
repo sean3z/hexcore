@@ -13,6 +13,8 @@ var model_root: Node3D
 var anim: AnimationPlayer
 var current_clip := ""
 var loaded_model := ""
+var held_main_model := ""
+var held_off_model := ""
 var moving := false
 var nameplate: Node3D
 var palette: Dictionary = {}
@@ -49,6 +51,7 @@ func setup(id: String, unit_side: String, actor: Dictionary = {}) -> void:
 
 func apply_state(actor: Dictionary, active: bool) -> void:
 	_ensure_model(actor)
+	_sync_held_gear(actor)
 	var hp := int(actor.get("hp", 0))
 	var max_hp: int = max(1, int(actor.get("max_hp", 1)))
 	var caption := str(actor.get("name", actor_id))
@@ -156,6 +159,7 @@ func _ensure_model(actor: Dictionary) -> void:
 			if anim != null and not anim.animation_finished.is_connected(_on_anim_finished):
 				anim.animation_finished.connect(_on_anim_finished)
 			_apply_visuals(actor)
+			_sync_held_gear(actor)
 			play_idle()
 			return
 	var runtime_path := resolved
@@ -172,6 +176,7 @@ func _ensure_model(actor: Dictionary) -> void:
 			if anim != null and not anim.animation_finished.is_connected(_on_anim_finished):
 				anim.animation_finished.connect(_on_anim_finished)
 			_apply_visuals(actor)
+			_sync_held_gear(actor)
 			play_idle()
 			return
 	_build_capsule(actor)
@@ -276,6 +281,97 @@ func _clear_figure() -> void:
 		head = null
 	anim = null
 	current_clip = ""
+	held_main_model = ""
+	held_off_model = ""
+
+func _sync_held_gear(actor: Dictionary) -> void:
+	if model_root == null:
+		return
+	var main_path := str(actor.get("held_main_model", ""))
+	var off_path := str(actor.get("held_off_model", ""))
+	if main_path == "" and off_path == "":
+		_clear_held_gear()
+		held_main_model = ""
+		held_off_model = ""
+		_hide_unused_gear(model_root, actor.get("model_keep", []))
+		return
+	_hide_all_builtin_gear(model_root)
+	if main_path != held_main_model:
+		_attach_held(model_root, "handslot.r", "HeldMain", main_path, 1.8)
+		held_main_model = main_path
+	if off_path != held_off_model:
+		_attach_held(model_root, "handslot.l", "HeldOff", off_path, 1.8)
+		held_off_model = off_path
+
+func _clear_held_gear() -> void:
+	if model_root == null:
+		return
+	for slot_name in ["handslot.r", "handslot.l"]:
+		var slot := _find_named(model_root, slot_name)
+		if slot == null:
+			continue
+		for child_name in ["HeldMain", "HeldOff"]:
+			var held := slot.get_node_or_null(child_name)
+			if held != null:
+				held.queue_free()
+
+func _attach_held(root: Node, slot_name: String, child_name: String, path: String, scale: float) -> void:
+	var slot := _find_named(root, slot_name)
+	if slot == null:
+		return
+	var existing := slot.get_node_or_null(child_name)
+	if existing != null:
+		existing.queue_free()
+	if path == "":
+		return
+	var held := _load_held_model(path)
+	if held == null:
+		return
+	held.name = child_name
+	if scale <= 0.0:
+		scale = 1.0
+	held.scale = Vector3.ONE * scale
+	held.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+	slot.add_child(held)
+
+func _load_held_model(path: String) -> Node3D:
+	var resolved := path
+	if path != "" and not path.begins_with("res://"):
+		var pack = HexcorePack.new()
+		resolved = pack.resolve_model(path)
+	if resolved.begins_with("res://") and ResourceLoader.exists(resolved):
+		var packed: PackedScene = load(resolved)
+		if packed != null:
+			var inst := packed.instantiate()
+			if inst is Node3D:
+				return inst
+			var wrap := Node3D.new()
+			wrap.add_child(inst)
+			return wrap
+	var fs := _filesystem_model_path(resolved)
+	if fs == "":
+		fs = resolved
+		if fs.begins_with("res://"):
+			fs = ProjectSettings.globalize_path(fs)
+	if fs != "" and FileAccess.file_exists(fs):
+		return _load_runtime_gltf(fs)
+	return null
+
+func _hide_all_builtin_gear(node: Node) -> void:
+	var parent_name := str(node.get_parent().name) if node.get_parent() != null else ""
+	if parent_name.begins_with("handslot") and str(node.name) != "HeldMain" and str(node.name) != "HeldOff":
+		node.visible = false
+	for child in node.get_children():
+		_hide_all_builtin_gear(child)
+
+func _find_named(node: Node, want: String) -> Node:
+	if str(node.name) == want:
+		return node
+	for child in node.get_children():
+		var found := _find_named(child, want)
+		if found != null:
+			return found
+	return null
 
 func _hide_unused_gear(node: Node, keep_value: Variant) -> void:
 	var keep: Array = []

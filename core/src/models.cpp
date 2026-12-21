@@ -2,6 +2,7 @@
 #include "hexcore/models.hpp"
 
 #include "hexcore/error.hpp"
+#include "hexcore/inventory.hpp"
 #include "yaml_io.hpp"
 
 #include <algorithm>
@@ -422,6 +423,34 @@ void resolve_race_model(RaceDef& race, const ModelCatalog& catalog) {
   if (race.model_tint.empty()) {
     race.model_tint = base->tint;
   }
+}
+
+void resolve_item_model(ItemDef& item, const ModelCatalog& catalog) {
+  if (item.model.empty() || looks_like_model_path(item.model)) {
+    return;
+  }
+  const ModelBase* base = resolve_base_ref(catalog, item.model);
+  if (base == nullptr) {
+    return;
+  }
+  item.model = base->path;
+  item.model_scale = base->scale;
+}
+
+std::string resolved_item_model_path(const ItemDef& item, const ModelCatalog& catalog) {
+  if (item.model.empty()) {
+    return {};
+  }
+  if (looks_like_model_path(item.model)) {
+    const ModelBase* named = find_model_base(catalog, item.model);
+    if (named != nullptr) {
+      const ModelBase* resolved = resolve_available_base(catalog, named->id);
+      return resolved == nullptr ? named->path : resolved->path;
+    }
+    return item.model;
+  }
+  const ModelBase* base = resolve_available_base(catalog, item.model);
+  return base == nullptr ? std::string{} : base->path;
 }
 
 void resolve_actor_model(Actor& actor, const ModelCatalog& catalog, const std::string& type,

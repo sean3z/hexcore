@@ -6,3 +6,4 @@ armor_category: shield
 ac_bonus: 2
 cost:
   gp: 10
+model: weapon_shield_a

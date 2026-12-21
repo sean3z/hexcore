@@ -128,3 +128,31 @@ models:
     base: dungeon_chair
   - id: dungeon_bar
     base: dungeon_table
+  - id: tree_2_a_color3
+    base: tree_2_a
+  - id: tree_5_a
+    base: tree_4_a
+  - id: bush_1_a_color4
+    base: bush_1_a
+  - id: rock_4_a
+    base: rock_3_e
+  - id: hill_2x2x2
+    base: rock_2_g
+  - id: hill_top_center
+    base: grass_1_a
+  - id: hill_cliff_side
+    base: rock_3_m
+  - id: weapon_sword_f
+    base: weapon_sword_d
+  - id: weapon_sword_g
+    base: weapon_sword_e
+  - id: weapon_staff_c
+    base: weapon_staff_b
+  - id: weapon_staff_d
+    base: weapon_staff_a
+  - id: weapon_wand_b
+    base: weapon_wand_a
+  - id: weapon_shield_d
+    base: weapon_shield_c
+  - id: weapon_axe_d
+    base: weapon_axe_c

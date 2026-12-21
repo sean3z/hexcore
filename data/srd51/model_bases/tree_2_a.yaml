@@ -1,0 +1,7 @@
+schema_version: 1
+id: tree_2_a
+name: Tree 2 A
+path: res://assets/kaykit/forest/tree_2_a_color1.glb
+scale: 0.74
+width: 1.0
+role: prop

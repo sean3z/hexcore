@@ -514,6 +514,8 @@ Dictionary HexcoreEncounter::get_state() const {
       const hexcore::ItemDef* def = hexcore::find_item(encounter_->items(), stack.item_id);
       item["name"] = def == nullptr ? String(stack.item_id.c_str()) : String(def->name.c_str());
       item["kind"] = def == nullptr ? String("gear") : String(hexcore::item_kind_name(def->kind));
+      item["model"] = def == nullptr ? String() : String(def->model.c_str());
+      item["model_scale"] = def == nullptr ? 1.0f : def->model_scale;
       pack.push_back(item);
     }
     inventory["items"] = pack;
@@ -557,6 +559,18 @@ Dictionary HexcoreEncounter::get_state() const {
       keep.push_back(String(piece.c_str()));
     }
     entry["model_keep"] = keep;
+    const hexcore::ItemStack* main_stack =
+        hexcore::find_stack(actor.inventory, actor.inventory.equipped.main_hand);
+    const hexcore::ItemStack* off_stack =
+        hexcore::find_stack(actor.inventory, actor.inventory.equipped.off_hand);
+    const hexcore::ItemDef* main_def =
+        main_stack == nullptr ? nullptr : hexcore::find_item(encounter_->items(), main_stack->item_id);
+    const hexcore::ItemDef* off_def =
+        off_stack == nullptr ? nullptr : hexcore::find_item(encounter_->items(), off_stack->item_id);
+    entry["held_main_model"] = main_def == nullptr ? String() : String(main_def->model.c_str());
+    entry["held_off_model"] = off_def == nullptr ? String() : String(off_def->model.c_str());
+    entry["held_main_scale"] = main_def == nullptr ? 1.0f : main_def->model_scale;
+    entry["held_off_scale"] = off_def == nullptr ? 1.0f : off_def->model_scale;
     entry["legendary_remaining"] = actor.legendary_remaining;
     entry["legendary_max"] = actor.legendary_max;
     actors.push_back(entry);
@@ -579,6 +593,7 @@ Dictionary HexcoreEncounter::get_state() const {
       item["quantity"] = stack.quantity;
       const hexcore::ItemDef* def = hexcore::find_item(encounter_->items(), stack.item_id);
       item["name"] = def == nullptr ? String(stack.item_id.c_str()) : String(def->name.c_str());
+      item["model"] = def == nullptr ? String() : String(def->model.c_str());
       contents.push_back(item);
     }
     entry["contents"] = contents;
@@ -652,6 +667,8 @@ Dictionary HexcoreEncounter::get_state() const {
     row["infinite"] = item.infinite;
     row["price_copper"] = item.price_copper;
     row["price_text"] = String(item.price_text.c_str());
+    const hexcore::ItemDef* def = hexcore::find_item(encounter_->items(), item.item_id);
+    row["model"] = def == nullptr ? String() : String(def->model.c_str());
     stock.push_back(row);
   }
   shop["stock"] = stock;

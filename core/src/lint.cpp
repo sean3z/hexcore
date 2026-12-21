@@ -674,6 +674,13 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
       bag.error("model_fallbacks.yaml", 1, 1, "unknown model id: " + entry.base, "models.base");
     }
   }
+  for (const auto& [id, item] : pack.items.items) {
+    if (id != lower_copy(item.id)) {
+      continue;
+    }
+    check_model_ref(bag, layout, pack.models, loc_for(pack, "item", item.id, "model:"), item.model,
+                    "model", options.check_assets);
+  }
   for (const auto& [id, class_def] : pack.classes) {
     check_model_ref(bag, layout, pack.models, FileLoc{"classes/" + id + ".yaml", 1, 1}, class_def.model,
                     "model", options.check_assets);

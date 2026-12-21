@@ -1,0 +1,7 @@
+schema_version: 1
+id: weapon_sword_c
+name: Sword C
+path: res://assets/kaykit/weapons/sword_c.glb
+scale: 0.55
+width: 1.0
+role: weapon

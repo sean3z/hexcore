@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/floor_wood_large.gltf.glb" id="1"]
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/wall.gltf.glb" id="2"]
@@ -7,12 +7,13 @@
 [ext_resource type="PackedScene" path="res://assets/kaykit/halloween/lantern_standing.glb" id="5"]
 [ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/banner_brown.gltf.glb" id="6"]
 [ext_resource type="Script" path="res://maps/prop_fallback.gd" id="7"]
+[ext_resource type="Script" path="res://maps/inn_dress.gd" id="8"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(36.0, 0.3, 28.0)
 
 [node name="MothwickInn" type="Node3D"]
-script = ExtResource("7")
+script = ExtResource("8")
 
 [node name="Ground" type="StaticBody3D" parent="."]
 collision_layer = 1

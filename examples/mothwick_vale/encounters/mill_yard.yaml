@@ -2,9 +2,20 @@ schema_version: 1
 id: mothwick.encounter.mill_yard
 name: Mill Yard
 map:
-  scene: res://maps/sample_skirmish.tscn
+  scene: res://maps/mothwick_mill_yard.tscn
   width: 16
   height: 12
+  blocked:
+    - [0, 0]
+    - [15, 0]
+    - [0, 11]
+    - [15, 11]
+    - [3, 0]
+    - [12, 11]
+    - [5, 10]
+    - [10, 1]
+    - [14, 4]
+    - [1, 4]
 party:
   - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
   - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}

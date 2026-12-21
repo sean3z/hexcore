@@ -10,8 +10,15 @@ godot --path sample -- --campaign examples/mothwick_vale --demo-party
 ```
 
 The pack uses the parchment Theme, CC0 room audio, and optional KayKit EXTRA
-model bases (`druid`, `engineer`, `barbarian_large`). Those bases fall back
-through `data/srd51/model_fallbacks.yaml` when the paid extras are not on disk.
+model bases (`druid`, `engineer`, `barbarian_large`, forest color variants,
+modular hills, and glowing weapons). Those bases fall back through
+`data/srd51/model_fallbacks.yaml` when the paid extras are not on disk.
+Town square, market, pasture, campsite, and mill yard use KayKit Forest
+Nature trees, bushes, grass, and rocks. Square and market also place
+standalone medieval houses, a tavern, market stalls, a well, fences, and
+barrels. The inn hall uses beds, tables, shelves, rugs, plates, pots, and
+crates, lit by candles, lanterns, and the hearth. Characters hold the
+equipped SRD weapon or shield mesh.
 
 ## Town hub
 

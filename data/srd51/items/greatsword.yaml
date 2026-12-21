@@ -9,3 +9,4 @@ damage_type: slashing
 properties: [heavy, two_handed]
 cost:
   gp: 50
+model: weapon_sword_e

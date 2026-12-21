@@ -9,3 +9,4 @@ damage_type: slashing
 properties: [light]
 cost:
   gp: 1
+model: weapon_dagger_b

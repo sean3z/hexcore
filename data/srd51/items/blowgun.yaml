@@ -12,3 +12,4 @@ range_long: 100
 ammunition: needles
 cost:
   gp: 10
+model: weapon_wand_a

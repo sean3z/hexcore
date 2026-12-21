@@ -1,0 +1,7 @@
+schema_version: 1
+id: grass_2_d
+name: Grass 2 D
+path: res://assets/kaykit/forest/grass_2_d_color1.glb
+scale: 2.0
+width: 1.0
+role: prop

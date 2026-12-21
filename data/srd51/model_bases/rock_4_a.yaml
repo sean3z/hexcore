@@ -1,0 +1,7 @@
+schema_version: 1
+id: rock_4_a
+name: Rock 4 A
+path: res://assets/kaykit/extras/forest/Rock_4_A_Color1.gltf
+scale: 1.2
+width: 1.0
+role: prop

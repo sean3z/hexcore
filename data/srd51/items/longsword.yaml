@@ -10,3 +10,4 @@ properties: [versatile]
 versatile_damage: 1d10
 cost:
   gp: 15
+model: weapon_sword_d

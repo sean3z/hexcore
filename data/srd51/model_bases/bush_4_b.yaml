@@ -1,0 +1,7 @@
+schema_version: 1
+id: bush_4_b
+name: Bush 4 B
+path: res://assets/kaykit/forest/bush_4_b_color1.glb
+scale: 2.5
+width: 1.0
+role: prop

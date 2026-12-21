@@ -1,0 +1,7 @@
+schema_version: 1
+id: tree_bare_2_b
+name: Bare Tree 2 B
+path: res://assets/kaykit/forest/tree_bare_2_b_color1.glb
+scale: 0.76
+width: 1.0
+role: prop

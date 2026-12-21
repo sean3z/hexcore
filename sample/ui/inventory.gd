@@ -117,6 +117,10 @@ func _on_pack_selected(index: int) -> void:
 	selected_instance = str(pack_list.get_item_metadata(index))
 	selected_slot = ""
 	detail_label.text = pack_list.get_item_text(index)
+	for item in current_actor.get("inventory", {}).get("items", []):
+		if str(item.get("instance_id", "")) == selected_instance and str(item.get("model", "")) != "":
+			detail_label.text += "\nModel: %s" % str(item.get("model", "")).get_file()
+			break
 	_refresh_buttons()
 
 func _select_slot(slot: String) -> void:

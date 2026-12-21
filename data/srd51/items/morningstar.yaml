@@ -8,3 +8,4 @@ damage: 1d8
 damage_type: piercing
 cost:
   gp: 15
+model: weapon_hammer_b

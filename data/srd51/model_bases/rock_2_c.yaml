@@ -1,0 +1,7 @@
+schema_version: 1
+id: rock_2_c
+name: Rock 2 C
+path: res://assets/kaykit/forest/rock_2_c_color1.glb
+scale: 1.3
+width: 1.0
+role: prop

@@ -15,6 +15,7 @@ signal hit_dice_requested(choices: Dictionary)
 
 var rest: Dictionary = {}
 var owned: Array = []
+var party: Array = []
 var spins: Dictionary = {}
 
 func _ready() -> void:
@@ -27,9 +28,11 @@ func _ready() -> void:
 func show_rest(rest_state: Dictionary, actors: Array, player_id: String, is_host: bool) -> void:
 	rest = rest_state
 	owned = []
+	party = []
 	for actor in actors:
 		if str(actor.get("side", "")) != "party":
 			continue
+		party.append(actor)
 		if str(actor.get("player_id", "")) == player_id or str(actor.get("player_id", "")) == "":
 			owned.append(actor)
 	visible = bool(rest.get("active", false))
@@ -53,10 +56,10 @@ func _rebuild(phase: String, player_id: String, is_host: bool) -> void:
 		var ready: Array = rest.get("ready_players", [])
 		var waiting: Array = rest.get("waiting_players", [])
 		var ready_label := Label.new()
-		ready_label.text = "Ready: %s" % (", ".join(ready) if not ready.is_empty() else "none")
+		ready_label.text = "Ready: %s" % _player_names(ready)
 		body.add_child(ready_label)
 		var wait_label := Label.new()
-		wait_label.text = "Waiting: %s" % (", ".join(waiting) if not waiting.is_empty() else "none")
+		wait_label.text = "Waiting: %s" % _player_names(waiting)
 		body.add_child(wait_label)
 		ready_button.disabled = ready.has(player_id)
 		return
@@ -87,6 +90,28 @@ func _rebuild(phase: String, player_id: String, is_host: bool) -> void:
 			var done := Label.new()
 			done.text = "%s already chose." % str(actor.get("name", actor.get("id", "")))
 			body.add_child(done)
+
+func _player_names(player_ids: Array) -> String:
+	if player_ids.is_empty():
+		return "none"
+	var names: PackedStringArray = PackedStringArray()
+	for player_id in player_ids:
+		names.append(_character_names_for(str(player_id)))
+	return ", ".join(names)
+
+func _character_names_for(player_id: String) -> String:
+	var names: PackedStringArray = PackedStringArray()
+	for actor in party:
+		if str(actor.get("player_id", "")) == player_id:
+			names.append(str(actor.get("name", actor.get("id", player_id))))
+	if names.is_empty() and player_id != "":
+		for actor in party:
+			if str(actor.get("player_id", "")) == "":
+				names.append(str(actor.get("name", actor.get("id", player_id))))
+				break
+	if names.is_empty():
+		return player_id
+	return ", ".join(names)
 
 func _on_confirm() -> void:
 	var choices := {}

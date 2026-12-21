@@ -176,7 +176,7 @@ func play_cast(event: Dictionary, vfx: Dictionary, units: Dictionary) -> void:
 			if spell_id.ends_with("fog_cloud") or str(vfx.get("linger", "")) == "fog":
 				_area_burst(cells, pal("vfx_linger_fog"), "fog")
 			elif spell_id.ends_with("web") or str(vfx.get("linger", "")) == "web":
-				_area_burst(cells, pal("vfx_linger_web"), "web")
+				_area_burst(cells, pal("vfx_linger_web"), "force")
 			else:
 				_area_burst(cells, color_for_impact(impact), impact)
 		"touch":
@@ -721,39 +721,46 @@ func _build_spirit(root: Node3D, zone: Dictionary) -> void:
 
 func _build_web(root: Node3D, cells: Array) -> void:
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.93, 0.91, 0.84, 0.95)
+	mat.albedo_color = Color(0.78, 0.78, 0.76, 0.38)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var centers: Array[Vector3] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
 	for cell in cells:
 		var xy := _cell_xy(cell)
 		var at := cell_world(xy.x, xy.y) + Vector3(0, 0.18, 0)
 		centers.append(at)
-		_web_strand(root, at + Vector3(-0.85, 0, -0.85), at + Vector3(0.85, 0, 0.85), mat)
-		_web_strand(root, at + Vector3(-0.85, 0, 0.85), at + Vector3(0.85, 0, -0.85), mat)
-		if reduced:
-			continue
-		_web_strand(root, at + Vector3(-0.9, 0, 0), at + Vector3(0.9, 0, 0), mat)
-		_web_strand(root, at + Vector3(0, 0, -0.9), at + Vector3(0, 0, 0.9), mat)
+		var strands := 2 if reduced else 4
+		for i in strands:
+			var yaw := rng.randf_range(0.0, TAU)
+			var length := rng.randf_range(0.55, 1.05)
+			var ox := rng.randf_range(-0.28, 0.28)
+			var oz := rng.randf_range(-0.28, 0.28)
+			var dir := Vector3(cos(yaw), 0.0, sin(yaw)) * length
+			var start := at + Vector3(ox, rng.randf_range(-0.04, 0.08), oz) - dir * 0.5
+			var finish := start + dir
+			_web_strand(root, start, finish, mat)
 	if reduced:
 		return
 	for i in centers.size():
 		var a: Vector3 = centers[i]
 		for j in range(i + 1, centers.size()):
 			var b: Vector3 = centers[j]
-			if a.distance_to(b) < 2.3:
-				_web_strand(root, a, b, mat)
+			if a.distance_to(b) < 2.3 and rng.randf() > 0.35:
+				var mid_jitter := Vector3(rng.randf_range(-0.12, 0.12), 0.0, rng.randf_range(-0.12, 0.12))
+				_web_strand(root, a + mid_jitter, b - mid_jitter, mat)
 
 func _web_strand(root: Node3D, start: Vector3, finish: Vector3, mat: Material) -> void:
 	var strand := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	var delta := finish - start
-	box.size = Vector3(0.18, 0.06, max(delta.length(), 0.05))
+	box.size = Vector3(0.018, 0.012, max(delta.length(), 0.05))
 	strand.mesh = box
 	strand.material_override = mat
 	var mid := (start + finish) * 0.5
-	mid.y = 0.42
+	mid.y = 0.28 + (start.y + finish.y) * 0.15
 	strand.position = mid
 	root.add_child(strand)
 	if delta.length() > 0.01:

@@ -4,6 +4,7 @@ name: Hesta
 model: farmer_b
 portrait: res://assets/portraits/cleric.png
 model_tint: "#b8894a"
+model_scale: 0.92
 disposition: friendly
 pose: idle
 facing: 180

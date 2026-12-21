@@ -12,6 +12,7 @@ const HP_OUTLINE := 3
 
 var caption: Label3D
 var hp_text: Label3D
+var status_text: Label3D
 var hp_bar: MeshInstance3D
 var hp_fill: MeshInstance3D
 var bar_sprite: Sprite3D
@@ -34,6 +35,8 @@ func _bind() -> void:
 		caption = get_node_or_null("Caption")
 	if hp_text == null:
 		hp_text = get_node_or_null("HpText")
+	if status_text == null:
+		status_text = get_node_or_null("StatusText")
 	if hp_bar == null:
 		hp_bar = get_node_or_null("HpBar")
 	if hp_fill == null:
@@ -87,6 +90,8 @@ func _draw_on_top() -> void:
 	_ensure_hp_text()
 	_style_label(caption, _theme_font_size("Nameplate", NAME_FONT_SIZE), _theme_outline("Nameplate", NAME_OUTLINE))
 	_style_label(hp_text, _theme_font_size("NameplateHp", HP_FONT_SIZE), _theme_outline("NameplateHp", HP_OUTLINE))
+	_ensure_status_text()
+	_style_label(status_text, _theme_font_size("NameplateHp", HP_FONT_SIZE), _theme_outline("NameplateHp", HP_OUTLINE))
 	if bar_sprite != null:
 		bar_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		bar_sprite.shaded = false
@@ -105,6 +110,8 @@ func draws_on_top() -> bool:
 		return false
 	if hp_text == null or not hp_text.no_depth_test:
 		return false
+	if status_text != null and status_text.visible and not status_text.no_depth_test:
+		return false
 	if bar_sprite == null or not bar_sprite.no_depth_test:
 		return false
 	return caption.render_priority >= OVERLAY_PRIORITY and bar_sprite.render_priority >= OVERLAY_PRIORITY
@@ -115,6 +122,14 @@ func _ensure_hp_text() -> void:
 		hp_text = Label3D.new()
 		hp_text.name = "HpText"
 		add_child(hp_text)
+
+func _ensure_status_text() -> void:
+	_bind()
+	if status_text == null:
+		status_text = Label3D.new()
+		status_text.name = "StatusText"
+		status_text.visible = false
+		add_child(status_text)
 
 func _ensure_sprite() -> void:
 	_bind()
@@ -165,6 +180,15 @@ func apply_caption(text: String) -> void:
 	if caption != null:
 		caption.text = text
 
+func apply_status(text: String) -> void:
+	_bind()
+	_ensure_status_text()
+	_draw_on_top()
+	if status_text == null:
+		return
+	status_text.text = text
+	status_text.visible = text != ""
+
 func apply_hp(ratio: float) -> void:
 	apply_vitals(int(round(ratio * 100.0)), 100, 0)
 
@@ -197,6 +221,9 @@ func place(height: float) -> void:
 	_ensure_hp_text()
 	if hp_text != null:
 		hp_text.position = Vector3(0.0, height + 0.02, 0.0)
+	_ensure_status_text()
+	if status_text != null:
+		status_text.position = Vector3(0.0, height - 0.16, 0.0)
 	if hp_bar != null:
 		hp_bar.visible = false
 	if hp_fill != null:
@@ -210,6 +237,8 @@ func apply_colors(label_color: Color, _bar_color: Color, _fill_color: Color) -> 
 		caption.modulate = label_color
 		if hp_text != null:
 			hp_text.modulate = label_color
+		if status_text != null:
+			status_text.modulate = label_color
 	_paint_bar()
 
 func set_bar_visible(shown: bool) -> void:
@@ -225,6 +254,9 @@ func set_shown(shown: bool) -> void:
 	_ensure_hp_text()
 	if hp_text != null:
 		hp_text.visible = shown
+	_ensure_status_text()
+	if status_text != null and not shown:
+		status_text.visible = false
 	set_bar_visible(shown)
 
 func set_vitals_visible(shown: bool) -> void:

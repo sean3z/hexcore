@@ -2090,6 +2090,11 @@ func _nameplate_screen_rect(unit: Node3D, camera: Camera3D) -> Rect2:
 	var screen := camera.unproject_position(anchor)
 	var width := 128.0
 	var height := 52.0
+	var plate: Node = unit.get("nameplate")
+	if plate != null:
+		var status := plate.get_node_or_null("StatusText") as Label3D
+		if status != null and status.visible and status.text != "":
+			height = 72.0
 	return Rect2(screen.x - width * 0.5, screen.y - height * 0.5, width, height)
 
 func _separate_overlapping_nameplates() -> void:
@@ -2344,9 +2349,15 @@ func _feet_world(x_feet: float, y_feet: float) -> Vector3:
 	return Vector3(x_feet / 5.0 * CELL, 0.0, y_feet / 5.0 * CELL)
 
 func _actor_world_pos(actor: Dictionary) -> Vector3:
+	var pos := Vector3.ZERO
 	if actor.has("world_x_feet"):
-		return _feet_world(float(actor.get("world_x_feet", 0.0)), float(actor.get("world_y_feet", 0.0)))
-	return _cell_world(int(actor.get("x", 0)), int(actor.get("y", 0)))
+		pos = _feet_world(float(actor.get("world_x_feet", 0.0)), float(actor.get("world_y_feet", 0.0)))
+	else:
+		pos = _cell_world(int(actor.get("x", 0)), int(actor.get("y", 0)))
+	# Keep the bartender behind the counter and clear of the north wall mesh.
+	if str(actor.get("id", "")) == "hesta" and str(state.get("current_room", "")) == "mothwick_inn":
+		pos.z = 1.92
+	return pos
 
 func _has_roamer() -> bool:
 	if str(state.get("mode", "")) != "combat":
@@ -6783,7 +6794,11 @@ func _run_spell_vfx_shot() -> void:
 	elif shot == "fireball":
 		shot_distance = 18.0
 		shot_pitch = -46.0
-	elif shot == "lightning_bolt" or shot == "web" or shot == "fog_cloud" or shot == "burning_hands":
+	elif shot == "lightning_bolt":
+		shot_distance = 18.5
+		shot_pitch = -42.0
+		focus_point = (focus_point + aim_point) * 0.5
+	elif shot == "web" or shot == "fog_cloud" or shot == "burning_hands":
 		shot_distance = 15.0
 	if camera_rig != null and camera_rig.has_method("snap_shot"):
 		camera_rig.snap_shot(focus_point, shot_distance, shot_pitch)
@@ -7383,6 +7398,7 @@ func _run_mothwick_campaign_smoke() -> void:
 	get_tree().quit()
 
 func _save_mothwick_shot(name: String) -> void:
+	shot_camera_lock = true
 	DisplayServer.window_set_size(Vector2i(1440, 900))
 	if get_window() != null:
 		get_window().size = Vector2i(1440, 900)
@@ -7404,17 +7420,24 @@ func _save_mothwick_shot(name: String) -> void:
 		camera_rig.distance = 8.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
-	if mothwick_inn_shot and camera_rig != null:
-		camera_rig.set_follow(Vector3(11.4, 0.0, 9.4))
-		camera_rig.distance = 15.0
-		camera_rig.pitch = -38.0
-		camera_rig.yaw = 6.0
+	if (mothwick_inn_shot or mothwick_inn_feature_shots) and camera_rig != null:
+		camera_rig.set_follow(Vector3(18.8, 0.0, 6.0))
+		camera_rig.distance = 15.5
+		camera_rig.pitch = -46.0
+		camera_rig.yaw = 18.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	if mothwick_inn_upstairs_shot and camera_rig != null:
 		camera_rig.set_follow(Vector3(16.0, 0.0, 11.0))
 		camera_rig.distance = 18.0
 		camera_rig.pitch = -46.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
+	if mothwick_inn_feature_shots and name == "mothwick_inn_guest_dialogue" and camera_rig != null and units.has("ulric"):
+		camera_rig.set_follow((units["ulric"] as Node3D).global_position)
+		camera_rig.distance = 7.5
+		camera_rig.pitch = -38.0
+		camera_rig.yaw = 18.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	if mothwick_camp_shot and camera_rig != null:
@@ -7429,6 +7452,7 @@ func _save_mothwick_shot(name: String) -> void:
 		var path := "/opt/cursor/artifacts/%s.png" % name
 		image.save_png(path)
 		print("MOTHWICK_SHOT %s" % path)
+	shot_camera_lock = false
 
 func _run_mothwick_shot() -> void:
 	_settle_room_after_entry()
@@ -7879,10 +7903,10 @@ func _run_mothwick_inn_shot() -> void:
 	_approach_leader(7.5, 27.5, "mothwick_inn", 80)
 	_refresh(false)
 	if camera_rig != null:
-		camera_rig.set_follow(Vector3(11.4, 0.0, 9.4))
-		camera_rig.distance = 15.0
-		camera_rig.pitch = -38.0
-		camera_rig.yaw = 6.0
+		camera_rig.set_follow(Vector3(18.8, 0.0, 6.0))
+		camera_rig.distance = 15.5
+		camera_rig.pitch = -46.0
+		camera_rig.yaw = 18.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	await _save_mothwick_shot("mothwick_inn")
@@ -7919,10 +7943,10 @@ func _run_mothwick_inn_feature_shots() -> void:
 	_approach_leader(42.5, 17.5, "mothwick_inn", 80)
 	_refresh(false)
 	if camera_rig != null:
-		camera_rig.set_follow(Vector3(16.0, 0.0, 6.0))
-		camera_rig.distance = 12.0
-		camera_rig.pitch = -32.0
-		camera_rig.yaw = 8.0
+		camera_rig.set_follow(Vector3(18.8, 0.0, 6.0))
+		camera_rig.distance = 15.5
+		camera_rig.pitch = -46.0
+		camera_rig.yaw = 18.0
 		if camera_rig.has_method("snap_to_follow"):
 			camera_rig.snap_to_follow()
 	await _save_mothwick_shot("mothwick_inn_taproom")
@@ -7975,6 +7999,13 @@ func _run_mothwick_inn_feature_shots() -> void:
 	})
 	_refresh(false)
 	_sync_dialogue()
+	if camera_rig != null and units.has("ulric"):
+		camera_rig.set_follow((units["ulric"] as Node3D).global_position)
+		camera_rig.distance = 7.5
+		camera_rig.pitch = -38.0
+		camera_rig.yaw = 18.0
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
 	await get_tree().process_frame
 	await _save_mothwick_shot("mothwick_inn_guest_dialogue")
 	get_tree().quit()
@@ -7999,8 +8030,15 @@ func _run_mothwick_rest_shot() -> void:
 	if not _settle_room_after_entry():
 		get_tree().quit(1)
 		return
+	if not _walk_campaign_to(2.5, 27.5, "mothwick_market") or not _walk_campaign_to(2.5, 27.5, "mothwick_inn"):
+		get_tree().quit(1)
+		return
 	encounter.set_connected_players(PackedStringArray(["player-1", "player-2"]), "player-1")
-	_propose_rest("long_rest")
+	encounter.submit_claim("fighter", "player-1")
+	encounter.submit_claim("cleric", "player-1")
+	encounter.submit_claim("wizard", "player-2")
+	_refresh(false)
+	_propose_rest("short_rest")
 	_refresh(false)
 	await get_tree().process_frame
 	await _save_mothwick_shot("mothwick_rest")

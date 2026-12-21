@@ -57,7 +57,7 @@ projectiles with trails. Fireball then expands into a fire sphere with a
 flash, embers, smoke, and a fading scorch. Lightning Bolt draws a jagged
 flickering bolt. Burning Hands fills the cone with flame particles. Cell
 highlights stay a low-alpha tint. Spirit Guardians orbit radiant motes
-inside a ground ring, Web lays strand decals across its cells, and Fog
+inside a ground ring, Web lays thin pale-grey strands across its cells, and Fog
 Cloud uses billboard fog. Damage-type bursts, healing glow, and a miss
 fizzle follow the host events. Particle textures come from the Kenney
 Particle Pack.

@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <system_error>
 
 #ifndef HEXCORE_SOURCE_DIR
 #define HEXCORE_SOURCE_DIR "."
@@ -151,6 +152,41 @@ void test_pack() {
   CHECK_EQ(dups.size(), 2u);
   CHECK(!dups.front().duplicate);
   CHECK(dups.back().duplicate);
+
+  const auto same_dir_twice = discover_packs({dup_dir.string(), dup_dir.string() + "/."});
+  CHECK_EQ(same_dir_twice.size(), 2u);
+  CHECK(!same_dir_twice.front().duplicate);
+  CHECK(same_dir_twice.back().duplicate);
+
+  const auto alias_dir = make_temp("pack-alias");
+  const auto alias_target = alias_dir / "packs";
+  std::filesystem::create_directories(alias_target / "only_pack");
+  write_text(alias_target / "only_pack" / "pack.yaml",
+             "schema_version: 1\nid: only_pack\nname: Only\ncampaign: campaigns/mini.yaml\n");
+  const auto alias_link = alias_dir / "packs_link";
+  std::error_code link_ec;
+  std::filesystem::create_directory_symlink(alias_target, alias_link, link_ec);
+  if (!link_ec) {
+    const auto aliased = discover_packs({alias_target.string(), alias_link.string()});
+    CHECK_EQ(aliased.size(), 1u);
+    CHECK(!aliased.front().duplicate);
+    CHECK_EQ(aliased.front().id, "only_pack");
+  }
+
+  const auto search_root = make_temp("pack-search-root");
+  std::filesystem::create_directories(search_root / "data" / "srd51");
+  std::filesystem::create_directories(search_root / "schemas" / "v1");
+  std::filesystem::create_directories(search_root / "campaigns");
+  const auto search_dirs =
+      default_campaign_search_dirs(search_root.string(), search_root.string());
+  int campaigns_hits = 0;
+  for (const std::string& dir : search_dirs) {
+    if (std::filesystem::path(dir).filename() == "campaigns" &&
+        std::filesystem::path(dir).parent_path().filename() == search_root.filename()) {
+      ++campaigns_hits;
+    }
+  }
+  CHECK_EQ(campaigns_hits, 1);
 
   const auto ratio_dir = make_temp("pack-ratio");
   const auto ratio_src = ratio_dir / "src";

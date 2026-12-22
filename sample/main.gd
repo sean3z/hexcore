@@ -192,30 +192,57 @@ var goblin_den_shot := false
 var goblin_den_guide_shots := false
 var theme_smoke := false
 var theme_shot := false
+var loading_screen: Node
+var boot_started_ms := 0
+var _cached_packs: Array = []
+var _packs_cached := false
 
 func _ready() -> void:
+	boot_started_ms = Time.get_ticks_msec()
 	headless = DisplayServer.get_name() == "headless"
 	DisplayServer.window_set_title(str(ProjectSettings.get_setting("application/config/name", "Hexcore Sample")))
-	yaml_color = load("res://yaml_color.gd")
-	palette = load("res://ui/yaml_config.gd").load_map("res://ui/hud_palette.yaml")
+	loading_screen = get_node_or_null("LoadingLayer/LoadingScreen")
+	_show_loading("Lighting the hall...", 0.06)
 	_parse_coop_args()
 	_parse_party_args()
-	_prepare_campaign_pack()
+	call_deferred("_boot")
+
+func _boot() -> void:
+	await get_tree().process_frame
+	_set_loading("Reading the palette...", 0.16)
+	yaml_color = load("res://yaml_color.gd")
+	palette = load("res://ui/yaml_config.gd").load_map("res://ui/hud_palette.yaml")
+	await get_tree().process_frame
+	if not _title_only_boot():
+		_set_loading("Opening the campaign...", 0.38)
+		await get_tree().process_frame
+		_prepare_campaign_pack()
+	else:
+		_set_loading("Finding campaigns...", 0.42)
+		await get_tree().process_frame
+		_discovered_packs()
 	if pending_pck_path != "" and not headless and not allow_pack_scripts and mounted_pack.get("lint_error", "") == "":
 		_build_world()
 		_build_hud()
 		_show_pack_code_warning()
+		_hide_loading()
 		if pck_warning_shot:
 			_run_named_shot("pck_warning")
 		return
-	_load_spell_names()
+	if not _title_only_boot():
+		_load_spell_names()
 	if _wants_creation():
+		_hide_loading()
 		get_tree().change_scene_to_file.call_deferred("res://creation.tscn")
 		return
 	if OS.get_cmdline_user_args().has("--gallery") or OS.get_cmdline_user_args().has("--gallery-shot"):
+		_hide_loading()
 		get_tree().change_scene_to_file.call_deferred("res://gallery.tscn")
 		return
-	_build_world()
+	_set_loading("Setting the table...", 0.72)
+	await get_tree().process_frame
+	if not _title_only_boot():
+		_build_world()
 	_build_hud()
 	ending_screen = get_node_or_null("EndingLayer/EndingScreen")
 	if ending_screen != null and ending_screen.has_signal("closed"):
@@ -324,6 +351,8 @@ func _ready() -> void:
 		_show_party_select()
 		return
 	_start_solo_encounter()
+	_hide_loading()
+	print("HEXCORE_BOOT_MS %d" % (Time.get_ticks_msec() - boot_started_ms))
 
 func _wants_creation() -> bool:
 	for arg in OS.get_cmdline_user_args():
@@ -347,20 +376,74 @@ func _data_root() -> String:
 			return mounted
 	return _game_root().path_join("data")
 
+func _normalize_search_dir(path: String) -> String:
+	var simplified := path.simplify_path()
+	if OS.get_name() == "Windows":
+		return simplified.to_lower()
+	return simplified
+
+func _append_search_dir(dirs: PackedStringArray, seen: Dictionary, path: String) -> void:
+	if path == "":
+		return
+	var simplified := path.simplify_path()
+	var key := _normalize_search_dir(simplified)
+	if seen.has(key):
+		return
+	seen[key] = true
+	dirs.append(simplified)
+
 func _campaign_search_dirs() -> PackedStringArray:
 	var dirs := PackedStringArray()
-	dirs.append(OS.get_executable_path().get_base_dir().path_join("campaigns"))
-	dirs.append(_game_root().path_join("campaigns"))
-	dirs.append(_game_root().path_join("examples"))
-	dirs.append(ProjectSettings.globalize_path("res://").path_join("campaigns"))
+	var seen := {}
+	_append_search_dir(dirs, seen, OS.get_executable_path().get_base_dir().path_join("campaigns"))
+	_append_search_dir(dirs, seen, _game_root().path_join("campaigns"))
+	# Packaged players keep shipped copies in campaigns/. Searching examples too
+	# lists the same ids from a second folder.
+	if not _packaged_player():
+		_append_search_dir(dirs, seen, _game_root().path_join("examples"))
+	_append_search_dir(dirs, seen, ProjectSettings.globalize_path("res://").path_join("campaigns"))
 	return dirs
+
+func _packaged_player() -> bool:
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	return DirAccess.dir_exists_absolute(exe_dir.path_join("data").path_join("srd51"))
+
+func _title_only_boot() -> bool:
+	if headless or coop:
+		return false
+	for arg in OS.get_cmdline_user_args():
+		if str(arg).begins_with("--"):
+			return false
+	return party_paths.is_empty() and encounter_path == ""
+
+func _show_loading(message: String, ratio: float) -> void:
+	if loading_screen != null and loading_screen.has_method("show_loading"):
+		loading_screen.show_loading(message, ratio)
+
+func _set_loading(message: String, ratio: float) -> void:
+	_show_loading(message, ratio)
+
+func _hide_loading() -> void:
+	if loading_screen != null and loading_screen.has_method("hide_loading"):
+		loading_screen.hide_loading()
+
+func _ensure_campaign_ready() -> void:
+	if campaign_pack_path != "" and mounted_pack.get("ok", false) and not mounted_pack.has("lint_error"):
+		return
+	_prepare_campaign_pack()
+	if spell_names.is_empty():
+		_load_spell_names()
 
 func _discovered_packs() -> Array:
 	if picker_empty_shot:
 		return []
+	if _packs_cached:
+		return _cached_packs
 	if pack_api == null:
 		pack_api = HexcorePack.new()
-	return pack_api.discover(_campaign_search_dirs())
+	_cached_packs = pack_api.discover(_campaign_search_dirs())
+	_packs_cached = true
+	return _cached_packs
 
 func _prepare_campaign_pack() -> void:
 	pack_api = HexcorePack.new()
@@ -2002,9 +2085,12 @@ func _is_reachable(cell: Vector2i) -> bool:
 	return false
 
 func _load_camera_fade() -> Dictionary:
-	var path := ProjectSettings.globalize_path("res://ui/combat_camera.yaml")
+	var yaml := load("res://ui/yaml_config.gd")
+	var path := "res://ui/combat_camera.yaml"
+	if yaml.has_method("readable_path"):
+		path = str(yaml.readable_path(path))
 	var values := {"fade_occluders": "true", "fade_alpha": "0.16"}
-	if not FileAccess.file_exists(path):
+	if path == "" or not FileAccess.file_exists(path):
 		return values
 	for line in FileAccess.get_file_as_string(path).split("\n"):
 		var trimmed := line.strip_edges()
@@ -2625,6 +2711,8 @@ func _parse_coop_args() -> void:
 		i += 1
 
 func _start_coop() -> void:
+	_ensure_campaign_ready()
+	_hide_loading()
 	_set_hud_visible(true)
 	codec = HexcoreSession.new()
 	transport = Node.new()
@@ -3384,6 +3472,7 @@ func _ensure_save_dir() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://saves"))
 
 func _show_party_select() -> void:
+	_hide_loading()
 	_set_hud_visible(true)
 	pending_party_choice = true
 	var panel: Node = hud_root.slot("party_select") if hud_root != null else null
@@ -3394,12 +3483,18 @@ func _show_party_select() -> void:
 func _on_demo_party() -> void:
 	party_paths = PackedStringArray()
 	_hide_party_select()
+	_show_loading("Setting the table...", 0.55)
+	await get_tree().process_frame
 	_start_solo_encounter()
+	_hide_loading()
 
 func _on_party_chosen(paths: PackedStringArray) -> void:
 	party_paths = paths
 	_hide_party_select()
+	_show_loading("Setting the table...", 0.55)
+	await get_tree().process_frame
 	_start_solo_encounter()
+	_hide_loading()
 
 func _hide_party_select() -> void:
 	pending_party_choice = false
@@ -3459,6 +3554,7 @@ func _player_protocol_error(message: String) -> String:
 	return message
 
 func _show_pack_code_warning() -> void:
+	_hide_loading()
 	_set_hud_visible(false)
 	if title_screen != null and title_screen.has_method("hide_title"):
 		title_screen.hide_title()
@@ -3521,11 +3617,18 @@ func _show_content_error(message: String) -> void:
 	var panel: Node = get_node_or_null("ErrorLayer/ContentError")
 	if panel != null and panel.has_method("show_errors"):
 		panel.show_errors(message)
+	_hide_loading()
 	if headless:
 		print("HEXCORE_CONTENT_INVALID")
 		get_tree().quit(1)
 
+func _ensure_world() -> void:
+	if world_env == null:
+		_build_world()
+
 func _start_solo_encounter() -> void:
+	_ensure_campaign_ready()
+	_ensure_world()
 	if mounted_pack.has("lint_error"):
 		_show_content_error(str(mounted_pack.get("lint_error")))
 		return
@@ -3564,6 +3667,7 @@ func _start_solo_encounter() -> void:
 	gameplay_events_seen = 0
 	spell_events_seen = 0
 	print("HEXCORE_SAMPLE_READY")
+	_hide_loading()
 	if manor_smoke:
 		_run_manor_smoke()
 		return
@@ -4473,9 +4577,12 @@ func _set_hud_visible(shown: bool) -> void:
 		hud_root.visible = shown
 
 func _show_title_screen() -> void:
+	_set_loading("Finding campaigns...", 0.88)
 	_set_hud_visible(false)
 	if title_screen != null and title_screen.has_method("show_title"):
 		title_screen.show_title(_save_exists(), _discovered_packs())
+	_hide_loading()
+	print("HEXCORE_TITLE_MS %d" % (Time.get_ticks_msec() - boot_started_ms))
 
 func _apply_campaign_theme() -> void:
 	var theme_select := load("res://ui/theme_select.gd")
@@ -4499,15 +4606,16 @@ func _apply_campaign_theme() -> void:
 
 func _on_campaign_selected(path: String) -> void:
 	campaign_pack_path = path
-	_prepare_campaign_pack()
-	_apply_campaign_theme()
 
 func _on_title_host() -> void:
+	_show_loading("Opening the campaign...", 0.3)
+	await get_tree().process_frame
 	if title_screen != null and title_screen.has_method("selected_campaign_path"):
 		var selected := str(title_screen.selected_campaign_path())
 		if selected != "":
 			campaign_pack_path = selected
 			_prepare_campaign_pack()
+			_apply_campaign_theme()
 	if title_screen != null and title_screen.has_method("hide_title"):
 		title_screen.hide_title()
 	coop = true
@@ -4690,11 +4798,17 @@ func _run_glb_smoke() -> void:
 	get_tree().quit()
 
 func _on_continue_game() -> void:
+	_show_loading("Opening the saved campaign...", 0.25)
+	await get_tree().process_frame
 	if title_screen != null and title_screen.has_method("hide_title"):
 		title_screen.hide_title()
 	_continue_from_save()
+	_hide_loading()
 
 func _continue_from_save() -> void:
+	_ensure_campaign_ready()
+	_ensure_world()
+	_apply_campaign_theme()
 	_set_hud_visible(true)
 	autosave_enabled = false
 	_ensure_save_dir()
@@ -4726,17 +4840,25 @@ func _continue_from_save() -> void:
 		_run_continue_shot()
 
 func _on_new_game() -> void:
+	_show_loading("Opening the campaign...", 0.22)
+	await get_tree().process_frame
 	if title_screen != null and title_screen.has_method("selected_campaign_path"):
 		var selected := str(title_screen.selected_campaign_path())
 		if selected != "":
 			campaign_pack_path = selected
-			_prepare_campaign_pack()
+	_set_loading("Reading the pack...", 0.48)
+	await get_tree().process_frame
+	_prepare_campaign_pack()
+	_apply_campaign_theme()
+	_set_loading("Setting the table...", 0.78)
+	await get_tree().process_frame
 	if title_screen != null and title_screen.has_method("hide_title"):
 		title_screen.hide_title()
 	if party_paths.is_empty() and not _wants_demo_party():
 		_show_party_select()
 		return
 	_start_solo_encounter()
+	_hide_loading()
 
 func _on_save_pressed() -> void:
 	_ensure_save_dir()

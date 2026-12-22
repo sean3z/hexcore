@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/hud/hud_root.tscn" id="2"]
@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://ui/pack_code_warning.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://ui/read_aloud.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://ui/dice_tray.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://ui/loading_screen.tscn" id="9"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -42,3 +43,8 @@ layer = 32
 layer = 31
 
 [node name="DiceTray" parent="DiceLayer" instance=ExtResource("8")]
+
+[node name="LoadingLayer" type="CanvasLayer" parent="."]
+layer = 50
+
+[node name="LoadingScreen" parent="LoadingLayer" instance=ExtResource("9")]

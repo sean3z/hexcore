@@ -34,6 +34,23 @@ std::string lower_copy(std::string text) {
   return text;
 }
 
+std::string canonical_path_key(const fs::path& path) {
+  std::error_code ec;
+  fs::path resolved = fs::weakly_canonical(path, ec);
+  if (ec) {
+    resolved = fs::absolute(path, ec);
+    if (ec) {
+      resolved = path;
+    }
+    resolved = resolved.lexically_normal();
+  }
+  std::string text = resolved.generic_string();
+#ifdef _WIN32
+  text = lower_copy(text);
+#endif
+  return text;
+}
+
 bool is_yaml(const fs::path& path) {
   const auto ext = path.extension().string();
   return ext == ".yaml" || ext == ".yml";
@@ -355,14 +372,17 @@ std::string resolve_game_root(const std::string& hint) {
 std::vector<std::string> default_campaign_search_dirs(const std::string& game_root,
                                                       const std::string& executable_dir) {
   std::vector<std::string> dirs;
+  std::unordered_set<std::string> seen;
   auto add = [&](const fs::path& path) {
     if (path.empty()) {
       return;
     }
-    const std::string text = path.string();
-    if (std::find(dirs.begin(), dirs.end(), text) == dirs.end()) {
-      dirs.push_back(text);
+    const std::string text = path.lexically_normal().string();
+    const std::string key = canonical_path_key(path);
+    if (!seen.insert(key).second) {
+      return;
     }
+    dirs.push_back(text);
   };
   if (!executable_dir.empty()) {
     add(fs::path(executable_dir) / "campaigns");
@@ -408,10 +428,14 @@ PackInfo read_pack_info(const std::string& pack_path) {
 
 std::vector<PackInfo> discover_packs(const std::vector<std::string>& search_dirs) {
   std::vector<PackInfo> packs;
-  std::unordered_set<std::string> seen;
+  std::unordered_set<std::string> seen_dirs;
+  std::unordered_set<std::string> seen_packs;
   for (const std::string& dir : search_dirs) {
     const fs::path root(dir);
     if (!fs::exists(root) || !fs::is_directory(root)) {
+      continue;
+    }
+    if (!seen_dirs.insert(canonical_path_key(root)).second) {
       continue;
     }
     std::vector<fs::path> entries;
@@ -423,6 +447,9 @@ std::vector<PackInfo> discover_packs(const std::vector<std::string>& search_dirs
       const bool zip = fs::is_regular_file(entry) && lower_copy(entry.extension().string()) == ".zip";
       const bool folder = fs::is_directory(entry) && fs::exists(entry / "pack.yaml");
       if (!zip && !folder) {
+        continue;
+      }
+      if (!seen_packs.insert(canonical_path_key(entry)).second) {
         continue;
       }
       PackInfo info = read_pack_info(entry.string());
@@ -439,13 +466,15 @@ std::vector<PackInfo> discover_packs(const std::vector<std::string>& search_dirs
   std::unordered_map<std::string, std::size_t> winner;
   for (std::size_t i = 0; i < packs.size(); ++i) {
     const std::string key = lower_copy(packs[i].id.empty() ? fs::path(packs[i].path).filename().string() : packs[i].id);
-    const bool shipped = packs[i].path.find("/examples/") != std::string::npos;
+    const std::string pack_path = fs::path(packs[i].path).generic_string();
+    const bool shipped = pack_path.find("/examples/") != std::string::npos;
     const auto found = winner.find(key);
     if (found == winner.end()) {
       winner.emplace(key, i);
       continue;
     }
-    const bool current_shipped = packs[found->second].path.find("/examples/") != std::string::npos;
+    const std::string current_path = fs::path(packs[found->second].path).generic_string();
+    const bool current_shipped = current_path.find("/examples/") != std::string::npos;
     if (shipped && !current_shipped) {
       packs[found->second].duplicate = true;
       packs[found->second].warning = "duplicate pack id: " + packs[found->second].id + " (the shipped pack is used)";

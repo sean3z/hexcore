@@ -11,7 +11,8 @@
    - Windows: `Hexcore.exe`
 
 The title screen lists campaigns found in `campaigns/` next to the game.
-Briarwatch Manor is included as the example campaign.
+Briarwatch Manor is included as the example campaign. A progress screen
+appears while the game starts and while a chosen campaign loads.
 
 ## Co-op
 

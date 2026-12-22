@@ -57,10 +57,18 @@ static func coerce_value(text: String) -> Variant:
 		return null
 	return value
 
+static func readable_path(path: String) -> String:
+	if FileAccess.file_exists(path):
+		return path
+	var resolved := ProjectSettings.globalize_path(path)
+	if resolved != "" and FileAccess.file_exists(resolved):
+		return resolved
+	return ""
+
 static func load_map(path: String) -> Dictionary:
 	var values := {}
-	var resolved := ProjectSettings.globalize_path(path)
-	if not FileAccess.file_exists(resolved):
+	var resolved := readable_path(path)
+	if resolved == "":
 		return values
 	var line_no := 0
 	for raw in FileAccess.get_file_as_string(resolved).split("\n"):
@@ -107,8 +115,8 @@ static func as_int(values: Dictionary, key: String, fallback: int, min_value: in
 
 static func load_slots(path: String) -> Array:
 	var slots: Array = []
-	var resolved := ProjectSettings.globalize_path(path)
-	if not FileAccess.file_exists(resolved):
+	var resolved := readable_path(path)
+	if resolved == "":
 		return slots
 	var current := {}
 	for line in FileAccess.get_file_as_string(resolved).split("\n"):

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.1
+
+- Player campaign list no longer repeats the same folder
+- Boot and new-game loads show a progress screen
+- Exported players load HUD YAML so New Game can start
+
 ## v0.1.0
 
 First playable Hexcore slice.

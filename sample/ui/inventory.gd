@@ -22,6 +22,7 @@ signal transfer_requested(actor_id: String, target_id: String, instance_id: Stri
 @onready var close_button: Button = %CloseButton
 @onready var hint_label: Label = %HintLabel
 
+var icons = load("res://ui/icon_map.gd")
 var actor_id := ""
 var selected_instance := ""
 var selected_slot := ""
@@ -31,6 +32,10 @@ var current_actor: Dictionary = {}
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_fit_to_viewport()
+	var viewport := get_viewport()
+	if viewport != null and not viewport.size_changed.is_connected(_fit_to_viewport):
+		viewport.size_changed.connect(_fit_to_viewport)
 	modulate.a = 0.0
 	var tween := create_tween()
 	tween.tween_property(self, "modulate:a", 1.0, 0.16)
@@ -114,7 +119,8 @@ func _show_actor(actor: Dictionary) -> void:
 		tile.theme_type_variation = &"HotbarSlot"
 		tile.custom_minimum_size = Vector2(72, 72)
 		tile.expand_icon = true
-		tile.icon = _item_icon(item)
+		var item_tex: Texture2D = icons.item_texture(item)
+		tile.icon = item_tex
 		tile.tooltip_text = caption
 		var rarity := str(item.get("rarity", "common"))
 		if rarity != "" and rarity != "common":
@@ -147,8 +153,17 @@ func _item_icon(item: Dictionary) -> Texture2D:
 func _dress_slot(button: Button, icon_key: String, instance_id: String, inventory: Dictionary) -> void:
 	button.expand_icon = true
 	button.text = ""
-	var path := "res://assets/ui/icons/%s.png" % icon_key
-	button.icon = load(path) if ResourceLoader.exists(path) else null
+	var equipped_item := {}
+	for item in inventory.get("items", []):
+		if str(item.get("instance_id", "")) == instance_id:
+			equipped_item = item
+			break
+	if not equipped_item.is_empty():
+		var slot_tex: Texture2D = icons.item_texture(equipped_item)
+		button.icon = slot_tex
+	else:
+		var path := "res://assets/ui/icons/%s.png" % icon_key
+		button.icon = load(path) if ResourceLoader.exists(path) else null
 	button.tooltip_text = _slot_caption(icon_key.capitalize(), instance_id, inventory)
 	button.modulate = Color(1, 1, 1, 1) if instance_id != "" else Color(0.7, 0.66, 0.58, 1)
 
@@ -259,3 +274,26 @@ func _slot_drop(_at_position: Vector2, data: Variant, slot: String) -> void:
 	if instance_id == "":
 		return
 	equip_requested.emit(actor_id, instance_id, slot)
+
+func _fit_to_viewport() -> void:
+	var view := get_viewport_rect().size
+	var width := minf(920.0, maxf(view.x - 48.0, 320.0))
+	var height := minf(640.0, maxf(view.y - 48.0, 280.0))
+	set_anchors_preset(Control.PRESET_CENTER)
+	anchor_left = 0.5
+	anchor_right = 0.5
+	anchor_top = 0.5
+	anchor_bottom = 0.5
+	offset_left = -width * 0.5
+	offset_right = width * 0.5
+	offset_top = -height * 0.5
+	offset_bottom = height * 0.5
+	custom_minimum_size = Vector2(minf(width, 560.0), minf(height, 360.0))
+	if hint_label != null:
+		hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint_label.clip_text = false
+	if detail_label != null:
+		detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		detail_label.clip_text = false
+	if pack_grid != null:
+		pack_grid.columns = 4 if width < 760.0 else 6

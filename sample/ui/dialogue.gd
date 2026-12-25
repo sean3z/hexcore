@@ -23,11 +23,24 @@ func _ready() -> void:
 		viewport.size_changed.connect(_place_above_actions)
 
 func _place_above_actions() -> void:
+	var view := get_viewport_rect().size
+	var width := minf(920.0, maxf(view.x - 48.0, 320.0))
+	var height := minf(392.0, maxf(view.y - 200.0, 240.0))
 	set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	offset_left = -460.0
-	offset_right = 460.0
-	offset_bottom = -168.0
-	offset_top = -560.0
+	anchor_left = 0.5
+	anchor_right = 0.5
+	anchor_top = 1.0
+	anchor_bottom = 1.0
+	offset_left = -width * 0.5
+	offset_right = width * 0.5
+	offset_bottom = -168.0 if view.y >= 820.0 else -148.0
+	offset_top = offset_bottom - height
+	custom_minimum_size = Vector2(minf(width, 480.0), minf(height, 240.0))
+	if body_label != null:
+		body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body_label.clip_text = false
+	if speaker_label != null:
+		speaker_label.clip_text = false
 
 func show_dialogue(dialogue: Dictionary, local_player_id: String) -> void:
 	var was_visible := visible

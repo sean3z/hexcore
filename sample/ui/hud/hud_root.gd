@@ -2,6 +2,13 @@ extends Control
 
 @export var layout_config := "res://ui/hud_layout.yaml"
 
+const SAFE := 16.0
+const HOTBAR_MAX := 1280.0
+const LOG_MAX := 420.0
+const LOG_MIN := 260.0
+const PARTY_WIDE := 124.0
+const PARTY_NARROW := 96.0
+
 var slots: Dictionary = {}
 var palette: Dictionary = {}
 var floater_scene: PackedScene
@@ -10,11 +17,17 @@ var nameplate_scene: PackedScene
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_apply_saved_ui_scale()
 	_fit_to_viewport()
 	_load_layout()
+	_layout_hud()
 	var viewport := get_viewport()
-	if viewport != null and not viewport.size_changed.is_connected(_fit_to_viewport):
-		viewport.size_changed.connect(_fit_to_viewport)
+	if viewport != null and not viewport.size_changed.is_connected(_on_viewport_resized):
+		viewport.size_changed.connect(_on_viewport_resized)
+
+func _on_viewport_resized() -> void:
+	_fit_to_viewport()
+	_layout_hud()
 
 func _fit_to_viewport() -> void:
 	var viewport := get_viewport()
@@ -22,6 +35,17 @@ func _fit_to_viewport() -> void:
 		return
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	position = Vector2.ZERO
+
+func _apply_saved_ui_scale() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://hexcore_settings.cfg") != OK:
+		return
+	if not cfg.has_section_key("settings", "text_scale"):
+		return
+	var value := float(cfg.get_value("settings", "text_scale", 1.0))
+	get_tree().root.content_scale_factor = value
+	if theme != null:
+		theme.default_font_size = int(round(18.0 * value))
 
 func slot(id: String) -> Node:
 	return slots.get(id)
@@ -56,3 +80,132 @@ func _load_layout() -> void:
 		node.name = id
 		add_child(node)
 		slots[id] = node
+	_apply_saved_ui_scale()
+
+func _layout_hud() -> void:
+	var view := get_viewport_rect().size
+	if view.x < 64.0 or view.y < 64.0:
+		return
+	var narrow := view.x < 1500.0
+	var short := view.y < 820.0
+	var party_w := PARTY_NARROW if narrow else PARTY_WIDE
+	var log_w := clampf(view.x * 0.22, LOG_MIN, LOG_MAX)
+	if narrow:
+		log_w = clampf(view.x * 0.24, 240.0, 320.0)
+	_place_status()
+	_place_party(party_w, short)
+	_place_initiative(party_w, log_w)
+	_place_log(log_w, short, narrow)
+	_place_hotbar(view, short)
+	_place_center_panel(slots.get("reaction"), 440.0, 160.0)
+	_place_center_panel(slots.get("lobby"), 560.0, 420.0)
+	if slots.get("party_select") is Control:
+		var select := slots.get("party_select") as Control
+		select.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func _place_status() -> void:
+	var status := slots.get("status") as Control
+	if status == null:
+		return
+	status.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	status.offset_left = SAFE
+	status.offset_top = 10.0
+	status.offset_right = SAFE + 196.0
+	status.offset_bottom = 50.0
+	status.grow_horizontal = Control.GROW_DIRECTION_END
+	status.grow_vertical = Control.GROW_DIRECTION_END
+
+func _place_party(party_w: float, short: bool) -> void:
+	var party := slots.get("party_bar") as Control
+	if party == null:
+		return
+	party.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	party.anchor_left = 0.0
+	party.anchor_right = 0.0
+	party.anchor_top = 0.0
+	party.anchor_bottom = 1.0
+	party.offset_left = SAFE
+	party.offset_top = 64.0 if not short else 52.0
+	party.offset_right = SAFE + party_w
+	party.offset_bottom = -168.0 if not short else -148.0
+	party.grow_horizontal = Control.GROW_DIRECTION_END
+	party.grow_vertical = Control.GROW_DIRECTION_BOTH
+	if party.has_method("fit_available"):
+		var view_h := get_viewport_rect().size.y
+		var party_h := maxf(view_h - party.offset_top + party.offset_bottom, 120.0)
+		party.fit_available(party_w, party_h, short)
+
+func _place_initiative(party_w: float, log_w: float) -> void:
+	var bar := slots.get("initiative") as Control
+	if bar == null:
+		return
+	var view := get_viewport_rect().size
+	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar.anchor_left = 0.0
+	bar.anchor_right = 1.0
+	bar.anchor_top = 0.0
+	bar.anchor_bottom = 0.0
+	bar.offset_left = SAFE + party_w + 12.0
+	bar.offset_right = -(SAFE + log_w + 12.0)
+	bar.offset_top = 10.0
+	bar.offset_bottom = 132.0 if view.y >= 820.0 else 112.0
+	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	if bar.has_method("fit_available"):
+		bar.fit_available(maxf(view.x - party_w - log_w - SAFE * 4.0, 240.0))
+
+func _place_log(log_w: float, short: bool, narrow: bool) -> void:
+	var log_panel := slots.get("log") as Control
+	if log_panel == null:
+		return
+	log_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	log_panel.anchor_left = 1.0
+	log_panel.anchor_right = 1.0
+	log_panel.anchor_top = 0.0
+	log_panel.anchor_bottom = 1.0
+	log_panel.offset_left = -(SAFE + log_w)
+	log_panel.offset_right = -SAFE
+	log_panel.offset_top = 148.0 if not short else 124.0
+	log_panel.offset_bottom = -168.0 if not short else -148.0
+	log_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	log_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	if log_panel.has_method("fit_available"):
+		log_panel.fit_available(log_w, short, narrow)
+
+func _place_hotbar(view: Vector2, short: bool) -> void:
+	var hotbar := slots.get("hotbar") as Control
+	if hotbar == null:
+		return
+	var width := minf(HOTBAR_MAX, view.x - SAFE * 2.0)
+	var height := 152.0 if not short else 136.0
+	hotbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hotbar.anchor_left = 0.5
+	hotbar.anchor_right = 0.5
+	hotbar.anchor_top = 1.0
+	hotbar.anchor_bottom = 1.0
+	hotbar.offset_left = -width * 0.5
+	hotbar.offset_right = width * 0.5
+	hotbar.offset_top = -(SAFE + height)
+	hotbar.offset_bottom = -SAFE
+	hotbar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hotbar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hotbar.custom_minimum_size = Vector2(minf(width, 720.0), height)
+	if hotbar.has_method("fit_available"):
+		hotbar.fit_available(width, short)
+
+func _place_center_panel(node: Variant, max_w: float, max_h: float) -> void:
+	if not (node is Control):
+		return
+	var panel := node as Control
+	var view := get_viewport_rect().size
+	var width := minf(max_w, view.x - SAFE * 2.0)
+	var height := minf(max_h, view.y - SAFE * 2.0)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -width * 0.5
+	panel.offset_right = width * 0.5
+	panel.offset_top = -height * 0.5
+	panel.offset_bottom = height * 0.5
+	panel.custom_minimum_size = Vector2(minf(width, 280.0), minf(height, 120.0))

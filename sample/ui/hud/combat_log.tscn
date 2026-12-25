@@ -8,15 +8,15 @@ anchor_left = 1.0
 anchor_top = 0.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -332.0
-offset_top = 228.0
+offset_left = -436.0
+offset_top = 148.0
 offset_right = -16.0
 offset_bottom = -168.0
 grow_horizontal = 0
 grow_vertical = 2
 clip_contents = true
 mouse_filter = 0
-custom_minimum_size = Vector2(280, 180)
+custom_minimum_size = Vector2(260, 180)
 script = ExtResource("1")
 
 [node name="Box" type="VBoxContainer" parent="."]
@@ -25,7 +25,7 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 
 [node name="LogTitle" type="Label" parent="Box"]
-theme_type_variation = &"HudTitle"
+theme_type_variation = &"SectionLabel"
 layout_mode = 2
 text = "Combat log"
 
@@ -42,7 +42,11 @@ size_flags_stretch_ratio = 1.4
 horizontal_scroll_mode = 0
 clip_contents = true
 
-[node name="LogBox" type="RichTextLabel" parent="Box/LogScroll"]
+[node name="LogPad" type="MarginContainer" parent="Box/LogScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LogBox" type="RichTextLabel" parent="Box/LogScroll/LogPad"]
 unique_name_in_owner = true
 theme_type_variation = &"HudLog"
 layout_mode = 2
@@ -52,7 +56,6 @@ bbcode_enabled = true
 fit_content = true
 scroll_active = false
 autowrap_mode = 3
-offset_top = 4.0
 
 [node name="DiceTitle" type="Label" parent="Box"]
 theme_type_variation = &"HudTitle"
@@ -65,6 +68,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+clip_contents = true
 
 [node name="DiceBox" type="RichTextLabel" parent="Box/DiceScroll"]
 unique_name_in_owner = true

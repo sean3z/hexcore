@@ -228,7 +228,7 @@ the Coast art and they are not SRD product identity.
 
 - Author: Hexcore contributors
 - License: CC0 1.0 Universal
-- Files: `ui/frame_*.png`, `ui/portrait_ring.png`, and monochrome ability, school, and condition glyphs in `ui/icons/`
+- Files: `ui/frame_*.png`, `ui/portrait_ring.png`, `ui/crests/*.png`, and monochrome ability, school, condition, spell, weapon, and armor glyphs in `ui/icons/`
 
 ## Hexcore UI icons
 

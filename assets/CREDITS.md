@@ -210,6 +210,18 @@ the Coast art and they are not SRD product identity.
 - Source: https://opengameart.org/content/crickets-ambient-noise-loopable
 - Files: `audio/ambient_forest_night.ogg` (re-encoded short loop)
 
+## Hexcore UI icons
+
+- Author: Hexcore contributors
+- License: CC0 1.0 Universal
+- Files: `ui/campfire.png`, `ui/moon.png`
+
+## Hexcore UI icons
+
+- Author: Hexcore contributors
+- License: CC0 1.0 Universal
+- Files: `ui/campfire.png`, `ui/moon.png`
+
 ## Hexcore portraits
 
 - Author: Hexcore contributors

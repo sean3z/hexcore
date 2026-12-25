@@ -65,6 +65,7 @@ func tick(camera: Camera3D, party_origin: Vector3, look_at: Vector3 = Vector3.ZE
 		_update_chunks(false, camera)
 	_update_overlay()
 	_track_fps()
+	_tick_look_pass()
 
 func light_counts() -> Dictionary:
 	var visible := 0
@@ -104,6 +105,10 @@ func _apply_project_defaults() -> void:
 	if bool(config.get("occlusion_culling", true)):
 		RenderingServer.viewport_set_use_occlusion_culling(host.get_viewport().get_viewport_rid(), true)
 
+func look_pass_enabled() -> bool:
+	var quality := quality_name()
+	return bool(config.get("look_pass", true)) and quality != "low"
+
 func apply_environment(environment: Environment) -> void:
 	if environment == null:
 		return
@@ -112,6 +117,38 @@ func apply_environment(environment: Environment) -> void:
 	environment.glow_intensity = YAML.as_float(config, "glow_intensity", 0.18, 0.0, 2.0)
 	environment.glow_bloom = 0.04
 	environment.glow_hdr_threshold = 1.1
+	if not look_pass_enabled():
+		return
+	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	environment.tonemap_exposure = YAML.as_float(config, "exposure", 1.08, 0.4, 2.0)
+	environment.adjustment_enabled = true
+	environment.adjustment_saturation = 1.06
+	environment.adjustment_contrast = 1.04
+	environment.fog_enabled = true
+	environment.fog_density = maxf(environment.fog_density, YAML.as_float(config, "height_fog", 0.012, 0.0, 0.08))
+	environment.fog_height = 0.4
+	environment.fog_height_density = 0.18
+	var method := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
+	if bool(config.get("ssao", true)) and quality_name() != "low" and method == "forward_plus":
+		environment.ssao_enabled = true
+		environment.ssao_radius = 1.2
+		environment.ssao_intensity = 1.4
+	if bool(config.get("flame_bloom", true)):
+		environment.glow_enabled = true
+		environment.glow_hdr_threshold = 0.85
+		environment.glow_bloom = 0.12
+
+func _tick_look_pass() -> void:
+	if host == null or not look_pass_enabled() or not bool(config.get("light_flicker", true)):
+		return
+	var t := Time.get_ticks_msec() * 0.001
+	var lights: Array = []
+	_collect_lights(host, lights)
+	for light in lights:
+		if light is OmniLight3D:
+			var base := float(light.get_meta("base_energy", light.light_energy))
+			light.set_meta("base_energy", base)
+			light.light_energy = base * (0.88 + 0.12 * sin(t * 7.0 + light.global_position.x))
 
 func _prepare_static_tree(node: Node) -> void:
 	_batch_repeated_meshes(node)
@@ -258,7 +295,8 @@ func _update_chunks(force: bool, camera: Camera3D = null) -> void:
 		var flat := Vector3(center.x, focus.y, center.z)
 		var near := focus.distance_to(flat) <= range_end
 		var in_view := _chunk_in_frustum(camera, center, margin)
-		var active := near and (in_view or focus.distance_to(flat) <= margin * 2.0)
+		var close_zoom := camera.global_position.distance_to(focus) <= 12.0
+		var active := near and (in_view or close_zoom or focus.distance_to(flat) <= margin * 3.0)
 		if force or chunk.visible != active:
 			chunk.visible = active
 			chunk.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED

@@ -340,4 +340,52 @@ IntentResult Encounter::resolve_close_door(Actor& actor, const Intent& intent) {
   return result;
 }
 
+IntentResult Encounter::force_area_door(Actor& actor, const std::string& door_id,
+                                        const std::string& method) {
+  AreaDoorRuntime* found = nullptr;
+  for (AreaDoorRuntime& door : area_doors_) {
+    if (door.def.id == door_id) {
+      found = &door;
+      break;
+    }
+  }
+  if (found == nullptr) {
+    return reject("unknown door");
+  }
+  if (method == "knock") {
+    log_line(actor.name + " knocks.");
+    if (found->locked) {
+      IntentResult result;
+      result.ok = true;
+      return result;
+    }
+    found->locked = false;
+  } else if (method == "pick" || method == "break") {
+    CheckRequest request;
+    request.scores = actor.abilities;
+    request.ability = method == "pick" ? Ability::Dexterity : Ability::Strength;
+    request.dc = method == "pick" ? 12 : 14;
+    request.level = actor.level;
+    request.source_id = actor.id;
+    const CheckResult check = ability_check(dice_, request, bus_);
+    log_line(actor.name + (method == "pick" ? " tries the lock: " : " tries to break the door: ") +
+             std::to_string(check.total) + " vs DC " + std::to_string(check.dc));
+    if (!check.success) {
+      return reject(method == "pick" ? "the lock holds" : "the door holds");
+    }
+    found->locked = false;
+  } else {
+    return reject("unknown door action");
+  }
+  if (!open_area_door(door_id, &actor)) {
+    found->locked = false;
+    if (!open_area_door(door_id, &actor)) {
+      return reject("the door will not open");
+    }
+  }
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
 }  // namespace hexcore

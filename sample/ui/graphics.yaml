@@ -17,3 +17,12 @@ glow_intensity: 0.18
 msaa: off
 screen_aa: fxaa
 occlusion_culling: true
+look_pass: true
+tonemap: aces
+exposure: 1.08
+height_fog: 0.012
+ssao: true
+flame_bloom: true
+light_flicker: true
+dust_motes: true
+ground_detail: true

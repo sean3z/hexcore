@@ -50,6 +50,8 @@ func _ready() -> void:
 		add_child(camera)
 	camera.current = true
 	camera.fov = 42.0
+	camera.near = 0.05
+	camera.far = 220.0
 	_load_camera_config()
 	_apply_camera()
 

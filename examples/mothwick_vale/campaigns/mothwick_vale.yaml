@@ -34,6 +34,7 @@ doors:
   - {id: mothwick_market_to_mothwick_square, from_room: mothwick_market, to_room: mothwick_square, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
   - {id: mothwick_square_to_mothwick_market, from_room: mothwick_square, to_room: mothwick_market, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
   - {id: mothwick_square_to_mill_yard, from_room: mothwick_square, to_room: mill_yard, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: square_tavern_door, from_room: mothwick_square, to_room: mothwick_inn, to_entry: from_west, closed: true, locked: true, cells: [[8, 2]], name: Tavern door}
   - {id: mill_yard_to_mothwick_square, from_room: mill_yard, to_room: mothwick_square, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
   - {id: mill_yard_to_mill_cellar, from_room: mill_yard, to_room: mill_cellar, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
   - {id: mill_cellar_to_mill_yard, from_room: mill_cellar, to_room: mill_yard, to_entry: from_east, closed: false, locked: false, cells: [[0, 6], [0, 7]]}

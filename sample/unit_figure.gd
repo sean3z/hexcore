@@ -148,6 +148,17 @@ func _hides_town_vitals(actor: Dictionary) -> bool:
 		return false
 	return unit_side == "npc" or bool(actor.get("is_npc", false)) or bool(actor.get("ambient", false))
 
+func face_travel(dest: Vector3) -> void:
+	var flat := Vector3(dest.x, global_position.y, dest.z)
+	if global_position.distance_to(flat) <= 0.02:
+		return
+	# Godot look_at aims -Z at the target. KayKit and Quaternius walk along +Z.
+	look_at(flat, Vector3.UP)
+	rotate_y(PI)
+
+func face_yaw(degrees: float) -> void:
+	rotation_degrees.y = degrees + 180.0
+
 func play_idle() -> void:
 	if rest_pose == "sit" and _play_clip(["Sit_Chair_Idle", "Sit_Chair_Pose", "Sit_Floor_Idle"], true):
 		_clear_fallback_sit()
@@ -156,13 +167,25 @@ func play_idle() -> void:
 		_apply_fallback_sit()
 	else:
 		_clear_fallback_sit()
-	if _play_clip(["Idle", "Idle_Combat", "Unarmed_Idle", "Idle_A", "Rat_Idle", "Spider_Idle", "Bat_Flying", "Flying", "Slime_Idle"], true):
+	if rest_pose == "cheer" and _play_clip(["Cheer", "Interact"], true):
 		return
-	# Quaternius animals without a usable idle clip should stay in the bind pose
-	# instead of freezing on a death or T-pose frame.
+	if rest_pose == "interact" and _play_clip(["Interact", "Use_Item", "PickUp"], true):
+		return
+	if _play_clip(["Idle", "Idle_Combat", "Unarmed_Idle", "Idle_A", "2H_Melee_Idle", "Jump_Idle", "Rat_Idle", "Spider_Idle", "Bat_Flying", "Flying", "Slime_Idle", "Interact", "Cheer"], true):
+		return
+	_pose_non_t()
 	if anim != null:
 		anim.stop()
 		current_clip = ""
+
+func _pose_non_t() -> void:
+	var skeleton := _find_skeleton(model_root) if model_root != null else null
+	if skeleton == null:
+		return
+	_pose_sit_bone(skeleton, "upperarm.l", Vector3(0.0, 0.0, 72.0))
+	_pose_sit_bone(skeleton, "upperarm.r", Vector3(0.0, 0.0, -72.0))
+	_pose_sit_bone(skeleton, "upper_arm.l", Vector3(0.0, 0.0, 72.0))
+	_pose_sit_bone(skeleton, "upper_arm.r", Vector3(0.0, 0.0, -72.0))
 
 func _apply_fallback_sit() -> void:
 	if model_root == null:
@@ -211,10 +234,40 @@ func _pose_sit_bone(skeleton: Skeleton3D, bone_name: String, degrees: Vector3) -
 		return
 	skeleton.set_bone_pose_rotation(idx, Quaternion.from_euler(Vector3(deg_to_rad(degrees.x), deg_to_rad(degrees.y), deg_to_rad(degrees.z))))
 
+func _is_creature_model(path: String) -> bool:
+	var lowered := path.to_lower()
+	return lowered.contains("quaternius") or lowered.contains("rat") or lowered.contains("spider") or lowered.contains("wolf") or lowered.contains("bat")
+
+func _has_locomotion_clip() -> bool:
+	if anim == null:
+		return false
+	for clip in anim.get_animation_list():
+		var name := str(clip)
+		if name.contains("Idle") or name.contains("Walk") or name.contains("Flying") or name.contains("Run"):
+			return true
+	return false
+
+func _swap_to_clip_fallback(actor: Dictionary) -> void:
+	var fallback := "res://assets/kaykit/adventurers/Rogue_Hooded.glb"
+	if not ResourceLoader.exists(fallback):
+		return
+	if model_root != null:
+		model_root.queue_free()
+		model_root = null
+	var packed: PackedScene = load(fallback)
+	if packed == null:
+		return
+	model_root = packed.instantiate()
+	add_child(model_root)
+	anim = _find_anim(model_root)
+	if anim != null and not anim.animation_finished.is_connected(_on_anim_finished):
+		anim.animation_finished.connect(_on_anim_finished)
+	loaded_model = str(actor.get("model", loaded_model))
+
 func _play_rest_pose(actor: Dictionary) -> void:
 	rest_pose = str(actor.get("pose", "idle"))
 	if actor.has("facing"):
-		rotation_degrees.y = float(actor.get("facing", 0))
+		face_yaw(float(actor.get("facing", 0)))
 	play_idle()
 
 func current_animation_clip() -> String:
@@ -229,7 +282,9 @@ func play_move() -> void:
 	if move_running:
 		_play_clip(["Running_A", "Running_B", "Walking_A", "Walking_B", "Walking", "Walk", "Rat_Run", "Rat_Walk", "Spider_Walk", "Slime_Walk"], true)
 		return
-	_play_clip(["Walking_A", "Walking_B", "Walking", "Walk", "Running_A", "Rat_Walk", "Spider_Walk", "Rat_Run", "Slime_Walk"], true)
+	if _play_clip(["Walking_A", "Walking_B", "Walking_C", "Walking", "Walk", "Running_A", "Rat_Walk", "Spider_Walk", "Rat_Run", "Slime_Walk"], true):
+		return
+	_pose_non_t()
 
 func play_attack() -> void:
 	_play_clip(["1H_Melee_Attack_Chop", "1H_Melee_Attack_Stab", "Unarmed_Melee_Attack_Punch_A"], false)
@@ -274,6 +329,8 @@ func _ensure_model(actor: Dictionary) -> void:
 			anim = _find_anim(model_root)
 			if anim != null and not anim.animation_finished.is_connected(_on_anim_finished):
 				anim.animation_finished.connect(_on_anim_finished)
+			if not _has_locomotion_clip() and not _is_creature_model(resolved):
+				_swap_to_clip_fallback(actor)
 			_apply_visuals(actor)
 			_sync_held_gear(actor)
 			play_idle()
@@ -291,6 +348,8 @@ func _ensure_model(actor: Dictionary) -> void:
 			anim = _find_anim(model_root)
 			if anim != null and not anim.animation_finished.is_connected(_on_anim_finished):
 				anim.animation_finished.connect(_on_anim_finished)
+			if not _has_locomotion_clip() and not _is_creature_model(resolved):
+				_swap_to_clip_fallback(actor)
 			_apply_visuals(actor)
 			_sync_held_gear(actor)
 			play_idle()

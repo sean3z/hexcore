@@ -29,6 +29,19 @@ map:
     - [0, 3]
     - [15, 3]
     - [3, 11]
+    - [7, 0]
+    - [9, 0]
+    - [7, 1]
+    - [8, 1]
+    - [9, 1]
+    - [0, 3]
+    - [0, 4]
+    - [15, 3]
+    - [15, 4]
+    - [3, 11]
+    - [4, 11]
+    - [7, 8]
+    - [8, 8]
 party:
   - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
   - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}

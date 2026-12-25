@@ -264,9 +264,12 @@ def build_player_packs(repo: Path, dest: Path) -> None:
             raise SystemExit(f"lint failed for {source}")
     packs = dest / "packs"
     packs.mkdir(parents=True, exist_ok=True)
-    srd_stage = dest / ".srd51-stage"
-    if srd_stage.exists():
-        shutil.rmtree(srd_stage)
+    # The pack id comes from the source folder name, so stage into a folder named srd51.
+    stage_root = dest / ".pack-stage"
+    if stage_root.exists():
+        shutil.rmtree(stage_root)
+    stage_root.mkdir(parents=True)
+    srd_stage = stage_root / "srd51"
     copy_tree(repo / "data" / "srd51", srd_stage)
     shutil.copy2(repo / "examples" / "rules.yaml", srd_stage / "rules.yaml")
     sources = {
@@ -289,7 +292,7 @@ def build_player_packs(repo: Path, dest: Path) -> None:
                 raise SystemExit(f"hexcore-pack sign failed for {pack_id}")
         else:
             print(f"WARNING: {output.name} is unsigned; set HEXCORE_SIGNING_KEY to sign release packs")
-    shutil.rmtree(srd_stage)
+    shutil.rmtree(stage_root)
 
 
 def stage(repo: Path, dest: Path, extras_dir: Path | None = None) -> None:

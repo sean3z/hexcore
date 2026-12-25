@@ -166,25 +166,15 @@ func play_cast(event: Dictionary, vfx: Dictionary, units: Dictionary) -> void:
 			_cone(start, finish, color_for_impact(impact if impact != "" else "fire"), cells)
 		"line":
 			var line_end := finish
-			if not targets.is_empty():
-				line_end = _actor_point(units, str(targets[0]), 1.0)
-				var farthest := line_end
-				var best := start.distance_to(line_end)
-				for target_id in targets:
-					var at := _actor_point(units, str(target_id), 1.0)
-					var dist := start.distance_to(at)
-					if dist >= best:
-						best = dist
-						farthest = at
-				var overshoot := (farthest - start).normalized() * 0.55
-				line_end = farthest + overshoot
-			elif bool(event.get("has_point", false)):
-				line_end = cell_world(int(event.get("point_x", 0)), int(event.get("point_y", 0))) + Vector3(0, 0.9, 0)
-			elif not cells.is_empty():
+			if not cells.is_empty():
 				var last: Variant = cells.back()
 				var lx: int = last.x if last is Vector2i else int(last.get("x", 0))
 				var ly: int = last.y if last is Vector2i else int(last.get("y", 0))
 				line_end = cell_world(lx, ly) + Vector3(0, 0.9, 0)
+			elif bool(event.get("has_point", false)):
+				line_end = cell_world(int(event.get("point_x", 0)), int(event.get("point_y", 0))) + Vector3(0, 0.9, 0)
+			elif not targets.is_empty():
+				line_end = _actor_point(units, str(targets[0]), 1.0)
 			_lightning(start, line_end, cells, units, targets)
 		"sphere", "cube", "cylinder":
 			if spell_id.ends_with("fog_cloud") or str(vfx.get("linger", "")) == "fog":

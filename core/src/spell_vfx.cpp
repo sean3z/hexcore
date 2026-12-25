@@ -273,19 +273,32 @@ std::vector<GridPos> spell_area_cells(const GridMap& map, const std::string& are
   }
 
   if (kind == "line") {
-    const int dx = aim.x == origin.x ? 0 : (aim.x > origin.x ? 1 : -1);
-    const int dy = aim.y == origin.y ? 0 : (aim.y > origin.y ? 1 : -1);
-    int sx = dx;
-    int sy = dy;
-    if (sx == 0 && sy == 0) {
-      sx = 1;
+    // Walk the true aim ray. Snapping to eight directions made Lightning Bolt
+    // miss the chosen square and stop short.
+    int x0 = origin.x;
+    int y0 = origin.y;
+    int x1 = aim.x;
+    int y1 = aim.y;
+    if (x0 == x1 && y0 == y1) {
+      x1 += 1;
     }
-    GridPos cursor = origin;
+    const int dx = std::abs(x1 - x0);
+    const int dy = std::abs(y1 - y0);
+    const int sx = x0 < x1 ? 1 : -1;
+    const int sy = y0 < y1 ? 1 : -1;
+    int err = dx - dy;
     const int steps = squares_for_feet(size);
     for (int i = 0; i < steps; ++i) {
-      cursor.x += sx;
-      cursor.y += sy;
-      push_if_in_bounds(bounds, cells, cursor);
+      const int e2 = 2 * err;
+      if (e2 > -dy) {
+        err -= dy;
+        x0 += sx;
+      }
+      if (e2 < dx) {
+        err += dx;
+        y0 += sy;
+      }
+      push_if_in_bounds(bounds, cells, GridPos{x0, y0});
     }
     return cells;
   }

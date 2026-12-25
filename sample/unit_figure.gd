@@ -72,6 +72,8 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 		str(actor.get("name", "")),
 		str(actor.get("concentrating", "")),
 		str(actor.get("nameplate_name", true)),
+		str(actor.get("death_successes", 0)),
+		str(actor.get("death_failures", 0)),
 		str(active),
 	])
 	if key == _applied_key and (model_root != null or body != null):
@@ -88,6 +90,10 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 		status = "Concentrating"
 	elif bool(actor.get("surprised", false)):
 		status = "Surprised"
+	elif hp <= 0:
+		status = "Death saves %d success, %d fail" % [int(actor.get("death_successes", 0)), int(actor.get("death_failures", 0))]
+	if str(actor.get("concentrating", "")).find("spirit_guardians") >= 0 and nameplate != null:
+		nameplate.position.y = maxf(nameplate.position.y, 2.7)
 	if nameplate != null and nameplate.has_method("apply_caption"):
 		nameplate.apply_caption(caption)
 		if nameplate.has_method("apply_status"):
@@ -420,7 +426,7 @@ func _place_overlays() -> void:
 	elif body != null:
 		height = body.position.y + 0.7 * body.scale.y
 	if nameplate != null:
-		nameplate.position = Vector3(local_center.x, nameplate_offset.y, local_center.z)
+		nameplate.position = Vector3(local_center.x + nameplate_offset.x, nameplate_offset.y, local_center.z)
 	if nameplate != null and nameplate.has_method("place"):
 		nameplate.place(height)
 	else:
@@ -573,12 +579,12 @@ func _ground_model(node: Node3D) -> void:
 var nameplate_offset := Vector3.ZERO
 
 func set_nameplate_offset(offset: Vector3) -> void:
-	var next := Vector3(0.0, offset.y, 0.0)
+	var next := Vector3(offset.x, offset.y, 0.0)
 	if next.is_equal_approx(nameplate_offset):
 		return
 	nameplate_offset = next
 	if nameplate != null:
-		nameplate.position = Vector3(nameplate.position.x, nameplate_offset.y, nameplate.position.z)
+		nameplate.position = Vector3(nameplate_offset.x, nameplate_offset.y, nameplate.position.z)
 
 func label_anchor() -> Vector3:
 	var aabb := unit_aabb()

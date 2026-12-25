@@ -2,7 +2,7 @@ schema_version: 1
 id: mothwick.npc.tamsin
 name: Tamsin
 model: rogue_hooded
-portrait: res://assets/portraits/fighter.png
+portrait: res://assets/portraits/tamsin.png
 model_tint: "#8a7040"
 disposition: neutral
 pose: sit

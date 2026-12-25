@@ -438,6 +438,41 @@ IntentResult Encounter::resolve_reaction(const Intent& intent, bool accept) {
     if (paused_move_.active) {
       continue_paused_move();
     }
+  } else if (current.kind == "protection") {
+    Actor* attacker = find_actor(paused_hit_.attacker_id);
+    Actor* target = find_actor(paused_hit_.target_id);
+    const WeaponAttack attack = paused_hit_.attack;
+    const bool opportunity = paused_hit_.opportunity;
+    paused_hit_.active = false;
+    if (accept) {
+      reactor->reaction_available = false;
+      protection_pending_accept_ = true;
+      log_line(reactor->name + " uses Protection");
+    }
+    if (attacker != nullptr && target != nullptr) {
+      resolve_weapon_hit(*attacker, *target, attack, opportunity);
+    }
+  } else if (current.kind == "counterspell") {
+    if (accept && reactor->reaction_available) {
+      reactor->reaction_available = false;
+      if (!reactor->slots_remaining.empty() && reactor->slots_remaining.size() > 3 &&
+          reactor->slots_remaining[3] > 0) {
+        reactor->slots_remaining[3] -= 1;
+      }
+      log_line(reactor->name + " counterspells");
+      paused_cast_cancelled_ = true;
+    }
+    finish_paused_cast();
+  } else if (current.kind == "hellish_rebuke") {
+    if (accept && reactor->reaction_available) {
+      reactor->reaction_available = false;
+      Actor* source = find_actor(current.trigger_id);
+      if (source != nullptr) {
+        const int damage = dice_.roll("2d10").total;
+        apply_damage(*source, damage, DamageType::Fire, false, reactor->id);
+        log_line(reactor->name + " casts Hellish Rebuke");
+      }
+    }
   }
   IntentResult result;
   result.ok = true;

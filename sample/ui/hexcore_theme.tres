@@ -186,6 +186,7 @@ Button/styles/normal = SubResource("button")
 Button/styles/hover = SubResource("button_hover")
 Button/styles/pressed = SubResource("button_pressed")
 Button/styles/focus = SubResource("button_hover")
+Button/constants/icon_max_width = 28
 Label/colors/font_color = Color(0.93, 0.89, 0.8, 1)
 Label/font_sizes/font_size = 16
 Label/fonts/font = ExtResource("1")

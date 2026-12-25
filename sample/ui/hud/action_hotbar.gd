@@ -73,9 +73,8 @@ func _fill_row(row: Container, actions: Array) -> void:
 				if image.load(ProjectSettings.globalize_path(icon_path)) == OK:
 					button.icon = ImageTexture.create_from_image(image)
 			button.expand_icon = true
-			button.custom_minimum_size = Vector2(64, 56)
-			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			button.add_theme_constant_override("icon_max_width", 44)
+			button.custom_minimum_size = Vector2(120, 36)
+			button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		else:
 			button.custom_minimum_size = Vector2(96, 32)
 		button.mouse_filter = Control.MOUSE_FILTER_STOP

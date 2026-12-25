@@ -2,7 +2,7 @@ schema_version: 1
 id: mothwick.npc.harl
 name: Reeve Harl
 model: lorekeeper
-portrait: res://assets/portraits/pell.png
+portrait: res://assets/portraits/harl.png
 model_tint: "#c5d4ea"
 disposition: friendly
 dialogue: mothwick.dialogue.harl

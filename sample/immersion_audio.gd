@@ -24,7 +24,7 @@ func _ready() -> void:
 func _make_player(player_name: String) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	player.name = player_name
-	player.bus = "Master"
+	player.bus = "Music" if player_name.begins_with("Music") else "Ambience"
 	add_child(player)
 	return player
 

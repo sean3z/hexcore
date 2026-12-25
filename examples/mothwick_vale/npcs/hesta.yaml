@@ -2,7 +2,7 @@ schema_version: 1
 id: mothwick.npc.hesta
 name: Hesta
 model: farmer_b
-portrait: res://assets/portraits/cleric.png
+portrait: res://assets/portraits/hesta.png
 model_tint: "#b8894a"
 model_scale: 0.92
 disposition: friendly

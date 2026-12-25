@@ -2,7 +2,7 @@ schema_version: 1
 id: mothwick.npc.tovin
 name: Tovin
 model: marksman
-portrait: res://assets/portraits/fighter.png
+portrait: res://assets/portraits/tovin.png
 model_tint: "#8a7040"
 disposition: friendly
 dialogue: mothwick.dialogue.tovin

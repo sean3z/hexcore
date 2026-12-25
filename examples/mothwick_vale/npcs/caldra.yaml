@@ -2,7 +2,7 @@ schema_version: 1
 id: mothwick.npc.caldra
 name: Caldra
 model: cleric_body
-portrait: res://assets/portraits/wizard.png
+portrait: res://assets/portraits/caldra.png
 model_tint: "#d8d0b0"
 disposition: friendly
 dialogue: mothwick.dialogue.caldra

@@ -194,6 +194,7 @@ class Encounter {
   const SoundMap& sound_map() const { return sound_map_; }
   void emit_gameplay(GameplayEvent event) const;
   ResolvedSpellVfx spell_vfx_for(const std::string& spell_id) const;
+  std::vector<GridPos> preview_spell_area(const std::string& spell_id, GridPos origin, GridPos aim) const;
   const DiceEngine& dice() const { return dice_; }
   const std::vector<LightSource>& lights() const { return lights_; }
   AmbientLight ambient() const { return ambient_; }
@@ -469,6 +470,7 @@ class Encounter {
   RollMode attack_roll_mode(const Actor& attacker, const Actor& target,
                             const WeaponAttack& attack, bool spell_attack) const;
   int roll_damage_notation(const std::string& notation, bool critical);
+  int roll_weapon_damage(const Actor& attacker, const WeaponAttack& attack, bool critical);
   bool can_see_placeholder(const Actor& actor) const;
   PathQuery path_query_for(const Actor& actor, GridPos goal) const;
   const WeaponAttack* find_attack(const Actor& actor, const std::string& name) const;
@@ -538,6 +540,13 @@ class Encounter {
     int natural = 0;
     bool crit = false;
   } paused_hit_;
+  bool protection_pending_accept_ = false;
+  bool paused_cast_cancelled_ = false;
+  bool paused_cast_resume_ = false;
+  bool hellish_resolving_ = false;
+  Intent paused_cast_{};
+  void finish_paused_cast();
+  void recover_ammunition();
   std::vector<std::string> turn_order_;
   std::vector<CombatLogLine> combat_log_;
   mutable std::vector<GameplayEvent> gameplay_events_;

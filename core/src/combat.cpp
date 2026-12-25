@@ -414,6 +414,55 @@ void Encounter::emit_spell_event(SpellEvent event) {
   }
 }
 
+std::vector<GridPos> Encounter::preview_spell_area(const std::string& spell_id, GridPos origin,
+                                                   GridPos aim) const {
+  const Spell* spell = find_spell(spell_id);
+  if (spell == nullptr || spell->area.empty()) {
+    return {};
+  }
+  const int size = spell->area_size_feet > 0 ? spell->area_size_feet : 5;
+  return spell_area_cells(map_, spell->area, origin, aim, size);
+}
+
+void Encounter::finish_paused_cast() {
+  const Intent intent = paused_cast_;
+  paused_cast_ = Intent{};
+  if (paused_cast_cancelled_) {
+    paused_cast_cancelled_ = false;
+    Actor* caster = find_actor(intent.actor_id);
+    if (caster != nullptr) {
+      caster->action_available = false;
+    }
+    return;
+  }
+  paused_cast_resume_ = true;
+  submit(intent);
+}
+
+void Encounter::recover_ammunition() {
+  for (Actor& actor : actors_) {
+    if (actor.ammo_spent <= 0) {
+      continue;
+    }
+    const int recovered = actor.ammo_spent / 2;
+    actor.ammo_spent = 0;
+    if (recovered <= 0) {
+      continue;
+    }
+    bool placed = false;
+    for (ItemStack& stack : actor.inventory.items) {
+      if (stack.item_id == "arrow" || stack.item_id == "arrows" || stack.item_id == "bolt") {
+        stack.quantity += recovered;
+        placed = true;
+        break;
+      }
+    }
+    if (placed) {
+      log_line(actor.name + " recovers " + std::to_string(recovered) + " ammunition");
+    }
+  }
+}
+
 ResolvedSpellVfx Encounter::spell_vfx_for(const std::string& spell_id) const {
   const Spell* spell = find_spell(spell_id);
   if (spell == nullptr) {
@@ -1301,6 +1350,7 @@ void Encounter::check_finished() {
     }
     if (!enemy_alive) {
       log_line("No hostiles remain in the combat zone");
+      recover_ammunition();
       award_pending_xp();
       enter_exploration_after_combat();
       return;
@@ -1878,8 +1928,17 @@ RollMode Encounter::attack_roll_mode(const Actor& attacker, const Actor& target,
     disadvantage = true;
   }
 
-  const bool attacker_sees = can_see(attacker, target);
+  const LightLevel target_light = light_at_actor(target);
+  const int sight_feet = grid_distance_feet(attacker.position, target.position);
+  const bool blindsight = attacker.blindsight_feet > 0 && sight_feet <= attacker.blindsight_feet;
+  const bool attacker_sees = blindsight || can_see(attacker, target);
   const bool target_sees = can_see(target, attacker);
+  if (!blindsight && target_light == LightLevel::Darkness && attacker.darkvision_feet < sight_feet) {
+    disadvantage = true;
+  }
+  if (!blindsight && target_light == LightLevel::Dim && attacker.darkvision_feet < sight_feet) {
+    disadvantage = true;
+  }
   if (!attacker_sees) {
     disadvantage = true;
   }
@@ -1928,7 +1987,33 @@ int Encounter::roll_damage_notation(const std::string& notation, bool critical) 
   if (critical) {
     expr.count *= 2;
   }
-  return dice_.roll(expr).total;
+  RollResult rolled = dice_.roll(expr);
+  int total = rolled.total;
+  return total;
+}
+
+int Encounter::roll_weapon_damage(const Actor& attacker, const WeaponAttack& attack, bool critical) {
+  DiceExpr expr = parse_dice(attack.damage);
+  if (critical) {
+    expr.count *= 2;
+  }
+  RollResult rolled = dice_.roll(expr);
+  int total = rolled.total;
+  const bool great = attacker.fighting_style == "great_weapon_fighting" ||
+                     attacker.fighting_style == "great weapon fighting";
+  const bool heavy_die = attack.damage.find("d10") != std::string::npos ||
+                         attack.damage.find("d12") != std::string::npos ||
+                         attack.damage.find("2d6") != std::string::npos;
+  if (great && attack.kind != "ranged" && heavy_die) {
+    for (int face : rolled.dice) {
+      if (face <= 2) {
+        const int reroll = dice_.roll_die(expr.sides);
+        total += reroll - face;
+      }
+    }
+    log_line(attacker.name + " rerolls Great Weapon Fighting dice");
+  }
+  return total;
 }
 
 void Encounter::drop_to_zero(Actor& target, int leftover, bool critical) {
@@ -2055,6 +2140,28 @@ void Encounter::apply_damage(Actor& target, int amount, DamageType type, bool cr
     return;
   }
 
+  if (applied > 0 && target.reaction_available && target.conscious()) {
+    bool rebuke = false;
+    for (const std::string& id : target.spellcasting.spells) {
+      if (id == "srd51.hellish_rebuke") {
+        rebuke = true;
+      }
+    }
+    Actor* source = find_actor(source_id);
+    if (rebuke && source != nullptr && should_prompt(target)) {
+      pending_.active = true;
+      pending_.reactor_id = target.id;
+      pending_.kind = "hellish_rebuke";
+      pending_.trigger_id = source->id;
+      log_line(target.name + " can cast Hellish Rebuke");
+    } else if (rebuke && source != nullptr && !hellish_resolving_) {
+      hellish_resolving_ = true;
+      target.reaction_available = false;
+      apply_damage(*source, dice_.roll("2d10").total, DamageType::Fire, false, target.id);
+      hellish_resolving_ = false;
+      log_line(target.name + " casts Hellish Rebuke");
+    }
+  }
   if (applied >= target.hp) {
     const int leftover = applied - target.hp;
     drop_to_zero(target, leftover, critical);
@@ -2088,8 +2195,66 @@ void Encounter::apply_healing(Actor& target, int amount, const std::string& sour
 
 void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
                                    const WeaponAttack& attack, bool opportunity) {
+  bool protection_disadvantage = protection_pending_accept_;
+  protection_pending_accept_ = false;
+  if (!protection_disadvantage) {
+  for (Actor& protector : actors_) {
+    if (protector.id == target.id || hostile(protector, target) || !protector.conscious()) {
+      continue;
+    }
+    const bool style = protector.fighting_style == "protection" || protector.fighting_style == "Protection";
+    if (!style || !protector.reaction_available || grid_distance_feet(protector.position, target.position) > 5) {
+      continue;
+    }
+    const ItemStack* shield = find_stack(protector.inventory, protector.inventory.equipped.off_hand);
+    const ItemDef* shield_def = shield == nullptr ? nullptr : find_item(items_, shield->item_id);
+    if (shield_def == nullptr || shield_def->armor_category != "shield") {
+      continue;
+    }
+    if (should_prompt(protector)) {
+      pending_.active = true;
+      pending_.reactor_id = protector.id;
+      pending_.kind = "protection";
+      pending_.trigger_id = attacker.id;
+      pending_.attack_name = attack.name;
+      paused_hit_.active = true;
+      paused_hit_.attacker_id = attacker.id;
+      paused_hit_.target_id = target.id;
+      paused_hit_.attack = attack;
+      paused_hit_.opportunity = opportunity;
+      log_line(protector.name + " can use Protection");
+      return;
+    }
+    protector.reaction_available = false;
+    protection_disadvantage = true;
+    log_line(protector.name + " imposes disadvantage with Protection");
+    break;
+  }
+  }
+  if (attack.kind == "ranged") {
+    bool carried_ammo = false;
+    bool spent = false;
+    for (ItemStack& stack : attacker.inventory.items) {
+      if (stack.item_id == "arrow" || stack.item_id == "bolt" || stack.item_id == "arrows") {
+        carried_ammo = true;
+        if (stack.quantity > 0) {
+          stack.quantity -= 1;
+          attacker.ammo_spent += 1;
+          spent = true;
+          break;
+        }
+      }
+    }
+    if (carried_ammo && !spent) {
+      log_line(attacker.name + " has no ammunition");
+      return;
+    }
+  }
   const int bonus = weapon_attack_bonus(attacker, attack);
-  const RollMode mode = attack_roll_mode(attacker, target, attack, false);
+  RollMode mode = attack_roll_mode(attacker, target, attack, false);
+  if (protection_disadvantage) {
+    mode = combine_mode(mode == RollMode::Advantage, true);
+  }
   DiceExpr expr;
   expr.count = 1;
   expr.sides = 20;
@@ -2159,7 +2324,7 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   if (!hit) {
     return;
   }
-  int damage = roll_damage_notation(attack.damage, crit);
+  int damage = roll_weapon_damage(attacker, attack, crit);
   damage += rage_damage_bonus(attacker);
   damage += favored_enemy_bonus(attacker, target);
   bool ally_adjacent = false;
@@ -2389,6 +2554,35 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
   if (!knows) {
     return reject("actor does not know that spell");
   }
+  if (!paused_cast_resume_) {
+    for (Actor& reactor : actors_) {
+      if (!hostile(actor, reactor) || !reactor.conscious() || !reactor.reaction_available) {
+        continue;
+      }
+      bool knows_counter = false;
+      for (const std::string& id : reactor.spellcasting.spells) {
+        if (id == "srd51.counterspell") {
+          knows_counter = true;
+        }
+      }
+      if (!knows_counter || grid_distance_feet(reactor.position, actor.position) > 60) {
+        continue;
+      }
+      if (should_prompt(reactor)) {
+        pending_.active = true;
+        pending_.reactor_id = reactor.id;
+        pending_.kind = "counterspell";
+        pending_.trigger_id = actor.id;
+        paused_cast_ = intent;
+        log_line(reactor.name + " can cast Counterspell");
+        IntentResult waiting;
+        waiting.ok = true;
+        waiting.needs_reaction = true;
+        return waiting;
+      }
+    }
+  }
+  paused_cast_resume_ = false;
   const bool bonus = is_bonus_casting(*spell);
   if (bonus) {
     if (!actor.bonus_available) {
@@ -2448,6 +2642,9 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     has_point = true;
   }
   if (!has_point) {
+    if (area_kind == "sphere" || area_kind == "cylinder" || area_kind == "cube" || area_kind == "square") {
+      return reject("choose a point for that spell");
+    }
     point = actor.position;
     has_point = true;
   }
@@ -2861,7 +3058,7 @@ bool Encounter::run_ai_if_needed() {
     return false;
   }
   Actor* actor = find_actor(turn_order_[static_cast<std::size_t>(turn_index_)]);
-  if (actor == nullptr || actor->side != Side::Enemy) {
+  if (actor == nullptr || (actor->side != Side::Enemy && !actor->control.is_ai())) {
     return false;
   }
   if (!actor->conscious()) {
@@ -2876,6 +3073,57 @@ bool Encounter::run_ai_if_needed() {
     return true;
   }
 
+  if (actor->action_available && actor->spellcasting.present) {
+    for (Actor& ally : actors_) {
+      if (ally.side != actor->side || ally.hp <= 0 || ally.hp * 2 > ally.max_hp) {
+        continue;
+      }
+      for (const std::string& spell_id : actor->spellcasting.spells) {
+        const Spell* spell = find_spell(spell_id);
+        if (spell == nullptr || lower_copy(spell->resolution) != "heal") {
+          continue;
+        }
+        Intent heal;
+        heal.type = IntentType::CastSpell;
+        heal.actor_id = actor->id;
+        heal.action_id = spell->id;
+        heal.target_id = ally.id;
+        heal.aim = ally.position;
+        if (submit(heal).ok) {
+          Intent end;
+          end.type = IntentType::EndTurn;
+          end.actor_id = actor->id;
+          submit(end);
+          return true;
+        }
+      }
+    }
+    for (const std::string& spell_id : actor->spellcasting.spells) {
+      const Spell* spell = find_spell(spell_id);
+      if (spell == nullptr || spell->damage.empty() ||
+          (spell->level > 0 &&
+           (spell->level >= static_cast<int>(actor->slots_remaining.size()) ||
+            actor->slots_remaining[static_cast<std::size_t>(spell->level)] <= 0))) {
+        continue;
+      }
+      const int dist = grid_distance_feet(actor->position, target->position);
+      if (spell->range_feet > 0 && dist > spell->range_feet) {
+        continue;
+      }
+      Intent cast;
+      cast.type = IntentType::CastSpell;
+      cast.actor_id = actor->id;
+      cast.action_id = spell->id;
+      cast.target_id = target->id;
+      cast.aim = target->position;
+      submit(cast);
+      Intent end;
+      end.type = IntentType::EndTurn;
+      end.actor_id = actor->id;
+      submit(end);
+      return true;
+    }
+  }
   const WeaponAttack* chosen = nullptr;
   for (const WeaponAttack& attack : actor->attacks) {
     const int dist = grid_distance_feet(actor->position, target->position);

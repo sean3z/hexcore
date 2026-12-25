@@ -363,12 +363,24 @@ IntentResult Encounter::force_area_door(Actor& actor, const std::string& door_id
   } else if (method == "pick" || method == "break") {
     CheckRequest request;
     request.scores = actor.abilities;
+    if (method == "pick") {
+      bool tools = false;
+      for (const ItemStack& stack : actor.inventory.items) {
+        if (stack.item_id == "thieves_tools" && stack.quantity > 0) {
+          tools = true;
+        }
+      }
+      if (!tools) {
+        return reject("lockpicking needs thieves' tools");
+      }
+    }
     request.ability = method == "pick" ? Ability::Dexterity : Ability::Strength;
     request.dc = method == "pick" ? 12 : 14;
     request.level = actor.level;
     request.source_id = actor.id;
+    request.proficient = method == "break" && actor_proficient_in_skill(actor, "athletics");
     const CheckResult check = ability_check(dice_, request, bus_);
-    log_line(actor.name + (method == "pick" ? " tries the lock: " : " tries to break the door: ") +
+    log_line(actor.name + (method == "pick" ? " tries the lock with thieves' tools: " : " makes an Athletics check to force the door: ") +
              std::to_string(check.total) + " vs DC " + std::to_string(check.dc));
     if (!check.success) {
       return reject(method == "pick" ? "the lock holds" : "the door holds");

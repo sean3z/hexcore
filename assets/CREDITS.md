@@ -216,6 +216,10 @@ the Coast art and they are not SRD product identity.
 - License: CC0 1.0 Universal
 - Files: `ui/campfire.png` (short rest campfire), `ui/moon.png` (long rest moon)
 
+## Event cues
+
+- Level-up ready, quest update, trap, and locked door reuse CC0 clips already credited above (`level_up_bell.ogg`, `ui_open.ogg`, `crit_latch.ogg`, `door_close_01.ogg`).
+
 ## Hexcore portraits
 
 - Author: Hexcore contributors

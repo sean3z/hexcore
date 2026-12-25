@@ -76,6 +76,8 @@ void test_spell_vfx() {
   const auto line = spell_area_cells(map, "line", GridPos{2, 5}, GridPos{8, 5}, 100);
   CHECK(has_cell(line, 3, 5));
   CHECK(!has_cell(line, 2, 5));
+  const auto shallow = spell_area_cells(map, "line", GridPos{2, 2}, GridPos{10, 4}, 100);
+  CHECK(has_cell(shallow, 10, 4));
 
   const auto cube = spell_area_cells(map, "cube", GridPos{4, 4}, GridPos{4, 4}, 20);
   CHECK(cube.size() >= 9);

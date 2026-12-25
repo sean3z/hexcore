@@ -76,6 +76,9 @@ struct Actor {
   std::vector<std::string> traits;
 
   int darkvision_feet = 0;
+  int blindsight_feet = 0;
+  bool inspiration = false;
+  int ammo_spent = 0;
   int view_distance_feet = kDefaultViewDistanceFeet;
   int passive_perception = 10;
   int perception_bonus = 0;

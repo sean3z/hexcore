@@ -2,7 +2,7 @@ schema_version: 1
 id: mothwick.npc.joss
 name: Joss
 model: farmer_a
-portrait: res://assets/portraits/bugbear.png
+portrait: res://assets/portraits/joss.png
 model_tint: "#8a4a32"
 disposition: friendly
 dialogue: mothwick.dialogue.joss

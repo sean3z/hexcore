@@ -15,6 +15,7 @@ func set_logs(combat_lines: Array, dice_entries: Array) -> void:
 	for line in combat_lines:
 		text += _display_log_line(str(line)) + "\n"
 	log_box.text = text
+	_fit_log_width()
 	log_box.custom_minimum_size.y = log_box.get_content_height() + 16.0
 	var dice_text := ""
 	for entry in dice_entries:
@@ -25,6 +26,7 @@ func set_logs(combat_lines: Array, dice_entries: Array) -> void:
 			entry.get("total", 0)
 		]
 	dice_box.text = dice_text
+	_fit_log_width()
 	dice_box.custom_minimum_size.y = dice_box.get_content_height()
 	scroll_to_end()
 
@@ -38,6 +40,16 @@ func scroll_to_end() -> void:
 	_scroll_now()
 	await get_tree().process_frame
 	_scroll_now()
+
+func _fit_log_width() -> void:
+	if log_scroll != null and log_box != null:
+		var width := maxf(log_scroll.size.x - 8.0, 120.0)
+		log_box.custom_minimum_size.x = width
+		log_box.size.x = width
+	if dice_scroll != null and dice_box != null:
+		var dice_width := maxf(dice_scroll.size.x - 8.0, 120.0)
+		dice_box.custom_minimum_size.x = dice_width
+		dice_box.size.x = dice_width
 
 func _display_log_line(line: String) -> String:
 	var shown := line

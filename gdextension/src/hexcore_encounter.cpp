@@ -513,6 +513,13 @@ Dictionary HexcoreEncounter::get_state() const {
     entry["y"] = actor.position.y;
     entry["world_x_feet"] = actor.world.x;
     entry["world_y_feet"] = actor.world.y;
+    float path_feet = 0.0f;
+    hexcore::WorldPos path_prev = actor.world;
+    for (const hexcore::WorldPos& waypoint : actor.explore_path) {
+      path_feet += hexcore::distance_feet(path_prev, waypoint);
+      path_prev = waypoint;
+    }
+    entry["explore_path_feet"] = path_feet;
     entry["in_combat"] = actor.in_combat;
     entry["darkvision"] = actor.darkvision_feet;
     entry["view_distance"] = actor.view_distance_feet;

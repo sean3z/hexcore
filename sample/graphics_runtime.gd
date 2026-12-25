@@ -48,9 +48,14 @@ func on_area_built(board: Node, lights_root: Node) -> void:
 	_update_chunks(true)
 	_log_area()
 
-func tick(camera: Camera3D, party_origin: Vector3) -> void:
+var focus_point := Vector3.ZERO
+
+func tick(camera: Camera3D, party_origin: Vector3, look_at: Vector3 = Vector3.ZERO) -> void:
 	if host == null:
 		return
+	focus_point = look_at
+	if focus_point == Vector3.ZERO:
+		focus_point = party_origin
 	var now := Time.get_ticks_msec()
 	if now - last_shadow_ms >= YAML.as_int(config, "shadow_reeval_ms", 280, 50, 2000):
 		last_shadow_ms = now
@@ -110,7 +115,7 @@ func apply_environment(environment: Environment) -> void:
 
 func _prepare_static_tree(node: Node) -> void:
 	_batch_repeated_meshes(node)
-	_apply_visibility_range(node, YAML.as_float(config, "visibility_range_props", 42.0, 4.0, 200.0))
+	_apply_visibility_range(node, YAML.as_float(config, "visibility_range_props", 0.0, 0.0, 400.0))
 
 func _prepare_lights(lights_root: Node) -> void:
 	for child in lights_root.get_children():
@@ -118,12 +123,14 @@ func _prepare_lights(lights_root: Node) -> void:
 			var light := child as OmniLight3D
 			light.shadow_enabled = false
 			light.omni_attenuation = 1.4
-			light.distance_fade_enabled = true
-			light.distance_fade_begin = YAML.as_float(config, "visibility_range_lights", 36.0, 4.0, 200.0)
-			light.distance_fade_length = YAML.as_float(config, "visibility_fade", 4.0, 0.5, 20.0)
+			var light_range := YAML.as_float(config, "visibility_range_lights", 0.0, 0.0, 400.0)
+			light.distance_fade_enabled = light_range > 0.0
+			if light.distance_fade_enabled:
+				light.distance_fade_begin = light_range
+				light.distance_fade_length = YAML.as_float(config, "visibility_fade", 4.0, 0.5, 20.0)
 			_add_blob_shadow(light)
 		elif child is MeshInstance3D:
-			_set_visibility_range(child as GeometryInstance3D, YAML.as_float(config, "visibility_range_flames", 28.0, 4.0, 200.0))
+			_set_visibility_range(child as GeometryInstance3D, YAML.as_float(config, "visibility_range_flames", 0.0, 0.0, 400.0))
 
 func _apply_visibility_range(node: Node, range_end: float) -> void:
 	if node is GeometryInstance3D:
@@ -132,6 +139,13 @@ func _apply_visibility_range(node: Node, range_end: float) -> void:
 		_apply_visibility_range(child, range_end)
 
 func _set_visibility_range(geom: GeometryInstance3D, range_end: float) -> void:
+	# Godot measures visibility_range from the camera. A zero end keeps the
+	# mesh visible at every zoom; chunk activation uses the look-at instead.
+	if range_end <= 0.0:
+		geom.visibility_range_end = 0.0
+		geom.visibility_range_begin = 0.0
+		geom.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		return
 	geom.visibility_range_end = range_end
 	geom.visibility_range_end_margin = YAML.as_float(config, "visibility_fade", 4.0, 0.5, 20.0)
 	geom.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
@@ -161,7 +175,7 @@ func _batch_repeated_meshes(root: Node) -> void:
 		if sample.material_override != null:
 			batch.material_override = sample.material_override
 		batch.cast_shadow = sample.cast_shadow
-		_set_visibility_range(batch, YAML.as_float(config, "visibility_range_props", 42.0, 4.0, 200.0))
+		_set_visibility_range(batch, YAML.as_float(config, "visibility_range_props", 0.0, 0.0, 400.0))
 
 func _collect_batchable(node: Node, groups: Dictionary) -> void:
 	if node is MeshInstance3D:
@@ -230,20 +244,42 @@ func _update_chunks(force: bool, camera: Camera3D = null) -> void:
 		camera = host.get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	var margin := YAML.as_float(config, "chunk_margin", 6.0, 0.0, 40.0)
-	var range_end := YAML.as_float(config, "visibility_range_props", 42.0, 4.0, 200.0) + margin
+	var margin := YAML.as_float(config, "chunk_margin", 10.0, 0.0, 40.0)
+	var max_zoom := YAML.as_float(config, "max_zoom_distance", 28.0, 8.0, 80.0)
+	var range_end := YAML.as_float(config, "chunk_focus_range", 120.0, 32.0, 400.0)
+	range_end = maxf(range_end, max_zoom + margin + 24.0)
+	var focus := focus_point
+	if focus == Vector3.ZERO:
+		focus = camera.global_position
 	for chunk in chunks:
 		if chunk == null or not is_instance_valid(chunk):
 			continue
 		var center: Vector3 = chunk.get_meta("chunk_center", chunk.global_position)
-		var near := camera.global_position.distance_to(center) <= range_end
-		var in_view := camera.is_position_in_frustum(center)
-		if not in_view:
-			in_view = camera.is_position_in_frustum(center + Vector3(margin, 0.0, 0.0)) or camera.is_position_in_frustum(center - Vector3(margin, 0.0, margin))
-		var active := near and (in_view or camera.global_position.distance_to(center) <= margin * 2.0)
+		var flat := Vector3(center.x, focus.y, center.z)
+		var near := focus.distance_to(flat) <= range_end
+		var in_view := _chunk_in_frustum(camera, center, margin)
+		var active := near and (in_view or focus.distance_to(flat) <= margin * 2.0)
 		if force or chunk.visible != active:
 			chunk.visible = active
 			chunk.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+
+func _chunk_in_frustum(camera: Camera3D, center: Vector3, margin: float) -> bool:
+	if camera.is_position_in_frustum(center):
+		return true
+	var extent := YAML.as_float(config, "chunk_size", 8.0, 2.0, 32.0) * 0.5 + margin
+	for offset in [
+		Vector3(extent, 0.0, 0.0),
+		Vector3(-extent, 0.0, 0.0),
+		Vector3(0.0, 0.0, extent),
+		Vector3(0.0, 0.0, -extent),
+		Vector3(extent, 0.0, extent),
+		Vector3(-extent, 0.0, -extent),
+		Vector3(extent, 2.0, -extent),
+		Vector3(-extent, 2.0, extent),
+	]:
+		if camera.is_position_in_frustum(center + offset):
+			return true
+	return false
 
 func _add_wall_occluders(board: Node) -> void:
 	if not bool(config.get("occlusion_culling", true)):
@@ -348,7 +384,7 @@ func _add_blob_shadow(light: OmniLight3D) -> void:
 	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	blob.position = Vector3(0.0, -1.52, 0.0)
 	light.add_child(blob)
-	_set_visibility_range(blob, YAML.as_float(config, "visibility_range_lights", 36.0, 4.0, 200.0))
+	_set_visibility_range(blob, YAML.as_float(config, "visibility_range_lights", 0.0, 0.0, 400.0))
 
 func _ensure_overlay() -> void:
 	if overlay != null or host == null:

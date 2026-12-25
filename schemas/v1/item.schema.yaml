@@ -25,6 +25,7 @@ optional:
   ammunition: string
   quantity: int
   magic_bonus: int
+  weight: int
   model: string
   cost:
     type: map

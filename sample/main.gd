@@ -48,6 +48,7 @@ var player_id := "player-1"
 var coop := false
 var coop_role := ""
 var coop_smoke := false
+var coop_party_smoke := false
 var coop_quest_smoke := false
 var coop_smoke_acked := false
 var coop_smoke_finished := false
@@ -171,6 +172,7 @@ var edge_pan_enabled := false
 var spell_vfx_shot := ""
 var ux_shot := ""
 var portrait_shot := false
+var batch3_shot := ""
 var read_aloud_screen: Node
 var dice_tray: Node
 var visited_read_aloud: Dictionary = {}
@@ -261,7 +263,7 @@ func _boot() -> void:
 	await get_tree().process_frame
 	if not _title_only_boot():
 		_build_world()
-	_build_hud()
+		_build_hud()
 	ending_screen = get_node_or_null("EndingLayer/EndingScreen")
 	if ending_screen != null and ending_screen.has_signal("closed"):
 		ending_screen.closed.connect(_on_ending_closed)
@@ -370,6 +372,9 @@ func _boot() -> void:
 	if portrait_shot:
 		_run_portrait_shot()
 		return
+	if batch3_shot != "":
+		_run_batch3_shot()
+		return
 	if _wants_continue() or _wants_continue_shot():
 		_continue_from_save()
 		return
@@ -385,7 +390,8 @@ func _boot() -> void:
 		return
 	await _start_solo_encounter()
 	_hide_loading()
-	print("HEXCORE_BOOT_MS %d" % (Time.get_ticks_msec() - boot_started_ms))
+	if not OS.get_cmdline_user_args().has("--mothwick-smoke"):
+		print("HEXCORE_BOOT_MS %d" % (Time.get_ticks_msec() - boot_started_ms))
 
 func _wants_creation() -> bool:
 	for arg in OS.get_cmdline_user_args():
@@ -604,6 +610,21 @@ func _clear_board() -> void:
 	_last_fog_key = ""
 	_last_hud_key = ""
 
+func _resolve_pack_scene(scene_path: String) -> String:
+	if scene_path == "" or scene_path.begins_with("res://") or scene_path.begins_with("user://"):
+		return scene_path
+	var root := ""
+	if mounted_pack.has("pack_root"):
+		root = str(mounted_pack.get("pack_root", ""))
+	var candidate := root.path_join(scene_path) if root != "" else scene_path
+	if not FileAccess.file_exists(candidate):
+		return scene_path
+	var text := FileAccess.get_file_as_string(candidate)
+	if text.contains("type=\"Script\"") or text.contains(".gd"):
+		push_error("Pack map scenes cannot contain scripts")
+		return ""
+	return candidate
+
 func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dictionary) -> void:
 	var scene_path := str(state.get("map_scene", ""))
 	if has_node("Board") and loaded_map_scene == scene_path:
@@ -611,7 +632,8 @@ func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dicti
 	if has_node("Board"):
 		_clear_board()
 	loaded_map_scene = scene_path
-	if scene_path != "" and ResourceLoader.exists(scene_path):
+	scene_path = _resolve_pack_scene(scene_path)
+	if scene_path != "" and (ResourceLoader.exists(scene_path) or FileAccess.file_exists(scene_path)):
 		var packed: PackedScene = _preloaded_maps.get(scene_path)
 		if packed == null:
 			packed = load(scene_path)
@@ -792,6 +814,8 @@ func _build_hud() -> void:
 		title_screen.host_pressed.connect(_on_title_host)
 	if title_screen.has_signal("join_pressed"):
 		title_screen.join_pressed.connect(_on_title_join)
+	if title_screen.has_signal("rejoin_pressed"):
+		title_screen.rejoin_pressed.connect(_on_title_rejoin)
 	_setup_immersion_nodes()
 	if title_screen.has_signal("campaign_selected"):
 		title_screen.campaign_selected.connect(_on_campaign_selected)
@@ -2080,6 +2104,9 @@ func _pause_action(action: String) -> void:
 		_refresh_save_list()
 		_set_status("Saved")
 		return
+	if action == "Settings":
+		_open_settings()
+		return
 	if action == "Load":
 		var slot := _selected_save_path()
 		if not FileAccess.file_exists(slot):
@@ -2090,9 +2117,7 @@ func _pause_action(action: String) -> void:
 		_set_paused(false)
 		return
 	if action == "Settings":
-		if volume_panel != null:
-			volume_panel.visible = true
-			volume_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+		_open_settings()
 		return
 	if action == "Quit to Title":
 		_set_paused(false)
@@ -2171,6 +2196,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_R:
 			_toggle_party_panel("roster")
 			return
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ENTER and coop:
+		_send_table_message("CHAT", "Ready")
+		return
+	if event is InputEventKey and event.pressed and event.keycode == KEY_P and coop:
+		_send_table_message("PING", "%d,%d" % [hover_cell.x, hover_cell.y])
+		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F8:
 		if volume_panel != null:
 			volume_panel.visible = not volume_panel.visible
@@ -3153,6 +3184,10 @@ func _parse_coop_args() -> void:
 		elif arg == "--port" and i + 1 < args.size():
 			i += 1
 			coop_port = int(args[i])
+		elif arg == "--coop-party-smoke" and i + 1 < args.size():
+			coop = true
+			coop_role = args[i + 1]
+			coop_party_smoke = true
 		elif arg == "--coop-smoke" and i + 1 < args.size():
 			i += 1
 			coop = true
@@ -3209,6 +3244,9 @@ func _start_coop() -> void:
 		transport.peer_left.connect(_on_peer_left)
 		print("COOP_HOST_LISTENING")
 		_refresh(false)
+		if coop_party_smoke:
+			call_deferred("_coop_party_smoke_host")
+			return
 		if coop_smoke or coop_quest_smoke or coop_campaign_smoke:
 			smoke_started_ms = Time.get_ticks_msec()
 			if coop_campaign_smoke:
@@ -3220,6 +3258,8 @@ func _start_coop() -> void:
 	transport.host_message.connect(_on_host_bytes)
 	transport.connected_to_host.connect(_on_connected_to_host)
 	transport.connection_failed.connect(_on_join_failed)
+	if transport.has_signal("host_disconnected"):
+		transport.host_disconnected.connect(_on_host_disconnected)
 	var join_err: int = transport.join_host(coop_address, coop_port)
 	if join_err != OK:
 		_show_coop_error("No host answered at %s:%s." % [coop_address, coop_port])
@@ -3227,6 +3267,9 @@ func _start_coop() -> void:
 	coop_connect_started_ms = Time.get_ticks_msec()
 	_set_status("Connecting to %s:%s" % [coop_address, coop_port])
 	call_deferred("_watch_coop_connect")
+	if coop_party_smoke:
+		call_deferred("_coop_party_smoke_client")
+		return
 	if coop_smoke or coop_quest_smoke or coop_campaign_smoke:
 		smoke_started_ms = Time.get_ticks_msec()
 		if coop_campaign_smoke:
@@ -3342,6 +3385,36 @@ func _lobby_ready() -> void:
 func _on_connected_to_host() -> void:
 	transport.send_to_host(codec.encode_hello("Client", rejoin_token))
 
+func _maybe_show_tutorial() -> void:
+	if headless or not load("res://tutorial_panel.gd").should_show():
+		return
+	var panel: PanelContainer = load("res://tutorial_panel.gd").new()
+	panel.name = "TutorialPanel"
+	add_child(panel)
+
+func _open_settings() -> void:
+	if get_node_or_null("SettingsPanel") != null:
+		return
+	var panel: PanelContainer = load("res://settings_panel.gd").new()
+	panel.name = "SettingsPanel"
+	panel.closed.connect(func(): panel.queue_free())
+	add_child(panel)
+
+func _on_host_disconnected() -> void:
+	_show_coop_error(tr("Host disconnected"))
+
+func _remember_rejoin(host: String, token: String) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load("user://hexcore_rejoin.cfg")
+	cfg.set_value("rejoin", host, token)
+	cfg.save("user://hexcore_rejoin.cfg")
+
+func _saved_rejoin(host: String) -> String:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://hexcore_rejoin.cfg") != OK:
+		return ""
+	return str(cfg.get_value("rejoin", host, ""))
+
 func _on_join_failed() -> void:
 	var elapsed := 0
 	if coop_connect_started_ms > 0:
@@ -3356,7 +3429,32 @@ func _on_peer_left(peer_id: int) -> void:
 	peer_players.erase(peer_id)
 	_broadcast_lobby()
 
+func _relay_table_message(bytes: PackedByteArray) -> bool:
+	if bytes.size() < 5:
+		return false
+	var tag := bytes.slice(0, 4).get_string_from_ascii()
+	if tag != "CHAT" and tag != "PING":
+		return false
+	var text := bytes.slice(5).get_string_from_utf8()
+	_set_status(("Chat: " if tag == "CHAT" else "Ping: ") + text)
+	if coop_role == "host":
+		for peer_id in multiplayer.get_peers():
+			transport.send_to_peer(peer_id, bytes)
+	return true
+
+func _send_table_message(tag: String, text: String) -> void:
+	var bytes := PackedByteArray()
+	bytes.append_array(tag.to_ascii_buffer())
+	bytes.append(0)
+	bytes.append_array(text.to_utf8_buffer())
+	if coop_role == "host":
+		_relay_table_message(bytes)
+	elif transport != null:
+		transport.send_to_host(bytes)
+
 func _on_client_bytes(peer_id: int, bytes: PackedByteArray) -> void:
+	if _relay_table_message(bytes):
+		return
 	var message: Dictionary = codec.decode_message(bytes)
 	if not message.get("ok", false):
 		return
@@ -3412,6 +3510,8 @@ func _on_client_bytes(peer_id: int, bytes: PackedByteArray) -> void:
 	_refresh(false)
 
 func _on_host_bytes(bytes: PackedByteArray) -> void:
+	if _relay_table_message(bytes):
+		return
 	var message: Dictionary = codec.decode_message(bytes)
 	if not message.get("ok", false):
 		_show_coop_error(_player_protocol_error(str(message.get("error", "The host sent a message this game cannot read."))))
@@ -3427,6 +3527,7 @@ func _on_host_bytes(bytes: PackedByteArray) -> void:
 			return
 		player_id = str(message.get("player_id", player_id))
 		rejoin_token = str(message.get("rejoin_token", ""))
+		_remember_rejoin("%s:%s" % [coop_address, coop_port], rejoin_token)
 		coop_connect_started_ms = 0
 		return
 	if kind == "snapshot" or kind == "delta":
@@ -3611,6 +3712,28 @@ func _coop_client_ack_and_finish(ok_token: String) -> void:
 	print(ok_token)
 	if not headless:
 		await _save_coop_shot("client")
+	get_tree().quit()
+
+var coop_party_joins := 0
+
+func _coop_party_smoke_host() -> void:
+	if transport != null and not transport.peer_joined.is_connected(_on_party_peer):
+		transport.peer_joined.connect(_on_party_peer)
+	var joined := await _coop_wait_until(func() -> bool: return coop_party_joins >= 5, 4000)
+	if joined:
+		print("COOP_PARTY_OK")
+	else:
+		push_error("coop party host saw %d peers" % coop_party_joins)
+	get_tree().quit()
+
+func _on_party_peer(_peer_id: int) -> void:
+	coop_party_joins += 1
+
+func _coop_party_smoke_client() -> void:
+	var welcomed := await _coop_wait_until(func() -> bool: return player_id != "", 1200)
+	if welcomed:
+		print("COOP_PARTY_OK")
+	await get_tree().create_timer(2.0).timeout
 	get_tree().quit()
 
 func _coop_smoke_host() -> void:
@@ -3917,6 +4040,8 @@ func _parse_party_args() -> void:
 			ux_shot = arg.get_slice("=", 1)
 		elif arg == "--portrait-shot":
 			portrait_shot = true
+		elif arg.begins_with("--batch3-shot="):
+			batch3_shot = arg.get_slice("=", 1)
 		elif arg == "--immersion-smoke":
 			immersion_smoke = true
 		elif arg == "--immersion-shot":
@@ -4169,6 +4294,8 @@ func _start_solo_encounter() -> void:
 	gameplay_events_seen = 0
 	spell_events_seen = 0
 	print("HEXCORE_SAMPLE_READY")
+	print("HEXCORE_BOOT_MS %d" % (Time.get_ticks_msec() - boot_started_ms))
+	_maybe_show_tutorial()
 	_hide_loading()
 	if OS.get_cmdline_user_args().has("--perf-dump") or OS.get_cmdline_user_args().has("--frame-profile") or OS.get_cmdline_user_args().has("--frame-bench"):
 		if OS.get_cmdline_user_args().has("--perf-dump"):
@@ -5138,6 +5265,13 @@ func _on_title_host() -> void:
 	coop = true
 	coop_role = "host"
 	_start_coop()
+
+func _on_title_rejoin(address: String, port: int) -> void:
+	rejoin_token = _saved_rejoin("%s:%s" % [address, port])
+	if rejoin_token == "":
+		_show_coop_error(tr("No saved rejoin token for that host."))
+		return
+	_on_title_join(address, port)
 
 func _on_title_join(address: String, port: int) -> void:
 	if title_screen != null and title_screen.has_method("hide_title"):
@@ -7686,6 +7820,42 @@ func _run_ux_shot() -> void:
 		_update_overlays()
 		get_tree().paused = true
 		await _save_artifact("fireball_aim" if ux_shot == "fireball_aim" else "area_preview")
+	get_tree().quit()
+
+func _run_batch3_shot() -> void:
+	_hide_loading()
+	if batch3_shot == "rejoin":
+		_show_title_screen()
+	if batch3_shot == "rejoin":
+		await get_tree().process_frame
+		await get_tree().process_frame
+	elif batch3_shot == "tutorial":
+		var layer := CanvasLayer.new()
+		layer.layer = 20
+		add_child(layer)
+		var panel: PanelContainer = load("res://tutorial_panel.gd").new()
+		layer.add_child(panel)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	else:
+		var layer := CanvasLayer.new()
+		layer.layer = 20
+		add_child(layer)
+		var panel: PanelContainer = load("res://settings_panel.gd").new()
+		panel.name = "SettingsPanel"
+		layer.add_child(panel)
+		if batch3_shot == "rebind":
+			panel.waiting_action = "pause"
+			for child in panel.get_child(0).get_children():
+				if child is Button and str(child.text).begins_with("Rebind pause"):
+					child.text = "Press a key for pause"
+		await get_tree().process_frame
+		await get_tree().process_frame
+	var image := get_viewport().get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
+	if image != null:
+		image.save_png("/opt/cursor/artifacts/%s.png" % batch3_shot)
+		print("BATCH3_SHOT ", batch3_shot)
 	get_tree().quit()
 
 func _run_portrait_shot() -> void:

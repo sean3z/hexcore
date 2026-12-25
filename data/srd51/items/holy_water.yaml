@@ -4,3 +4,4 @@ name: Holy Water
 kind: consumable
 cost:
   gp: 25
+weight: 2

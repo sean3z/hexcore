@@ -100,6 +100,10 @@ ItemDef item_from_tree(ryml::ConstNodeRef root) {
   item.ammunition = yaml_io::optional_string(root, "ammunition");
   item.default_quantity = yaml_io::optional_int(root, "quantity", 1);
   item.magic_bonus = yaml_io::optional_int(root, "magic_bonus", 0);
+  item.weight = yaml_io::optional_int(root, "weight", 1);
+  if (item.weight < 0) {
+    throw Error("item weight cannot be negative");
+  }
   item.model = yaml_io::optional_string(root, "model");
   if (yaml_io::has_child(root, "cost")) {
     const auto cost = root["cost"];

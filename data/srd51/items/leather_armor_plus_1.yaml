@@ -5,3 +5,4 @@ kind: armor
 armor_category: light
 ac_base: 11
 magic_bonus: 1
+weight: 10

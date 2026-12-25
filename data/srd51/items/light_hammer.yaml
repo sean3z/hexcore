@@ -12,3 +12,4 @@ range_long: 60
 cost:
   gp: 2
 model: weapon_hammer_a
+weight: 2

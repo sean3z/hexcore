@@ -8,3 +8,4 @@ dex_cap: 0
 strength_requirement: 13
 stealth_disadvantage: true
 magic_bonus: 1
+weight: 55

@@ -12,3 +12,4 @@ range_long: 120
 cost:
   sp: 5
 model: weapon_spear_a
+weight: 2

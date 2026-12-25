@@ -10,3 +10,4 @@ properties: [versatile, magic]
 versatile_damage: 1d10
 magic_bonus: 1
 model: weapon_sword_f
+weight: 3

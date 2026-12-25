@@ -5,3 +5,4 @@ kind: ammunition
 quantity: 20
 cost:
   gp: 1
+weight: 1

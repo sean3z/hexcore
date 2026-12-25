@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="${HEXCORE_DIST:-$ROOT/dist}"
-VERSION="0.1.0"
+VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 EXTRAS="${HEXCORE_EXTRAS_DIR:-}"
 
 while [[ $# -gt 0 ]]; do

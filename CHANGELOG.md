@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.3
+
+- Co-op rejoin, host-disconnect notice, text chat, and map pings
+- Settings for key rebinding, text scale, window mode, graphics, bus volume, colorblind palettes, and captions
+- Campaign packs can ship data-only map scenes inside a `.hxpak`
+- `hexcore-pack keygen` writes an Ed25519 keypair
+
 ## v0.1.2
 
 - Exploration no longer rebuilds nameplate fonts and HP bars every frame

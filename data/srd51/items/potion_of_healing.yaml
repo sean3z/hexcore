@@ -5,3 +5,4 @@ kind: consumable
 healing: 2d4+2
 cost:
   gp: 50
+weight: 2

@@ -58,6 +58,7 @@ add_library(hexcore STATIC
   src/cover.cpp
   src/rules_depth.cpp
   src/rules_play.cpp
+  src/rules_travel.cpp
   src/rest.cpp
   src/protocol.cpp
   src/session.cpp

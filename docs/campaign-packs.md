@@ -1,6 +1,6 @@
 # Campaign packs
 
-A campaign is a folder or `.zip` loaded at runtime. The game does not need a
+A campaign is a folder, `.zip`, or signed `.hxpak` loaded at runtime. The game does not need a
 recompile or a new export when a pack changes.
 
 ## Where packs live
@@ -96,6 +96,18 @@ If `pack.yaml` names a `.pck`, or the pack contains `screens.pck`, the game
 calls `ProjectSettings.load_resource_pack`. A `.pck` can replace editor-built
 screens. **A `.pck` that contains scripts can run arbitrary code.** Only load
 packs from authors you trust.
+
+## Map scenes
+
+A pack may ship a map as a `.tscn` or `.scn` inside the `.hxpak`. The game extracts the pack and loads that scene with `ResourceLoader`. Scenes are data only. If the scene references a script, the game refuses to instance it.
+
+## Modded and official
+
+`hexcore-pack verify` prints `official` when the pack is signed by the embedded key and every hash matches. An unsigned pack, a pack signed with another key, or a pack whose files changed prints `Modded` and still loads. Saves from a Modded session record `modded: true`.
+
+To test Modded, build a pack and skip `sign`, or change a file after signing. To test official, `hexcore-pack keygen --out release`, sign with that key only if it matches the player key, then verify.
+
+In co-op, the client sends its pack id, version, and manifest hash. If they do not match the host, the join is refused with the pack mismatch message. A Modded pack can join only when the host has the same hash.
 
 ## Validation
 

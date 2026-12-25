@@ -1,7 +1,7 @@
 schema_version: 1
 id: mothwick.npc.market_local
 name: Market Local
-model: farmer_b
+model: druid
 portrait: res://assets/portraits/market_local.png
 disposition: neutral
 ambient: true

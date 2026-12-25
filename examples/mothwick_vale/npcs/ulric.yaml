@@ -1,7 +1,7 @@
 schema_version: 1
 id: mothwick.npc.ulric
 name: Ulric the guest
-model: farmer_a
+model: orc
 portrait: res://assets/portraits/ulric.png
 model_tint: "#6a4030"
 disposition: neutral

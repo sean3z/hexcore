@@ -3,7 +3,9 @@
 You do not need to compile C++. Use the author SDK zip.
 
 Player builds load signed `.hxpak` packs. See [content-packs.md](content-packs.md)
-for `hexcore-pack build`, `sign`, and `verify`.
+for `hexcore-pack build`, `sign`, `verify`, and `keygen`.
+
+An unsigned pack, or a pack whose signature does not match, loads as **Modded**. Saves from that session set `modded: true`. In co-op, a client whose pack hash differs from the host is refused.
 
 ## Install
 

@@ -9,3 +9,4 @@ dex_cap: 0
 stealth_disadvantage: true
 cost:
   gp: 30
+weight: 40

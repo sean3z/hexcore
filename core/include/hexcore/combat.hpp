@@ -87,7 +87,13 @@ enum class IntentType {
   Shove,
   Grapple,
   OffhandAttack,
-  Attune
+  Attune,
+  SpendInspiration,
+  GrantInspiration,
+  Jump,
+  Climb,
+  Swim,
+  Fall
 };
 
 // Client-submitted intent. The host validates and resolves it.
@@ -436,6 +442,12 @@ class Encounter {
   IntentResult resolve_grapple(Actor& actor, const Intent& intent);
   IntentResult resolve_offhand(Actor& actor, const Intent& intent);
   IntentResult resolve_attune(Actor& actor, const Intent& intent);
+  IntentResult resolve_inspiration(Actor& actor, bool grant);
+  IntentResult resolve_travel(Actor& actor, const Intent& intent);
+  int carried_weight(const Actor& actor) const;
+  int carry_capacity(const Actor& actor) const;
+  int encumbered_speed(const Actor& actor) const;
+  void apply_lingering_injury(Actor& target);
   bool item_attuned_and_carried(const Actor& actor, const std::string& item_id) const;
   int magic_item_ac_bonus(const Actor& actor) const;
   void refresh_follow_lingers();

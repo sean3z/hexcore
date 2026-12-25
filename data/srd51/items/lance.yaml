@@ -11,3 +11,4 @@ reach: 10
 cost:
   gp: 10
 model: weapon_spear_a
+weight: 2

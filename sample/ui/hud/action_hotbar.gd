@@ -62,8 +62,20 @@ func _fill_row(row: Container, actions: Array) -> void:
 	for action in actions:
 		var button := Button.new()
 		button.text = str(action.get("label", action.get("id", "")))
-		button.tooltip_text = str(action.get("tooltip", button.text))
-		button.custom_minimum_size = Vector2(96, 32)
+		button.tooltip_text = str(action.get("tooltip", button.text if button.text != "" else action.get("id", "")))
+		var icon_name := str(action.get("icon", ""))
+		if icon_name != "":
+			var icon_path := "res://assets/ui/%s.png" % icon_name
+			if ResourceLoader.exists(icon_path):
+				button.icon = load(icon_path)
+			else:
+				var image := Image.new()
+				if image.load(ProjectSettings.globalize_path(icon_path)) == OK:
+					button.icon = ImageTexture.create_from_image(image)
+			button.expand_icon = true
+			button.custom_minimum_size = Vector2(44, 36)
+		else:
+			button.custom_minimum_size = Vector2(96, 32)
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
 		var captured := str(action.get("id", ""))
 		button.pressed.connect(func(): action_pressed.emit(captured))

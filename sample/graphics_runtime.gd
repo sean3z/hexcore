@@ -45,6 +45,7 @@ func on_area_built(board: Node, lights_root: Node) -> void:
 		_prepare_lights(lights_root)
 		_chunk_tree(lights_root)
 	_apply_shadow_budget(true)
+	_dress_look_pass(board, lights_root)
 	_update_chunks(true)
 	_log_area()
 
@@ -65,6 +66,7 @@ func tick(camera: Camera3D, party_origin: Vector3, look_at: Vector3 = Vector3.ZE
 		_update_chunks(false, camera)
 	_update_overlay()
 	_track_fps()
+	_tick_look_pass()
 
 func light_counts() -> Dictionary:
 	var visible := 0
@@ -104,6 +106,10 @@ func _apply_project_defaults() -> void:
 	if bool(config.get("occlusion_culling", true)):
 		RenderingServer.viewport_set_use_occlusion_culling(host.get_viewport().get_viewport_rid(), true)
 
+func look_pass_enabled() -> bool:
+	var quality := quality_name()
+	return bool(config.get("look_pass", true)) and quality != "low"
+
 func apply_environment(environment: Environment) -> void:
 	if environment == null:
 		return
@@ -112,6 +118,38 @@ func apply_environment(environment: Environment) -> void:
 	environment.glow_intensity = YAML.as_float(config, "glow_intensity", 0.18, 0.0, 2.0)
 	environment.glow_bloom = 0.04
 	environment.glow_hdr_threshold = 1.1
+	if not look_pass_enabled():
+		return
+	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	environment.tonemap_exposure = YAML.as_float(config, "exposure", 1.08, 0.4, 2.0)
+	environment.adjustment_enabled = true
+	environment.adjustment_saturation = 1.06
+	environment.adjustment_contrast = 1.04
+	environment.fog_enabled = true
+	environment.fog_density = maxf(environment.fog_density, YAML.as_float(config, "height_fog", 0.012, 0.0, 0.08))
+	environment.fog_height = 0.4
+	environment.fog_height_density = 0.18
+	var method := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
+	if bool(config.get("ssao", true)) and quality_name() != "low" and method == "forward_plus":
+		environment.ssao_enabled = true
+		environment.ssao_radius = 1.2
+		environment.ssao_intensity = 1.4
+	if bool(config.get("flame_bloom", true)):
+		environment.glow_enabled = true
+		environment.glow_hdr_threshold = 0.85
+		environment.glow_bloom = 0.12
+
+func _tick_look_pass() -> void:
+	if host == null or not look_pass_enabled() or not bool(config.get("light_flicker", true)):
+		return
+	var t := Time.get_ticks_msec() * 0.001
+	var lights: Array = []
+	_collect_lights(host, lights)
+	for light in lights:
+		if light is OmniLight3D:
+			var base := float(light.get_meta("base_energy", light.light_energy))
+			light.set_meta("base_energy", base)
+			light.light_energy = base * (0.88 + 0.12 * sin(t * 7.0 + light.global_position.x))
 
 func _prepare_static_tree(node: Node) -> void:
 	_batch_repeated_meshes(node)
@@ -258,7 +296,8 @@ func _update_chunks(force: bool, camera: Camera3D = null) -> void:
 		var flat := Vector3(center.x, focus.y, center.z)
 		var near := focus.distance_to(flat) <= range_end
 		var in_view := _chunk_in_frustum(camera, center, margin)
-		var active := near and (in_view or focus.distance_to(flat) <= margin * 2.0)
+		var close_zoom := camera.global_position.distance_to(focus) <= 12.0
+		var active := near and (in_view or close_zoom or focus.distance_to(flat) <= margin * 3.0)
 		if force or chunk.visible != active:
 			chunk.visible = active
 			chunk.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
@@ -467,6 +506,91 @@ func _log_area() -> void:
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 	])
+
+func _dress_look_pass(board: Node, lights_root: Node) -> void:
+	if host == null or not look_pass_enabled():
+		return
+	var existing := host.get_node_or_null("LookPassDressing")
+	if existing != null:
+		existing.queue_free()
+	var dressing := Node3D.new()
+	dressing.name = "LookPassDressing"
+	host.add_child(dressing)
+	if bool(config.get("ground_detail", true)) and board != null and board.find_child("Grass", true, false) != null:
+		_scatter_ground(dressing)
+	if bool(config.get("dust_motes", true)):
+		_add_dust_motes(dressing, lights_root)
+
+func _scatter_ground(dressing: Node3D) -> void:
+	var grass_paths: PackedStringArray = [
+		"res://assets/kaykit/forest/grass_1_a_color1.glb",
+		"res://assets/kaykit/forest/grass_2_b_color1.glb",
+	]
+	var rock_paths: PackedStringArray = [
+		"res://assets/kaykit/forest/rock_1_a_color1.glb",
+		"res://assets/kaykit/forest/rock_2_c_color1.glb",
+	]
+	var spots: Array[Vector3] = [
+		Vector3(3.2, 0.0, 4.4), Vector3(6.8, 0.0, 9.1), Vector3(11.4, 0.0, 5.6),
+		Vector3(14.2, 0.0, 12.8), Vector3(18.6, 0.0, 7.2), Vector3(21.0, 0.0, 15.4),
+		Vector3(24.5, 0.0, 4.8), Vector3(8.4, 0.0, 18.2), Vector3(16.8, 0.0, 20.1),
+		Vector3(27.2, 0.0, 11.6), Vector3(4.6, 0.0, 14.8), Vector3(12.2, 0.0, 22.4),
+		Vector3(19.4, 0.0, 2.6), Vector3(25.8, 0.0, 18.8), Vector3(9.6, 0.0, 3.1),
+		Vector3(22.8, 0.0, 21.5), Vector3(5.5, 0.0, 21.0), Vector3(29.0, 0.0, 8.4),
+	]
+	for i in spots.size():
+		var paths := grass_paths if i % 3 != 0 else rock_paths
+		var path := paths[i % paths.size()]
+		if not ResourceLoader.exists(path):
+			continue
+		var packed: PackedScene = load(path)
+		if packed == null:
+			continue
+		var inst := packed.instantiate()
+		if inst is Node3D:
+			var node := inst as Node3D
+			node.position = spots[i]
+			node.rotation_degrees.y = float((i * 37) % 360)
+			node.scale = Vector3.ONE * (0.55 if i % 3 != 0 else 0.42)
+			dressing.add_child(node)
+
+func _add_dust_motes(dressing: Node3D, lights_root: Node) -> void:
+	if lights_root == null:
+		return
+	var lights: Array = []
+	_collect_lights(lights_root, lights)
+	var placed := 0
+	for light in lights:
+		if placed >= 4 or not (light is OmniLight3D):
+			continue
+		var motes := GPUParticles3D.new()
+		motes.amount = 10
+		motes.lifetime = 3.2
+		motes.visibility_aabb = AABB(Vector3(-1.2, -0.4, -1.2), Vector3(2.4, 2.2, 2.4))
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.025
+		mesh.height = 0.05
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1.0, 0.82, 0.48, 0.55)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mesh.material = mat
+		motes.draw_pass_1 = mesh
+		var process := ParticleProcessMaterial.new()
+		process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		process.emission_sphere_radius = 0.55
+		process.direction = Vector3(0.0, 1.0, 0.0)
+		process.spread = 40.0
+		process.initial_velocity_min = 0.04
+		process.initial_velocity_max = 0.12
+		process.gravity = Vector3(0.0, 0.02, 0.0)
+		process.scale_min = 0.4
+		process.scale_max = 1.0
+		motes.process_material = process
+		motes.position = (light as OmniLight3D).global_position + Vector3(0.0, 0.15, 0.0)
+		dressing.add_child(motes)
+		placed += 1
 
 func _append_log(line: String) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://logs"))

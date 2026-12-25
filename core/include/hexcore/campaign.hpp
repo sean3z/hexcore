@@ -149,6 +149,8 @@ class CampaignSession {
   void setup_single_player(const std::string& player_id, const std::string& leader_id);
 
   IntentResult submit(const Intent& intent);
+  IntentResult force_door(const std::string& door_id, const std::string& method,
+                          const std::string& actor_id);
   void advance_exploration(float seconds);
   bool run_ai_if_needed();
 

@@ -15,6 +15,7 @@
 #include "hexcore/sounds.hpp"
 #include "hexcore/spell_vfx.hpp"
 #include "hexcore/vision.hpp"
+#include "hexcore/campaign.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -69,6 +70,8 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::submit_simple);
   ClassDB::bind_method(D_METHOD("submit_intent_dict", "intent"),
                        &HexcoreEncounter::submit_intent_dict);
+  ClassDB::bind_method(D_METHOD("force_door", "door_id", "method", "actor_id"),
+                       &HexcoreEncounter::force_door);
   ClassDB::bind_method(D_METHOD("set_connected_players", "players", "host_player_id"),
                        &HexcoreEncounter::set_connected_players);
   ClassDB::bind_method(D_METHOD("submit_reaction", "actor_id", "accept"),
@@ -402,6 +405,17 @@ Dictionary HexcoreEncounter::get_state() const {
       entry["id"] = String(door.first.c_str());
       entry["closed"] = door.second.closed;
       entry["locked"] = door.second.locked;
+      Array cells;
+      for (const hexcore::CampaignDoor& def : campaign_->campaign().doors) {
+        if (def.id != door.first || def.from_room != campaign_->current_room()) {
+          continue;
+        }
+        entry["name"] = String(def.name.empty() ? def.id.c_str() : def.name.c_str());
+        for (const auto& cell : def.cells) {
+          cells.push_back(Vector2i(cell.first, cell.second));
+        }
+      }
+      entry["cells"] = cells;
       doors.push_back(entry);
     }
   }
@@ -1057,6 +1071,34 @@ Dictionary HexcoreEncounter::submit_simple(const String& actor_id, const String&
     intent.type = hexcore::parse_intent_type(std::string(action.utf8().get_data()));
     intent.actor_id = std::string(actor_id.utf8().get_data());
     Dictionary result = result_dict(campaign_ ? campaign_->submit(intent) : encounter_->submit(intent));
+    result["state"] = get_state();
+    return result;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcoreEncounter::force_door(const String& door_id, const String& method,
+                                        const String& actor_id) {
+  if (!encounter_) {
+    return fail("encounter not started");
+  }
+  try {
+    hexcore::IntentResult outcome;
+    if (campaign_) {
+      outcome = campaign_->force_door(std::string(door_id.utf8().get_data()),
+                                      std::string(method.utf8().get_data()),
+                                      std::string(actor_id.utf8().get_data()));
+    } else {
+      hexcore::Actor* actor = encounter_->find_actor(std::string(actor_id.utf8().get_data()));
+      if (actor == nullptr) {
+        return fail("unknown actor");
+      }
+      outcome = encounter_->force_area_door(*actor, std::string(door_id.utf8().get_data()),
+                                           std::string(method.utf8().get_data()));
+    }
+    Dictionary result = result_dict(outcome);
     result["state"] = get_state();
     return result;
   } catch (const std::exception& ex) {

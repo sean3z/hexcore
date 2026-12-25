@@ -310,6 +310,7 @@ class Encounter {
   int initiative_of(const std::string& actor_id) const;
   bool lair_used_this_round() const { return lair_used_this_round_; }
   void note(const std::string& text);
+  IntentResult force_area_door(Actor& actor, const std::string& door_id, const std::string& method);
 
  private:
   void begin_turn();

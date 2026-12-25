@@ -396,6 +396,21 @@ void Encounter::move_along_path(Actor& actor, float feet) {
       if (dist > 0.001f) {
         actor.facing_x = (next.x - actor.world.x) / dist;
         actor.facing_y = (next.y - actor.world.y) / dist;
+        actor.facing_yaw = static_cast<int>(std::lround(std::atan2(actor.facing_x, actor.facing_y) * 180.0 / 3.141592653589793));
+      }
+      bool blocked_by_body = false;
+      for (const Actor& other : actors_) {
+        if (other.id == actor.id || !other.conscious()) {
+          continue;
+        }
+        if (distance_feet(next, other.world) < 1.4f &&
+            distance_feet(next, other.world) + 0.05f < distance_feet(actor.world, other.world)) {
+          blocked_by_body = true;
+          break;
+        }
+      }
+      if (blocked_by_body) {
+        break;
       }
       actor.world = next;
       remaining -= dist;
@@ -403,6 +418,7 @@ void Encounter::move_along_path(Actor& actor, float feet) {
     } else {
       actor.facing_x = (next.x - actor.world.x) / dist;
       actor.facing_y = (next.y - actor.world.y) / dist;
+      actor.facing_yaw = static_cast<int>(std::lround(std::atan2(actor.facing_x, actor.facing_y) * 180.0 / 3.141592653589793));
       actor.world.x += actor.facing_x * remaining;
       actor.world.y += actor.facing_y * remaining;
       remaining = 0.0f;

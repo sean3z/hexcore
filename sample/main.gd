@@ -194,6 +194,8 @@ var goblin_den_guide_shots := false
 var theme_smoke := false
 var theme_shot := false
 var polish_shot := false
+var look_shot := false
+var model_idle_check := false
 var loading_screen: Node
 var boot_started_ms := 0
 var _cached_packs: Array = []
@@ -315,6 +317,12 @@ func _boot() -> void:
 		return
 	if polish_shot:
 		_run_polish_shot()
+		return
+	if look_shot:
+		_run_look_shot()
+		return
+	if model_idle_check:
+		_run_model_idle_check()
 		return
 	if picker_smoke or picker_shot or picker_empty_shot or picker_broken_shot:
 		_show_title_screen()
@@ -832,6 +840,8 @@ func _build_hud() -> void:
 	rest_screen.decline_requested.connect(_on_rest_decline)
 	rest_screen.cancel_requested.connect(_on_rest_cancel)
 	rest_screen.hit_dice_requested.connect(_on_rest_hit_dice)
+	_build_party_panel()
+	_build_door_prompt()
 	_set_hud_visible(false)
 	_apply_campaign_theme()
 	get_viewport().size_changed.connect(_scroll_logs_to_end)
@@ -1076,7 +1086,10 @@ func _sync_explore_motion(figure: Node3D, actor: Dictionary, dest: Vector3) -> v
 	if delta_move > 0.001:
 		var flat := Vector3(dest.x, figure.global_position.y, dest.z)
 		if figure.global_position.distance_to(flat) > 0.02:
-			figure.look_at(flat, Vector3.UP)
+			if figure.has_method("face_travel"):
+				figure.face_travel(dest)
+			else:
+				figure.look_at(flat, Vector3.UP)
 		figure.position = dest
 		if figure.has_method("invalidate_aabb"):
 			figure.invalidate_aabb()
@@ -1484,6 +1497,7 @@ func _rebuild_hud() -> void:
 	_rebuild_turn_bar()
 	_rebuild_hotbar()
 	_rebuild_log()
+	_sync_combat_log_visibility()
 	if modal_open:
 		_set_modal_hud(true)
 
@@ -1531,17 +1545,16 @@ func _rebuild_hotbar() -> void:
 	var actions: Array = []
 	if str(state.get("mode", "")) == "exploration":
 		hotbar_panel.set_resources("Click ground to walk. Click a party member to lead. Darkvision shows in gray beyond torchlight.")
-		actions.append({"id": "short_rest", "label": "Short Rest"})
-		actions.append({"id": "long_rest", "label": "Long Rest"})
+		actions.append({"id": "short_rest", "label": "", "tooltip": "Short Rest", "icon": "campfire"})
+		actions.append({"id": "long_rest", "label": "", "tooltip": "Long Rest", "icon": "moon"})
 		actions.append({"id": "spend_hit_die", "label": "Hit Die"})
 		actions.append({"id": "hide", "label": "Hide"})
 		actions.append({"id": "search", "label": "Search"})
 		actions.append({"id": "disarm_trap", "label": "Disarm"})
-		actions.append({"id": "inventory", "label": "Inventory"})
-		actions.append({"id": "quest_log", "label": "Quest Log"})
 		if _any_level_up_available():
 			actions.append({"id": "level_up", "label": "Level up available"})
-		actions.append({"id": "recenter", "label": "Recenter"})
+		if _camera_off_center():
+			actions.append({"id": "recenter", "label": "Recenter"})
 		var leads: Array = []
 		for actor in state.get("actors", []):
 			if str(actor.get("side", "")) == "party":
@@ -1600,9 +1613,8 @@ func _hotbar_groups_for(actor: Dictionary) -> Dictionary:
 	var common: Array = []
 	for action_id in ["dash", "disengage", "dodge", "hide", "stand"]:
 		common.append({"id": action_id, "label": action_id.capitalize()})
-	common.append({"id": "inventory", "label": "Inventory"})
-	common.append({"id": "quest_log", "label": "Quest Log"})
-	common.append({"id": "recenter", "label": "Recenter"})
+	if _camera_off_center():
+		common.append({"id": "recenter", "label": "Recenter"})
 	return {"actions": actions, "spells": spells, "common": common}
 
 func _load_spell_names() -> void:
@@ -1898,6 +1910,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_HOME:
 		_recenter_camera_on_selected()
 		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_TAB:
+			_toggle_party_panel()
+			return
+		if event.keycode == KEY_I:
+			_open_inventory()
+			return
+		if event.keycode == KEY_J:
+			_open_quest_log()
+			return
+		if event.keycode == KEY_R:
+			_toggle_party_panel("roster")
+			return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F8:
 		if volume_panel != null:
 			volume_panel.visible = not volume_panel.visible
@@ -1943,8 +1968,10 @@ func _handle_explore_click() -> void:
 		return
 	var cell: Vector2i = hit.get("cell", Vector2i(-1, -1))
 	var closed_door := _closed_area_door_at(cell)
+	if closed_door.is_empty():
+		closed_door = _closed_campaign_door_at(cell)
 	if not closed_door.is_empty():
-		_open_area_door(closed_door)
+		_show_door_prompt(closed_door)
 		return
 	var open_door := _open_area_door_at(cell)
 	if not open_door.is_empty():
@@ -2651,7 +2678,10 @@ func _snap_sitting_figure(figure: Node3D, actor: Dictionary) -> void:
 	var look: Vector3 = best.get("look", seat_pos + Vector3(0.0, 0.0, -1.0))
 	var flat := Vector3(look.x, figure.global_position.y, look.z)
 	if figure.global_position.distance_to(flat) > 0.05:
-		figure.look_at(flat, Vector3.UP)
+		if figure.has_method("face_travel"):
+			figure.face_travel(flat)
+		else:
+			figure.look_at(flat, Vector3.UP)
 
 func _cell_world(x: int, y: int) -> Vector3:
 	return Vector3((float(x) + 0.5) * CELL, 0.0, (float(y) + 0.5) * CELL)
@@ -2743,8 +2773,6 @@ func _board_is_outdoor() -> bool:
 	return board.get_node_or_null("Grass") != null
 
 func _skip_fog_tiles() -> bool:
-	if _board_is_outdoor():
-		return true
 	var scene := str(state.get("map_scene", ""))
 	return scene.ends_with("mothwick_inn.tscn") or scene.ends_with("mothwick_inn_upstairs.tscn")
 
@@ -2773,6 +2801,8 @@ func _update_fog() -> void:
 		tile.mesh = mesh
 		tile.position = _cell_world(int(cell.get("x", 0)), int(cell.get("y", 0))) + Vector3(0, 0.12, 0)
 		var color := _pal("fog_unseen") if fog_state == "unseen" else _pal("fog_explored")
+		if _board_is_outdoor() and fog_state != "unseen":
+			color.a = minf(color.a, 0.22)
 		if party_has_darkvision and fog_state == "visible":
 			color = _pal("fog_darkvision")
 		var mat := _mat(color, 0.8)
@@ -3587,6 +3617,10 @@ func _parse_party_args() -> void:
 			theme_shot = true
 		elif arg == "--polish-shot":
 			polish_shot = true
+		elif arg == "--look-shot":
+			look_shot = true
+		elif arg == "--model-idle-check":
+			model_idle_check = true
 		elif arg == "--picker-shot":
 			picker_shot = true
 		elif arg == "--picker-empty-shot":
@@ -5363,14 +5397,67 @@ func _set_modal_hud(hidden: bool) -> void:
 	if hotbar_panel is CanvasItem:
 		(hotbar_panel as CanvasItem).visible = not hidden
 
+func _npc_bust_portrait(npc: Dictionary) -> String:
+	var id := str(npc.get("id", ""))
+	if id == "" or not units.has(id):
+		return ""
+	var figure: Node3D = units[id]
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(192, 192)
+	viewport.transparent_bg = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	viewport.own_world_3d = true
+	add_child(viewport)
+	var holder := Node3D.new()
+	viewport.add_child(holder)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-35, 30, 0)
+	light.light_energy = 1.1
+	holder.add_child(light)
+	var cam := Camera3D.new()
+	cam.position = Vector3(0.0, 1.42, 1.85)
+	holder.add_child(cam)
+	cam.look_at(Vector3(0.0, 1.22, 0.0), Vector3.UP)
+	var model_path := str(npc.get("model", ""))
+	if figure.get("loaded_model") != null and str(figure.get("loaded_model")) != "":
+		model_path = str(figure.get("loaded_model"))
+	var packed_path := model_path
+	if packed_path != "" and not packed_path.begins_with("res://"):
+		packed_path = HexcorePack.new().resolve_model(packed_path)
+	if packed_path.begins_with("res://") and ResourceLoader.exists(packed_path):
+		var packed: PackedScene = load(packed_path)
+		if packed != null:
+			var inst := packed.instantiate()
+			holder.add_child(inst)
+			if inst is Node3D:
+				(inst as Node3D).rotation_degrees.y = 180.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var image := viewport.get_texture().get_image()
+	viewport.queue_free()
+	if image == null:
+		return ""
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://portraits"))
+	var path := "user://portraits/%s.png" % id
+	image.save_png(path)
+	return path
+
 func _sync_dialogue() -> void:
+	_sync_dialogue_async()
+
+func _sync_dialogue_async() -> void:
 	if dialogue_screen == null:
 		return
 	var talk: Dictionary = state.get("dialogue", {}).duplicate(true)
-	if str(talk.get("portrait", "")) == "":
-		var npc := _actor_in(state, str(talk.get("npc_id", "")))
-		if not npc.is_empty():
+	var npc := _actor_in(state, str(talk.get("npc_id", "")))
+	if not npc.is_empty():
+		var bust := await _npc_bust_portrait(npc)
+		if bust != "":
+			talk["portrait"] = bust
+		elif str(talk.get("portrait", "")) == "":
 			talk["portrait"] = str(npc.get("portrait", ""))
+	elif str(talk.get("portrait", "")) == "":
+		pass
 	if bool(talk.get("active", false)):
 		if _read_aloud_blocking():
 			dialogue_screen.visible = false
@@ -7547,6 +7634,148 @@ func _assert_taproom_patrons() -> bool:
 		return false
 	return true
 
+func _camera_off_center() -> bool:
+	if camera_rig == null:
+		return false
+	var leader := _actor_in(state, str(state.get("leader", "")))
+	if leader.is_empty():
+		return false
+	return camera_rig.global_position.distance_to(_actor_world_pos(leader)) > 1.6
+
+func _sync_combat_log_visibility() -> void:
+	if log_panel == null:
+		return
+	var in_combat := str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false))
+	log_panel.visible = in_combat
+	var dice_layer := get_node_or_null("DiceLayer")
+	if dice_layer is CanvasLayer:
+		(dice_layer as CanvasLayer).visible = in_combat
+
+func _closed_campaign_door_at(cell: Vector2i) -> Dictionary:
+	for door in state.get("doors", []):
+		if not bool(door.get("closed", false)):
+			continue
+		for door_cell in door.get("cells", []):
+			if door_cell is Vector2i and door_cell.x == cell.x and door_cell.y == cell.y:
+				return door
+			if door_cell is Array and door_cell.size() >= 2 and int(door_cell[0]) == cell.x and int(door_cell[1]) == cell.y:
+				return door
+	return {}
+
+var party_panel: PanelContainer
+var door_prompt: PanelContainer
+var pending_door: Dictionary = {}
+
+func _build_party_panel() -> void:
+	if party_panel != null or hud == null:
+		return
+	party_panel = PanelContainer.new()
+	party_panel.name = "PartyPanel"
+	party_panel.visible = false
+	party_panel.theme = load("res://ui/theme_select.gd").load_active_theme()
+	party_panel.set_anchors_preset(Control.PRESET_CENTER)
+	party_panel.offset_left = -280
+	party_panel.offset_top = -180
+	party_panel.offset_right = 280
+	party_panel.offset_bottom = 180
+	var box := VBoxContainer.new()
+	party_panel.add_child(box)
+	var tabs := HBoxContainer.new()
+	box.add_child(tabs)
+	for tab_id in ["inventory", "quests", "roster"]:
+		var button := Button.new()
+		button.text = tab_id.capitalize()
+		var captured: String = tab_id
+		button.pressed.connect(func(): _show_party_tab(captured))
+		tabs.add_child(button)
+	var body := Label.new()
+	body.name = "Body"
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(body)
+	var close := Button.new()
+	close.text = "Close"
+	close.pressed.connect(func(): party_panel.visible = false)
+	box.add_child(close)
+	hud.add_child(party_panel)
+
+func _toggle_party_panel(tab: String = "inventory") -> void:
+	if party_panel == null:
+		_build_party_panel()
+	party_panel.visible = not party_panel.visible
+	if party_panel.visible:
+		_show_party_tab(tab)
+
+func _show_party_tab(tab: String) -> void:
+	if party_panel == null:
+		return
+	var body: Label = party_panel.find_child("Body", true, false)
+	if body == null:
+		return
+	if tab == "inventory":
+		party_panel.visible = false
+		_open_inventory()
+		return
+	if tab == "quests":
+		party_panel.visible = false
+		_open_quest_log()
+		return
+	var lines: PackedStringArray = PackedStringArray()
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) == "party":
+			lines.append("%s  %d/%d" % [str(actor.get("name", actor.get("id", ""))), int(actor.get("hp", 0)), int(actor.get("max_hp", 1))])
+	body.text = "\n".join(lines)
+
+func _build_door_prompt() -> void:
+	if door_prompt != null or hud == null:
+		return
+	door_prompt = PanelContainer.new()
+	door_prompt.name = "DoorPrompt"
+	door_prompt.visible = false
+	door_prompt.theme = load("res://ui/theme_select.gd").load_active_theme()
+	door_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	door_prompt.offset_left = -220
+	door_prompt.offset_top = -280
+	door_prompt.offset_right = 220
+	door_prompt.offset_bottom = -220
+	var box := VBoxContainer.new()
+	door_prompt.add_child(box)
+	var title := Label.new()
+	title.name = "Title"
+	title.text = "Door"
+	box.add_child(title)
+	for method in ["knock", "pick", "break"]:
+		var button := Button.new()
+		button.text = "Knock" if method == "knock" else ("Pick lock" if method == "pick" else "Break in")
+		var captured: String = method
+		button.pressed.connect(func(): _resolve_door_prompt(captured))
+		box.add_child(button)
+	var cancel := Button.new()
+	cancel.text = "Leave"
+	cancel.pressed.connect(func(): door_prompt.visible = false)
+	box.add_child(cancel)
+	hud.add_child(door_prompt)
+
+func _show_door_prompt(door: Dictionary) -> void:
+	pending_door = door
+	if door_prompt == null:
+		_build_door_prompt()
+	var title: Label = door_prompt.find_child("Title", true, false)
+	if title != null:
+		title.text = str(door.get("name", door.get("id", "Door")))
+	door_prompt.visible = true
+
+func _resolve_door_prompt(method: String) -> void:
+	if door_prompt != null:
+		door_prompt.visible = false
+	if encounter == null or pending_door.is_empty():
+		return
+	var door_id := str(pending_door.get("id", ""))
+	if encounter.has_method("force_door"):
+		var result: Dictionary = encounter.force_door(door_id, method, _explore_actor_id())
+		if not bool(result.get("ok", false)):
+			_set_error_status(str(result.get("error", "failed")))
+	_refresh(false)
+
 func _closed_area_door_at(cell: Vector2i) -> Dictionary:
 	for door in state.get("area_doors", []):
 		if not bool(door.get("closed", false)):
@@ -8704,6 +8933,113 @@ func _run_polish_shot() -> void:
 	await get_tree().process_frame
 	await _save_polish_shot("hud_log_1440")
 	print("POLISH_SHOT_OK")
+	get_tree().quit()
+
+func _run_model_idle_check() -> void:
+	await _start_solo_encounter()
+	_hide_loading()
+	var failed := false
+	for actor in state.get("actors", []):
+		var id := str(actor.get("id", ""))
+		if not units.has(id):
+			continue
+		var figure: Node = units[id]
+		var clip := ""
+		if figure.has_method("current_animation_clip"):
+			clip = str(figure.current_animation_clip())
+		var anim_player: AnimationPlayer = figure.get("anim")
+		var has_idle := clip != ""
+		if anim_player != null:
+			for name in anim_player.get_animation_list():
+				var leaf := str(name)
+				if leaf.contains("Idle") or leaf.contains("Flying") or leaf.contains("Walk"):
+					has_idle = true
+					break
+		if figure.get("model_root") != null and not has_idle:
+			push_error("placed unit %s has no idle clip" % id)
+			failed = true
+	if failed:
+		print("MODEL_IDLE_FAILED")
+		get_tree().quit(1)
+		return
+	print("MODEL_IDLE_OK")
+	get_tree().quit()
+
+func _run_look_shot() -> void:
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
+	await _start_solo_encounter()
+	_hide_loading()
+	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+		read_aloud_screen.hide_text()
+	await get_tree().process_frame
+	if str(campaign_pack_path).contains("briarwatch"):
+		await _save_polish_shot("look_briarwatch")
+		print("LOOK_SHOT_OK")
+		get_tree().quit()
+		return
+	if camera_rig != null and camera_rig.has_method("snap_to_selected"):
+		camera_rig.snap_to_selected(Vector3(16.0, 0.0, 16.0))
+	await _save_polish_shot("look_mothwick_well")
+	var leader := str(state.get("leader", "fighter"))
+	_submit_explore_move(leader, 22.5, 27.5)
+	for _i in 12:
+		encounter.advance_exploration(0.05)
+		_refresh_exploration_frame()
+		await get_tree().process_frame
+		if units.has(leader) and units[leader].has_method("current_animation_clip"):
+			var clip := str(units[leader].current_animation_clip())
+			if clip.contains("Walk") or clip.contains("Run"):
+				break
+	await _save_polish_shot("look_walk_forward")
+	await _save_polish_shot("look_idle_npcs")
+	_toggle_party_panel("roster")
+	await _save_polish_shot("look_tab_panel")
+	if party_panel != null:
+		party_panel.visible = false
+	await _save_polish_shot("look_rest_icons")
+	_show_door_prompt({"id": "square_tavern_door", "name": "Tavern door"})
+	await _save_polish_shot("look_door_prompt")
+	if door_prompt != null:
+		door_prompt.visible = false
+	if camera_rig != null:
+		camera_rig.set("distance", 8.0)
+		camera_rig.snap_to_follow()
+	await _save_polish_shot("look_close_zoom")
+	_start_dialogue("harl")
+	await get_tree().process_frame
+	_sync_dialogue()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_polish_shot("look_dialogue_portrait")
+	_on_dialogue_closed()
+	if encounter != null and encounter.has_method("force_door"):
+		for _try in 6:
+			var opened: Dictionary = encounter.force_door("square_tavern_door", "break", leader)
+			if bool(opened.get("ok", false)):
+				break
+		_refresh(false)
+		_submit_explore_move(leader, 42.5, 12.5)
+		for _d in 40:
+			encounter.advance_exploration(0.08)
+			_refresh_exploration_frame()
+			await get_tree().process_frame
+			if str(state.get("current_room", "")) == "mothwick_inn":
+				break
+		if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+			read_aloud_screen.hide_text()
+		await _save_polish_shot("look_inn_ground")
+		_submit_explore_move(leader, 37.5, 57.5)
+		for _u in 50:
+			encounter.advance_exploration(0.08)
+			_refresh_exploration_frame()
+			await get_tree().process_frame
+			if str(state.get("current_room", "")) == "mothwick_inn_upstairs":
+				break
+		if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+			read_aloud_screen.hide_text()
+		await _save_polish_shot("look_inn_upstairs")
+	print("LOOK_SHOT_OK")
 	get_tree().quit()
 
 

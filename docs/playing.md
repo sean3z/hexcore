@@ -3,8 +3,8 @@
 ## Download and run
 
 1. Download the player zip for your platform:
-   - `hexcore-player-linux-x86_64-0.1.0.zip`
-   - `hexcore-player-windows-x86_64-0.1.0.zip`
+   - `hexcore-player-linux-x86_64-0.1.3.zip`
+   - `hexcore-player-windows-x86_64-0.1.3.zip`
 2. Unzip it.
 3. Run the game:
    - Linux: `./Hexcore.x86_64`
@@ -42,3 +42,5 @@ If the client cannot connect, the game shows a player-facing error:
 - **Version mismatch** — the message names this game's version and both protocol numbers
 
 Both players need the same Hexcore version.
+
+See [controls-and-settings.md](controls-and-settings.md) for keys and the settings screen, and [coop-troubleshooting.md](coop-troubleshooting.md) if a join fails.

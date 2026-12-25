@@ -1,0 +1,46 @@
+schema_version: 1
+id: srd51.manticore
+name: Manticore
+size: Large
+type: monstrosity
+alignment: lawful evil
+armor_class: 14
+hit_points: 68
+hit_dice: 8d10+24
+speed:
+  walk: 30
+abilities:
+  str: 17
+  dex: 16
+  con: 17
+  int: 7
+  wis: 12
+  cha: 8
+passive_perception: 10
+challenge: "3"
+xp: 700
+model: ogre
+model_scale: 0.55
+model_width: 1.0
+actions:
+  - name: Bite
+    text: "melee attack +5, 1d8+3."
+    attack_bonus: "+5"
+    damage: 1d8+3
+  - name: Tail Spike
+    text: "ranged attack +5, 1d8+3."
+    attack_bonus: "+5"
+    damage: 1d8+3
+attacks:
+  - name: Bite
+    kind: melee
+    bonus: 5
+    reach: 5
+    damage: 1d8+3
+    damage_type: piercing
+  - name: Tail Spike
+    kind: ranged
+    bonus: 5
+    range: 100
+    damage: 1d8+3
+    damage_type: piercing

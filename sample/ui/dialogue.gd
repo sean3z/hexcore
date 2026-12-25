@@ -41,7 +41,7 @@ func show_dialogue(dialogue: Dictionary, local_player_id: String) -> void:
 	check_label.visible = last_check != ""
 	var initiator := str(dialogue.get("initiator_player_id", ""))
 	can_choose = initiator == "" or initiator == local_player_id or bool(dialogue.get("can_choose", true))
-	hint_label.text = "Choose a response." if can_choose else "Watching. Only the initiating player chooses."
+	hint_label.text = tr("Choose a response.") if can_choose else "Watching. Only the initiating player chooses."
 	for child in response_list.get_children():
 		child.queue_free()
 	for response in dialogue.get("responses", []):

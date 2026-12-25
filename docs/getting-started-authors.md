@@ -9,7 +9,7 @@ An unsigned pack, or a pack whose signature does not match, loads as **Modded**.
 
 ## Install
 
-1. Download `hexcore-author-sdk-0.1.0.zip`.
+1. Download `hexcore-author-sdk-0.1.3.zip`.
 2. Unzip it. The Linux game and linter are in `linux/`. The Windows game and
    linter are in `windows/`. The example pack is in `examples/briarwatch_manor/`.
 3. On Linux:

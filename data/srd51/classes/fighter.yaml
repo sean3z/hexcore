@@ -22,6 +22,21 @@ features_by_level:
   3: [martial_archetype, improved_critical]
   4: [ability_score_improvement]
   5: [extra_attack]
+  6: [ability_score_improvement]
+  7: [remarkable_athlete]
+  8: [ability_score_improvement]
+  9: [indomitable]
+  10: [additional_fighting_style]
+  11: [extra_attack_2]
+  12: [ability_score_improvement]
+  13: [indomitable]
+  14: [ability_score_improvement]
+  15: [superior_critical]
+  16: [ability_score_improvement]
+  17: [action_surge, indomitable]
+  18: [survivor]
+  19: [ability_score_improvement]
+  20: [extra_attack_3]
 starting_equipment:
   - choose: 1
     options:

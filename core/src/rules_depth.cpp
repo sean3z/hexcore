@@ -575,6 +575,9 @@ void Encounter::recharge_short_rest(Actor& actor) {
   if (actor.has_feature("second_wind")) {
     actor.second_wind_available = true;
   }
+  if (actor.has_trait("breath_weapon") || actor.has_trait("Breath Weapon")) {
+    actor.breath_weapon_available = true;
+  }
   if (actor.has_feature("action_surge")) {
     actor.action_surge_available = true;
   }

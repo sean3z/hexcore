@@ -176,6 +176,9 @@ void test_creation() {
   CHECK_EQ(xp_for_level(1), 0);
   CHECK_EQ(xp_for_level(2), 300);
   CHECK_EQ(xp_for_level(5), 6500);
+  CHECK_EQ(xp_for_level(6), 14000);
+  CHECK_EQ(xp_for_level(20), 355000);
+  CHECK_EQ(proficiency_bonus(20), 6);
   CHECK_EQ(level_for_xp(299), 1);
   CHECK_EQ(level_for_xp(300), 2);
   CHECK_EQ(proficiency_bonus(4), 2);
@@ -342,8 +345,6 @@ void test_creation() {
     }
     CHECK_EQ(sheet.level, 5);
     CHECK_EQ(sheet.proficiency_bonus, 3);
-    LevelUpChoice blocked;
-    CHECK(!apply_level_up(sheet, blocked, pack, level_dice).ok);
     const CharacterSheet round_trip = sheet_from_json(sheet_to_json(sheet));
     CHECK_EQ(round_trip.level, 5);
   };
@@ -446,4 +447,38 @@ void test_creation() {
   CharacterSheet broken = built.sheet;
   broken.race = "not-a-race";
   CHECK(!sheet_session.submit_character("player-1", "fighter", sheet_to_json(broken)).ok);
+
+  CharacterSheet high = built.sheet;
+  DiceEngine high_dice(21);
+  for (int next = 2; next <= 6; ++next) {
+    high = award_xp(high, xp_for_level(next) - high.xp).sheet;
+    LevelUpChoice choice;
+    if (next == 3) {
+      choice.subclass = "champion";
+    }
+    if (next == 4 || next == 6) {
+      choice.asi_one = Ability::Constitution;
+      choice.asi_one_amount = 2;
+    }
+    CreationResult leveled = apply_level_up(high, choice, pack, high_dice);
+    CHECK(leveled.ok);
+    high = leveled.sheet;
+  }
+  CHECK_EQ(high.level, 6);
+  CHECK(std::find(high.features.begin(), high.features.end(), "ability_score_improvement") !=
+        high.features.end());
+
+  CreationCatalog multi = pack;
+  multi.rules.multiclassing = true;
+  CharacterSheet fighter_ready = award_xp(built.sheet, xp_for_level(2) - built.sheet.xp).sheet;
+  LevelUpChoice dip;
+  dip.class_id = "rogue";
+  CHECK(!validate_level_up(fighter_ready, dip, pack).ok);
+  CHECK(validate_level_up(fighter_ready, dip, multi).ok);
+  CreationResult dipped = apply_level_up(fighter_ready, dip, multi, high_dice);
+  CHECK(dipped.ok);
+  CHECK_EQ(dipped.sheet.level, 2);
+  CHECK_EQ(dipped.sheet.classes.size(), 2u);
+  CHECK(std::find(dipped.sheet.armor_proficiencies.begin(), dipped.sheet.armor_proficiencies.end(),
+                  "light") != dipped.sheet.armor_proficiencies.end());
 }

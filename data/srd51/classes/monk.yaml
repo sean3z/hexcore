@@ -22,6 +22,21 @@ features_by_level:
   3: [monastic_tradition, deflect_missiles, open_hand_technique]
   4: [ability_score_improvement, slow_fall]
   5: [extra_attack, stunning_strike]
+  6: [ki_empowered_strikes, wholeness_of_body]
+  7: [evasion, stillness_of_mind]
+  8: [ability_score_improvement]
+  9: []
+  10: [purity_of_body]
+  11: [tranquility]
+  12: [ability_score_improvement]
+  13: [tongue_of_the_sun_and_moon]
+  14: [diamond_soul]
+  15: [timeless_body]
+  16: [ability_score_improvement]
+  17: []
+  18: [empty_body]
+  19: [ability_score_improvement]
+  20: [perfect_self]
 starting_equipment:
   - choose: 1
     options:

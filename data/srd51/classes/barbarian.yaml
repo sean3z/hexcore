@@ -22,6 +22,21 @@ features_by_level:
   3: [primal_path, frenzy]
   4: [ability_score_improvement]
   5: [extra_attack, fast_movement]
+  6: [path_feature]
+  7: [feral_instinct]
+  8: [ability_score_improvement]
+  9: [brutal_critical]
+  10: [path_feature]
+  11: [relentless_rage]
+  12: [ability_score_improvement]
+  13: [brutal_critical]
+  14: [path_feature]
+  15: [persistent_rage]
+  16: [ability_score_improvement]
+  17: [brutal_critical]
+  18: [indomitable_might]
+  19: [ability_score_improvement]
+  20: [primal_champion]
 starting_equipment:
   - choose: 1
     options:

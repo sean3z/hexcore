@@ -1,0 +1,46 @@
+schema_version: 1
+id: srd51.minotaur
+name: Minotaur
+size: Large
+type: monstrosity
+alignment: chaotic evil
+armor_class: 14
+hit_points: 76
+hit_dice: 9d10+27
+speed:
+  walk: 40
+abilities:
+  str: 18
+  dex: 11
+  con: 16
+  int: 6
+  wis: 16
+  cha: 9
+passive_perception: 10
+challenge: "3"
+xp: 700
+model: ogre
+model_scale: 0.55
+model_width: 1.0
+actions:
+  - name: Greataxe
+    text: "melee attack +6, 2d12+4."
+    attack_bonus: "+6"
+    damage: 2d12+4
+  - name: Gore
+    text: "melee attack +6, 2d8+4."
+    attack_bonus: "+6"
+    damage: 2d8+4
+attacks:
+  - name: Greataxe
+    kind: melee
+    bonus: 6
+    reach: 5
+    damage: 2d12+4
+    damage_type: slashing
+  - name: Gore
+    kind: melee
+    bonus: 6
+    reach: 5
+    damage: 2d8+4
+    damage_type: piercing

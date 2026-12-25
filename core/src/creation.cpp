@@ -423,19 +423,171 @@ int hp_per_level_bonus(const RaceDef& race, const SubraceDef* subrace) {
   return race.hp_per_level + (subrace == nullptr ? 0 : subrace->hp_per_level);
 }
 
+void ensure_class_levels(CharacterSheet& sheet) {
+  if (sheet.classes.empty() && !sheet.class_id.empty()) {
+    sheet.classes.push_back(ClassLevel{sheet.class_id, sheet.subclass, std::max(1, sheet.level)});
+  }
+  if (sheet.classes.size() == 1) {
+    sheet.classes[0].class_id = sheet.class_id.empty() ? sheet.classes[0].class_id : sheet.class_id;
+    sheet.classes[0].level = std::max(1, sheet.level);
+    if (!sheet.subclass.empty()) {
+      sheet.classes[0].subclass = sheet.subclass;
+    }
+  }
+  int total = 0;
+  for (ClassLevel& row : sheet.classes) {
+    if (row.level < 1) {
+      row.level = 1;
+    }
+    total += row.level;
+    if (row.class_id == sheet.class_id) {
+      sheet.subclass = row.subclass.empty() ? sheet.subclass : row.subclass;
+    }
+  }
+  if (total > 0) {
+    sheet.level = total;
+  }
+}
+
+int class_level_of(const CharacterSheet& sheet, const std::string& class_id) {
+  for (const ClassLevel& row : sheet.classes) {
+    if (row.class_id == class_id) {
+      return row.level;
+    }
+  }
+  return sheet.class_id == class_id ? sheet.level : 0;
+}
+
+bool meets_multiclass_prereq(const AbilityScores& scores, const std::string& class_id) {
+  const std::string key = lower_copy(class_id);
+  if (key == "barbarian") {
+    return scores.strength >= 13;
+  }
+  if (key == "bard" || key == "sorcerer" || key == "warlock") {
+    return scores.charisma >= 13;
+  }
+  if (key == "cleric" || key == "druid") {
+    return scores.wisdom >= 13;
+  }
+  if (key == "fighter") {
+    return scores.strength >= 13 || scores.dexterity >= 13;
+  }
+  if (key == "monk") {
+    return scores.dexterity >= 13 && scores.wisdom >= 13;
+  }
+  if (key == "paladin") {
+    return scores.strength >= 13 && scores.charisma >= 13;
+  }
+  if (key == "ranger") {
+    return scores.dexterity >= 13 && scores.wisdom >= 13;
+  }
+  if (key == "rogue") {
+    return scores.dexterity >= 13;
+  }
+  if (key == "wizard") {
+    return scores.intelligence >= 13;
+  }
+  return false;
+}
+
+void grant_multiclass_proficiencies(CharacterSheet& sheet, const ClassDef& class_def) {
+  const std::string key = lower_copy(class_def.name);
+  auto add_armor = [&](const char* item) { add_unique(sheet.armor_proficiencies, item); };
+  auto add_weapon = [&](const char* item) { add_unique(sheet.weapon_proficiencies, item); };
+  if (key == "barbarian") {
+    add_armor("shields");
+    add_weapon("simple");
+    add_weapon("martial");
+  } else if (key == "bard") {
+    add_armor("light");
+  } else if (key == "cleric" || key == "druid") {
+    add_armor("light");
+    add_armor("medium");
+    add_armor("shields");
+  } else if (key == "fighter" || key == "paladin" || key == "ranger") {
+    add_armor("light");
+    add_armor("medium");
+    add_armor("shields");
+    add_weapon("simple");
+    add_weapon("martial");
+  } else if (key == "monk") {
+    add_weapon("simple");
+    add_weapon("shortsword");
+  } else if (key == "rogue") {
+    add_armor("light");
+    add_unique(sheet.tool_proficiencies, "thieves_tools");
+  } else if (key == "warlock") {
+    add_armor("light");
+    add_weapon("simple");
+  }
+}
+
+std::vector<int> multiclass_spell_slots(int caster_level) {
+  static constexpr int kTable[21][9] = {
+      {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 2, 0, 0, 0, 0, 0, 0, 0}, {0, 3, 0, 0, 0, 0, 0, 0, 0},
+      {0, 4, 2, 0, 0, 0, 0, 0, 0}, {0, 4, 3, 0, 0, 0, 0, 0, 0}, {0, 4, 3, 2, 0, 0, 0, 0, 0},
+      {0, 4, 3, 3, 0, 0, 0, 0, 0}, {0, 4, 3, 3, 1, 0, 0, 0, 0}, {0, 4, 3, 3, 2, 0, 0, 0, 0},
+      {0, 4, 3, 3, 3, 1, 0, 0, 0}, {0, 4, 3, 3, 3, 2, 0, 0, 0}, {0, 4, 3, 3, 3, 2, 1, 0, 0},
+      {0, 4, 3, 3, 3, 2, 1, 0, 0}, {0, 4, 3, 3, 3, 2, 1, 1, 0}, {0, 4, 3, 3, 3, 2, 1, 1, 0},
+      {0, 4, 3, 3, 3, 2, 1, 1, 1}, {0, 4, 3, 3, 3, 2, 1, 1, 1}, {0, 4, 3, 3, 3, 2, 1, 1, 1},
+      {0, 4, 3, 3, 3, 3, 1, 1, 1}, {0, 4, 3, 3, 3, 3, 2, 1, 1}, {0, 4, 3, 3, 3, 3, 2, 2, 1},
+  };
+  const int index = std::max(0, std::min(20, caster_level));
+  return std::vector<int>(std::begin(kTable[index]), std::end(kTable[index]));
+}
+
+int multiclass_caster_level(const CharacterSheet& sheet, const CreationCatalog& catalog) {
+  int total = 0;
+  for (const ClassLevel& row : sheet.classes) {
+    const ClassDef* class_def = find_class(catalog, row.class_id);
+    if (class_def == nullptr) {
+      continue;
+    }
+    if (class_def->spellcasting == "full") {
+      total += row.level;
+    } else if (class_def->spellcasting == "half") {
+      total += row.level / 2;
+    }
+  }
+  return total;
+}
+
 void refresh_derived(CharacterSheet& sheet, const CreationCatalog& catalog) {
+  ensure_class_levels(sheet);
   const ClassDef* class_def = find_class(catalog, sheet.class_id);
-  sheet.proficiency_bonus = proficiency_bonus(sheet.level);
+  sheet.proficiency_bonus = proficiency_bonus(std::max(1, std::min(20, sheet.level)));
   sync_sheet_loadout(sheet, catalog);
   if (class_def != nullptr) {
-    sheet.spell_slots = spell_slots_for_class(*class_def, sheet.level);
+    if (sheet.classes.size() > 1) {
+      const int caster = multiclass_caster_level(sheet, catalog);
+      sheet.spell_slots = caster > 0 ? multiclass_spell_slots(caster) : spell_slots_for_class(*class_def, class_level_of(sheet, sheet.class_id));
+      if (class_def->spellcasting == "pact" && caster == 0) {
+        sheet.spell_slots = spell_slots_for_class(*class_def, class_level_of(sheet, sheet.class_id));
+      }
+    } else {
+      sheet.spell_slots = spell_slots_for_class(*class_def, sheet.level);
+    }
     sheet.hit_die = class_def->hit_die;
-    if (!class_def->sneak_attack.empty()) {
+    const ClassDef* rogue = find_class(catalog, "rogue");
+    const int rogue_level = class_level_of(sheet, "rogue");
+    if (rogue != nullptr && rogue_level > 0 && !rogue->sneak_attack.empty()) {
+      sheet.sneak_attack_dice = table_at(rogue->sneak_attack, rogue_level);
+    } else if (!class_def->sneak_attack.empty()) {
       sheet.sneak_attack_dice = table_at(class_def->sneak_attack, sheet.level);
     }
-    if (class_casts_spells(*class_def) && !class_def->spellcasting_ability.empty()) {
-      const Ability ability = parse_ability(class_def->spellcasting_ability);
-      sheet.spellcasting_ability = class_def->spellcasting_ability;
+    const ClassDef* caster_def = class_def;
+    if (!class_casts_spells(*caster_def) || caster_def->spellcasting_ability.empty()) {
+      for (const ClassLevel& row : sheet.classes) {
+        const ClassDef* other = find_class(catalog, row.class_id);
+        if (other != nullptr && class_casts_spells(*other) && !other->spellcasting_ability.empty()) {
+          caster_def = other;
+          break;
+        }
+      }
+    }
+    if (class_casts_spells(*caster_def) && !caster_def->spellcasting_ability.empty()) {
+      const Ability ability = parse_ability(caster_def->spellcasting_ability);
+      sheet.spellcasting_ability = caster_def->spellcasting_ability;
       sheet.spell_save_dc = 8 + sheet.proficiency_bonus + sheet.abilities.modifier(ability);
       sheet.spell_attack_bonus = sheet.proficiency_bonus + sheet.abilities.modifier(ability);
     }
@@ -445,12 +597,30 @@ void refresh_derived(CharacterSheet& sheet, const CreationCatalog& catalog) {
   }
 }
 
-void collect_features(CharacterSheet& sheet, const ClassDef& class_def) {
+void collect_features(CharacterSheet& sheet, const ClassDef& class_def,
+                     const CreationCatalog* catalog = nullptr) {
+  ensure_class_levels(sheet);
   sheet.features.clear();
-  for (const auto& row : class_def.features_by_level) {
-    if (row.first <= sheet.level) {
-      for (const std::string& feature : row.second) {
-        add_unique(sheet.features, feature);
+  if (sheet.classes.empty() || catalog == nullptr) {
+    for (const auto& row : class_def.features_by_level) {
+      if (row.first <= sheet.level) {
+        for (const std::string& feature : row.second) {
+          add_unique(sheet.features, feature);
+        }
+      }
+    }
+    return;
+  }
+  for (const ClassLevel& owned : sheet.classes) {
+    const ClassDef* owned_def = find_class(*catalog, owned.class_id);
+    if (owned_def == nullptr) {
+      continue;
+    }
+    for (const auto& row : owned_def->features_by_level) {
+      if (row.first <= owned.level) {
+        for (const std::string& feature : row.second) {
+          add_unique(sheet.features, feature);
+        }
       }
     }
   }
@@ -549,12 +719,14 @@ int point_buy_cost(int score) {
 }
 
 int xp_for_level(int level) {
-  static constexpr int kXp[] = {0, 0, 300, 900, 2700, 6500, 14000};
+  static constexpr int kXp[] = {0,     0,      300,    900,    2700,   6500,   14000,
+                                23000, 34000,  48000,  64000,  85000,  100000, 120000,
+                                140000, 165000, 195000, 225000, 265000, 305000, 355000};
   if (level < 1) {
     return 0;
   }
-  if (level > 6) {
-    return kXp[6];
+  if (level > 20) {
+    return kXp[20];
   }
   return kXp[level];
 }
@@ -943,7 +1115,8 @@ CreationResult build_character(const CreationDraft& draft, const CreationCatalog
     }
   }
   add_unique(sheet.features, background.feature);
-  collect_features(sheet, class_def);
+  sheet.classes = {ClassLevel{sheet.class_id, sheet.subclass, 1}};
+  collect_features(sheet, class_def, &catalog);
   sheet.cantrips = resolved.cantrips;
   if (!resolved.racial_cantrip.empty()) {
     add_unique(sheet.cantrips, resolved.racial_cantrip);
@@ -988,26 +1161,47 @@ CreationResult build_character(const CreationDraft& draft, const CreationCatalog
 CreationResult validate_level_up(const CharacterSheet& sheet, const LevelUpChoice& choice,
                                  const CreationCatalog& catalog) {
   CreationResult result;
-  if (sheet.level >= kCreationMaxLevel) {
-    result.errors.push_back("this slice levels characters through 5");
+  CharacterSheet probe = sheet;
+  ensure_class_levels(probe);
+  if (probe.level >= kCreationMaxLevel) {
+    result.errors.push_back("characters cannot level past 20");
   }
-  if (sheet.xp < xp_for_level(sheet.level + 1) && sheet.level + 1 <= kCreationMaxLevel) {
-    // Allow tests to level with explicit apply after awarding XP; still require XP unless
-    // the caller already set xp. apply_level_up awards the threshold if missing? No:
-    // require enough XP.
+  if (probe.xp < xp_for_level(probe.level + 1) && probe.level + 1 <= kCreationMaxLevel) {
     result.errors.push_back("not enough experience to level up");
   }
-  const ClassDef* class_def = find_class(catalog, sheet.class_id);
+  const std::string advancing =
+      choice.class_id.empty() ? probe.class_id : lower_copy(choice.class_id);
+  const ClassDef* class_def = find_class(catalog, advancing);
   if (class_def == nullptr) {
     result.errors.push_back("unknown class");
     return result;
   }
-  const int next = sheet.level + 1;
+  const int current_class_level = class_level_of(probe, advancing);
+  const bool new_class = current_class_level == 0;
+  if (new_class) {
+    if (!catalog.rules.multiclassing) {
+      result.errors.push_back("multiclassing is disabled in rules.yaml");
+      return result;
+    }
+    if (!meets_multiclass_prereq(probe.abilities, probe.class_id) ||
+        !meets_multiclass_prereq(probe.abilities, advancing)) {
+      result.errors.push_back("multiclass ability prerequisites are not met");
+    }
+  }
+  const int next = current_class_level + 1;
   if (class_def->subclass_level == next) {
     if (!contains(class_def->subclasses, choice.subclass)) {
       result.errors.push_back("choose a subclass");
     }
-  } else if (!choice.subclass.empty() && choice.subclass != sheet.subclass) {
+  } else if (!choice.subclass.empty() && choice.subclass != probe.subclass &&
+             choice.subclass != [&] {
+               for (const ClassLevel& row : probe.classes) {
+                 if (row.class_id == advancing) {
+                   return row.subclass;
+                 }
+               }
+               return std::string();
+             }()) {
     result.errors.push_back("subclass is not chosen at this level");
   }
   const bool asi = std::find(class_def->asi_levels.begin(), class_def->asi_levels.end(), next) !=
@@ -1032,7 +1226,7 @@ CreationResult validate_level_up(const CharacterSheet& sheet, const LevelUpChoic
   }
 
   if (class_casts_spells(*class_def)) {
-    const int cantrips_now = table_at(class_def->cantrips_known, sheet.level);
+    const int cantrips_now = new_class ? 0 : table_at(class_def->cantrips_known, current_class_level);
     const int cantrips_next = table_at(class_def->cantrips_known, next);
     const int gained = std::max(0, cantrips_next - cantrips_now);
     int racial_cantrips = 0;
@@ -1054,7 +1248,7 @@ CreationResult validate_level_up(const CharacterSheet& sheet, const LevelUpChoic
     }
     (void)racial_cantrips;
     if (class_def->name == "Wizard") {
-      const int book_now = table_at(class_def->spellbook_spells, sheet.level);
+      const int book_now = new_class ? 0 : table_at(class_def->spellbook_spells, current_class_level);
       const int book_next = table_at(class_def->spellbook_spells, next);
       if (static_cast<int>(choice.new_spells.size()) != book_next - book_now) {
         result.errors.push_back("wizard adds two spells to the spellbook");
@@ -1082,7 +1276,10 @@ CreationResult apply_level_up(CharacterSheet sheet, const LevelUpChoice& choice,
   if (!checked.ok) {
     return checked;
   }
-  const ClassDef& class_def = *find_class(catalog, sheet.class_id);
+  ensure_class_levels(sheet);
+  const std::string advancing =
+      choice.class_id.empty() ? sheet.class_id : lower_copy(choice.class_id);
+  const ClassDef& class_def = *find_class(catalog, advancing);
   const RaceDef* race = find_race(catalog, sheet.race);
   const SubraceDef* subrace = race == nullptr ? nullptr : find_subrace(*race, sheet.subrace);
   const int next = sheet.level + 1;
@@ -1100,10 +1297,25 @@ CreationResult apply_level_up(CharacterSheet sheet, const LevelUpChoice& choice,
     gain += hp_per_level_bonus(*race, subrace);
   }
   gain = std::max(1, gain);
+  bool found_class = false;
+  for (ClassLevel& row : sheet.classes) {
+    if (row.class_id == advancing) {
+      row.level += 1;
+      if (!choice.subclass.empty()) {
+        row.subclass = choice.subclass;
+      }
+      found_class = true;
+      break;
+    }
+  }
+  if (!found_class) {
+    sheet.classes.push_back(ClassLevel{advancing, choice.subclass, 1});
+    grant_multiclass_proficiencies(sheet, class_def);
+  }
   sheet.level = next;
   sheet.max_hp += gain;
   sheet.hp = sheet.max_hp;
-  if (!choice.subclass.empty()) {
+  if (!choice.subclass.empty() && advancing == sheet.class_id) {
     sheet.subclass = choice.subclass;
   }
   if (choice.take_feat) {
@@ -1162,7 +1374,7 @@ CreationResult apply_level_up(CharacterSheet sheet, const LevelUpChoice& choice,
   for (const std::string& spell : sheet.domain_spells) {
     add_unique(sheet.spells, spell);
   }
-  collect_features(sheet, class_def);
+  collect_features(sheet, class_def, &catalog);
   refresh_derived(sheet, catalog);
   CreationResult result;
   result.ok = true;
@@ -1190,7 +1402,7 @@ CreationResult validate_sheet(CharacterSheet sheet, const CreationCatalog& catal
     result.errors.push_back("unknown background");
   }
   if (sheet.level < 1 || sheet.level > kCreationMaxLevel) {
-    result.errors.push_back("level must be between 1 and 5");
+    result.errors.push_back("level must be between 1 and 20");
   }
   if (sheet.max_hp < 1) {
     result.errors.push_back("max_hp must be positive");
@@ -1280,7 +1492,16 @@ std::string sheet_to_json(const CharacterSheet& sheet) {
   out += "\"hp_rolls\":";
   write_int_array(out, sheet.hp_rolls);
   out += ",\"feat\":" + json_escape(sheet.feat);
-  out += "}";
+  out += ",\"classes\":[";
+  for (std::size_t i = 0; i < sheet.classes.size(); ++i) {
+    if (i != 0) {
+      out += ",";
+    }
+    out += "{\"class\":" + json_escape(sheet.classes[i].class_id) +
+           ",\"subclass\":" + json_escape(sheet.classes[i].subclass) +
+           ",\"level\":" + std::to_string(sheet.classes[i].level) + "}";
+  }
+  out += "]}";
   return out;
 }
 
@@ -1415,6 +1636,18 @@ CharacterSheet sheet_from_tree(ryml::ConstNodeRef root) {
     sheet.hp_rolls = read_json_ints(root["hp_rolls"]);
   }
   sheet.feat = optional_sheet_string(root, "feat");
+  if (yaml_io::has_child(root, "classes") && root["classes"].is_seq()) {
+    for (const auto child : root["classes"].children()) {
+      ClassLevel row;
+      row.class_id = yaml_io::optional_string(child, "class");
+      row.subclass = yaml_io::optional_string(child, "subclass");
+      row.level = yaml_io::optional_int(child, "level", 1);
+      if (!row.class_id.empty()) {
+        sheet.classes.push_back(row);
+      }
+    }
+  }
+  ensure_class_levels(sheet);
   return sheet;
 }
 
@@ -1565,6 +1798,7 @@ Character character_from_sheet(const CharacterSheet& sheet, const CreationCatalo
   character.abilities = sheet.abilities;
   character.save_proficiencies = sheet.save_proficiencies;
   character.features = sheet.features;
+  character.traits = sheet.traits;
   character.sneak_attack_dice = sheet.sneak_attack_dice;
   character.skills = sheet.skills;
   character.darkvision_feet = sheet.darkvision_feet;

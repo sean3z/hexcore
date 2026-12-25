@@ -1,0 +1,49 @@
+schema_version: 1
+id: srd51.ettin
+name: Ettin
+size: Large
+type: giant
+alignment: chaotic evil
+armor_class: 12
+hit_points: 85
+hit_dice: 10d10+30
+speed:
+  walk: 40
+abilities:
+  str: 21
+  dex: 8
+  con: 17
+  int: 6
+  wis: 10
+  cha: 8
+passive_perception: 10
+challenge: "4"
+xp: 1100
+model: ogre
+model_scale: 0.55
+model_width: 1.0
+traits:
+  - name: Two Heads
+    text: The ettin has advantage on Wisdom (Perception) checks and on saving throws against being blinded, charmed, deafened, frightened, stunned, and knocked unconscious.
+actions:
+  - name: Battleaxe
+    text: "melee attack +7, 2d8+5."
+    attack_bonus: "+7"
+    damage: 2d8+5
+  - name: Morningstar
+    text: "melee attack +7, 2d8+5."
+    attack_bonus: "+7"
+    damage: 2d8+5
+attacks:
+  - name: Battleaxe
+    kind: melee
+    bonus: 7
+    reach: 5
+    damage: 2d8+5
+    damage_type: slashing
+  - name: Morningstar
+    kind: melee
+    bonus: 7
+    reach: 5
+    damage: 2d8+5
+    damage_type: piercing

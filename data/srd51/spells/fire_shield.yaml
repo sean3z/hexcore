@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.fire_shield
+name: Fire Shield
+level: 4
+school: evocation
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S, M
+duration: 10 minutes
+description: Thin and wispy flames wreathe your body for the duration, shedding bright light in a 10-foot radius and dim light for an additional 10 feet. The flames provide a warm shield and grant resistance to cold damage.
+resolution: buff
+concentration: false
+ritual: false

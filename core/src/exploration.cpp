@@ -221,8 +221,12 @@ IntentResult Encounter::resolve_hide(Actor& actor, bool hide) {
     return result;
   }
   const bool nimble = actor.has_trait("Nimble Escape");
+  const LightLevel light = light_at_actor(actor);
+  const bool shadow_stealth =
+      (actor.has_trait("Shadow Stealth") || actor.has_trait("shadow_stealth")) &&
+      (light == LightLevel::Dim || light == LightLevel::Darkness);
   if (mode_ == PlayMode::Combat && actor.in_combat) {
-    if (nimble && actor.bonus_available) {
+    if ((nimble || shadow_stealth) && actor.bonus_available) {
       actor.bonus_available = false;
     } else if (actor.action_available) {
       actor.action_available = false;

@@ -25,7 +25,11 @@ var palette: Dictionary = {}
 func setup(id: String, unit_side: String, actor: Dictionary = {}) -> void:
 	actor_id = id
 	side = unit_side
-	palette = load("res://ui/yaml_config.gd").load_map("res://ui/hud_palette.yaml")
+	var palette_path := "res://ui/hud_palette.yaml"
+	var cfg := ConfigFile.new()
+	if cfg.load("user://hexcore_settings.cfg") == OK and bool(cfg.get_value("settings", "colorblind", false)):
+		palette_path = "res://ui/hud_palette_colorblind.yaml"
+	palette = load("res://ui/yaml_config.gd").load_map(palette_path)
 	ring = _mesh_instance(_torus(0.42, 0.52), _pal("ring"))
 	ring.position = Vector3(0.0, 0.04, 0.0)
 	ring.visible = false

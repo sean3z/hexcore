@@ -15,7 +15,7 @@
 
 namespace hexcore {
 
-inline constexpr int kCreationMaxLevel = 5;
+inline constexpr int kCreationMaxLevel = 20;
 inline constexpr int kPointBuyBudget = 27;
 inline constexpr int kStandardArray[6] = {15, 14, 13, 12, 10, 8};
 
@@ -54,6 +54,12 @@ struct CreationDraft {
   std::string tool_choice;
 };
 
+struct ClassLevel {
+  std::string class_id;
+  std::string subclass;
+  int level = 1;
+};
+
 struct CharacterSheet {
   int schema_version = 1;
   std::string id;
@@ -62,6 +68,7 @@ struct CharacterSheet {
   std::string subrace;
   std::string class_id;
   std::string subclass;
+  std::vector<ClassLevel> classes;
   std::string background;
   int level = 1;
   int xp = 0;
@@ -110,6 +117,7 @@ struct CreationResult {
 
 struct LevelUpChoice {
   bool roll_hp = false;
+  std::string class_id;  // empty keeps the current class; a new id multiclasses
   std::string subclass;
   bool take_feat = false;
   std::string feat;

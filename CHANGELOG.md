@@ -2,10 +2,24 @@
 
 ## v0.1.3
 
-- Co-op rejoin, host-disconnect notice, text chat, and map pings
+- Windows playability, cheaper 3D, and a scaling HUD (#33)
+- Exploration frame-time budget and cheaper nameplate updates (#34)
+- Exploration camera polish while zoomed out (#35)
+- Exploration look pass for Briarwatch rooms (#36)
+- Look tuning for exploration grading and rest icons (#37)
+- Signed content packs instead of loose player YAML (#38)
+- SRD 5.1 pack staged under its own id (#39)
+- Campaign save slots, spell effects, conditions, and combat rules (#40)
+- Combat aiming, reactions, tooltips, lighting, and table UX (#42)
+- Co-op rejoin, host-disconnect notice, text chat, and map pings (#43)
 - Settings for key rebinding, text scale, window mode, graphics, bus volume, colorblind palettes, and captions
 - Campaign packs can ship data-only map scenes inside a `.hxpak`
+- Pack map scenes must be text `.tscn` files with allowlisted resources and no scripts
 - `hexcore-pack keygen` writes an Ed25519 keypair
+- Character levels 6-20, multiclassing behind `optional.multiclassing`, and higher-level spell slots
+- Halfling Nimbleness, Dragonborn Breath Weapon, and Shadow Stealth
+- Additional SRD creatures in the CR 1-4 band
+- Release packaging uses Python zipfile and requires `HEXCORE_SIGNING_KEY` unless `--dev` is passed
 
 ## v0.1.2
 

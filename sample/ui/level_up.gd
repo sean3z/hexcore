@@ -25,6 +25,7 @@ func bind(controller) -> void:
 func _reset_choice() -> void:
 	choice = {
 		"roll_hp": false,
+		"class_id": "",
 		"subclass": "",
 		"take_feat": false,
 		"feat": "",
@@ -46,7 +47,10 @@ func _next_level() -> int:
 	return _current_level() + 1
 
 func _class_info() -> Dictionary:
-	return flow.creator.get_class(str(flow.sheet.get("class", "")))
+	var class_id := str(choice.get("class_id", ""))
+	if class_id == "":
+		class_id = str(flow.sheet.get("class", ""))
+	return flow.creator.get_class(class_id)
 
 func _asi_at_level(levels: Array, next: int) -> bool:
 	for item in levels:
@@ -61,8 +65,9 @@ func _rebuild() -> void:
 	if name == "":
 		name = "%s %s" % [str(flow.sheet.get("race", "")).capitalize(), str(flow.sheet.get("class", "")).capitalize()]
 	title.text = "%s: Level %d -> %d" % [name, _current_level(), _next_level()]
-	error_label.text = ""
+	error_label.text = tr("")
 	_add_hp_choices()
+	_add_class_choices()
 	_add_subclass_choices()
 	_add_asi_choices()
 	_add_spell_choices()
@@ -98,9 +103,35 @@ func _add_hp_choices() -> void:
 		_rebuild()
 	)
 
+func _max_spell_level() -> int:
+	return clampi(int((_next_level() + 1) / 2), 1, 5)
+
+func _add_class_choices() -> void:
+	if flow == null or flow.creator == null:
+		return
+	if not flow.creator.multiclassing_enabled() and not bool(flow.get("force_multiclass")):
+		return
+	_add_section(tr("Class for this level"))
+	var current := str(flow.sheet.get("class", ""))
+	_add_button(tr("Continue %s") % current.capitalize(), str(choice.get("class_id", "")) == "", func():
+		choice["class_id"] = ""
+		_rebuild()
+	)
+	for class_id in ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue", "sorcerer", "warlock", "wizard"]:
+		if class_id == current:
+			continue
+		_add_button(tr("Multiclass %s") % class_id.capitalize(), str(choice.get("class_id", "")) == class_id, func():
+			choice["class_id"] = class_id
+			_rebuild()
+		)
+
 func _add_subclass_choices() -> void:
 	var class_info := _class_info()
-	if int(class_info.get("subclass_level", 0)) != _next_level():
+	var class_level := _next_level()
+	if str(choice.get("class_id", "")) != "":
+		class_info = flow.creator.get_class(str(choice.get("class_id", "")))
+		class_level = 1
+	if int(class_info.get("subclass_level", 0)) != class_level:
 		return
 	_add_section("Subclass")
 	for subclass in class_info.get("subclasses", []):
@@ -167,11 +198,7 @@ func _add_spell_choices() -> void:
 			return
 		var selected: Array = choice.get("new_spells", [])
 		_add_section("Spells  Add %d spells (%d/%d)" % [add, selected.size(), add])
-		var max_level := 1
-		if next >= 5:
-			max_level = 3
-		elif next >= 3:
-			max_level = 2
+		var max_level := _max_spell_level()
 		for level in range(1, max_level + 1):
 			for spell in flow.creator.list_spells(class_id, level):
 				var id := str(spell.get("id", ""))
@@ -220,11 +247,7 @@ func _add_prepared_choices() -> void:
 			if not pool.has(id):
 				pool.append(id)
 	else:
-		var max_level := 1
-		if _next_level() >= 5:
-			max_level = 3
-		elif _next_level() >= 3:
-			max_level = 2
+		var max_level := _max_spell_level()
 		for level in range(1, max_level + 1):
 			for spell in flow.creator.list_spells(class_id, level):
 				pool.append(str(spell.get("id", "")))
@@ -242,7 +265,7 @@ func _add_prepared_choices() -> void:
 	_add_section("Prepared Spells  Prepare %d (%d/%d)" % [limit, kept.size(), limit])
 	for id in pool:
 		var spell_name := str(id)
-		for level in range(1, 4):
+		for level in range(1, _max_spell_level() + 1):
 			for spell in flow.creator.list_spells(class_id, level):
 				if str(spell.get("id", "")) == str(id):
 					spell_name = str(spell.get("name", id))

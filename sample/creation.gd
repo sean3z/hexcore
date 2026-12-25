@@ -364,7 +364,7 @@ func _clear_error_if_fixed() -> void:
 	var checked: Dictionary = creator.validate_draft(draft)
 	if checked.get("ok", false) and str(shell.error_label.text).begins_with("Created ") == false:
 		if str(shell.error_label.text) != "" and not str(shell.error_label.text).begins_with("Saved ") and not str(shell.error_label.text).begins_with("Loaded ") and not str(shell.error_label.text).begins_with("Now level"):
-			shell.error_label.text = ""
+			shell.error_label.text = tr("")
 
 func _setup_world() -> void:
 	stage = _load_stage()
@@ -543,7 +543,7 @@ func _show_step() -> void:
 		current_step.bind(self)
 	shell.step_label.text = "Step %d / %d  ·  %s" % [step + 1, steps.size(), entry.get("title", "")]
 	shell.back_button.disabled = step == 0
-	shell.next_button.text = "Create" if step == steps.size() - 1 else "Next"
+	shell.next_button.text = tr("Create") if step == steps.size() - 1 else "Next"
 	_rebuild_figure()
 	_refresh_detail()
 	_fit_panels()
@@ -613,13 +613,13 @@ func _create_character() -> void:
 func save_sheet() -> void:
 	var character_name := str(draft.get("name", "")).strip_edges()
 	if character_name == "":
-		shell.error_label.text = "Name is required to save a character"
+		shell.error_label.text = tr("Name is required to save a character")
 		print("HEXCORE_SAVE_BLOCKED_EMPTY_NAME")
 		return
 	if sheet.is_empty() or str(sheet.get("name", "")).strip_edges() != character_name:
 		_create_character()
 	if sheet.is_empty():
-		shell.error_label.text = "Create the character before saving"
+		shell.error_label.text = tr("Create the character before saving")
 		return
 	var path := "user://%s.json" % character_name
 	var saved: Dictionary = creator.save_sheet(sheet, path)

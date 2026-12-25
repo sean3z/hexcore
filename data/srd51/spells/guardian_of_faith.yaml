@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.guardian_of_faith
+name: Guardian of Faith
+level: 4
+school: conjuration
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V
+duration: 8 hours
+description: A Large spectral guardian appears and hovers for the duration in an unoccupied space of your choice that you can see within range. Any creature hostile to you that moves to a space within 10 feet of the guardian for the first time on a turn must succeed on a Dexterity saving throw. The creature takes 20 radiant damage on a failed save, or half as much damage on a successful one.
+damage: 20
+damage_type: radiant
+resolution: save
+save_ability: dex
+half_on_save: true
+concentration: false
+ritual: false

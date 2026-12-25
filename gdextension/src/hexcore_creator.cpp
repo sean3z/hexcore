@@ -90,6 +90,7 @@ void HexcoreCreator::_bind_methods() {
   ClassDB::bind_method(D_METHOD("draft_to_json", "draft"), &HexcoreCreator::draft_to_json);
   ClassDB::bind_method(D_METHOD("xp_for_level", "level"), &HexcoreCreator::xp_for_level);
   ClassDB::bind_method(D_METHOD("feats_enabled"), &HexcoreCreator::feats_enabled);
+  ClassDB::bind_method(D_METHOD("multiclassing_enabled"), &HexcoreCreator::multiclassing_enabled);
 }
 
 HexcoreCreator::HexcoreCreator() = default;
@@ -479,6 +480,16 @@ Dictionary HexcoreCreator::sheet_to_dict(const hexcore::CharacterSheet& sheet) c
   out["expertise"] = string_array(sheet.expertise);
   out["equipment"] = string_array(sheet.equipment);
   out["features"] = string_array(sheet.features);
+  out["traits"] = string_array(sheet.traits);
+  Array classes;
+  for (const hexcore::ClassLevel& row : sheet.classes) {
+    Dictionary item;
+    item["class"] = String(row.class_id.c_str());
+    item["subclass"] = String(row.subclass.c_str());
+    item["level"] = row.level;
+    classes.push_back(item);
+  }
+  out["classes"] = classes;
   out["cantrips"] = string_array(sheet.cantrips);
   out["spells"] = string_array(sheet.spells);
   out["spellbook"] = string_array(sheet.spellbook);
@@ -545,6 +556,7 @@ Dictionary HexcoreCreator::award_xp(const Dictionary& sheet, int xp) const {
 
 hexcore::LevelUpChoice HexcoreCreator::choice_from_dict(const Dictionary& choice) const {
   hexcore::LevelUpChoice value;
+  value.class_id = utf8(String(choice.get("class_id", choice.get("class", ""))));
   value.roll_hp = static_cast<bool>(choice.get("roll_hp", false));
   value.subclass = utf8(String(choice.get("subclass", "")));
   value.take_feat = static_cast<bool>(choice.get("take_feat", false));
@@ -628,6 +640,15 @@ int HexcoreCreator::xp_for_level(int level) const {
 bool HexcoreCreator::feats_enabled() const {
   try {
     return catalog_.rules.feats;
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
+    return false;
+  }
+}
+
+bool HexcoreCreator::multiclassing_enabled() const {
+  try {
+    return catalog_.rules.multiclassing;
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
     return false;

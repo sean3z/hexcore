@@ -37,9 +37,9 @@ func show_saves(paths: PackedStringArray) -> void:
 	_rebuild_slots()
 	_close_picker()
 	if paths.is_empty():
-		hint_label.text = "No saved characters yet. Use the demo party or create one. Click an Unassigned slot after you have a save."
+		hint_label.text = tr("No saved characters yet. Use the demo party or create one. Click an Unassigned slot after you have a save.")
 	else:
-		hint_label.text = "Click an Unassigned slot to choose a saved character, then play. Empty selection uses the demo party."
+		hint_label.text = tr("Click an Unassigned slot to choose a saved character, then play. Empty selection uses the demo party.")
 	visible = true
 
 func selected_paths() -> PackedStringArray:
@@ -62,7 +62,7 @@ func _rebuild_slots() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var path := str(slot_paths[i])
 		if path == "":
-			button.text = "Unassigned"
+			button.text = tr("Unassigned")
 		else:
 			button.text = path.get_file()
 		var captured := i
@@ -78,13 +78,13 @@ func _open_picker(slot_index: int) -> void:
 		saved_list.remove_child(child)
 		child.queue_free()
 	var clear_button := Button.new()
-	clear_button.text = "Leave Unassigned"
+	clear_button.text = tr("Leave Unassigned")
 	clear_button.pressed.connect(func(): _assign_slot(""))
 	saved_list.add_child(clear_button)
 	if saved_paths.is_empty():
 		var empty := Label.new()
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty.text = "No saved characters yet. Create one, then return to this slot."
+		empty.text = tr("No saved characters yet. Create one, then return to this slot.")
 		saved_list.add_child(empty)
 	for path in saved_paths:
 		var captured := str(path)

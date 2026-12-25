@@ -81,6 +81,7 @@ struct Actor {
   bool inspiration_armed = false;
   int lucky_remaining = 0;
   bool lucky_ready = false;
+  bool breath_weapon_available = false;
   std::string injury;
   int ammo_spent = 0;
   int view_distance_feet = kDefaultViewDistanceFeet;

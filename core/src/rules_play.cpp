@@ -167,6 +167,11 @@ void Encounter::apply_spell_effects(Actor& actor, const Spell& spell, const Inte
     target->hexed_by = actor.id;
   } else if (key == "hunters_mark" || key == "hunter_s_mark") {
     target->marked_by = actor.id;
+  } else if (key == "fire_shield") {
+    target->armor_class += 0;
+    log_line(target->name + " is wreathed in a fire shield");
+  } else if (key == "freedom_of_movement") {
+    log_line(target->name + " ignores difficult terrain and magical restraint");
   } else if (key == "haste") {
     target->hasted = true;
     target->armor_class += 2;

@@ -50,7 +50,7 @@ func set_party(actors: Array, selected_id: String, locked: bool) -> void:
 	actor_id = selected_id
 	_rebuild_members()
 	_show_actor(_find_actor(actor_id))
-	hint_label.text = "Combat: only a consumable can be used, and it spends an action." if locked else "Click or drag to equip. Transfer items between party members."
+	hint_label.text = tr("Combat: only a consumable can be used, and it spends an action.") if locked else "Click or drag to equip. Transfer items between party members."
 	equip_button.disabled = locked
 	unequip_button.disabled = locked
 	transfer_button.disabled = locked

@@ -22,16 +22,37 @@ const ICONS := {
 	"end_turn": "end_turn",
 	"save": "save",
 	"settings": "settings",
+	"second_wind": "heart",
+	"action_surge": "dash",
+	"channel_divinity": "cleric",
+	"breath_weapon": "fire",
 }
+
+const CRESTS := {
+	"fighter": "fighter",
+	"wizard": "wizard",
+	"cleric": "cleric",
+	"rogue": "rogue",
+	"barbarian": "barbarian",
+	"goblin": "goblin",
+	"bugbear": "bugbear",
+	"skeleton": "skeleton",
+	"zombie": "zombie",
+	"wolf": "wolf",
+	"dire_wolf": "wolf",
+	"worg": "wolf",
+	"knight": "fighter",
+	"mage": "wizard",
+	"rogue_hooded": "rogue",
+}
+
 
 static func texture_for(action_id: String, fallback: String = "spell") -> Texture2D:
 	var key := action_id
 	if action_id.begins_with("attack:"):
-		key = "attack"
-		if "bow" in action_id.to_lower() or "arrow" in action_id.to_lower():
-			key = "bow"
+		key = _weapon_key(action_id.get_slice(":", 1))
 	elif action_id.begins_with("cast:"):
-		key = _spell_icon(action_id.get_slice(":", 1))
+		key = _spell_key(action_id.get_slice(":", 1))
 	elif action_id.begins_with("lead:"):
 		key = "lead"
 	elif ICONS.has(action_id):
@@ -46,17 +67,58 @@ static func texture_for(action_id: String, fallback: String = "spell") -> Textur
 		return load(fallback_path)
 	return null
 
-static func _spell_icon(spell_id: String) -> String:
-	var name := spell_id.get_slice(".", 1).to_lower()
-	if "fire" in name or "flame" in name or "burn" in name:
-		return "fire"
-	if "heal" in name or "cure" in name or "aid" in name:
-		return "heart"
-	if "shield" in name or "armor" in name or "ward" in name:
-		return "abjuration"
-	if "bolt" in name or "missile" in name:
-		return "evocation"
-	return "spell"
+
+static func item_texture(item: Dictionary) -> Texture2D:
+	var item_id := str(item.get("item_id", "")).get_slice(".", 1)
+	if item_id == "":
+		item_id = str(item.get("item_id", ""))
+	var kind := str(item.get("kind", ""))
+	var key := "item"
+	if kind == "weapon":
+		key = "weapon_" + item_id.replace(" ", "_").to_lower()
+	elif kind == "armor":
+		key = "armor_" + item_id.replace(" ", "_").to_lower()
+	elif kind == "ammunition":
+		key = "ammo_" + item_id.replace(" ", "_").to_lower()
+	elif kind == "consumable":
+		key = "potion"
+	elif kind == "shield" or item_id.begins_with("shield"):
+		key = "armor_" + item_id if item_id != "" else "shield"
+	var path := "res://assets/ui/icons/%s.png" % key
+	if ResourceLoader.exists(path):
+		return load(path)
+	if kind == "armor" and ResourceLoader.exists("res://assets/ui/icons/armor.png"):
+		return load("res://assets/ui/icons/armor.png")
+	if kind == "weapon" and ResourceLoader.exists("res://assets/ui/icons/weapon.png"):
+		return load("res://assets/ui/icons/weapon.png")
+	if ResourceLoader.exists("res://assets/ui/icons/item.png"):
+		return load("res://assets/ui/icons/item.png")
+	return null
+
+
+static func crest_for(actor: Dictionary) -> Texture2D:
+	var candidates: Array = [
+		str(actor.get("class", "")).to_lower(),
+		str(actor.get("id", "")).to_lower(),
+		str(actor.get("model", "")).get_file().get_basename().to_lower(),
+		str(actor.get("name", "")).to_lower().replace(" ", "_"),
+	]
+	for candidate in candidates:
+		if candidate == "":
+			continue
+		var key := str(CRESTS.get(candidate, candidate))
+		for token in ["goblin", "bugbear", "skeleton", "zombie", "wolf", "cleric", "wizard", "fighter", "rogue", "barbarian"]:
+			if token in candidate:
+				key = token
+				break
+		var path := "res://assets/ui/crests/%s.png" % key
+		if ResourceLoader.exists(path):
+			return load(path)
+	var fallback := "res://assets/ui/crests/humanoid.png"
+	if ResourceLoader.exists(fallback):
+		return load(fallback)
+	return null
+
 
 static func tooltip_for(action: Dictionary) -> String:
 	var label := str(action.get("label", action.get("id", "")))
@@ -71,3 +133,24 @@ static func tooltip_for(action: Dictionary) -> String:
 	if tip != "" and tip != label:
 		parts.append(tip)
 	return "\n".join(parts)
+
+
+static func _spell_key(spell_id: String) -> String:
+	var slug := spell_id.get_slice(".", 1)
+	if slug == "":
+		slug = spell_id
+	var path := "spell_%s" % slug
+	if ResourceLoader.exists("res://assets/ui/icons/%s.png" % path):
+		return path
+	return "spell"
+
+
+static func _weapon_key(weapon_name: String) -> String:
+	var slug := weapon_name.strip_edges().to_lower().replace(" ", "_").replace("+", "plus_")
+	slug = slug.replace("__", "_")
+	var path := "weapon_%s" % slug
+	if ResourceLoader.exists("res://assets/ui/icons/%s.png" % path):
+		return path
+	if "bow" in slug or "arrow" in slug:
+		return "bow"
+	return "attack"

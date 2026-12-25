@@ -36,12 +36,11 @@ func _ready() -> void:
 	modulate.a = 0.0
 	var tween := create_tween()
 	tween.tween_property(self, "modulate:a", 1.0, 0.16)
-	set_anchors_preset(Control.PRESET_CENTER)
-	offset_left = -460
-	offset_top = -320
-	offset_right = 460
-	offset_bottom = 320
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_fit_to_viewport()
+	var viewport := get_viewport()
+	if viewport != null and not viewport.size_changed.is_connected(_fit_to_viewport):
+		viewport.size_changed.connect(_fit_to_viewport)
 	_load_features()
 	var root := VBoxContainer.new()
 	add_child(root)
@@ -60,6 +59,21 @@ func _ready() -> void:
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(tabs)
 	_build_tabs()
+
+func _fit_to_viewport() -> void:
+	var view := get_viewport_rect().size
+	var width := minf(1000.0, maxf(view.x - 48.0, 320.0))
+	var height := minf(760.0, maxf(view.y - 48.0, 280.0))
+	set_anchors_preset(Control.PRESET_CENTER)
+	anchor_left = 0.5
+	anchor_right = 0.5
+	anchor_top = 0.5
+	anchor_bottom = 0.5
+	offset_left = -width * 0.5
+	offset_right = width * 0.5
+	offset_top = -height * 0.5
+	offset_bottom = height * 0.5
+	custom_minimum_size = Vector2(minf(width, 640.0), minf(height, 420.0))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
@@ -100,11 +114,13 @@ func _build_tabs() -> void:
 		scroll.name = title
 		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		scroll.custom_minimum_size = Vector2(860, 480)
+		scroll.custom_minimum_size = Vector2(280, 180)
+		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var box := VBoxContainer.new()
 		box.name = "Body"
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box.custom_minimum_size = Vector2(840, 0)
+		box.custom_minimum_size = Vector2(0, 0)
 		scroll.add_child(box)
 		tabs.add_child(scroll)
 
@@ -119,7 +135,8 @@ func _clear(box: VBoxContainer) -> void:
 func _label(text: String, variation: String = "") -> Label:
 	var label := Label.new()
 	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.clip_text = false
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if variation != "":
 		label.theme_type_variation = variation
@@ -168,13 +185,10 @@ func _fill_overview() -> void:
 	var portrait := TextureRect.new()
 	portrait.custom_minimum_size = Vector2(136, 136)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	var portrait_path := str(actor.get("portrait", ""))
-	if portrait_path == "":
-		var class_id := str(actor.get("class", sheet.get("class", "fighter"))).to_lower()
-		portrait_path = "res://assets/portraits/%s.png" % class_id
-	if ResourceLoader.exists(portrait_path) or FileAccess.file_exists(portrait_path):
-		portrait.texture = load(portrait_path)
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var icons = load("res://ui/icon_map.gd")
+	var crest_tex: Texture2D = icons.crest_for(actor if not actor.is_empty() else sheet)
+	portrait.texture = crest_tex
 	frame.add_child(portrait)
 	row.add_child(frame)
 	var ident := VBoxContainer.new()
@@ -224,7 +238,11 @@ func _fill_overview() -> void:
 		cell.add_child(_label(_fmt_mod(_mod(score))))
 		abilities.add_child(cell)
 	var conditions: Array = actor.get("conditions", [])
-	box.add_child(_label(tr("Conditions"), "SectionLabel"))
+	var conditions_label := _label(tr("Conditions"), "SectionLabel")
+	conditions_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	conditions_label.clip_text = false
+	conditions_label.custom_minimum_size = Vector2(120, 22)
+	box.add_child(conditions_label)
 	if conditions.is_empty():
 		box.add_child(_label(tr("None")))
 	else:
@@ -332,7 +350,8 @@ func _fill_spells() -> void:
 		spell_icon.custom_minimum_size = Vector2(24, 24)
 		spell_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		var icons = load("res://ui/icon_map.gd")
-		spell_icon.texture = icons.texture_for("cast:" + str(spell))
+		var spell_tex: Texture2D = icons.texture_for("cast:" + str(spell))
+		spell_icon.texture = spell_tex
 		spell_row.add_child(spell_icon)
 		spell_row.add_child(_label(str(spell).get_slice(".", 1).replace("_", " ").capitalize()))
 		box.add_child(spell_row)

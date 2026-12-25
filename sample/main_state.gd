@@ -4162,7 +4162,7 @@ func _run_portrait_shot() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/portraits"))
 	for npc in npcs:
 		var viewport := SubViewport.new()
-		viewport.size = Vector2i(256, 256)
+		viewport.size = Vector2i(384, 384)
 		viewport.transparent_bg = false
 		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		viewport.own_world_3d = true
@@ -4172,25 +4172,30 @@ func _run_portrait_shot() -> void:
 		var env := WorldEnvironment.new()
 		var environment := Environment.new()
 		environment.background_mode = Environment.BG_COLOR
-		environment.background_color = Color(0.07, 0.06, 0.05)
+		environment.background_color = Color(0.05, 0.045, 0.04)
 		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		environment.ambient_light_color = Color(0.18, 0.15, 0.12)
-		environment.ambient_light_energy = 0.35
+		environment.ambient_light_color = Color(0.16, 0.15, 0.14)
+		environment.ambient_light_energy = 0.28
 		env.environment = environment
 		holder.add_child(env)
 		var key := DirectionalLight3D.new()
-		key.rotation_degrees = Vector3(-28, 38, 0)
-		key.light_energy = 1.25
-		key.light_color = Color(1.0, 0.92, 0.78)
+		key.rotation_degrees = Vector3(-32, 42, 0)
+		key.light_energy = 1.45
+		key.light_color = Color(1.0, 0.86, 0.68)
 		key.shadow_enabled = true
 		holder.add_child(key)
+		var rim := DirectionalLight3D.new()
+		rim.rotation_degrees = Vector3(-8, 210, 0)
+		rim.light_energy = 0.85
+		rim.light_color = Color(0.55, 0.68, 0.92)
+		holder.add_child(rim)
 		var fill := DirectionalLight3D.new()
-		fill.rotation_degrees = Vector3(-10, -50, 0)
-		fill.light_energy = 0.35
-		fill.light_color = Color(0.55, 0.62, 0.78)
+		fill.rotation_degrees = Vector3(-12, -48, 0)
+		fill.light_energy = 0.22
+		fill.light_color = Color(0.62, 0.66, 0.74)
 		holder.add_child(fill)
 		var cam := Camera3D.new()
-		cam.fov = 26.0
+		cam.fov = 24.0
 		holder.add_child(cam)
 		var model_id := str(npc.get("model", ""))
 		var base_path := _data_root().path_join("srd51").path_join("model_bases").path_join(model_id + ".yaml")
@@ -4216,12 +4221,15 @@ func _run_portrait_shot() -> void:
 						_tint_portrait_model(inst, Color(tint))
 					await get_tree().process_frame
 					var bounds := _portrait_bounds(inst)
-					var head := bounds.position + Vector3(bounds.size.x * 0.5, bounds.size.y * 0.70, bounds.size.z * 0.5)
-					var dist := maxf(1.05, bounds.size.y * 1.25)
+					var head := bounds.position + Vector3(bounds.size.x * 0.5, bounds.size.y * 0.66, bounds.size.z * 0.5)
+					var dist := maxf(1.55, bounds.size.y * 1.55)
+					if model_id == "mage":
+						head = bounds.position + Vector3(bounds.size.x * 0.5, bounds.size.y * 0.58, bounds.size.z * 0.5)
+						dist = maxf(1.85, bounds.size.y * 1.7)
 					if model_id == "wolf":
 						head = bounds.position + Vector3(bounds.size.x * 0.78, bounds.size.y * 0.58, bounds.size.z * 0.5)
-						dist = maxf(1.35, bounds.size.x * 0.42)
-					cam.position = head + Vector3(dist * 0.42, dist * 0.08, dist)
+						dist = maxf(1.25, bounds.size.x * 0.40)
+					cam.position = head + Vector3(dist * 0.46, dist * 0.06, dist)
 					cam.look_at(head, Vector3.UP)
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -4433,6 +4441,8 @@ func _run_theme_sheet_shot() -> void:
 	if theme_shot_kind == "hud":
 		_enter_combat_for_layout()
 		_refresh(false)
+		if log_panel != null and log_panel.has_method("scroll_to_end"):
+			await log_panel.scroll_to_end()
 		await _save_theme_shot("hud_combat")
 		return
 	if theme_shot_kind == "explore":
@@ -9520,8 +9530,8 @@ func _maybe_turn_banner() -> void:
 		turn_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 		turn_banner.offset_left = -280
 		turn_banner.offset_right = 280
-		turn_banner.offset_top = 118
-		turn_banner.offset_bottom = 168
+		turn_banner.offset_top = 212
+		turn_banner.offset_bottom = 262
 		turn_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hud.add_child(turn_banner)
 	turn_banner.text = _actor_display_name(current)

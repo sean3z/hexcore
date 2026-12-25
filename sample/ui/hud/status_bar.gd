@@ -4,18 +4,28 @@ extends PanelContainer
 @onready var mode_label: Label = %ModeLabel
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(280, 72)
+	status_label.visible = false
+	status_label.clip_text = false
+	mode_label.clip_text = false
+	custom_minimum_size = Vector2(168, 36)
+	_fit_width()
 
 func set_status(text: String) -> void:
 	status_label.text = text
+	var transient := text in ["Saved", "Campaign saved"] or text.begins_with("Failed") or text.begins_with("Connecting")
+	status_label.visible = transient
+	if transient:
+		mode_label.visible = false
+	else:
+		mode_label.visible = true
 	_fit_width()
 
 func set_mode(text: String) -> void:
-	mode_label.text = text
+	mode_label.text = text.replace("Mode: ", "")
+	if not status_label.visible:
+		mode_label.visible = true
 	_fit_width()
 
 func _fit_width() -> void:
-	var view := get_viewport_rect().size
-	var width := clampf(view.x * 0.34, 280.0, 560.0)
-	offset_right = offset_left + width
-	custom_minimum_size.x = width
+	var width := 188.0
+	custom_minimum_size = Vector2(width, 36)

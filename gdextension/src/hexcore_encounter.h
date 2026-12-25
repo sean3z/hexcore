@@ -63,6 +63,7 @@ class HexcoreEncounter : public RefCounted {
   Array get_spell_events() const;
   Array get_linger_zones() const;
   Dictionary resolve_spell_vfx(const String& spell_id) const;
+  Array spell_area_cells(const String& spell_id, int origin_x, int origin_y, int aim_x, int aim_y) const;
   Dictionary resolve_sound(const Dictionary& event) const;
 
  private:

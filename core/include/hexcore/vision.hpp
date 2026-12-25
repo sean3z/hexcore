@@ -30,6 +30,7 @@ struct LightSource {
 
 struct Senses {
   int darkvision_feet = 0;
+  int blindsight_feet = 0;
   int view_distance_feet = 120;
 };
 

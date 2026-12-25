@@ -85,6 +85,8 @@ void HexcoreEncounter::_bind_methods() {
   ClassDB::bind_method(D_METHOD("get_spell_events"), &HexcoreEncounter::get_spell_events);
   ClassDB::bind_method(D_METHOD("get_linger_zones"), &HexcoreEncounter::get_linger_zones);
   ClassDB::bind_method(D_METHOD("resolve_spell_vfx", "spell_id"), &HexcoreEncounter::resolve_spell_vfx);
+  ClassDB::bind_method(D_METHOD("spell_area_cells", "spell_id", "origin_x", "origin_y", "aim_x", "aim_y"),
+                       &HexcoreEncounter::spell_area_cells);
   ClassDB::bind_method(D_METHOD("resolve_sound", "event"), &HexcoreEncounter::resolve_sound);
 }
 
@@ -519,6 +521,11 @@ Dictionary HexcoreEncounter::get_state() const {
     entry["facing"] = actor.facing_yaw;
     entry["hp"] = actor.hp;
     entry["max_hp"] = actor.max_hp;
+    entry["death_successes"] = actor.death_successes;
+    entry["death_failures"] = actor.death_failures;
+    entry["spell_save_dc"] = actor.spellcasting.save_dc;
+    entry["spell_attack_bonus"] = actor.spellcasting.attack_bonus;
+    entry["proficiency_bonus"] = actor.proficiency();
     entry["xp"] = actor.xp;
     entry["level"] = actor.level;
     entry["can_level_up"] = actor.level < 5 && actor.xp >= hexcore::xp_for_level(actor.level + 1);
@@ -1314,6 +1321,24 @@ Dictionary HexcoreEncounter::resolve_spell_vfx(const String& spell_id) const {
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return out;
   }
+}
+
+Array HexcoreEncounter::spell_area_cells(const String& spell_id, int origin_x, int origin_y, int aim_x,
+                                         int aim_y) const {
+  Array out;
+  if (!encounter_) {
+    return out;
+  }
+  const auto cells = encounter_->preview_spell_area(std::string(spell_id.utf8().get_data()),
+                                                   hexcore::GridPos{origin_x, origin_y},
+                                                   hexcore::GridPos{aim_x, aim_y});
+  for (const hexcore::GridPos& cell : cells) {
+    Dictionary row;
+    row["x"] = cell.x;
+    row["y"] = cell.y;
+    out.push_back(row);
+  }
+  return out;
 }
 
 Dictionary HexcoreEncounter::resolve_sound(const Dictionary& event) const {

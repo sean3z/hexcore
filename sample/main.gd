@@ -169,6 +169,8 @@ var spell_effects_reduced := false
 var camera_shake_enabled := true
 var edge_pan_enabled := false
 var spell_vfx_shot := ""
+var ux_shot := ""
+var portrait_shot := false
 var read_aloud_screen: Node
 var dice_tray: Node
 var visited_read_aloud: Dictionary = {}
@@ -361,6 +363,12 @@ func _boot() -> void:
 		return
 	if spell_vfx_shot != "":
 		_run_spell_vfx_shot()
+		return
+	if ux_shot != "":
+		_run_ux_shot()
+		return
+	if portrait_shot:
+		_run_portrait_shot()
 		return
 	if _wants_continue() or _wants_continue_shot():
 		_continue_from_save()
@@ -855,6 +863,20 @@ func _content_modded() -> bool:
 		return false
 	var mount: Dictionary = pack_api.get_mount()
 	return bool(mount.get("modded", false))
+
+func _modded_detail() -> String:
+	if pack_api == null:
+		return ""
+	var mount: Dictionary = pack_api.get_mount()
+	if not bool(mount.get("modded", false)):
+		return ""
+	var packs: Array = mount.get("packs", [])
+	var names: PackedStringArray = []
+	for pack in packs:
+		names.append(str(pack.get("id", pack.get("path", "pack"))))
+	if names.is_empty():
+		names.append(str(mount.get("pack_id", "unsigned pack")))
+	return "Modded because these packs are unsigned or changed: " + ", ".join(names)
 
 func _set_status(text: String) -> void:
 	if status_bar != null and status_bar.has_method("set_status"):
@@ -1556,8 +1578,8 @@ func _rebuild_hotbar() -> void:
 	var actions: Array = []
 	if str(state.get("mode", "")) == "exploration":
 		hotbar_panel.set_resources("Click ground to walk. Click a party member to lead. Darkvision shows in gray beyond torchlight.")
-		actions.append({"id": "short_rest", "label": "", "tooltip": "Short Rest", "icon": "campfire"})
-		actions.append({"id": "long_rest", "label": "", "tooltip": "Long Rest", "icon": "moon"})
+		actions.append({"id": "short_rest", "label": "Short Rest", "tooltip": "Short Rest", "icon": "campfire"})
+		actions.append({"id": "long_rest", "label": "Long Rest", "tooltip": "Long Rest", "icon": "moon"})
 		actions.append({"id": "spend_hit_die", "label": "Hit Die"})
 		actions.append({"id": "hide", "label": "Hide"})
 		actions.append({"id": "search", "label": "Search"})
@@ -1620,13 +1642,37 @@ func _hotbar_groups_for(actor: Dictionary) -> Dictionary:
 	for spell_id in actor.get("spells", []):
 		var captured_spell := str(spell_id)
 		var label := _spell_name(captured_spell)
-		spells.append({"id": "cast:" + captured_spell, "label": label, "tooltip": label})
+		spells.append({"id": "cast:" + captured_spell, "label": label, "tooltip": _spell_tooltip(actor, captured_spell, label)})
 	var common: Array = []
 	for action_id in ["dash", "disengage", "dodge", "hide", "stand", "help", "ready", "shove", "grapple", "offhand_attack"]:
 		common.append({"id": action_id, "label": action_id.capitalize()})
 	if _camera_off_center():
 		common.append({"id": "recenter", "label": "Recenter"})
 	return {"actions": actions, "spells": spells, "common": common}
+
+func _spell_tooltip(actor: Dictionary, spell_id: String, label: String) -> String:
+	var path := _data_root().path_join("srd51").path_join("spells").path_join(spell_id.get_slice(".", 1) + ".yaml")
+	var text := label
+	if not FileAccess.file_exists(path):
+		return text
+	var damage := ""
+	var save := ""
+	for line in FileAccess.get_file_as_string(path).split("\n"):
+		var trimmed := line.strip_edges()
+		if trimmed.begins_with("damage:"):
+			damage = trimmed.substr(7).strip_edges()
+		elif trimmed.begins_with("save_ability:"):
+			save = trimmed.substr(13).strip_edges()
+		elif trimmed.begins_with("resolution:"):
+			pass
+	var dc := 8 + int(actor.get("proficiency_bonus", 2)) + int(actor.get("spell_attack_bonus", 0)) - int(actor.get("proficiency_bonus", 2))
+	if save != "":
+		text += "\nSave DC %d (%s)" % [int(actor.get("spell_save_dc", dc)), save]
+	if int(actor.get("spell_attack_bonus", 0)) != 0:
+		text += "\nSpell attack %+d" % int(actor.get("spell_attack_bonus", 0))
+	if damage != "":
+		text += "\nDamage %s" % damage
+	return text
 
 func _load_spell_names() -> void:
 	spell_names.clear()
@@ -2063,9 +2109,47 @@ func _set_paused(paused: bool) -> void:
 func _toggle_pause_menu() -> void:
 	_set_paused(not get_tree().paused)
 
+var _info_panel: PanelContainer
+
+func _toggle_info_panel(kind: String) -> void:
+	if _info_panel != null and is_instance_valid(_info_panel):
+		_info_panel.queue_free()
+		_info_panel = null
+		return
+	_info_panel = PanelContainer.new()
+	_info_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_info_panel.offset_left = -280
+	_info_panel.offset_top = -220
+	_info_panel.offset_right = 280
+	_info_panel.offset_bottom = 220
+	var label := Label.new()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if kind == "controls":
+		label.text = "Controls\nLeft click: move, attack, or cast\nRight click: cancel\nEsc: pause\nF1: this list\nC: character sheet\nM: modded packs\nSpace: end turn"
+	else:
+		var actor := _current_actor()
+		var lines: PackedStringArray = [str(actor.get("name", "Character"))]
+		var abilities: Dictionary = actor.get("abilities", {})
+		for key in ["str", "dex", "con", "int", "wis", "cha"]:
+			lines.append("%s %s" % [key.to_upper(), str(abilities.get(key, abilities.get(key.to_upper(), "?")))])
+		lines.append("Traits: " + ", ".join(actor.get("traits", [])))
+		lines.append("Features: " + ", ".join(actor.get("features", [])))
+		label.text = "\n".join(lines)
+	_info_panel.add_child(label)
+	add_child(_info_panel)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		_toggle_pause_menu()
+		return
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F1:
+		_toggle_info_panel("controls")
+		return
+	if event is InputEventKey and event.pressed and event.keycode == KEY_C and not event.ctrl_pressed:
+		_toggle_info_panel("sheet")
+		return
+	if event is InputEventKey and event.pressed and event.keycode == KEY_M:
+		_set_status(_modded_detail() if _content_modded() else "Content is official and signed.")
 		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F3:
 		if graphics != null and graphics.has_method("toggle_overlay"):
@@ -2257,12 +2341,18 @@ func _update_overlays() -> void:
 	elif mode == "attack" or mode == "cast":
 		for cell in _range_cells():
 			_add_overlay(cell.x, cell.y, _pal("overlay_range"))
-		if selected_spell == "srd51.burning_hands" and hover_cell.x >= 0:
+		if selected_spell != "" and hover_cell.x >= 0 and encounter != null and encounter.has_method("spell_area_cells"):
 			var caster := _current_actor()
-			for cell in _cone_cells(hover_cell):
-				var occupant := _actor_at(cell)
-				var friendly := not occupant.is_empty() and str(occupant.get("side", "")) == str(caster.get("side", ""))
-				_add_overlay(cell.x, cell.y, _pal("overlay_aoe_friendly") if friendly else _pal("overlay_aoe"))
+			var origin_x := int(caster.get("x", 0))
+			var origin_y := int(caster.get("y", 0))
+			var preview: Array = encounter.spell_area_cells(selected_spell, origin_x, origin_y, hover_cell.x, hover_cell.y)
+			if preview.is_empty():
+				_add_overlay(hover_cell.x, hover_cell.y, _pal("overlay_hover"))
+			else:
+				for cell in preview:
+					var occupant := _actor_at(Vector2i(int(cell.get("x", 0)), int(cell.get("y", 0))))
+					var friendly := not occupant.is_empty() and str(occupant.get("side", "")) == str(caster.get("side", ""))
+					_add_overlay(int(cell.get("x", 0)), int(cell.get("y", 0)), _pal("overlay_aoe_friendly") if friendly else _pal("overlay_aoe"))
 		elif hover_cell.x >= 0:
 			_add_overlay(hover_cell.x, hover_cell.y, _pal("overlay_hover"))
 
@@ -2610,7 +2700,8 @@ func _separate_overlapping_nameplates() -> void:
 				if a_rect.position.y < b_rect.position.y:
 					raise_unit = a
 				var current: Vector3 = raise_unit.get("nameplate_offset")
-				raise_unit.set_nameplate_offset(Vector3(0.0, current.y + 0.72, 0.0))
+				var side := 0.55 if int(j) % 2 == 0 else -0.55
+				raise_unit.set_nameplate_offset(Vector3(current.x + side, current.y + 0.28, 0.0))
 				moved = true
 				a_rect = _nameplate_screen_rect(a, camera)
 			for other_id in ids:
@@ -3822,6 +3913,10 @@ func _parse_party_args() -> void:
 			coop_connect_shot = true
 		elif arg.begins_with("--spell-vfx-shot="):
 			spell_vfx_shot = arg.get_slice("=", 1)
+		elif arg.begins_with("--ux-shot="):
+			ux_shot = arg.get_slice("=", 1)
+		elif arg == "--portrait-shot":
+			portrait_shot = true
 		elif arg == "--immersion-smoke":
 			immersion_smoke = true
 		elif arg == "--immersion-shot":
@@ -7309,6 +7404,7 @@ func _spell_shot_party_center() -> Vector3:
 	return total / float(count)
 
 func _run_spell_vfx_shot() -> void:
+	_hide_loading()
 	encounter = HexcoreEncounter.new()
 	var started: Dictionary = encounter.start_encounter(_data_root(), "srd51/encounters/pasture.yaml", 7)
 	if not started.get("ok", false):
@@ -7513,6 +7609,7 @@ func _run_spell_vfx_shot() -> void:
 	await get_tree().create_timer(wait).timeout
 	await get_tree().process_frame
 	await get_tree().process_frame
+	_hide_loading()
 	_separate_nameplates()
 	await get_tree().process_frame
 	var image := get_viewport().get_texture().get_image()
@@ -7532,6 +7629,160 @@ func _run_spell_vfx_shot() -> void:
 			image.save_png(alias_path)
 			print("SPELL_VFX_SHOT ", alias_path)
 	get_tree().quit()
+
+func _save_artifact(name: String) -> void:
+	_hide_loading()
+	if ux_shot == "fireball_aim" or ux_shot == "area_preview":
+		mode = "cast"
+		selected_spell = "srd51.fireball" if ux_shot == "fireball_aim" else "srd51.burning_hands"
+		var foe := _actor_in(state, "pasture-wolf-1")
+		hover_cell = Vector2i(int(foe.get("x", 12)), int(foe.get("y", 5)))
+		_update_overlays()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if ux_shot == "fireball_aim" or ux_shot == "area_preview":
+		mode = "cast"
+		selected_spell = "srd51.fireball" if ux_shot == "fireball_aim" else "srd51.burning_hands"
+		var caster := _current_actor()
+		hover_cell = Vector2i(int(caster.get("x", 4)) + 2, int(caster.get("y", 4)))
+		_update_overlays()
+		await get_tree().process_frame
+	var image := get_viewport().get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
+	if image != null:
+		image.save_png("/opt/cursor/artifacts/%s.png" % name)
+		print("UX_SHOT ", name)
+
+func _run_ux_shot() -> void:
+	_hide_loading()
+	encounter = HexcoreEncounter.new()
+	var started: Dictionary = encounter.start_encounter(_data_root(), "srd51/encounters/pasture.yaml", 7)
+	if not started.get("ok", false):
+		started = encounter.start_encounter(_game_root().path_join("examples").path_join("mothwick_vale"), "encounters/pasture.yaml", 7)
+	if not started.get("ok", false):
+		print("UX_SHOT_FAILED ", started.get("error", ""))
+		get_tree().quit(1)
+		return
+	_refresh(false)
+	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+		read_aloud_screen.hide_text()
+	_set_hud_visible(true)
+	if ux_shot == "pause":
+		_set_paused(true)
+		await _save_artifact("pause_menu")
+	elif ux_shot == "rest":
+		_set_paused(true)
+		if pause_menu != null:
+			pause_menu.visible = false
+		await _save_artifact("rest_buttons")
+	else:
+		await get_tree().process_frame
+		mode = "cast"
+		selected_spell = "srd51.fireball" if ux_shot == "fireball_aim" else "srd51.burning_hands"
+		var foe := _actor_in(state, "pasture-wolf-1")
+		hover_cell = Vector2i(int(foe.get("x", 12)), int(foe.get("y", 5)))
+		if camera_rig != null:
+			camera_rig.global_position = _cell_world(hover_cell.x, hover_cell.y) + Vector3(0, 8, 8)
+		_update_overlays()
+		get_tree().paused = true
+		await _save_artifact("fireball_aim" if ux_shot == "fireball_aim" else "area_preview")
+	get_tree().quit()
+
+func _run_portrait_shot() -> void:
+	_hide_loading()
+	var npcs := [
+		{"id": "ulric", "model": "farmer_a", "tint": "#6a4030"},
+		{"id": "branna", "model": "farmer_b", "tint": "#c4a15a"},
+		{"id": "caldra", "model": "cleric_body", "tint": "#d8d0b0"},
+		{"id": "elowen", "model": "mage", "tint": "#6a5a7a"},
+		{"id": "garrick", "model": "barbarian", "tint": "#8a4a32"},
+		{"id": "harl", "model": "lorekeeper", "tint": "#c5d4ea"},
+		{"id": "hesta", "model": "farmer_b", "tint": "#b8894a"},
+		{"id": "joss", "model": "farmer_a", "tint": "#8a4a32"},
+		{"id": "market_local", "model": "farmer_b", "tint": "#c8b48a"},
+		{"id": "ned", "model": "farmer_a", "tint": "#7a6248"},
+		{"id": "odo", "model": "farmer_b", "tint": "#6b5344"},
+		{"id": "sera", "model": "plant_warrior", "tint": "#4f7a3a"},
+		{"id": "square_local", "model": "farmer_a", "tint": "#9a8060"},
+		{"id": "tamsin", "model": "rogue_hooded", "tint": "#8a7040"},
+		{"id": "tovin", "model": "marksman", "tint": "#5a6840"},
+		{"id": "wenna", "model": "farmer_b", "tint": "#d0a070"},
+	]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/portraits"))
+	for npc in npcs:
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(192, 192)
+		viewport.transparent_bg = false
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		viewport.own_world_3d = true
+		add_child(viewport)
+		var holder := Node3D.new()
+		viewport.add_child(holder)
+		var light := DirectionalLight3D.new()
+		light.rotation_degrees = Vector3(-35, 30, 0)
+		light.light_energy = 1.2
+		holder.add_child(light)
+		var cam := Camera3D.new()
+		cam.position = Vector3(0.0, 1.48, 1.55)
+		holder.add_child(cam)
+		cam.look_at(Vector3(0.0, 1.38, 0.0), Vector3.UP)
+		var model_id := str(npc.get("model", ""))
+		var base_path := "res://data/srd51/model_bases/%s.yaml" % model_id
+		if not FileAccess.file_exists(base_path):
+			base_path = _data_root().path_join("srd51").path_join("model_bases").path_join(model_id + ".yaml")
+		var packed_path := ""
+		if FileAccess.file_exists(base_path):
+			for line in FileAccess.get_file_as_string(base_path).split("\n"):
+				if line.strip_edges().begins_with("path:"):
+					packed_path = line.strip_edges().substr(5).strip_edges()
+		if packed_path == "" or not ResourceLoader.exists(packed_path):
+			var fallback := "res://data/srd51/model_fallbacks.yaml"
+			if not FileAccess.file_exists(fallback):
+				fallback = _data_root().path_join("srd51").path_join("model_fallbacks.yaml")
+			var base_id := ""
+			if FileAccess.file_exists(fallback):
+				var pending := false
+				for line in FileAccess.get_file_as_string(fallback).split("\n"):
+					var trimmed := line.strip_edges()
+					if trimmed == "- id: " + model_id:
+						pending = true
+					elif pending and trimmed.begins_with("base:"):
+						base_id = trimmed.substr(5).strip_edges()
+						break
+			if base_id != "":
+				var base_file := "res://data/srd51/model_bases/%s.yaml" % base_id
+				if not FileAccess.file_exists(base_file):
+					base_file = _data_root().path_join("srd51").path_join("model_bases").path_join(base_id + ".yaml")
+				if FileAccess.file_exists(base_file):
+					for line in FileAccess.get_file_as_string(base_file).split("\n"):
+						if line.strip_edges().begins_with("path:"):
+							packed_path = line.strip_edges().substr(5).strip_edges()
+		if packed_path.begins_with("res://") and ResourceLoader.exists(packed_path):
+			var packed: PackedScene = load(packed_path)
+			if packed != null:
+				var inst := packed.instantiate()
+				holder.add_child(inst)
+				if inst is Node3D:
+					(inst as Node3D).rotation_degrees.y = 0.0
+					(inst as Node3D).scale = Vector3(1.35, 1.35, 1.35)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var image := viewport.get_texture().get_image()
+		var id := str(npc.get("id", ""))
+		if image != null:
+			image.save_png("res://assets/portraits/%s.png" % id)
+			print("PORTRAIT ", id)
+		viewport.queue_free()
+	get_tree().quit()
+
+func _tint_portrait_model(node: Node, tint: Color) -> void:
+	if node is MeshInstance3D:
+		var mesh := node as MeshInstance3D
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = tint
+		mesh.material_override = mat
+	for child in node.get_children():
+		_tint_portrait_model(child, tint)
 
 func _run_immersion_smoke() -> void:
 	_refresh(false)

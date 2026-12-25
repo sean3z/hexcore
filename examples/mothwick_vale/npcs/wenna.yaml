@@ -2,7 +2,7 @@ schema_version: 1
 id: mothwick.npc.wenna
 name: Wenna the market hand
 model: farmer_b
-portrait: res://assets/portraits/mira.png
+portrait: res://assets/portraits/wenna.png
 disposition: neutral
 pose: sit
 facing: 270

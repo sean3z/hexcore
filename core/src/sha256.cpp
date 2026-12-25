@@ -4,6 +4,7 @@
 #include "hexcore/error.hpp"
 
 #include <cstdint>
+#include <cstdio>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
@@ -77,11 +78,16 @@ std::string sha256_bytes(const unsigned char* data, std::size_t size) {
     h[6] += g;
     h[7] += hh;
   }
-  std::ostringstream out;
-  for (std::uint32_t word : h) {
-    out << std::hex << std::setw(8) << std::setfill('0') << word;
+  static const char* digits = "0123456789abcdef";
+  std::string out(64, '0');
+  for (int i = 0; i < 8; ++i) {
+    std::uint32_t word = h[i];
+    for (int nibble = 7; nibble >= 0; --nibble) {
+      out[static_cast<std::size_t>(i * 8 + nibble)] = digits[word & 0xf];
+      word >>= 4;
+    }
   }
-  return out.str();
+  return out;
 }
 
 }  // namespace
@@ -91,11 +97,20 @@ std::string sha256_hex(const std::string& bytes) {
 }
 
 std::string sha256_file(const std::string& path) {
-  std::ifstream in(path, std::ios::binary);
-  if (!in) {
+  std::FILE* file = std::fopen(path.c_str(), "rb");
+  if (file == nullptr) {
     throw Error("cannot hash file: " + path);
   }
-  std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  std::string bytes;
+  char buffer[4096];
+  while (true) {
+    const std::size_t got = std::fread(buffer, 1, sizeof(buffer), file);
+    if (got == 0) {
+      break;
+    }
+    bytes.append(buffer, got);
+  }
+  std::fclose(file);
   return sha256_hex(bytes);
 }
 

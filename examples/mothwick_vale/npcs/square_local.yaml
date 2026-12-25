@@ -2,7 +2,7 @@ schema_version: 1
 id: mothwick.npc.square_local
 name: Square Local
 model: farmer_a
-portrait: res://assets/portraits/pell.png
+portrait: res://assets/portraits/square_local.png
 disposition: neutral
 ambient: true
 pose: idle

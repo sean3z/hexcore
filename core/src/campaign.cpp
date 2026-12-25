@@ -1797,8 +1797,16 @@ IntentResult CampaignSession::force_door(const std::string& door_id, const std::
     request.dc = method == "pick" ? 12 : 14;
     request.level = actor->level;
     request.source_id = actor->id;
+    request.proficient = false;
+    if (method == "break") {
+      for (const std::string& skill : actor->skills) {
+        if (skill == "athletics") {
+          request.proficient = true;
+        }
+      }
+    }
     const CheckResult check = ability_check(dice_, request);
-    encounter_.note(actor->name + (method == "pick" ? " tries the lock: " : " tries to break the door: ") +
+    encounter_.note(actor->name + (method == "pick" ? " tries the lock with thieves' tools: " : " tries an Athletics check to force the door: ") +
                     std::to_string(check.total) + " vs DC " + std::to_string(check.dc));
     if (!check.success) {
       IntentResult failed;

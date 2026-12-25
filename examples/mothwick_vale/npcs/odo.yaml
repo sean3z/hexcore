@@ -2,7 +2,7 @@ schema_version: 1
 id: mothwick.npc.odo
 name: Odo the carter
 model: farmer_b
-portrait: res://assets/portraits/pell.png
+portrait: res://assets/portraits/odo.png
 model_tint: "#6b5344"
 disposition: friendly
 pose: sit

@@ -212,6 +212,30 @@ cues:
     pitch_jitter: 0.05
     volume_jitter: 0.06
     spatial: false
+  - event: level_up_ready
+    files:
+      - res://assets/audio/sfx/level_up_bell.ogg
+    pitch_jitter: 0.02
+    volume_jitter: 0.03
+    spatial: false
+  - event: quest_update
+    files:
+      - res://assets/audio/sfx/ui_open.ogg
+    pitch_jitter: 0.03
+    volume_jitter: 0.04
+    spatial: false
+  - event: trap
+    files:
+      - res://assets/audio/sfx/crit_latch.ogg
+    pitch_jitter: 0.04
+    volume_jitter: 0.05
+    spatial: true
+  - event: locked_door
+    files:
+      - res://assets/audio/sfx/door_close_01.ogg
+    pitch_jitter: 0.03
+    volume_jitter: 0.04
+    spatial: true
   - event: level_up
     files:
       - res://assets/audio/sfx/level_up_01.ogg

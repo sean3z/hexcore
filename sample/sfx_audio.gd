@@ -22,14 +22,14 @@ func _ready() -> void:
 func _make_player_2d(player_name: String) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	player.name = player_name
-	player.bus = "Master"
+	player.bus = "SFX"
 	add_child(player)
 	return player
 
 func _make_player_3d(player_name: String) -> AudioStreamPlayer3D:
 	var player := AudioStreamPlayer3D.new()
 	player.name = player_name
-	player.bus = "Master"
+	player.bus = "SFX"
 	player.max_distance = 48.0
 	player.unit_size = 8.0
 	add_child(player)

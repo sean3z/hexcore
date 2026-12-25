@@ -203,6 +203,9 @@ var _last_fog_key := ""
 var _last_hud_key := ""
 var _fade_yaml_cached := false
 var _explore_refresh_ms := 0
+var _nameplate_ms := 0
+var _bench_frames := 0
+var _bench_cpu_ms := 0.0
 
 func _ready() -> void:
 	boot_started_ms = Time.get_ticks_msec()
@@ -1007,12 +1010,19 @@ func _sync_units(previous: Dictionary, animate: bool) -> void:
 		elif animate and not headless and figure.position.distance_to(dest) > 0.05:
 			_tween_unit(figure, dest)
 		elif not animate or headless:
-			figure.position = dest
+			if figure.position.distance_to(dest) > 0.001:
+				figure.position = dest
+				if figure.has_method("invalidate_aabb"):
+					figure.invalidate_aabb()
 			if figure.has_method("set_moving"):
 				figure.set_moving(false)
 		var shown: Dictionary = actor.duplicate()
 		shown["nameplate_name"] = _nameplate_name_visible(actor)
+		var t_apply := Time.get_ticks_usec()
 		figure.apply_state(shown, id == str(state.get("current", "")) or id == str(state.get("leader", "")))
+		if OS.get_cmdline_user_args().has("--frame-profile"):
+			_profile_add("apply_state", t_apply)
+			_profile_sums["actors"] = float(_profile_sums.get("actors", 0.0)) + 1.0
 		_snap_sitting_figure(figure, actor)
 		var visible := bool(actor.get("visible", true)) or str(actor.get("side", "")) == "party"
 		figure.visible = visible or int(actor.get("hp", 0)) <= 0 and str(actor.get("side", "")) == "party"
@@ -1716,12 +1726,27 @@ func _scroll_logs_to_end_now() -> void:
 	if log_panel != null and log_panel.has_method("scroll_to_end"):
 		log_panel.scroll_to_end()
 
+var _profile_frames := 0
+var _profile_sums := {}
+var _profile_last_wall_us := 0
+
+func _profile_add(name: String, started_us: int) -> void:
+	_profile_sums[name] = float(_profile_sums.get(name, 0.0)) + float(Time.get_ticks_usec() - started_us) / 1000.0
+
 func _process(delta: float) -> void:
+	var profiling := OS.get_cmdline_user_args().has("--frame-profile")
+	var wall_now := Time.get_ticks_usec()
+	if profiling and _profile_last_wall_us > 0:
+		_profile_add("wall", _profile_last_wall_us)
+	_profile_last_wall_us = wall_now
+	var t0 := Time.get_ticks_usec()
 	if graphics != null and graphics.has_method("tick"):
 		var party_origin := Vector3.ZERO
 		if not state.is_empty():
 			party_origin = _actor_world_pos(_actor_in(state, str(state.get("leader", "fighter"))))
 		graphics.tick(_active_camera(), party_origin)
+	if profiling:
+		_profile_add("graphics.tick", t0)
 	if coop:
 		_coop_process(delta)
 		if headless:
@@ -1732,9 +1757,14 @@ func _process(delta: float) -> void:
 			_separate_nameplates()
 		_fade_occluders()
 		return
-	if headless:
+	var benching := OS.get_cmdline_user_args().has("--frame-bench")
+	if headless and not profiling and not benching:
 		return
+	var bench_started := Time.get_ticks_usec()
+	t0 = Time.get_ticks_usec()
 	_update_floaters(delta)
+	if profiling:
+		_profile_add("floaters", t0)
 	if state.is_empty() or busy:
 		_fade_occluders()
 		return
@@ -1745,14 +1775,62 @@ func _process(delta: float) -> void:
 		_fade_occluders()
 		return
 	if str(state.get("mode", "")) == "exploration" or _has_roamer():
+		t0 = Time.get_ticks_usec()
 		encounter.advance_exploration(delta)
+		if profiling:
+			_profile_add("advance_exploration", t0)
+		t0 = Time.get_ticks_usec()
 		_play_gameplay_sfx()
+		if profiling:
+			_profile_add("gameplay_sfx", t0)
+		t0 = Time.get_ticks_usec()
 		_refresh_exploration_frame()
+		if profiling:
+			_profile_add("refresh_exploration", t0)
 	else:
+		t0 = Time.get_ticks_usec()
 		_refresh(false)
+		if profiling:
+			_profile_add("refresh", t0)
+	t0 = Time.get_ticks_usec()
 	_update_hover()
-	_separate_nameplates()
+	if profiling:
+		_profile_add("hover", t0)
+	t0 = Time.get_ticks_usec()
+	if Time.get_ticks_msec() - _nameplate_ms >= 100:
+		_nameplate_ms = Time.get_ticks_msec()
+		_separate_nameplates()
+	if profiling:
+		_profile_add("nameplates", t0)
+	t0 = Time.get_ticks_usec()
 	_fade_occluders()
+	if profiling:
+		_profile_add("fade_occluders", t0)
+		_profile_frames += 1
+		if _profile_frames >= 30:
+			var parts: PackedStringArray = PackedStringArray()
+			for key in _profile_sums.keys():
+				parts.append("%s=%.2f" % [key, float(_profile_sums[key]) / float(_profile_frames)])
+			print("HEXCORE_FRAME_PROFILE room=%s frames=%d %s process_ms=%.2f fps=%.2f" % [
+				str(state.get("current_room", "")),
+				_profile_frames,
+				" ".join(parts),
+				float(Performance.get_monitor(Performance.TIME_PROCESS)) * 1000.0,
+				float(Performance.get_monitor(Performance.TIME_FPS)),
+			])
+			get_tree().quit()
+	if benching and not state.is_empty():
+		_bench_cpu_ms += float(Time.get_ticks_usec() - bench_started) / 1000.0
+		_bench_frames += 1
+		if _bench_frames >= 120:
+			var avg := _bench_cpu_ms / float(_bench_frames)
+			print("HEXCORE_FRAME_BENCH room=%s frames=%d avg_ms=%.3f" % [str(state.get("current_room", "")), _bench_frames, avg])
+			if avg > 8.0:
+				print("HEXCORE_FRAME_BENCH_FAILED")
+				get_tree().quit(1)
+			else:
+				print("HEXCORE_FRAME_BENCH_OK")
+				get_tree().quit()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F3:
@@ -3717,8 +3795,9 @@ func _start_solo_encounter() -> void:
 	spell_events_seen = 0
 	print("HEXCORE_SAMPLE_READY")
 	_hide_loading()
-	if OS.get_cmdline_user_args().has("--perf-dump"):
-		await _dump_perf_and_quit()
+	if OS.get_cmdline_user_args().has("--perf-dump") or OS.get_cmdline_user_args().has("--frame-profile") or OS.get_cmdline_user_args().has("--frame-bench"):
+		if OS.get_cmdline_user_args().has("--perf-dump"):
+			await _dump_perf_and_quit()
 		return
 	if manor_smoke:
 		_run_manor_smoke()
@@ -8403,7 +8482,10 @@ func _warmup_pipelines() -> void:
 func _refresh_exploration_frame() -> void:
 	if encounter == null:
 		return
+	var t_live := Time.get_ticks_usec()
 	var live: Dictionary = _live_state()
+	if OS.get_cmdline_user_args().has("--frame-profile"):
+		_profile_add("live_state", t_live)
 	var scene_path := str(live.get("map_scene", ""))
 	if scene_path != "" and scene_path != loaded_map_scene:
 		if _area_loading:
@@ -8416,12 +8498,25 @@ func _refresh_exploration_frame() -> void:
 		_hide_loading()
 		_area_loading = false
 		return
+	var profiling := OS.get_cmdline_user_args().has("--frame-profile")
+	var t0 := Time.get_ticks_usec()
 	state = live
+	if profiling:
+		_profile_add("live_assign", t0)
+	t0 = Time.get_ticks_usec()
 	_sync_units(state, false)
+	if profiling:
+		_profile_add("sync_units", t0)
+	t0 = Time.get_ticks_usec()
 	_update_fog()
+	if profiling:
+		_profile_add("update_fog", t0)
 	var now := Time.get_ticks_msec()
 	if now - _explore_refresh_ms >= 200:
 		_explore_refresh_ms = now
+		t0 = Time.get_ticks_usec()
 		_rebuild_hud()
+		if profiling:
+			_profile_add("rebuild_hud", t0)
 
 

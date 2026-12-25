@@ -2,6 +2,8 @@
 
 ## v0.1.2
 
+- Exploration no longer rebuilds nameplate fonts and HP bars every frame
+- Headless frame-time check fails if exploration CPU time exceeds 8 ms
 - Windows and Linux exports fail when the log has script, parse, or GDExtension errors
 - Party select uses a scaling layout and Unassigned slots that open character selection
 - Exploration uses a shadow budget, visibility ranges, chunk culling, and cheaper lighting

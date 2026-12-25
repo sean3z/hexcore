@@ -77,3 +77,17 @@ add_custom_command(TARGET hexcore_gdextension POST_BUILD
           "$<TARGET_FILE:hexcore_gdextension>"
           "${CMAKE_SOURCE_DIR}/sample/bin/$<TARGET_FILE_NAME:hexcore_gdextension>"
 )
+
+if(WIN32 OR MINGW OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
+  add_custom_command(TARGET hexcore_gdextension POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:hexcore_gdextension>"
+            "${CMAKE_SOURCE_DIR}/gdextension/bin/libhexcore.windows.template_release.x86_64.dll"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:hexcore_gdextension>"
+            "${CMAKE_SOURCE_DIR}/sample/bin/libhexcore.windows.template_release.x86_64.dll"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:hexcore_gdextension>"
+            "${CMAKE_SOURCE_DIR}/sample/bin/libhexcore.windows.template_debug.x86_64.dll"
+  )
+endif()

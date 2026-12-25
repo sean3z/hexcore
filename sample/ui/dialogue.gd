@@ -17,6 +17,17 @@ var can_choose := true
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	close_button.pressed.connect(func(): closed.emit())
+	_place_above_actions()
+	var viewport := get_viewport()
+	if viewport != null and not viewport.size_changed.is_connected(_place_above_actions):
+		viewport.size_changed.connect(_place_above_actions)
+
+func _place_above_actions() -> void:
+	set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	offset_left = -340.0
+	offset_right = 340.0
+	offset_bottom = -212.0
+	offset_top = -500.0
 
 func show_dialogue(dialogue: Dictionary, local_player_id: String) -> void:
 	visible = bool(dialogue.get("active", false))

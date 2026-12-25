@@ -196,6 +196,13 @@ var loading_screen: Node
 var boot_started_ms := 0
 var _cached_packs: Array = []
 var _packs_cached := false
+var graphics: Node
+var _preloaded_maps: Dictionary = {}
+var _area_loading := false
+var _last_fog_key := ""
+var _last_hud_key := ""
+var _fade_yaml_cached := false
+var _explore_refresh_ms := 0
 
 func _ready() -> void:
 	boot_started_ms = Time.get_ticks_msec()
@@ -257,13 +264,13 @@ func _boot() -> void:
 		_run_hud_layout_smoke()
 		return
 	if manor_smoke:
-		_start_solo_encounter()
+		await _start_solo_encounter()
 		return
 	if immersion_smoke or immersion_shot or vision_smoke or entry_hall_shot:
-		_start_solo_encounter()
+		await _start_solo_encounter()
 		return
 	if goblin_den_smoke or goblin_den_shot:
-		_start_solo_encounter()
+		await _start_solo_encounter()
 		return
 	if goblin_den_guide_shots:
 		var den_pack := campaign_pack_path
@@ -271,28 +278,28 @@ func _boot() -> void:
 		_run_goblin_den_guide_shots(den_pack)
 		return
 	if manor_rooms_smoke:
-		_start_solo_encounter()
+		await _start_solo_encounter()
 		return
 	if continue_save_smoke:
-		_start_solo_encounter()
+		await _start_solo_encounter()
 		return
 	if continue_smoke or continue_ending_smoke:
 		_continue_from_save()
 		return
 	if inventory_smoke:
-		_start_solo_encounter()
+		await _start_solo_encounter()
 		return
 	if inventory_shot:
-		_start_solo_encounter()
+		await _start_solo_encounter()
 		return
 	if gdextension_guard_smoke:
 		_run_gdextension_guard_smoke()
 		return
 	if dialogue_smoke or dialogue_shot or dialogue_threat_shot:
-		_start_solo_encounter()
+		await _start_solo_encounter()
 		return
 	if manor_campaign_smoke or manor_campaign_shot:
-		_start_solo_encounter()
+		await _start_solo_encounter()
 		return
 	if theme_smoke:
 		_run_theme_smoke()
@@ -313,7 +320,7 @@ func _boot() -> void:
 			_run_picker_smoke()
 		return
 	if broken_pack_shot:
-		_start_solo_encounter()
+		await _start_solo_encounter()
 		_run_broken_pack_shot()
 		return
 	if pck_warning_shot:
@@ -324,7 +331,7 @@ func _boot() -> void:
 		_run_corrupt_glb_smoke()
 		return
 	if glb_smoke:
-		_start_solo_encounter()
+		await _start_solo_encounter()
 		return
 	if coop_connect_smoke or coop_connect_shot:
 		coop = true
@@ -350,7 +357,7 @@ func _boot() -> void:
 	if not headless and party_paths.is_empty() and not _wants_demo_party():
 		_show_party_select()
 		return
-	_start_solo_encounter()
+	await _start_solo_encounter()
 	_hide_loading()
 	print("HEXCORE_BOOT_MS %d" % (Time.get_ticks_msec() - boot_started_ms))
 
@@ -491,12 +498,21 @@ func _build_world() -> void:
 	environment.ambient_light_energy = 0.18
 	environment.fog_enabled = true
 	environment.fog_light_color = _pal("fog_light")
-	environment.fog_density = 0.028
+	environment.fog_density = 0.016
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.glow_enabled = true
-	environment.glow_intensity = 0.35
+	environment.glow_intensity = 0.18
+	environment.glow_bloom = 0.04
 	env.environment = environment
 	add_child(env)
+	graphics = Node.new()
+	graphics.name = "GraphicsRuntime"
+	graphics.set_script(load("res://graphics_runtime.gd"))
+	add_child(graphics)
+	if graphics.has_method("setup"):
+		graphics.setup(self)
+	if graphics.has_method("apply_environment"):
+		graphics.apply_environment(environment)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, 36.0, 0.0)
@@ -557,6 +573,8 @@ func _clear_board() -> void:
 			child.free()
 	occluders.clear()
 	loaded_map_scene = ""
+	_last_fog_key = ""
+	_last_hud_key = ""
 
 func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dictionary) -> void:
 	var scene_path := str(state.get("map_scene", ""))
@@ -566,7 +584,9 @@ func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dicti
 		_clear_board()
 	loaded_map_scene = scene_path
 	if scene_path != "" and ResourceLoader.exists(scene_path):
-		var packed: PackedScene = load(scene_path)
+		var packed: PackedScene = _preloaded_maps.get(scene_path)
+		if packed == null:
+			packed = load(scene_path)
 		if packed != null:
 			var instanced := packed.instantiate()
 			instanced.name = "Board"
@@ -575,6 +595,7 @@ func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dicti
 			_collect_occluders(instanced)
 			_build_navmesh(width, height, blocked)
 			_spawn_lights()
+			_finish_area_graphics()
 			return
 	var board := Node3D.new()
 	board.name = "Board"
@@ -619,6 +640,7 @@ func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dicti
 				board.add_child(_rubble(_cell_world(x, y), x * 3 + y))
 	_build_navmesh(width, height, blocked)
 	_spawn_lights()
+	_finish_area_graphics()
 
 	# Ruin walls around the encounter so the board reads as a dungeon room.
 	_add_wall(board, Vector3(width * CELL * 0.5, 1.3, -1.4), Vector3(width * CELL + 4.0, 2.6, 0.6))
@@ -1372,6 +1394,10 @@ func _cone_burst() -> void:
 	get_tree().create_timer(0.8).timeout.connect(particles.queue_free)
 
 func _rebuild_hud() -> void:
+	var hud_key := "%s|%s|%s|%s|%s" % [state.get("mode", ""), state.get("current", ""), state.get("round", 0), state.get("leader", ""), str(state.get("actors", [])).hash()]
+	if hud_key == _last_hud_key and status_hold == "":
+		return
+	_last_hud_key = hud_key
 	var current := str(state.get("current", ""))
 	var play_mode := str(state.get("mode", "combat"))
 	var modal_open: bool = (inventory_screen != null and inventory_screen.visible) or (chest_panel != null and chest_panel.visible) or (dialogue_screen != null and dialogue_screen.visible) or (quest_log != null and quest_log.visible) or (shop_screen != null and shop_screen.visible) or (level_up_screen != null and level_up_screen.visible) or (rest_screen != null and rest_screen.visible)
@@ -1691,6 +1717,11 @@ func _scroll_logs_to_end_now() -> void:
 		log_panel.scroll_to_end()
 
 func _process(delta: float) -> void:
+	if graphics != null and graphics.has_method("tick"):
+		var party_origin := Vector3.ZERO
+		if not state.is_empty():
+			party_origin = _actor_world_pos(_actor_in(state, str(state.get("leader", "fighter"))))
+		graphics.tick(_active_camera(), party_origin)
 	if coop:
 		_coop_process(delta)
 		if headless:
@@ -1716,12 +1747,18 @@ func _process(delta: float) -> void:
 	if str(state.get("mode", "")) == "exploration" or _has_roamer():
 		encounter.advance_exploration(delta)
 		_play_gameplay_sfx()
-	_refresh(false)
+		_refresh_exploration_frame()
+	else:
+		_refresh(false)
 	_update_hover()
 	_separate_nameplates()
 	_fade_occluders()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F3:
+		if graphics != null and graphics.has_method("toggle_overlay"):
+			graphics.toggle_overlay()
+		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F8:
 		if volume_panel != null:
 			volume_panel.visible = not volume_panel.visible
@@ -2105,6 +2142,8 @@ func _fade_occluders() -> void:
 	var camera := _active_camera()
 	if camera == null:
 		return
+	if not _fade_yaml_cached:
+		_fade_yaml_cached = true
 	var yaml := load("res://ui/yaml_config.gd")
 	var fade_alpha := float(yaml.as_float(camera_fade, "fade_alpha", 0.16, 0.0, 1.0))
 	var targets: Array[Vector3] = []
@@ -2510,7 +2549,7 @@ func _spawn_lights() -> void:
 		node.light_color = _pal("brazier") if kind == "brazier" else _pal("torch")
 		node.light_energy = 3.4 if kind == "brazier" else 2.4
 		node.omni_range = (float(light.get("bright_feet", 20)) + float(light.get("dim_feet", 20))) / 5.0 * CELL
-		node.shadow_enabled = true
+		node.shadow_enabled = false
 		node.position = _feet_world(float(light.get("x_feet", 0.0)), float(light.get("y_feet", 0.0))) + Vector3(0, 1.6, 0)
 		lights_root.add_child(node)
 		var flame := MeshInstance3D.new()
@@ -2571,6 +2610,10 @@ func _skip_fog_tiles() -> bool:
 	return scene.ends_with("mothwick_inn.tscn") or scene.ends_with("mothwick_inn_upstairs.tscn")
 
 func _update_fog() -> void:
+	var fog_key := str(state.get("current_room", "")) + ":" + str(state.get("fog", []))
+	if fog_key == _last_fog_key:
+		return
+	_last_fog_key = fog_key
 	for child in fog_root.get_children():
 		child.queue_free()
 	# Fog-of-war tiles paint near-black squares over dressed floors and grass.
@@ -3475,6 +3518,10 @@ func _show_party_select() -> void:
 	_hide_loading()
 	_set_hud_visible(true)
 	pending_party_choice = true
+	for id in ["status", "initiative", "hotbar", "log", "lobby", "reaction"]:
+		var slot_node: Node = hud_root.slot(id) if hud_root != null else null
+		if slot_node is CanvasItem:
+			(slot_node as CanvasItem).visible = false
 	var panel: Node = hud_root.slot("party_select") if hud_root != null else null
 	if panel != null and panel.has_method("show_saves"):
 		panel.show_saves(_saved_character_paths())
@@ -3485,7 +3532,7 @@ func _on_demo_party() -> void:
 	_hide_party_select()
 	_show_loading("Setting the table...", 0.55)
 	await get_tree().process_frame
-	_start_solo_encounter()
+	await _start_solo_encounter()
 	_hide_loading()
 
 func _on_party_chosen(paths: PackedStringArray) -> void:
@@ -3493,7 +3540,7 @@ func _on_party_chosen(paths: PackedStringArray) -> void:
 	_hide_party_select()
 	_show_loading("Setting the table...", 0.55)
 	await get_tree().process_frame
-	_start_solo_encounter()
+	await _start_solo_encounter()
 	_hide_loading()
 
 func _hide_party_select() -> void:
@@ -3659,7 +3706,9 @@ func _start_solo_encounter() -> void:
 		for actor in encounter.get_state().get("actors", []):
 			if str(actor.get("side", "")) == "party":
 				character_spawned.emit(str(actor.get("id", "")))
+	await _preload_map_scene(str(encounter.get_state().get("map_scene", "")))
 	_refresh(false)
+	await _warmup_pipelines()
 	last_saved_room = str(state.get("current_room", ""))
 	game_started = true
 	autosave_enabled = true
@@ -3668,6 +3717,9 @@ func _start_solo_encounter() -> void:
 	spell_events_seen = 0
 	print("HEXCORE_SAMPLE_READY")
 	_hide_loading()
+	if OS.get_cmdline_user_args().has("--perf-dump"):
+		await _dump_perf_and_quit()
+		return
 	if manor_smoke:
 		_run_manor_smoke()
 		return
@@ -4232,7 +4284,7 @@ func _run_goblin_den_guide_shots(den_pack: String = "") -> void:
 	if den_pack != "":
 		campaign_pack_path = den_pack
 		_prepare_campaign_pack()
-	_start_solo_encounter()
+	await _start_solo_encounter()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_refresh(false)
@@ -4403,7 +4455,7 @@ func _run_hud_layout_smoke() -> void:
 	if hud_root != null and hud_root.has_method("_fit_to_viewport"):
 		hud_root._fit_to_viewport()
 	party_paths = PackedStringArray()
-	_start_solo_encounter()
+	await _start_solo_encounter()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if lobby_panel != null:
@@ -4857,7 +4909,7 @@ func _on_new_game() -> void:
 	if party_paths.is_empty() and not _wants_demo_party():
 		_show_party_select()
 		return
-	_start_solo_encounter()
+	await _start_solo_encounter()
 	_hide_loading()
 
 func _on_save_pressed() -> void:
@@ -8293,5 +8345,83 @@ func _run_mothwick_rest_shot() -> void:
 	await get_tree().process_frame
 	await _save_mothwick_shot("mothwick_rest")
 	get_tree().quit()
+
+func _count_lights(node: Node, counts: Dictionary) -> void:
+	if node is Light3D:
+		counts["visible"] = int(counts.get("visible", 0)) + (1 if (node as Light3D).visible else 0)
+		counts["total"] = int(counts.get("total", 0)) + 1
+		if (node as Light3D).shadow_enabled:
+			counts["shadowed"] = int(counts.get("shadowed", 0)) + 1
+	for child in node.get_children():
+		_count_lights(child, counts)
+
+func _dump_perf_and_quit() -> void:
+	for i in 12:
+		await get_tree().process_frame
+	var counts := {"visible": 0, "total": 0, "shadowed": 0}
+	_count_lights(self, counts)
+	var draws := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var prims := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var room := str(state.get("current_room", state.get("map_scene", "")))
+	print("HEXCORE_PERF room=%s draws=%d prims=%d lights=%d visible_lights=%d shadowed=%d" % [
+		room, draws, prims, int(counts.get("total", 0)), int(counts.get("visible", 0)), int(counts.get("shadowed", 0))
+	])
+	get_tree().quit()
+
+func _finish_area_graphics() -> void:
+	if graphics != null and graphics.has_method("on_area_built"):
+		graphics.on_area_built(get_node_or_null("Board"), lights_root)
+
+func _preload_map_scene(scene_path: String) -> void:
+	if scene_path == "" or _preloaded_maps.has(scene_path) or not ResourceLoader.exists(scene_path):
+		return
+	_set_loading("Loading the area...", 0.42)
+	ResourceLoader.load_threaded_request(scene_path)
+	while true:
+		var progress: Array = []
+		var status := ResourceLoader.load_threaded_get_status(scene_path, progress)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			_preloaded_maps[scene_path] = ResourceLoader.load_threaded_get(scene_path)
+			_set_loading("Building the area...", 0.78)
+			await get_tree().process_frame
+			return
+		if status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			return
+		var ratio := 0.42
+		if progress.size() > 0:
+			ratio = 0.42 + float(progress[0]) * 0.3
+		_set_loading("Loading the area...", ratio)
+		await get_tree().process_frame
+
+func _warmup_pipelines() -> void:
+	if headless:
+		return
+	_set_loading("Preparing lights and shaders...", 0.92)
+	for i in 4:
+		await get_tree().process_frame
+
+func _refresh_exploration_frame() -> void:
+	if encounter == null:
+		return
+	var live: Dictionary = _live_state()
+	var scene_path := str(live.get("map_scene", ""))
+	if scene_path != "" and scene_path != loaded_map_scene:
+		if _area_loading:
+			return
+		_area_loading = true
+		_show_loading("Loading the area...", 0.35)
+		await _preload_map_scene(scene_path)
+		state = live
+		_refresh(false)
+		_hide_loading()
+		_area_loading = false
+		return
+	state = live
+	_sync_units(state, false)
+	_update_fog()
+	var now := Time.get_ticks_msec()
+	if now - _explore_refresh_ms >= 200:
+		_explore_refresh_ms = now
+		_rebuild_hud()
 
 

@@ -1,0 +1,15 @@
+# Sample renderer defaults. Campaigns can copy and edit this file.
+quality: medium
+shadow_light_budget: 3
+shadow_reeval_ms: 280
+chunk_size: 8.0
+chunk_margin: 6.0
+visibility_range_props: 42.0
+visibility_range_lights: 36.0
+visibility_range_flames: 28.0
+visibility_fade: 4.0
+fog_density_scale: 0.55
+glow_intensity: 0.18
+msaa: off
+screen_aa: fxaa
+occlusion_culling: true

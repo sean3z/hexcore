@@ -10,3 +10,4 @@ properties: [finesse]
 cost:
   gp: 25
 model: weapon_sword_b
+weight: 2

@@ -41,6 +41,7 @@ struct ItemDef {
   int default_quantity = 1;
   int magic_bonus = 0;
   int cost_copper = 0;
+  int weight = 1;
   std::string model;
   float model_scale = 1.0f;
 };

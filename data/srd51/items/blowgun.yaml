@@ -13,3 +13,4 @@ ammunition: needles
 cost:
   gp: 10
 model: weapon_wand_a
+weight: 2

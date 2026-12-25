@@ -9,3 +9,4 @@ damage_type: bludgeoning
 cost:
   gp: 10
 model: weapon_hammer_b
+weight: 2

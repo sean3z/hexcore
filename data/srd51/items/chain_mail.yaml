@@ -10,3 +10,4 @@ stealth_disadvantage: true
 strength_requirement: 13
 cost:
   gp: 75
+weight: 55

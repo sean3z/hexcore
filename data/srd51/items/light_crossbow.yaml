@@ -13,3 +13,4 @@ ammunition: bolts
 cost:
   gp: 25
 model: weapon_bow_a
+weight: 5

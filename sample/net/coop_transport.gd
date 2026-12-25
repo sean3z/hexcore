@@ -8,6 +8,7 @@ signal peer_joined(peer_id: int)
 signal peer_left(peer_id: int)
 signal connected_to_host
 signal connection_failed
+signal host_disconnected
 signal host_message(bytes: PackedByteArray)
 signal client_message(peer_id: int, bytes: PackedByteArray)
 signal smoke_ack(peer_id: int)
@@ -98,4 +99,4 @@ func _on_connection_failed() -> void:
 	connection_failed.emit()
 
 func _on_server_disconnected() -> void:
-	connection_failed.emit()
+	host_disconnected.emit()

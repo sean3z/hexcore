@@ -4,3 +4,4 @@ name: Antitoxin
 kind: consumable
 cost:
   gp: 50
+weight: 2

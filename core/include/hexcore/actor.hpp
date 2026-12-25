@@ -78,6 +78,10 @@ struct Actor {
   int darkvision_feet = 0;
   int blindsight_feet = 0;
   bool inspiration = false;
+  bool inspiration_armed = false;
+  int lucky_remaining = 0;
+  bool lucky_ready = false;
+  std::string injury;
   int ammo_spent = 0;
   int view_distance_feet = kDefaultViewDistanceFeet;
   int passive_perception = 10;

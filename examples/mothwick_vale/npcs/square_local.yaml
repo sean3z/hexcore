@@ -1,7 +1,7 @@
 schema_version: 1
 id: mothwick.npc.square_local
 name: Square Local
-model: farmer_a
+model: cultist
 portrait: res://assets/portraits/square_local.png
 disposition: neutral
 ambient: true

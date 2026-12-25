@@ -2,3 +2,4 @@ schema_version: 1
 id: gauntlets_of_ogre_power
 name: Gauntlets of Ogre Power
 kind: gear
+weight: 2

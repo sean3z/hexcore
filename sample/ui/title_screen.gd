@@ -4,12 +4,14 @@ signal continue_pressed
 signal new_game_pressed
 signal host_pressed
 signal join_pressed(address: String, port: int)
+signal rejoin_pressed(address: String, port: int)
 signal campaign_selected(path: String)
 
 @onready var continue_button: Button = %ContinueButton
 @onready var new_game_button: Button = %NewGameButton
 @onready var host_button: Button = %HostButton
 @onready var join_button: Button = %JoinButton
+@onready var rejoin_button: Button = %RejoinButton
 @onready var hint_label: Label = %HintLabel
 @onready var campaign_list: ItemList = %CampaignList
 @onready var join_address: LineEdit = %JoinAddress
@@ -25,6 +27,7 @@ func _ready() -> void:
 	new_game_button.pressed.connect(func(): new_game_pressed.emit())
 	host_button.pressed.connect(func(): host_pressed.emit())
 	join_button.pressed.connect(_emit_join)
+	rejoin_button.pressed.connect(_emit_rejoin)
 	campaign_list.item_selected.connect(_on_campaign_selected)
 	campaign_list.focus_mode = Control.FOCUS_ALL
 	visible = false
@@ -101,6 +104,9 @@ func _fill_campaigns(packs: Array) -> void:
 		new_game_button.disabled = true
 		host_button.disabled = true
 		empty_label.text = "No campaigns found. Put a pack folder or .zip in campaigns/ next to the game."
+
+func _emit_rejoin() -> void:
+	rejoin_pressed.emit(join_address.text, int(join_port.text))
 
 func _on_campaign_selected(index: int) -> void:
 	if index < 0 or index >= _paths.size():

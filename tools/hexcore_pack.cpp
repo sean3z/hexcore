@@ -3,6 +3,7 @@
 #include "hexcore/lint.hpp"
 
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -12,16 +13,39 @@ int usage() {
   std::cerr << "usage: hexcore-pack build <dir> -o <file.hxpak>\n";
   std::cerr << "       hexcore-pack sign <file.hxpak> --key <ed25519 PEM>\n";
   std::cerr << "       hexcore-pack verify <file.hxpak>\n";
+  std::cerr << "       hexcore-pack keygen --out <prefix>\n";
   return 2;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc < 3) {
+  if (argc < 2) {
     return usage();
   }
   const std::string command = argv[1];
+  if (command == "keygen") {
+    if (argc != 4 || std::string(argv[2]) != "--out") {
+      return usage();
+    }
+    std::string public_b64;
+    std::string secret_hex;
+    hexcore::generate_ed25519_keypair(public_b64, secret_hex);
+    const std::string prefix = argv[3];
+    {
+      std::ofstream pub(prefix + ".pub");
+      pub << public_b64 << "\n";
+    }
+    {
+      std::ofstream key(prefix + ".key");
+      key << secret_hex << "\n";
+    }
+    std::cout << "wrote " << prefix << ".pub and " << prefix << ".key\n";
+    return 0;
+  }
+  if (argc < 3) {
+    return usage();
+  }
   try {
     if (command == "build") {
       std::string source;

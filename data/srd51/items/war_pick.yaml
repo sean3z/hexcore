@@ -9,3 +9,4 @@ damage_type: piercing
 cost:
   gp: 5
 model: weapon_axe_a
+weight: 2

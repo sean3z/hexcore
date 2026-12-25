@@ -13,3 +13,4 @@ ammunition: arrows
 cost:
   gp: 50
 model: weapon_bow_b
+weight: 2

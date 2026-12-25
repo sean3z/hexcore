@@ -33,9 +33,10 @@ unset HEXCORE_EXTRAS_DIR
 unset HEXCORE_SIGNING_KEY
 "$ROOT/tools/package_release.sh" --extras "$EXTRAS" --dest "$DEST"
 
-PLAYER_LINUX="$DEST/hexcore-player-linux-x86_64-0.1.0.zip"
-PLAYER_WINDOWS="$DEST/hexcore-player-windows-x86_64-0.1.0.zip"
-SDK_ZIP="$DEST/hexcore-author-sdk-0.1.0.zip"
+VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
+PLAYER_LINUX="$DEST/hexcore-player-linux-x86_64-${VERSION}.zip"
+PLAYER_WINDOWS="$DEST/hexcore-player-windows-x86_64-${VERSION}.zip"
+SDK_ZIP="$DEST/hexcore-author-sdk-${VERSION}.zip"
 
 fail() {
   echo "PACKAGE_LAYOUT_FAIL: $*" >&2

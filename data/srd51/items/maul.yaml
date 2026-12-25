@@ -10,3 +10,4 @@ properties: [heavy, two_handed]
 cost:
   gp: 10
 model: weapon_hammer_c
+weight: 10

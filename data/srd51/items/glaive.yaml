@@ -11,3 +11,4 @@ reach: 10
 cost:
   gp: 20
 model: weapon_halberd
+weight: 6

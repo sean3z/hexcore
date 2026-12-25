@@ -192,6 +192,18 @@ const char* intent_type_name(IntentType type) {
       return "offhand_attack";
     case IntentType::Attune:
       return "attune";
+    case IntentType::SpendInspiration:
+      return "spend_inspiration";
+    case IntentType::GrantInspiration:
+      return "grant_inspiration";
+    case IntentType::Jump:
+      return "jump";
+    case IntentType::Climb:
+      return "climb";
+    case IntentType::Swim:
+      return "swim";
+    case IntentType::Fall:
+      return "fall";
   }
   throw Error("unknown intent type");
 }
@@ -317,6 +329,24 @@ IntentType parse_intent_type(std::string_view text) {
   }
   if (key == "bardic_inspiration") {
     return IntentType::BardicInspiration;
+  }
+  if (key == "spend_inspiration") {
+    return IntentType::SpendInspiration;
+  }
+  if (key == "grant_inspiration") {
+    return IntentType::GrantInspiration;
+  }
+  if (key == "jump") {
+    return IntentType::Jump;
+  }
+  if (key == "climb") {
+    return IntentType::Climb;
+  }
+  if (key == "swim") {
+    return IntentType::Swim;
+  }
+  if (key == "fall") {
+    return IntentType::Fall;
   }
   if (key == "stunning_strike") {
     return IntentType::StunningStrike;
@@ -1188,7 +1218,7 @@ void Encounter::begin_turn() {
   actor->attacks_remaining = attacks_per_action(*actor);
   actor->sneak_attack_used = false;
   actor->reckless = false;
-  actor->movement_remaining = actor->speed;
+  actor->movement_remaining = encumbered_speed(*actor);
   actor->shield_bonus = 0;
   actor->legendary_remaining = actor->legendary_max;
   legendary_window_open_ = false;
@@ -1653,6 +1683,15 @@ IntentResult Encounter::submit(const Intent& intent) {
       return resolve_offhand(*actor, intent);
     case IntentType::Attune:
       return resolve_attune(*actor, intent);
+    case IntentType::SpendInspiration:
+      return resolve_inspiration(*actor, false);
+    case IntentType::GrantInspiration:
+      return resolve_inspiration(*actor, true);
+    case IntentType::Jump:
+    case IntentType::Climb:
+    case IntentType::Swim:
+    case IntentType::Fall:
+      return resolve_travel(*actor, intent);
     case IntentType::SecondWind:
       return resolve_second_wind(*actor);
     case IntentType::ActionSurge:
@@ -1918,6 +1957,12 @@ RollMode Encounter::attack_roll_mode(const Actor& attacker, const Actor& target,
   if (has_condition(attacker.conditions, Condition::Invisible)) {
     advantage = true;
   }
+  if (attacker.inspiration_armed) {
+    advantage = true;
+  }
+  if (attacker.has_trait("Sunlight Sensitivity") && light_at_actor(attacker) == LightLevel::Bright) {
+    disadvantage = true;
+  }
   if (has_condition(target.conditions, Condition::Invisible) || target.blurred) {
     disadvantage = true;
   }
@@ -2035,6 +2080,9 @@ void Encounter::drop_to_zero(Actor& target, int leftover, bool critical) {
     return;
   }
   target.hp = 0;
+  if (critical) {
+    apply_lingering_injury(target);
+  }
   if (!target.is_pc) {
     add_condition(target.conditions, Condition::Dead);
     end_concentration(target, "died");
@@ -2260,9 +2308,22 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   expr.sides = 20;
   expr.modifier = bonus;
   expr.mode = mode;
-  const RollResult rolled = dice_.roll(expr);
+  RollResult rolled = dice_.roll(expr);
   int natural = rolled.dice.front();
+  if (attacker.has_trait("Lucky") && !attacker.lucky_ready) {
+    attacker.lucky_remaining = 3;
+    attacker.lucky_ready = true;
+  }
+  if (natural == 1 && attacker.lucky_remaining > 0) {
+    attacker.lucky_remaining -= 1;
+    rolled = dice_.roll(expr);
+    natural = rolled.dice.front();
+    log_line(attacker.name + " rerolls a 1 with Lucky");
+  }
   int total = rolled.total;
+  if (attacker.inspiration_armed) {
+    attacker.inspiration_armed = false;
+  }
   if (bus_ != nullptr) {
     GameEvent event;
     event.type = EventType::AttackRoll;
@@ -2914,6 +2975,17 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       request.level = victim->level;
       request.proficient = victim->proficient_in_save(save_ability);
       request.source_id = victim->id;
+      if (victim->has_trait("Magic Resistance") || victim->has_trait("Gnome Cunning") ||
+          victim->has_trait("gnome_cunning") || victim->has_trait("fey_ancestry") ||
+          victim->has_trait("Fey Ancestry")) {
+        request.mode = RollMode::Advantage;
+      }
+      if (victim->has_trait("Brave") && has_condition(victim->conditions, Condition::Frightened)) {
+        request.mode = RollMode::Advantage;
+      }
+      if (victim->has_trait("Dwarven Resilience") && spell->damage_type == "poison") {
+        request.mode = RollMode::Advantage;
+      }
       CheckResult save = saving_throw(dice_, request, bus_);
       if (!victim->blessed_by.empty()) {
         save.total += dice_.roll("1d4").total;

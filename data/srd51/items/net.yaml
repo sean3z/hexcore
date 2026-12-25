@@ -12,3 +12,4 @@ range_long: 15
 cost:
   gp: 1
 model: weapon_dagger_b
+weight: 2

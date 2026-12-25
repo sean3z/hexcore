@@ -11,3 +11,4 @@ versatile_damage: 1d10
 cost:
   gp: 10
 model: weapon_axe_b
+weight: 4

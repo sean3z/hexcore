@@ -14,7 +14,7 @@ namespace hexcore {
 
 inline constexpr std::uint16_t kProtocolVersion = 13;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
-inline constexpr const char* kGameVersion = "0.1.0";
+inline constexpr const char* kGameVersion = "0.1.3";
 
 enum class MsgType : std::uint16_t {
   Hello = 1,

@@ -12,7 +12,7 @@
 
 namespace hexcore {
 
-inline constexpr std::uint16_t kProtocolVersion = 11;
+inline constexpr std::uint16_t kProtocolVersion = 12;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
 inline constexpr const char* kGameVersion = "0.1.0";
 
@@ -39,6 +39,9 @@ struct HelloMsg {
   std::string display_name;
   std::string rejoin_token;
   std::string game_version = kGameVersion;
+  std::vector<std::string> pack_ids;
+  std::vector<std::string> pack_versions;
+  std::vector<std::string> pack_hashes;
 };
 
 struct WelcomeMsg {

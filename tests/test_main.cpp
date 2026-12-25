@@ -7,6 +7,7 @@ void test_rest();
 void test_sounds();
 void test_doors();
 void test_spell_vfx();
+void test_hxpak();
 
 int main() {
   test_dice();
@@ -35,6 +36,7 @@ int main() {
   test_shop();
   test_rest();
   test_doors();
+  test_hxpak();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";
   return g_failures == 0 ? 0 : 1;

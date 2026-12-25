@@ -127,6 +127,7 @@ struct CampaignSave {
   std::string ending_outcome;
   std::unordered_map<std::string, std::vector<ShopStockRuntime>> shop_stock;
   int hours_since_long_rest = 24;
+  bool modded = false;
 };
 
 CampaignDef load_campaign_file(const std::string& path, const std::string& schema_path);

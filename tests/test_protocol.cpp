@@ -34,7 +34,7 @@ void test_protocol() {
   CHECK_EQ(hello_back.hello.display_name, "Ada");
   CHECK_EQ(hello_back.hello.rejoin_token, "token-1");
   CHECK_EQ(hello_back.hello.protocol_version, kProtocolVersion);
-  CHECK_EQ(kProtocolVersion, 11);
+  CHECK_EQ(kProtocolVersion, 12);
   CHECK_EQ(hello_back.hello.game_version, std::string(kGameVersion));
 
   NetMessage welcome;

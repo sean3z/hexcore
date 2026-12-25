@@ -1,5 +1,23 @@
 enable_language(C)
 
+add_library(hexcore_tweetnacl STATIC
+  third_party/tweetnacl/tweetnacl.c
+  third_party/tweetnacl/randombytes.c
+)
+target_include_directories(hexcore_tweetnacl PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/tweetnacl
+)
+set_target_properties(hexcore_tweetnacl PROPERTIES
+  C_STANDARD 11
+  POSITION_INDEPENDENT_CODE ON
+)
+if(NOT MSVC)
+  target_compile_options(hexcore_tweetnacl PRIVATE -w)
+endif()
+if(WIN32)
+  target_link_libraries(hexcore_tweetnacl PUBLIC bcrypt)
+endif()
+
 add_library(hexcore_miniz STATIC
   third_party/miniz/miniz.c
 )
@@ -61,6 +79,8 @@ add_library(hexcore STATIC
   src/spell_vfx.cpp
   src/pack.cpp
   src/zip_io.cpp
+  src/sha256.cpp
+  src/hxpak.cpp
 )
 
 add_library(hexcore::core ALIAS hexcore)
@@ -73,9 +93,10 @@ target_include_directories(hexcore
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(hexcore PUBLIC ryml::ryml hexcore_miniz)
+target_link_libraries(hexcore PUBLIC ryml::ryml hexcore_miniz hexcore_tweetnacl)
 target_include_directories(hexcore PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/tweetnacl
 )
 
 target_compile_features(hexcore PUBLIC cxx_std_26)

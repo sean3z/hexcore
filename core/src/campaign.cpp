@@ -7,6 +7,7 @@
 #include "hexcore/grid.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/lint.hpp"
+#include "hexcore/hxpak.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/save.hpp"
 #include "hexcore/vision.hpp"
@@ -279,6 +280,8 @@ CampaignDef load_campaign_file(const std::string& path, const std::string& schem
 std::string campaign_save_to_json(const CampaignSave& save) {
   std::string out = "{";
   out += "\"version\":" + std::to_string(save.version) + ",";
+  out += "\"modded\":";
+  out += save.modded ? "true," : "false,";
   out += "\"campaign_id\":" + json_escape(save.campaign_id) + ",";
   out += "\"current_room\":" + json_escape(save.current_room) + ",";
   out += "\"cleared_encounters\":[";
@@ -804,6 +807,7 @@ CampaignSave campaign_save_from_json(const std::string& json) {
   save.ending_complete = yaml_io::optional_bool(root, "ending_complete", false);
   save.ending_outcome = yaml_io::optional_string(root, "ending_outcome");
   save.hours_since_long_rest = yaml_io::optional_int(root, "hours_since_long_rest", 24);
+  save.modded = yaml_io::optional_bool(root, "modded", false);
   if (yaml_io::has_child(root, "shop_stock")) {
     const auto shops = root["shop_stock"];
     if (!shops.is_map()) {
@@ -1445,6 +1449,7 @@ bool CampaignSession::run_ai_if_needed() {
 CampaignSave CampaignSession::capture_save() const {
   CampaignSave save;
   save.version = kCampaignSaveVersion;
+  save.modded = active_content_modded();
   save.campaign_id = campaign_active_ ? campaign_.id : encounter_.encounter_id();
   save.current_room = current_room_.empty() ? encounter_.encounter_id() : current_room_;
   save.cleared_encounters.assign(cleared_.begin(), cleared_.end());

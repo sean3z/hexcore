@@ -385,10 +385,10 @@ func _wants_creation() -> bool:
 
 func _game_root() -> String:
 	var exe_dir := OS.get_executable_path().get_base_dir()
-	if DirAccess.dir_exists_absolute(exe_dir.path_join("data").path_join("srd51")):
+	if DirAccess.dir_exists_absolute(exe_dir.path_join("data").path_join("srd51")) or FileAccess.file_exists(exe_dir.path_join("packs").path_join("srd51.hxpak")):
 		return exe_dir
 	var beside_project := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
-	if DirAccess.dir_exists_absolute(beside_project.path_join("data").path_join("srd51")):
+	if DirAccess.dir_exists_absolute(beside_project.path_join("data").path_join("srd51")) or FileAccess.file_exists(beside_project.path_join("packs").path_join("srd51.hxpak")):
 		return beside_project
 	return beside_project
 
@@ -420,6 +420,8 @@ func _campaign_search_dirs() -> PackedStringArray:
 	var seen := {}
 	_append_search_dir(dirs, seen, OS.get_executable_path().get_base_dir().path_join("campaigns"))
 	_append_search_dir(dirs, seen, _game_root().path_join("campaigns"))
+	_append_search_dir(dirs, seen, _game_root().path_join("packs"))
+	_append_search_dir(dirs, seen, OS.get_executable_path().get_base_dir().path_join("packs"))
 	# Packaged players keep shipped copies in campaigns/. Searching examples too
 	# lists the same ids from a second folder.
 	if not _packaged_player():
@@ -429,7 +431,7 @@ func _campaign_search_dirs() -> PackedStringArray:
 
 func _packaged_player() -> bool:
 	var exe_dir := OS.get_executable_path().get_base_dir()
-	return DirAccess.dir_exists_absolute(exe_dir.path_join("data").path_join("srd51"))
+	return DirAccess.dir_exists_absolute(exe_dir.path_join("data").path_join("srd51")) or FileAccess.file_exists(exe_dir.path_join("packs").path_join("srd51.hxpak"))
 
 func _title_only_boot() -> bool:
 	if headless or coop:
@@ -845,6 +847,12 @@ func _build_hud() -> void:
 	_set_hud_visible(false)
 	_apply_campaign_theme()
 	get_viewport().size_changed.connect(_scroll_logs_to_end)
+
+func _content_modded() -> bool:
+	if pack_api == null:
+		return false
+	var mount: Dictionary = pack_api.get_mount()
+	return bool(mount.get("modded", false))
 
 func _set_status(text: String) -> void:
 	if status_bar != null and status_bar.has_method("set_status"):
@@ -1483,15 +1491,16 @@ func _rebuild_hud() -> void:
 		_set_status(status_hold)
 	elif play_mode == "exploration":
 		_clear_status_hold()
-		_set_status("Exploration   Leader %s" % _actor_display_name(str(state.get("leader", ""))))
+		_set_status("Exploration   Leader %s%s" % [_actor_display_name(str(state.get("leader", ""))), "   Modded" if _content_modded() else ""])
 	else:
 		_clear_status_hold()
 		var turn_caption := _actor_display_name(current)
-		_set_status("Round %s   %s" % [
+		_set_status("Round %s   %s%s" % [
 			state.get("round", 0),
 			"Victory" if state.get("winner", "") == "party" else (
 				"Defeat" if state.get("winner", "") == "enemy" else turn_caption
-			)
+			),
+			"   Modded" if _content_modded() else "",
 		])
 	_set_mode_caption("Mode: %s" % _mode_caption())
 	_rebuild_turn_bar()
@@ -3111,6 +3120,21 @@ func _on_client_bytes(peer_id: int, bytes: PackedByteArray) -> void:
 		var remote_game := str(message.get("game_version", ""))
 		var local_protocol := int(pack_api.protocol_version()) if pack_api != null else 4
 		var local_game := str(pack_api.game_version()) if pack_api != null else "0.1.0"
+		if pack_api != null and pack_api.has_method("pack_handshake_error"):
+			var client_packs: Array = []
+			var ids: Array = message.get("pack_ids", [])
+			var versions: Array = message.get("pack_versions", [])
+			var hashes: Array = message.get("pack_hashes", [])
+			for i in ids.size():
+				client_packs.append({
+					"id": str(ids[i]),
+					"version": str(versions[i]) if i < versions.size() else "",
+					"manifest_hash": str(hashes[i]) if i < hashes.size() else "",
+				})
+			var pack_mismatch := str(pack_api.pack_handshake_error(client_packs))
+			if pack_mismatch != "":
+				_show_coop_error(pack_mismatch)
+				return
 		if remote_protocol != local_protocol or (remote_game != "" and remote_game != local_game):
 			var mismatch := "Version mismatch: this game is %s (protocol %s), remote is %s (protocol %s)." % [local_game, local_protocol, remote_game if remote_game != "" else "unknown", remote_protocol]
 			_show_coop_error(mismatch)

@@ -2,6 +2,7 @@
 #include "hexcore_session.h"
 
 #include "hexcore/error.hpp"
+#include "hexcore/hxpak.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -815,6 +816,11 @@ PackedByteArray HexcoreSession::encode_hello(const String& display_name,
     message.type = rejoin_token.is_empty() ? hexcore::MsgType::Hello : hexcore::MsgType::Rejoin;
     message.hello.display_name = std::string(display_name.utf8().get_data());
     message.hello.rejoin_token = std::string(rejoin_token.utf8().get_data());
+    for (const hexcore::HandshakePack& pack : hexcore::active_handshake_packs()) {
+      message.hello.pack_ids.push_back(pack.id);
+      message.hello.pack_versions.push_back(pack.version);
+      message.hello.pack_hashes.push_back(pack.manifest_hash);
+    }
     return to_packed(hexcore::encode_message(message));
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcoreSession: ") + ex.what());
@@ -898,6 +904,17 @@ Dictionary HexcoreSession::message_dict(const hexcore::NetMessage& message) cons
     out["rejoin_token"] = String(message.hello.rejoin_token.c_str());
     out["protocol_version"] = message.hello.protocol_version;
     out["game_version"] = String(message.hello.game_version.c_str());
+    Array pack_ids;
+    Array pack_versions;
+    Array pack_hashes;
+    for (std::size_t i = 0; i < message.hello.pack_ids.size(); ++i) {
+      pack_ids.push_back(String(message.hello.pack_ids[i].c_str()));
+      pack_versions.push_back(String(message.hello.pack_versions[i].c_str()));
+      pack_hashes.push_back(String(message.hello.pack_hashes[i].c_str()));
+    }
+    out["pack_ids"] = pack_ids;
+    out["pack_versions"] = pack_versions;
+    out["pack_hashes"] = pack_hashes;
   } else if (message.type == hexcore::MsgType::Welcome) {
     out["player_id"] = String(message.welcome.player_id.c_str());
     out["slot"] = message.welcome.slot;

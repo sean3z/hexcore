@@ -81,6 +81,8 @@ func _fill_campaigns(packs: Array) -> void:
 			usable = false
 		elif bool(pack.get("duplicate", false)):
 			label += " (duplicate id)"
+		elif bool(pack.get("modded", false)):
+			label += " (Modded)"
 		campaign_list.add_item(label)
 		_paths.append(path)
 		_ok.append(usable)

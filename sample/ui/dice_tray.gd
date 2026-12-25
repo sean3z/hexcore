@@ -19,10 +19,11 @@ func place_above_controls(hotbar: Control) -> void:
 	var tray_height := maxf(size.y, 88.0)
 	var gap := 10.0
 	var bottom := bar_top - gap
-	offset_left = -180.0
-	offset_right = 180.0
-	offset_bottom = bottom - view.y
-	offset_top = offset_bottom - tray_height
+	set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	offset_left = -332.0
+	offset_right = -16.0
+	offset_top = 120.0
+	offset_bottom = 120.0 + tray_height
 
 func present_host_rolls(entries: Array) -> void:
 	if entries.is_empty():

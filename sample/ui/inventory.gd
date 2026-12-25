@@ -12,6 +12,7 @@ signal transfer_requested(actor_id: String, target_id: String, instance_id: Stri
 @onready var main_slot: Button = %MainSlot
 @onready var off_slot: Button = %OffSlot
 @onready var pack_list: ItemList = %PackList
+@onready var pack_grid: GridContainer = %PackGrid
 @onready var detail_label: Label = %DetailLabel
 @onready var equip_button: Button = %EquipButton
 @onready var unequip_button: Button = %UnequipButton
@@ -30,6 +31,9 @@ var current_actor: Dictionary = {}
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_property(self, "modulate:a", 1.0, 0.16)
 	close_button.pressed.connect(func(): closed.emit())
 	equip_button.pressed.connect(_on_equip)
 	unequip_button.pressed.connect(_on_unequip)
@@ -71,6 +75,7 @@ func _rebuild_members() -> void:
 		var id := str(actor.get("id", ""))
 		var button := Button.new()
 		button.text = str(actor.get("name", id))
+		button.theme_type_variation = &"ChoiceSelected" if id == actor_id else &"ChoiceButton"
 		button.toggle_mode = true
 		button.button_pressed = id == actor_id
 		button.pressed.connect(func():
@@ -90,10 +95,13 @@ func _show_actor(actor: Dictionary) -> void:
 	title_label.text = "%s   AC %s" % [str(actor.get("name", actor_id)), str(actor.get("ac", 10))]
 	var inventory: Dictionary = actor.get("inventory", {})
 	var equipped: Dictionary = inventory.get("equipped", {})
-	armor_slot.text = _slot_caption("Armor", str(equipped.get("armor", "")), inventory)
-	main_slot.text = _slot_caption("Main hand", str(equipped.get("main_hand", "")), inventory)
-	off_slot.text = _slot_caption("Off hand", str(equipped.get("off_hand", "")), inventory)
+	_dress_slot(armor_slot, "armor", str(equipped.get("armor", "")), inventory)
+	_dress_slot(main_slot, "weapon", str(equipped.get("main_hand", "")), inventory)
+	_dress_slot(off_slot, "shield", str(equipped.get("off_hand", "")), inventory)
 	pack_list.clear()
+	for child in pack_grid.get_children():
+		pack_grid.remove_child(child)
+		child.queue_free()
 	selected_instance = ""
 	for item in inventory.get("items", []):
 		var caption := str(item.get("name", item.get("item_id", "")))
@@ -102,8 +110,47 @@ func _show_actor(actor: Dictionary) -> void:
 			caption += " x%s" % qty
 		pack_list.add_item(caption)
 		pack_list.set_item_metadata(pack_list.item_count - 1, str(item.get("instance_id", "")))
+		var tile := Button.new()
+		tile.theme_type_variation = &"HotbarSlot"
+		tile.custom_minimum_size = Vector2(72, 72)
+		tile.expand_icon = true
+		tile.icon = _item_icon(item)
+		tile.tooltip_text = caption
+		var rarity := str(item.get("rarity", "common"))
+		if rarity != "" and rarity != "common":
+			tile.modulate = Color(0.95, 0.82, 0.42) if rarity == "uncommon" else Color(0.72, 0.62, 0.95)
+		var captured := pack_list.item_count - 1
+		tile.pressed.connect(func():
+			pack_list.select(captured)
+			_on_pack_selected(captured)
+		)
+		pack_grid.add_child(tile)
 	detail_label.text = str(actor.get("armor_note", ""))
 	_refresh_buttons()
+
+func _item_icon(item: Dictionary) -> Texture2D:
+	var kind := str(item.get("kind", ""))
+	var key := "item"
+	if kind == "armor":
+		key = "armor"
+	elif kind == "shield":
+		key = "shield"
+	elif kind == "consumable":
+		key = "potion"
+	elif kind == "weapon" or kind == "ammunition":
+		key = "weapon"
+	var path := "res://assets/ui/icons/%s.png" % key
+	if ResourceLoader.exists(path):
+		return load(path)
+	return null
+
+func _dress_slot(button: Button, icon_key: String, instance_id: String, inventory: Dictionary) -> void:
+	button.expand_icon = true
+	button.text = ""
+	var path := "res://assets/ui/icons/%s.png" % icon_key
+	button.icon = load(path) if ResourceLoader.exists(path) else null
+	button.tooltip_text = _slot_caption(icon_key.capitalize(), instance_id, inventory)
+	button.modulate = Color(1, 1, 1, 1) if instance_id != "" else Color(0.7, 0.66, 0.58, 1)
 
 func _slot_caption(label: String, instance_id: String, inventory: Dictionary) -> String:
 	if instance_id == "":

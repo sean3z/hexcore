@@ -3,85 +3,114 @@
 [ext_resource type="Script" path="res://ui/hud/action_hotbar.gd" id="1"]
 
 [node name="ActionHotbar" type="PanelContainer"]
-anchors_preset = 12
-anchor_left = 0.0
+theme_type_variation = &"StatusHud"
+anchors_preset = 7
+anchor_left = 0.5
 anchor_top = 1.0
-anchor_right = 1.0
+anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = 16.0
-offset_top = -204.0
-offset_right = -408.0
-offset_bottom = -20.0
+offset_left = -620.0
+offset_top = -168.0
+offset_right = 620.0
+offset_bottom = -16.0
 grow_horizontal = 2
 grow_vertical = 0
-clip_contents = false
 mouse_filter = 0
-custom_minimum_size = Vector2(320, 120)
+custom_minimum_size = Vector2(1240, 152)
 script = ExtResource("1")
 
-[node name="Root" type="VBoxContainer" parent="."]
+[node name="Root" type="HBoxContainer" parent="."]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 8
 
-[node name="Box" type="VBoxContainer" parent="Root"]
+[node name="Pips" type="VBoxContainer" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(92, 0)
+
+[node name="ActionPip" type="Label" parent="Root/Pips"]
+unique_name_in_owner = true
+theme_type_variation = &"SectionLabel"
+layout_mode = 2
+text = "ACTION"
+
+[node name="BonusPip" type="Label" parent="Root/Pips"]
+unique_name_in_owner = true
+theme_type_variation = &"SectionLabel"
+layout_mode = 2
+text = "BONUS"
+
+[node name="MovePip" type="Label" parent="Root/Pips"]
+unique_name_in_owner = true
+theme_type_variation = &"SectionLabel"
+layout_mode = 2
+text = "MOVE"
+
+[node name="Groups" type="VBoxContainer" parent="Root"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_constants/separation = 8
 
-[node name="ResourceLabel" type="Label" parent="Root/Box"]
+[node name="ResourceLabel" type="Label" parent="Root/Groups"]
 unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 3
 
-[node name="ActionRow" type="HFlowContainer" parent="Root/Box"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 8
-
-[node name="SpellRows" type="VBoxContainer" parent="Root/Box"]
-unique_name_in_owner = true
+[node name="Rows" type="HBoxContainer" parent="Root/Groups"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="SpellRowA" type="HFlowContainer" parent="Root/Box/SpellRows"]
+[node name="ActionGroup" type="VBoxContainer" parent="Root/Groups/Rows"]
+layout_mode = 2
+
+[node name="ActionCaption" type="Label" parent="Root/Groups/Rows/ActionGroup"]
+theme_type_variation = &"SectionLabel"
+layout_mode = 2
+text = "ACTIONS"
+
+[node name="ActionRow" type="HBoxContainer" parent="Root/Groups/Rows/ActionGroup"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 8
 
-[node name="SpellRowB" type="HFlowContainer" parent="Root/Box/SpellRows"]
+[node name="SpellGroup" type="VBoxContainer" parent="Root/Groups/Rows"]
+visible = false
+layout_mode = 2
+
+[node name="SpellCaption" type="Label" parent="Root/Groups/Rows/SpellGroup"]
+theme_type_variation = &"SectionLabel"
+layout_mode = 2
+text = "SPELLS"
+
+[node name="SpellRowA" type="HBoxContainer" parent="Root/Groups/Rows/SpellGroup"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 8
 
-[node name="CommonRow" type="HFlowContainer" parent="Root/Box"]
+[node name="SpellRowB" type="HBoxContainer" parent="Root/Groups/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 8
+visible = false
 
-[node name="Footer" type="HBoxContainer" parent="Root"]
+[node name="CommonGroup" type="VBoxContainer" parent="Root/Groups/Rows"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 10
 
-[node name="SaveButton" type="Button" parent="Root/Footer"]
+[node name="CommonCaption" type="Label" parent="Root/Groups/Rows/CommonGroup"]
+theme_type_variation = &"SectionLabel"
+layout_mode = 2
+text = "BONUS / ITEMS"
+
+[node name="CommonRow" type="HBoxContainer" parent="Root/Groups/Rows/CommonGroup"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(88, 36)
+
+[node name="EndTurnButton" type="Button" parent="Root"]
+unique_name_in_owner = true
+theme_type_variation = &"EndTurnButton"
+layout_mode = 2
+custom_minimum_size = Vector2(84, 84)
+text = "END"
+
+[node name="SaveButton" type="Button" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
 text = "Save"
-
-[node name="EndTurnButton" type="Button" parent="Root/Footer"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(110, 36)
-text = "End Turn"

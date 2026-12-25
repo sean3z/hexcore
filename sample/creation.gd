@@ -15,6 +15,7 @@ signal level_up_completed(sheet: Dictionary)
 var creator
 var headless := false
 var creation_smoke := false
+var creation_shot := false
 var coop_mode := false
 var coop_actor := ""
 var step := 0
@@ -52,6 +53,16 @@ func _ready() -> void:
 	refresh_defaults(true)
 	_show_step()
 	print("HEXCORE_CREATION_READY")
+	if creation_shot:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var image := get_viewport().get_texture().get_image()
+		DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
+		if image != null:
+			image.save_png("/opt/cursor/artifacts/character_creation.png")
+		print("THEME_SHOT character_creation")
+		get_tree().quit()
+		return
 	if creation_smoke or (headless and not coop_mode):
 		_run_smoke()
 
@@ -59,6 +70,8 @@ func _parse_args() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--creation-smoke":
 			creation_smoke = true
+		elif arg == "--creation-shot":
+			creation_shot = true
 		elif arg.begins_with("--coop-actor="):
 			coop_mode = true
 			coop_actor = arg.get_slice("=", 1)

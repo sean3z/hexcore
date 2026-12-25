@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/hxpak.hpp"
 #include "hexcore/lint.hpp"
+#include "hexcore/pack.hpp"
 
 #include <cstdlib>
 #include <fstream>
@@ -14,6 +15,7 @@ int usage() {
   std::cerr << "       hexcore-pack sign <file.hxpak> --key <ed25519 PEM>\n";
   std::cerr << "       hexcore-pack verify <file.hxpak>\n";
   std::cerr << "       hexcore-pack keygen --out <prefix>\n";
+  std::cerr << "       hexcore-pack validate-scene <file.tscn> --pack <dir> [--shipped <dir>]\n";
   return 2;
 }
 
@@ -41,6 +43,34 @@ int main(int argc, char** argv) {
       key << secret_hex << "\n";
     }
     std::cout << "wrote " << prefix << ".pub and " << prefix << ".key\n";
+    return 0;
+  }
+  if (command == "validate-scene") {
+    if (argc < 5) {
+      return usage();
+    }
+    std::string scene = argv[2];
+    std::string pack;
+    std::string shipped;
+    for (int i = 3; i < argc; ++i) {
+      const std::string arg = argv[i];
+      if (arg == "--pack" && i + 1 < argc) {
+        pack = argv[++i];
+      } else if (arg == "--shipped" && i + 1 < argc) {
+        shipped = argv[++i];
+      } else {
+        return usage();
+      }
+    }
+    if (pack.empty()) {
+      return usage();
+    }
+    const std::string error = hexcore::validate_map_scene(scene, pack, shipped);
+    if (!error.empty()) {
+      std::cerr << error << '\n';
+      return 1;
+    }
+    std::cout << "SCENE_OK\n";
     return 0;
   }
   if (argc < 3) {

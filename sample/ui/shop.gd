@@ -113,7 +113,7 @@ func _refresh_lists() -> void:
 			caption += " x%s" % qty
 		sell_list.add_item(caption)
 		sell_list.set_item_metadata(sell_list.item_count - 1, str(item.get("instance_id", "")))
-	detail_label.text = "Buy with this character's gold. Sold goods credit the seller."
+	detail_label.text = tr("Buy with this character's gold. Sold goods credit the seller.")
 	gold_label.text = "Purse: %s" % _format_copper(int(current.get("copper", 0)))
 
 func _on_buy_selected(index: int) -> void:

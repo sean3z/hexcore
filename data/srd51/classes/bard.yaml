@@ -17,7 +17,7 @@ skill_choice_count: 3
 subclass_level: 3
 subclasses: [lore]
 asi_levels: [4, 8, 12, 16, 19]
-cantrips_known: [2, 2, 2, 3, 3]
+cantrips_known: [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
 spells_prepared_formula: cha_plus_level
 slots_by_level:
   - [2, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -25,12 +25,42 @@ slots_by_level:
   - [4, 2, 0, 0, 0, 0, 0, 0, 0]
   - [4, 3, 0, 0, 0, 0, 0, 0, 0]
   - [4, 3, 2, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 1, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 2, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 3, 1, 0, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 0, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 1, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 1, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 1, 1]
+  - [4, 3, 3, 3, 3, 1, 1, 1, 1]
+  - [4, 3, 3, 3, 3, 2, 1, 1, 1]
+  - [4, 3, 3, 3, 3, 2, 2, 1, 1]
 features_by_level:
   1: [spellcasting, bardic_inspiration]
   2: [jack_of_all_trades, song_of_rest]
   3: [bard_college, expertise]
   4: [ability_score_improvement]
   5: [bardic_inspiration, font_of_inspiration]
+  6: [countercharm, additional_magical_secrets]
+  7: []
+  8: [ability_score_improvement]
+  9: []
+  10: [bardic_inspiration, expertise, magical_secrets]
+  11: []
+  12: [ability_score_improvement]
+  13: []
+  14: [magical_secrets, peerless_skill]
+  15: []
+  16: [ability_score_improvement]
+  17: []
+  18: [magical_secrets]
+  19: [ability_score_improvement]
+  20: [superior_inspiration]
 starting_equipment:
   - choose: 1
     options:
@@ -75,3 +105,7 @@ spell_list:
     - srd51.fear
     - srd51.hypnotic_pattern
     - srd51.slow
+  4:
+    - srd51.freedom_of_movement
+  5:
+    - srd51.mass_cure_wounds

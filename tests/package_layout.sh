@@ -31,7 +31,7 @@ PY
 # Isolate from any real extras folder or paid files on this machine.
 unset HEXCORE_EXTRAS_DIR
 unset HEXCORE_SIGNING_KEY
-"$ROOT/tools/package_release.sh" --extras "$EXTRAS" --dest "$DEST"
+"$ROOT/tools/package_release.sh" --extras "$EXTRAS" --dest "$DEST" --dev
 
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 PLAYER_LINUX="$DEST/hexcore-player-linux-x86_64-${VERSION}.zip"

@@ -36,7 +36,7 @@ godot --path sample
 - **`gdextension/`** — thin GDExtension layer built with godot-cpp, pinned to
   Godot 4.5 (`godot-4.5-stable`).
 - **`data/srd51/`** — SRD 5.1 content as YAML: creatures from CR 1/8 to 4,
-  spells through 3rd level, all 12 class tables through level 5, races,
+  spells through 5th level, all 12 class tables through level 20, races,
   backgrounds, three level-3 PCs, and encounters. The 5e-bits/5e-database
   project is a possible later conversion source and is not imported here.
 - **`schemas/`** — versioned YAML schemas used to validate content.
@@ -142,8 +142,8 @@ Character creation and leveling live in the C++ core. A draft names race and
 subrace, class, background, ability scores (standard array, 27-point buy, or
 4d6-drop-lowest on the host dice), skills, starting equipment, and spells.
 The host validates co-op drafts for claimed lobby characters. Leveling runs
-from 1 to 5 for Fighter, Wizard, Cleric, and Rogue. Feats stay behind the
-`rules.yaml` switch.
+from 1 to 20 for every shipped class. Multiclassing stays behind the
+`optional.multiclassing` switch. Feats stay behind the `rules.yaml` switch.
 
 ```bash
 godot --path sample -- --create
@@ -189,6 +189,9 @@ read-aloud text, lighting, and portraits are documented in
 with `hexcore-lint` before loading it; see
 [docs/content-lint.md](docs/content-lint.md). A 15-minute YAML walkthrough is
 [docs/your-first-campaign.md](docs/your-first-campaign.md). The multi-session demo is
-[docs/demo-campaign.md](docs/demo-campaign.md).
+[docs/demo-campaign.md](docs/demo-campaign.md). Player controls and settings are in
+[docs/controls-and-settings.md](docs/controls-and-settings.md). Co-op connection problems are in
+[docs/coop-troubleshooting.md](docs/coop-troubleshooting.md). Implemented spells, conditions, traits, and actions are listed in
+[docs/implemented-rules.md](docs/implemented-rules.md).
 
 This work is 5E compatible.

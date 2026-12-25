@@ -40,7 +40,7 @@ func show_rest(rest_state: Dictionary, actors: Array, player_id: String, is_host
 		return
 	var kind := str(rest.get("kind", "short"))
 	var phase := str(rest.get("phase", ""))
-	title_label.text = "Short rest" if kind == "short" else "Long rest"
+	title_label.text = tr("Short rest") if kind == "short" else "Long rest"
 	_rebuild(phase, player_id, is_host)
 	call_deferred("_fit_to_content")
 
@@ -53,7 +53,7 @@ func _rebuild(phase: String, player_id: String, is_host: bool) -> void:
 	cancel_button.visible = is_host
 	confirm_button.visible = phase == "hit_dice"
 	if phase == "ready":
-		status_label.text = "Waiting for every player to accept the rest."
+		status_label.text = tr("Waiting for every player to accept the rest.")
 		var ready: Array = rest.get("ready_players", [])
 		var waiting: Array = rest.get("waiting_players", [])
 		var ready_label := Label.new()
@@ -64,7 +64,7 @@ func _rebuild(phase: String, player_id: String, is_host: bool) -> void:
 		body.add_child(wait_label)
 		ready_button.disabled = ready.has(player_id)
 		return
-	status_label.text = "Choose how many Hit Dice each of your characters spends."
+	status_label.text = tr("Choose how many Hit Dice each of your characters spends.")
 	var rows: Array = rest.get("hit_dice", [])
 	for actor in owned:
 		var remaining := int(actor.get("hit_dice", 0))

@@ -22,7 +22,7 @@ func show_quests(entries: Array) -> void:
 			continue
 		quest_list.add_item("%s  (%s)" % [str(quest.get("name", quest.get("id", "Quest"))), status.capitalize()])
 	if quest_list.item_count == 0:
-		detail_label.text = "No active quests."
+		detail_label.text = tr("No active quests.")
 	else:
 		quest_list.select(0)
 		_on_selected(0)
@@ -42,6 +42,6 @@ func _on_selected(index: int) -> void:
 					str(objective.get("have", 0)),
 					str(objective.get("count", 1)),
 				])
-			detail_label.text = "\n".join(lines)
+			detail_label.text = tr("\n").join(lines)
 			return
 		shown += 1

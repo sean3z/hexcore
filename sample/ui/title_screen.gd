@@ -36,11 +36,11 @@ func show_title(can_continue: bool, packs: Array = []) -> void:
 	continue_button.disabled = not can_continue
 	_fill_campaigns(packs)
 	if _paths.is_empty():
-		hint_label.text = "No campaigns found."
+		hint_label.text = tr("No campaigns found.")
 	elif can_continue:
-		hint_label.text = "Choose a campaign, continue a save, or host and join co-op."
+		hint_label.text = tr("Choose a campaign, continue a save, or host and join co-op.")
 	else:
-		hint_label.text = "Choose a campaign, start a new game, or host and join co-op."
+		hint_label.text = tr("Choose a campaign, start a new game, or host and join co-op.")
 	visible = true
 	if campaign_list.item_count > 0:
 		campaign_list.grab_focus()
@@ -100,10 +100,10 @@ func _fill_campaigns(packs: Array) -> void:
 		campaign_list.select(pick)
 		_on_campaign_selected(pick)
 	else:
-		title_label.text = "Hexcore"
+		title_label.text = tr("Hexcore")
 		new_game_button.disabled = true
 		host_button.disabled = true
-		empty_label.text = "No campaigns found. Put a pack folder or .zip in campaigns/ next to the game."
+		empty_label.text = tr("No campaigns found. Put a pack folder or .zip in campaigns/ next to the game.")
 
 func _emit_rejoin() -> void:
 	rejoin_pressed.emit(join_address.text, int(join_port.text))

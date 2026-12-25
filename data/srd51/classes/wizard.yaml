@@ -16,8 +16,8 @@ skill_choice_count: 2
 subclass_level: 2
 subclasses: [evocation]
 asi_levels: [4, 8, 12, 16, 19]
-cantrips_known: [3, 3, 3, 4, 4]
-spellbook_spells: [6, 8, 10, 12, 14]
+cantrips_known: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]
+spellbook_spells: [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44]
 spells_prepared_formula: int_plus_level
 slots_by_level:
   - [2, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -46,6 +46,21 @@ features_by_level:
   3: []
   4: [ability_score_improvement]
   5: []
+  6: [potent_cantrip]
+  7: []
+  8: [ability_score_improvement]
+  9: []
+  10: [empowered_evocation]
+  11: []
+  12: [ability_score_improvement]
+  13: []
+  14: [overchannel]
+  15: []
+  16: [ability_score_improvement]
+  17: []
+  18: [spell_mastery]
+  19: [ability_score_improvement]
+  20: [signature_spells]
 starting_equipment:
   - choose: 1
     options:
@@ -114,3 +129,10 @@ spell_list:
     - srd51.protection_from_energy
     - srd51.remove_curse
     - srd51.dispel_magic
+  4:
+    - srd51.blight
+    - srd51.ice_storm
+    - srd51.fire_shield
+  5:
+    - srd51.cone_of_cold
+    - srd51.flame_strike

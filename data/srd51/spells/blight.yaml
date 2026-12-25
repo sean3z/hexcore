@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.blight
+name: Blight
+level: 4
+school: necromancy
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S
+duration: Instantaneous
+description: Necromantic energy washes over a creature of your choice that you can see within range, draining moisture and vitality from it. The target must make a Constitution saving throw. The target takes 8d8 necrotic damage on a failed save, or half as much damage on a successful one.
+damage: 8d8
+damage_type: necrotic
+resolution: save
+save_ability: con
+half_on_save: true
+concentration: false
+ritual: false

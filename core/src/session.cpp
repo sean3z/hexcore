@@ -1060,7 +1060,7 @@ ViewActor HostSession::view_actor(const Actor& actor, const std::string& player_
   view.copper = actor.copper;
   view.xp = actor.xp;
   view.level = actor.level;
-  view.can_level_up = actor.level < 5 && actor.xp >= xp_for_level(actor.level + 1);
+  view.can_level_up = actor.level < 20 && actor.xp >= xp_for_level(actor.level + 1);
   return view;
 }
 

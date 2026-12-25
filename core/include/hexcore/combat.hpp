@@ -93,7 +93,8 @@ enum class IntentType {
   Jump,
   Climb,
   Swim,
-  Fall
+  Fall,
+  BreathWeapon
 };
 
 // Client-submitted intent. The host validates and resolves it.
@@ -343,6 +344,7 @@ class Encounter {
   IntentResult resolve_claim_control(const Intent& intent);
   IntentResult resolve_set_follow(Actor& actor, const Intent& intent);
   IntentResult resolve_hide(Actor& actor, bool hide);
+  IntentResult resolve_breath_weapon(Actor& actor, const Intent& intent);
   IntentResult resolve_action_surge(Actor& actor);
   IntentResult resolve_channel_divinity(Actor& actor);
   IntentResult resolve_arcane_recovery(Actor& actor, const Intent& intent);

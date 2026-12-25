@@ -528,7 +528,7 @@ Dictionary HexcoreEncounter::get_state() const {
     entry["proficiency_bonus"] = actor.proficiency();
     entry["xp"] = actor.xp;
     entry["level"] = actor.level;
-    entry["can_level_up"] = actor.level < 5 && actor.xp >= hexcore::xp_for_level(actor.level + 1);
+    entry["can_level_up"] = actor.level < 20 && actor.xp >= hexcore::xp_for_level(actor.level + 1);
     entry["ac"] = actor.armor_class;
     entry["x"] = actor.position.x;
     entry["y"] = actor.position.y;
@@ -630,6 +630,11 @@ Dictionary HexcoreEncounter::get_state() const {
       features.push_back(String(feature.c_str()));
     }
     entry["features"] = features;
+    Array traits;
+    for (const std::string& trait : actor.traits) {
+      traits.push_back(String(trait.c_str()));
+    }
+    entry["traits"] = traits;
     entry["size"] = String(actor.size.c_str());
     entry["model"] = String(actor.model.c_str());
     entry["portrait"] = String(actor.portrait.c_str());
@@ -1132,6 +1137,8 @@ Dictionary HexcoreEncounter::submit_intent_dict(const Dictionary& intent_dict) {
     intent.quantity = int(intent_dict.get("quantity", 1));
     intent.copper = int(intent_dict.get("copper", 0));
     intent.hit_dice = int(intent_dict.get("hit_dice", 1));
+    intent.aim = hexcore::GridPos{int(intent_dict.get("aim_x", intent_dict.get("x", 0))),
+                                  int(intent_dict.get("aim_y", intent_dict.get("y", 0)))};
     Dictionary result = result_dict(campaign_ ? campaign_->submit(intent) : encounter_->submit(intent));
     result["state"] = get_state();
     return result;

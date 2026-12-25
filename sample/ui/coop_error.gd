@@ -11,7 +11,7 @@ func _ready() -> void:
 	visible = false
 
 func show_error(text: String) -> void:
-	title_label.text = "Could not join the host"
+	title_label.text = tr("Could not join the host")
 	error_list.text = text
 	visible = true
 

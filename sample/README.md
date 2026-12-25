@@ -59,8 +59,10 @@ Load saved characters as the party:
 ```bash
 godot --path sample -- --party=user://hero.json
 godot --headless --path sample -- --party-smoke
-``` Party and monster figures load optional YAML `model`
-paths from `assets/`. Missing models keep the capsule fallback.
+```
+
+Party and monster figures load optional YAML `model` paths from `assets/`.
+A monster with no model uses the type and size fallback instead of a capsule.
 
 Character creation:
 

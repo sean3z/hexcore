@@ -36,6 +36,9 @@ func _load_layout() -> void:
 		if ResourceLoader.exists(theme_path):
 			theme = load(theme_path)
 	var palette_path := str(layout.get("palette", "res://ui/hud_palette.yaml"))
+	var cfg := ConfigFile.new()
+	if cfg.load("user://hexcore_settings.cfg") == OK and bool(cfg.get_value("settings", "colorblind", false)):
+		palette_path = "res://ui/hud_palette_colorblind.yaml"
 	palette = yaml.load_map(palette_path)
 	for entry in yaml.load_slots(layout_config):
 		var id := str(entry.get("id", ""))

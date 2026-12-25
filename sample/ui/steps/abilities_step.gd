@@ -38,7 +38,7 @@ func refresh() -> void:
 		row.add_child(label)
 		if current == "point_buy":
 			var minus := Button.new()
-			minus.text = "-"
+			minus.text = tr("-")
 			minus.custom_minimum_size = Vector2(40, 32)
 			minus.pressed.connect(func():
 				abilities[key] = int(abilities.get(key, 10)) - 1
@@ -47,7 +47,7 @@ func refresh() -> void:
 			)
 			row.add_child(minus)
 			var plus := Button.new()
-			plus.text = "+"
+			plus.text = tr("+")
 			plus.custom_minimum_size = Vector2(40, 32)
 			plus.pressed.connect(func():
 				abilities[key] = int(abilities.get(key, 10)) + 1

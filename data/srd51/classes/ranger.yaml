@@ -25,12 +25,42 @@ slots_by_level:
   - [0, 3, 0, 0, 0, 0, 0, 0, 0]
   - [0, 3, 0, 0, 0, 0, 0, 0, 0]
   - [0, 4, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 2, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 2, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 1, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 1, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 2, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 2, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 1, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 1, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 2, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 2, 0, 0, 0]
 features_by_level:
   1: [favored_enemy, natural_explorer]
   2: [fighting_style, spellcasting]
   3: [ranger_archetype, hunter]
   4: [ability_score_improvement]
   5: [extra_attack]
+  6: [favored_enemy, natural_explorer]
+  7: [defensive_tactics]
+  8: [ability_score_improvement, lands_stride]
+  9: []
+  10: [natural_explorer, hide_in_plain_sight]
+  11: [multiattack]
+  12: [ability_score_improvement]
+  13: []
+  14: [favored_enemy, vanish]
+  15: []
+  16: [ability_score_improvement]
+  17: []
+  18: [feral_senses]
+  19: [ability_score_improvement]
+  20: [foe_slayer]
 starting_equipment:
   - choose: 1
     options:
@@ -58,3 +88,5 @@ spell_list:
     - srd51.pass_without_trace
     - srd51.silence
     - srd51.darkness
+  4:
+    - srd51.freedom_of_movement

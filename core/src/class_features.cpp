@@ -37,7 +37,19 @@ void seed_class_resources(Actor& actor) {
   actor.reckless = false;
   actor.stunning_strike_armed = false;
   if (actor.has_feature("rage")) {
-    actor.rage_remaining = actor.level >= 3 ? 3 : 2;
+    if (actor.level >= 20) {
+      actor.rage_remaining = 99;
+    } else if (actor.level >= 17) {
+      actor.rage_remaining = 6;
+    } else if (actor.level >= 12) {
+      actor.rage_remaining = 5;
+    } else if (actor.level >= 6) {
+      actor.rage_remaining = 4;
+    } else if (actor.level >= 3) {
+      actor.rage_remaining = 3;
+    } else {
+      actor.rage_remaining = 2;
+    }
   }
   if (actor.has_feature("ki")) {
     actor.ki_remaining = actor.level;
@@ -46,21 +58,32 @@ void seed_class_resources(Actor& actor) {
     actor.lay_on_hands_remaining = actor.level * 5;
   }
   if (actor.has_feature("bardic_inspiration")) {
-    actor.inspiration_die = actor.level >= 5 ? 8 : 6;
+    actor.inspiration_die = actor.level >= 15 ? 12 : (actor.level >= 10 ? 10 : (actor.level >= 5 ? 8 : 6));
   }
   if (actor.sneak_attack_dice <= 0 && actor.has_feature("sneak_attack")) {
-    actor.sneak_attack_dice = actor.level >= 5 ? 3 : (actor.level >= 3 ? 2 : 1);
+    actor.sneak_attack_dice = (actor.level + 1) / 2;
   }
+  actor.breath_weapon_available =
+      actor.has_trait("breath_weapon") || actor.has_trait("Breath Weapon");
   apply_rage_resistance(actor);
 }
 
 int attacks_per_action(const Actor& actor) {
+  if (actor.has_feature("extra_attack_3")) {
+    return 4;
+  }
+  if (actor.has_feature("extra_attack_2")) {
+    return 3;
+  }
   return actor.has_feature("extra_attack") ? 2 : 1;
 }
 
 int rage_damage_bonus(const Actor& actor) {
   if (!actor.raging) {
     return 0;
+  }
+  if (actor.level >= 16) {
+    return 4;
   }
   return actor.level >= 9 ? 3 : 2;
 }

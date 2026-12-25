@@ -1,0 +1,39 @@
+schema_version: 1
+id: srd51.winter_wolf
+name: Winter Wolf
+size: Large
+type: monstrosity
+alignment: neutral evil
+armor_class: 13
+hit_points: 75
+hit_dice: 10d10+20
+speed:
+  walk: 50
+abilities:
+  str: 18
+  dex: 13
+  con: 14
+  int: 7
+  wis: 12
+  cha: 8
+passive_perception: 10
+challenge: "3"
+xp: 700
+model: wolf
+model_scale: 0.55
+model_width: 1.0
+traits:
+  - name: Pack Tactics
+    text: The wolf has advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally isn't incapacitated.
+actions:
+  - name: Bite
+    text: "melee attack +6, 2d6+4."
+    attack_bonus: "+6"
+    damage: 2d6+4
+attacks:
+  - name: Bite
+    kind: melee
+    bonus: 6
+    reach: 5
+    damage: 2d6+4
+    damage_type: piercing

@@ -64,6 +64,7 @@ add_test(NAME hexcore_lint_corpus COMMAND ${CMAKE_SOURCE_DIR}/tests/lint_corpus.
 set_tests_properties(hexcore_lint_shipped PROPERTIES ENVIRONMENT "HEXCORE_PACK_CACHE=/tmp/hexcore-pack-cache-srd")
 set_tests_properties(hexcore_lint_corpus PROPERTIES ENVIRONMENT "LINT_BIN=$<TARGET_FILE:hexcore-lint>;HEXCORE_PACK_CACHE=/tmp/hexcore-pack-cache-corpus")
 add_test(NAME hexcore_package_layout COMMAND ${CMAKE_SOURCE_DIR}/tests/package_layout.sh)
+add_test(NAME hexcore_map_scene_security COMMAND ${CMAKE_SOURCE_DIR}/tests/map_scene_security.sh)
 find_program(HEXCORE_GODOT NAMES godot godot4 Godot)
 add_test(NAME hexcore_mothwick_smoke COMMAND ${CMAKE_SOURCE_DIR}/tests/mothwick_smoke.sh)
 add_test(NAME hexcore_mothwick_campaign_smoke COMMAND ${CMAKE_SOURCE_DIR}/tests/mothwick_campaign_smoke.sh)

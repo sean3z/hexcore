@@ -1,0 +1,20 @@
+schema_version: 1
+id: srd51.ice_storm
+name: Ice Storm
+level: 4
+school: evocation
+casting_time: 1 action
+range: 300 feet
+range_feet: 300
+components: V, S, M
+duration: Instantaneous
+description: A hail of rock-hard ice pounds to the ground in a 20-foot-radius, 40-foot-high cylinder centered on a point within range. Each creature in the cylinder must make a Dexterity saving throw. A creature takes 2d8 bludgeoning damage and 4d6 cold damage on a failed save, or half as much damage on a successful one.
+damage: 2d8
+damage_type: bludgeoning
+resolution: save
+save_ability: dex
+half_on_save: true
+area: cylinder
+area_size_feet: 20
+concentration: false
+ritual: false

@@ -233,4 +233,34 @@ void test_pack() {
   const DiagnosticBag bad_path = lint_campaign_pack(root, theme_pack.string());
   CHECK(bad_path.has_errors());
   CHECK(bad_path.format_all().find("theme file missing") != std::string::npos);
+
+  const auto scene_dir = make_temp("map-scene-security");
+  const std::string shipped = root + "/sample";
+  write_text(scene_dir / "ok.tscn",
+             "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"res://assets/kaykit/dungeon/wall.gltf.glb\" id=\"1\"]\n\n[node name=\"Root\" type=\"Node3D\"]\n");
+  CHECK(validate_map_scene((scene_dir / "ok.tscn").string(), scene_dir.string(), shipped).empty());
+
+  write_text(scene_dir / "script.tscn",
+             "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://maps/evil.gd\" id=\"1\"]\n\n[node name=\"Root\" type=\"Node3D\"]\nscript = ExtResource(\"1\")\n");
+  CHECK(!validate_map_scene((scene_dir / "script.tscn").string(), scene_dir.string(), shipped).empty());
+
+  write_text(scene_dir / "gdscript.tscn",
+             "[gd_scene format=3]\n\n[sub_resource type=\"GDScript\" id=\"GDScript_1\"]\n\n[node name=\"Root\" type=\"Node3D\"]\n");
+  CHECK(!validate_map_scene((scene_dir / "gdscript.tscn").string(), scene_dir.string(), shipped).empty());
+
+  write_text(scene_dir / "csharp.tscn",
+             "[gd_scene format=3]\n\n[ext_resource type=\"CSharpScript\" path=\"res://assets/evil.cs\" id=\"1\"]\n\n[node name=\"Root\" type=\"Node3D\"]\n");
+  CHECK(!validate_map_scene((scene_dir / "csharp.tscn").string(), scene_dir.string(), shipped).empty());
+
+  write_text(scene_dir / "outside.tscn",
+             "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"/tmp/outside.tscn\" id=\"1\"]\n\n[node name=\"Root\" type=\"Node3D\"]\n");
+  CHECK(!validate_map_scene((scene_dir / "outside.tscn").string(), scene_dir.string(), shipped).empty());
+
+  {
+    std::ofstream binary(scene_dir / "binary.tscn", std::ios::binary);
+    binary << "RSRC" << std::string(8, '\0');
+  }
+  CHECK(!validate_map_scene((scene_dir / "binary.tscn").string(), scene_dir.string(), shipped).empty());
+  write_text(scene_dir / "binary.scn", "not a text scene");
+  CHECK(!validate_map_scene((scene_dir / "binary.scn").string(), scene_dir.string(), shipped).empty());
 }

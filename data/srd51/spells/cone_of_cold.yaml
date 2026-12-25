@@ -1,0 +1,20 @@
+schema_version: 1
+id: srd51.cone_of_cold
+name: Cone of Cold
+level: 5
+school: evocation
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S, M
+duration: Instantaneous
+description: A blast of cold air erupts from your hands. Each creature in a 60-foot cone must make a Constitution saving throw. A creature takes 8d8 cold damage on a failed save, or half as much damage on a successful one.
+damage: 8d8
+damage_type: cold
+resolution: save
+save_ability: con
+half_on_save: true
+area: cone
+area_size_feet: 60
+concentration: false
+ritual: false

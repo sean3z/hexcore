@@ -184,6 +184,7 @@ struct Character {
   std::vector<Ability> save_proficiencies;
   Spellcasting spellcasting;
   std::vector<std::string> features;
+  std::vector<std::string> traits;
   int sneak_attack_dice = 0;
   int darkvision_feet = 0;
   int view_distance_feet = kDefaultViewDistanceFeet;

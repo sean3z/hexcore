@@ -25,12 +25,42 @@ slots_by_level:
   - [0, 3, 0, 0, 0, 0, 0, 0, 0]
   - [0, 3, 0, 0, 0, 0, 0, 0, 0]
   - [0, 4, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 2, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 2, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 1, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 1, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 2, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 2, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 1, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 1, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 2, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 2, 0, 0, 0]
 features_by_level:
   1: [divine_sense, lay_on_hands]
   2: [fighting_style, spellcasting, divine_smite]
   3: [divine_health, sacred_oath, devotion]
   4: [ability_score_improvement]
   5: [extra_attack]
+  6: [aura_of_protection]
+  7: [aura_of_devotion]
+  8: [ability_score_improvement]
+  9: []
+  10: [aura_of_courage]
+  11: [improved_divine_smite]
+  12: [ability_score_improvement]
+  13: []
+  14: [cleansing_touch]
+  15: []
+  16: [ability_score_improvement]
+  17: []
+  18: [aura_improvements]
+  19: [ability_score_improvement]
+  20: [holy_nimbus]
 starting_equipment:
   - choose: 1
     options:
@@ -61,3 +91,5 @@ spell_list:
     - srd51.lesser_restoration
     - srd51.magic_weapon
     - srd51.prayer_of_healing
+  4:
+    - srd51.freedom_of_movement

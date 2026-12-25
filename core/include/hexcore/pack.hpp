@@ -93,4 +93,9 @@ std::string validate_resource_pack(const std::string& pck_path);
 // True when a Godot .pck directory lists a .gd, .gdc, or .cs file.
 bool pck_contains_scripts(const std::string& pck_path);
 
+// Empty when a pack map scene is a text .tscn whose resources stay on the allowlist
+// and whose ext_resource paths stay inside the pack or shipped res:// assets.
+std::string validate_map_scene(const std::string& scene_path, const std::string& pack_root,
+                               const std::string& shipped_root = {});
+
 }  // namespace hexcore

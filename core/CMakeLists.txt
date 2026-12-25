@@ -80,6 +80,7 @@ add_library(hexcore STATIC
   src/sounds.cpp
   src/spell_vfx.cpp
   src/pack.cpp
+  src/map_scene.cpp
   src/zip_io.cpp
   src/sha256.cpp
   src/hxpak.cpp

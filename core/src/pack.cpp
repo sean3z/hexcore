@@ -821,6 +821,26 @@ DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string
     if (!theme.error.empty()) {
       bag.error(pack_path, 1, 1, theme.error);
     }
+    const fs::path shipped =
+        fs::exists(fs::path(mount.game_root) / "sample") ? fs::path(mount.game_root) / "sample"
+                                                         : fs::path(mount.game_root);
+    if (fs::exists(mount.pack_root)) {
+      for (const auto& entry : fs::recursive_directory_iterator(mount.pack_root)) {
+        if (!entry.is_regular_file()) {
+          continue;
+        }
+        const std::string ext = entry.path().extension().string();
+        if (ext == ".scn" || ext == ".SCN") {
+          bag.error(entry.path().string(), 1, 1, "pack map scenes must be text .tscn files");
+        } else if (ext == ".tscn" || ext == ".TSCN") {
+          const std::string scene_error =
+              validate_map_scene(entry.path().string(), mount.pack_root, shipped.string());
+          if (!scene_error.empty()) {
+            bag.error(entry.path().string(), 1, 1, scene_error);
+          }
+        }
+      }
+    }
     if (!mount.pck_path.empty() && !fs::exists(mount.pck_path)) {
       bag.error(pack_path, 1, 1, "pack pck is missing: " + mount.pck_path);
     } else if (!mount.pck_path.empty()) {

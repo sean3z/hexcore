@@ -204,6 +204,8 @@ const char* intent_type_name(IntentType type) {
       return "swim";
     case IntentType::Fall:
       return "fall";
+    case IntentType::BreathWeapon:
+      return "breath_weapon";
   }
   throw Error("unknown intent type");
 }
@@ -347,6 +349,9 @@ IntentType parse_intent_type(std::string_view text) {
   }
   if (key == "fall") {
     return IntentType::Fall;
+  }
+  if (key == "breath_weapon") {
+    return IntentType::BreathWeapon;
   }
   if (key == "stunning_strike") {
     return IntentType::StunningStrike;
@@ -1467,8 +1472,22 @@ PathQuery Encounter::path_query_for(const Actor& actor, GridPos goal) const {
     if (other.id == actor.id || !other.alive()) {
       continue;
     }
+    auto size_rank = [](const std::string& size) {
+      const std::string key = size;
+      if (key == "Tiny") return 0;
+      if (key == "Small") return 1;
+      if (key == "Large") return 3;
+      if (key == "Huge") return 4;
+      if (key == "Gargantuan") return 5;
+      return 2;
+    };
+    const bool nimble = actor.has_trait("halfling_nimbleness") || actor.has_trait("Halfling Nimbleness");
     if (hostile(actor, other) && other.hp > 0) {
-      query.occupied.push_back(other.position);
+      if (nimble && size_rank(other.size) > size_rank(actor.size)) {
+        query.ally_occupied.push_back(other.position);
+      } else {
+        query.occupied.push_back(other.position);
+      }
     } else if (!hostile(actor, other) && other.hp > 0) {
       query.ally_occupied.push_back(other.position);
     }
@@ -1692,6 +1711,8 @@ IntentResult Encounter::submit(const Intent& intent) {
     case IntentType::Swim:
     case IntentType::Fall:
       return resolve_travel(*actor, intent);
+    case IntentType::BreathWeapon:
+      return resolve_breath_weapon(*actor, intent);
     case IntentType::SecondWind:
       return resolve_second_wind(*actor);
     case IntentType::ActionSurge:
@@ -2592,6 +2613,61 @@ IntentResult Encounter::resolve_second_wind(Actor& actor) {
   const int healing = dice_.roll("1d10").total + actor.level;
   apply_healing(actor, healing, actor.id);
   log_line(actor.name + " uses Second Wind");
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_breath_weapon(Actor& actor, const Intent& intent) {
+  if (!actor.has_trait("breath_weapon") && !actor.has_trait("Breath Weapon")) {
+    return reject("Breath Weapon is not available");
+  }
+  if (!actor.breath_weapon_available) {
+    return reject("Breath Weapon has already been used");
+  }
+  if (!actor.action_available) {
+    return reject("no action remaining");
+  }
+  GridPos aim = intent.aim;
+  if (!intent.target_id.empty()) {
+    const Actor* target = find_actor(intent.target_id);
+    if (target != nullptr) {
+      aim = target->position;
+    }
+  }
+  if (!map_.in_bounds(aim)) {
+    return reject("breath weapon aim is invalid");
+  }
+  actor.action_available = false;
+  actor.breath_weapon_available = false;
+  const int dice_count = actor.level >= 16 ? 5 : (actor.level >= 11 ? 4 : (actor.level >= 6 ? 3 : 2));
+  const int dc = 8 + actor.abilities.modifier(Ability::Constitution) + actor.proficiency();
+  log_line(actor.name + " uses Breath Weapon");
+  for (Actor& victim : actors_) {
+    if (victim.id == actor.id || !victim.alive()) {
+      continue;
+    }
+    if (!in_cone(actor.position, aim, victim.position, 15)) {
+      continue;
+    }
+    CheckRequest request;
+    request.scores = victim.abilities;
+    request.ability = Ability::Dexterity;
+    request.dc = dc;
+    request.level = victim.level;
+    request.proficient = victim.proficient_in_save(Ability::Dexterity);
+    request.source_id = victim.id;
+    CheckResult save = saving_throw(dice_, request, bus_);
+    int damage = dice_.roll(std::to_string(dice_count) + "d6").total;
+    if (save.success) {
+      damage /= 2;
+    }
+    log_line(victim.name + " DEX save vs Breath Weapon: " + std::to_string(save.total) + " vs DC " +
+             std::to_string(dc) + (save.success ? " SUCCESS" : " FAIL"));
+    if (damage > 0) {
+      apply_damage(victim, damage, DamageType::Fire, false, actor.id);
+    }
+  }
   IntentResult result;
   result.ok = true;
   return result;

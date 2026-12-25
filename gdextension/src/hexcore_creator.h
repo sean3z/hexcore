@@ -44,6 +44,7 @@ class HexcoreCreator : public RefCounted {
   String draft_to_json(const Dictionary& draft) const;
   int xp_for_level(int level) const;
   bool feats_enabled() const;
+  bool multiclassing_enabled() const;
 
  private:
   Dictionary fail(const String& error) const;

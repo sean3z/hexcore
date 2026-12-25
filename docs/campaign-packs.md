@@ -99,7 +99,7 @@ packs from authors you trust.
 
 ## Map scenes
 
-A pack may ship a map as a `.tscn` or `.scn` inside the `.hxpak`. The game extracts the pack and loads that scene with `ResourceLoader`. Scenes are data only. If the scene references a script, the game refuses to instance it.
+A pack may ship a map as a text `.tscn` inside the `.hxpak`. Binary `.scn` files are refused. The game parses every `ext_resource` and `sub_resource` before load, allows only data types such as meshes, materials, textures, shapes, lights, and nested `.glb` or `.tscn` files, and rejects Script, GDScript, CSharpScript, and GDExtension. Resource paths must stay inside the pack or the shipped `res://` assets. Before instantiate, the game also rejects any node with a `script` property.
 
 ## Modded and official
 

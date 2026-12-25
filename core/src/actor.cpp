@@ -106,6 +106,8 @@ Actor actor_from_character(const Character& character, const std::string& instan
   actor.slots_remaining = character.spellcasting.slots;
   actor.slots_max = character.spellcasting.slots;
   actor.features = character.features;
+  actor.traits = character.traits;
+  actor.breath_weapon_available = actor.has_trait("breath_weapon") || actor.has_trait("Breath Weapon");
   actor.hit_die_sides = parse_hit_die_sides(character.hit_dice);
   actor.hit_dice_remaining = parse_hit_die_count(character.hit_dice);
   actor.creature_type = "humanoid";

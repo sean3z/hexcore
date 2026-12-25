@@ -17,12 +17,14 @@ skill_choice_count: 2
 subclass_level: 1
 subclasses: [life]
 asi_levels: [4, 8, 12, 16, 19]
-cantrips_known: [3, 3, 3, 4, 4]
+cantrips_known: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]
 spells_prepared_formula: wis_plus_level
 domain_spells:
   1: [srd51.bless, srd51.cure_wounds]
   3: [srd51.lesser_restoration, srd51.spiritual_weapon]
   5: [srd51.beacon_of_hope, srd51.revivify]
+  7: [srd51.guardian_of_faith, srd51.freedom_of_movement]
+  9: [srd51.flame_strike, srd51.mass_cure_wounds]
 slots_by_level:
   - [2, 0, 0, 0, 0, 0, 0, 0, 0]
   - [3, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -50,6 +52,21 @@ features_by_level:
   3: []
   4: [ability_score_improvement]
   5: [destroy_undead]
+  6: [channel_divinity, blessed_healer]
+  7: []
+  8: [ability_score_improvement, destroy_undead, divine_strike]
+  9: []
+  10: [divine_intervention]
+  11: [destroy_undead]
+  12: [ability_score_improvement]
+  13: []
+  14: [destroy_undead]
+  15: []
+  16: [ability_score_improvement]
+  17: [destroy_undead, supreme_healing]
+  18: [channel_divinity]
+  19: [ability_score_improvement]
+  20: [divine_intervention]
 starting_equipment:
   - choose: 1
     options:
@@ -106,3 +123,9 @@ spell_list:
     - srd51.animate_dead
     - srd51.remove_curse
     - srd51.protection_from_energy
+  4:
+    - srd51.guardian_of_faith
+    - srd51.freedom_of_movement
+  5:
+    - srd51.flame_strike
+    - srd51.mass_cure_wounds

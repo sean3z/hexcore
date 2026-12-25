@@ -51,7 +51,32 @@ func setup(id: String, unit_side: String, actor: Dictionary = {}) -> void:
 	add_child(picker)
 	_ensure_model(actor)
 
+var _applied_key := ""
+var _cached_aabb := AABB()
+var _aabb_valid := false
+
 func apply_state(actor: Dictionary, active: bool) -> void:
+	var key := "|".join([
+		str(actor.get("model", "")),
+		str(actor.get("model_scale", 1.0)),
+		str(actor.get("model_width", 1.0)),
+		str(actor.get("model_tint", "")),
+		str(actor.get("hp", 0)),
+		str(actor.get("max_hp", 1)),
+		str(actor.get("temp_hp", 0)),
+		str(actor.get("pose", "idle")),
+		str(actor.get("held_main_model", "")),
+		str(actor.get("held_off_model", "")),
+		str(actor.get("visible", true)),
+		str(actor.get("name", "")),
+		str(actor.get("concentrating", "")),
+		str(actor.get("nameplate_name", true)),
+		str(active),
+	])
+	if key == _applied_key and (model_root != null or body != null):
+		return
+	_applied_key = key
+	_aabb_valid = false
 	_ensure_model(actor)
 	_sync_held_gear(actor)
 	var hp := int(actor.get("hp", 0))
@@ -484,8 +509,12 @@ func _ground_model(node: Node3D) -> void:
 var nameplate_offset := Vector3.ZERO
 
 func set_nameplate_offset(offset: Vector3) -> void:
-	nameplate_offset = Vector3(0.0, offset.y, 0.0)
-	_place_overlays()
+	var next := Vector3(0.0, offset.y, 0.0)
+	if next.is_equal_approx(nameplate_offset):
+		return
+	nameplate_offset = next
+	if nameplate != null:
+		nameplate.position = Vector3(nameplate.position.x, nameplate_offset.y, nameplate.position.z)
 
 func label_anchor() -> Vector3:
 	var aabb := unit_aabb()
@@ -499,10 +528,17 @@ func nameplate_anchor() -> Vector3:
 		return nameplate.global_position
 	return label_anchor()
 
+func invalidate_aabb() -> void:
+	_aabb_valid = false
+
 func unit_aabb() -> AABB:
+	if _aabb_valid:
+		return _cached_aabb
 	if model_root != null:
 		var aabb := _world_aabb(model_root)
 		if aabb.size.y > 0.05:
+			_cached_aabb = aabb
+			_aabb_valid = true
 			return aabb
 	var height := 1.7
 	if body != null:

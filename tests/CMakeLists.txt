@@ -66,7 +66,8 @@ find_program(HEXCORE_GODOT NAMES godot godot4 Godot)
 add_test(NAME hexcore_mothwick_smoke COMMAND ${CMAKE_SOURCE_DIR}/tests/mothwick_smoke.sh)
 add_test(NAME hexcore_mothwick_campaign_smoke COMMAND ${CMAKE_SOURCE_DIR}/tests/mothwick_campaign_smoke.sh)
 add_test(NAME hexcore_mothwick_level_ui_smoke COMMAND ${CMAKE_SOURCE_DIR}/tests/mothwick_level_ui_smoke.sh)
+add_test(NAME hexcore_frame_time COMMAND ${CMAKE_SOURCE_DIR}/tests/frame_time.sh)
 if(HEXCORE_GODOT)
-  set_tests_properties(hexcore_mothwick_smoke hexcore_mothwick_campaign_smoke hexcore_mothwick_level_ui_smoke
+  set_tests_properties(hexcore_mothwick_smoke hexcore_mothwick_campaign_smoke hexcore_mothwick_level_ui_smoke hexcore_frame_time
     PROPERTIES ENVIRONMENT "GODOT_BIN=${HEXCORE_GODOT}")
 endif()

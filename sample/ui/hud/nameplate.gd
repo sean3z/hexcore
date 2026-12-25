@@ -22,6 +22,9 @@ var last_hp := 1
 var last_max_hp := 1
 var last_temp_hp := 0
 var footprint := 1.0
+var styled := false
+var painted_key := ""
+var placed_height := -1.0
 
 func _ready() -> void:
 	_bind()
@@ -45,6 +48,8 @@ func _bind() -> void:
 		bar_sprite = get_node_or_null("HpBillboard")
 
 func _ensure_theme() -> void:
+	if theme_res != null and plate_font != null:
+		return
 	theme_res = load("res://ui/theme_select.gd").load_active_theme()
 	plate_font = _crisp_font()
 
@@ -85,6 +90,8 @@ func _style_label(label: Label3D, font_size: int, outline: int) -> void:
 	label.outline_modulate = _theme_label_color("font_outline_color", Color(0.02, 0.02, 0.03, 1))
 
 func _draw_on_top() -> void:
+	if styled:
+		return
 	_bind()
 	_ensure_sprite()
 	_ensure_hp_text()
@@ -101,6 +108,7 @@ func _draw_on_top() -> void:
 		bar_sprite.render_priority = OVERLAY_PRIORITY
 		bar_sprite.sorting_offset = 8.0
 		bar_sprite.centered = true
+	styled = true
 
 func draws_on_top() -> bool:
 	_bind()
@@ -176,17 +184,20 @@ func _apply_theme_caption() -> void:
 
 func apply_caption(text: String) -> void:
 	_bind()
-	_apply_theme_caption()
-	if caption != null:
+	if not styled:
+		_apply_theme_caption()
+	if caption != null and caption.text != text:
 		caption.text = text
 
 func apply_status(text: String) -> void:
 	_bind()
 	_ensure_status_text()
-	_draw_on_top()
+	if not styled:
+		_draw_on_top()
 	if status_text == null:
 		return
-	status_text.text = text
+	if status_text.text != text:
+		status_text.text = text
 	status_text.visible = text != ""
 
 func apply_hp(ratio: float) -> void:
@@ -194,26 +205,38 @@ func apply_hp(ratio: float) -> void:
 
 func apply_vitals(hp: int, max_hp: int, temp_hp: int = 0) -> void:
 	_bind()
-	_ensure_theme()
-	_ensure_sprite()
-	_draw_on_top()
+	if not styled:
+		_ensure_theme()
+		_ensure_sprite()
+		_draw_on_top()
+	var next_max := maxi(1, max_hp)
+	var next_temp := maxi(0, temp_hp)
+	if hp == last_hp and next_max == last_max_hp and next_temp == last_temp_hp and painted_key != "":
+		return
 	last_hp = hp
-	last_max_hp = max(1, max_hp)
-	last_temp_hp = max(0, temp_hp)
+	last_max_hp = next_max
+	last_temp_hp = next_temp
 	_ensure_hp_text()
 	if hp_text != null:
 		hp_text.text = "%d/%d" % [last_hp, last_max_hp]
 	_paint_bar()
 
 func set_footprint(width: float) -> void:
-	footprint = clampf(width, 0.7, 1.6)
+	var next := clampf(width, 0.7, 1.6)
+	if is_equal_approx(next, footprint) and painted_key != "":
+		return
+	footprint = next
 	_ensure_sprite()
 	_paint_bar()
 
 func place(height: float) -> void:
 	_bind()
-	_ensure_sprite()
-	_draw_on_top()
+	if not styled:
+		_ensure_sprite()
+		_draw_on_top()
+	if is_equal_approx(height, placed_height):
+		return
+	placed_height = height
 	if caption != null:
 		caption.position = Vector3(0.0, height + 0.42, 0.0)
 	if bar_sprite != null:
@@ -228,7 +251,6 @@ func place(height: float) -> void:
 		hp_bar.visible = false
 	if hp_fill != null:
 		hp_fill.visible = false
-	_paint_bar()
 
 func apply_colors(label_color: Color, _bar_color: Color, _fill_color: Color) -> void:
 	_bind()
@@ -330,6 +352,10 @@ func _paint_bar() -> void:
 		for y in range(2, TEX_H - 2):
 			for x in range(start, mini(TEX_W - 2, start + temp_w)):
 				image.set_pixel(x, y, temp)
+	var key := "%d/%d/%d/%.2f" % [last_hp, last_max_hp, last_temp_hp, footprint]
+	if key == painted_key and bar_sprite.texture != null:
+		return
+	painted_key = key
 	bar_sprite.texture = ImageTexture.create_from_image(image)
 	bar_sprite.scale = Vector3.ONE
 	bar_sprite.pixel_size = (BAR_HEIGHT_PX / float(TEX_H)) * 0.0012

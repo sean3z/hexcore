@@ -180,6 +180,18 @@ const char* intent_type_name(IntentType type) {
       return "open_door";
     case IntentType::CloseDoor:
       return "close_door";
+    case IntentType::Help:
+      return "help";
+    case IntentType::Ready:
+      return "ready";
+    case IntentType::Shove:
+      return "shove";
+    case IntentType::Grapple:
+      return "grapple";
+    case IntentType::OffhandAttack:
+      return "offhand_attack";
+    case IntentType::Attune:
+      return "attune";
   }
   throw Error("unknown intent type");
 }
@@ -338,6 +350,24 @@ IntentType parse_intent_type(std::string_view text) {
   }
   if (key == "close_door") {
     return IntentType::CloseDoor;
+  }
+  if (key == "help") {
+    return IntentType::Help;
+  }
+  if (key == "ready") {
+    return IntentType::Ready;
+  }
+  if (key == "shove") {
+    return IntentType::Shove;
+  }
+  if (key == "grapple") {
+    return IntentType::Grapple;
+  }
+  if (key == "offhand_attack" || key == "offhand") {
+    return IntentType::OffhandAttack;
+  }
+  if (key == "attune") {
+    return IntentType::Attune;
   }
   throw Error("unknown intent type");
 }
@@ -1126,6 +1156,24 @@ void Encounter::begin_turn() {
     end_turn();
     return;
   }
+  tick_spell_effects(*actor);
+  apply_linger_effects();
+  if (has_condition(actor->conditions, Condition::Grappled) ||
+      has_condition(actor->conditions, Condition::Restrained) || actor->exhaustion >= 5) {
+    actor->movement_remaining = 0;
+  } else if (actor->exhaustion >= 2 || actor->slowed) {
+    actor->movement_remaining /= 2;
+  }
+  if (actor->hasted) {
+    actor->movement_remaining += actor->speed;
+    actor->attacks_remaining += 1;
+  }
+  if (has_condition(actor->conditions, Condition::Incapacitated) ||
+      has_condition(actor->conditions, Condition::Paralyzed) ||
+      has_condition(actor->conditions, Condition::Stunned)) {
+    actor->action_available = false;
+    actor->bonus_available = false;
+  }
 
   if (actor->hp <= 0 && actor->is_pc &&
       !has_condition(actor->conditions, Condition::Stable)) {
@@ -1543,6 +1591,18 @@ IntentResult Encounter::submit(const Intent& intent) {
       return resolve_disengage(*actor);
     case IntentType::Dodge:
       return resolve_dodge(*actor);
+    case IntentType::Help:
+      return resolve_help(*actor, intent);
+    case IntentType::Ready:
+      return resolve_ready(*actor);
+    case IntentType::Shove:
+      return resolve_shove(*actor, intent);
+    case IntentType::Grapple:
+      return resolve_grapple(*actor, intent);
+    case IntentType::OffhandAttack:
+      return resolve_offhand(*actor, intent);
+    case IntentType::Attune:
+      return resolve_attune(*actor, intent);
     case IntentType::SecondWind:
       return resolve_second_wind(*actor);
     case IntentType::ActionSurge:
@@ -1793,7 +1853,25 @@ RollMode Encounter::attack_roll_mode(const Actor& attacker, const Actor& target,
       disadvantage = true;
     }
   }
-  if (has_condition(target.conditions, Condition::Unconscious)) {
+  if (has_condition(target.conditions, Condition::Unconscious) ||
+      has_condition(target.conditions, Condition::Paralyzed) ||
+      has_condition(target.conditions, Condition::Stunned) ||
+      has_condition(target.conditions, Condition::Restrained) ||
+      has_condition(target.conditions, Condition::Blinded)) {
+    advantage = true;
+  }
+  if (has_condition(attacker.conditions, Condition::Blinded) ||
+      has_condition(attacker.conditions, Condition::Restrained) ||
+      has_condition(attacker.conditions, Condition::Exhaustion) && attacker.exhaustion >= 3) {
+    disadvantage = true;
+  }
+  if (has_condition(attacker.conditions, Condition::Invisible)) {
+    advantage = true;
+  }
+  if (has_condition(target.conditions, Condition::Invisible) || target.blurred) {
+    disadvantage = true;
+  }
+  if (target.slowed) {
     advantage = true;
   }
   if (target.dodging && can_see(target, attacker)) {
@@ -1854,12 +1932,12 @@ int Encounter::roll_damage_notation(const std::string& notation, bool critical) 
 }
 
 void Encounter::drop_to_zero(Actor& target, int leftover, bool critical) {
-  if (rules_.massive_damage && leftover >= target.max_hp) {
+  if (leftover >= target.max_hp) {
     target.hp = 0;
     add_condition(target.conditions, Condition::Dead);
     add_condition(target.conditions, Condition::Unconscious);
     end_concentration(target, "died");
-    log_line(target.name + " dies from massive damage");
+    log_line(target.name + " dies from instant death");
     GameplayEvent death;
     death.key = "death";
     death.target_id = target.id;
@@ -1923,7 +2001,27 @@ void Encounter::apply_damage(Actor& target, int amount, DamageType type, bool cr
     bus_->emit(taken);
     raw = taken.value;
   }
-  const int applied = apply_defenses(raw, type, target.defenses);
+  int applied = apply_defenses(raw, type, target.defenses);
+  if (target.has_trait("Relentless Endurance") && !target.relentless_used && target.hp - applied <= 0 &&
+      applied < target.max_hp) {
+    target.relentless_used = true;
+    target.hp = 1;
+    log_line(target.name + " uses Relentless Endurance");
+    return;
+  }
+  if (rules_.massive_damage && applied >= std::max(1, target.max_hp / 2) && target.hp > 0) {
+    CheckRequest shock;
+    shock.scores = target.abilities;
+    shock.ability = Ability::Constitution;
+    shock.dc = 15;
+    shock.level = target.level;
+    shock.proficient = target.proficient_in_save(Ability::Constitution);
+    CheckResult save = saving_throw(dice_, shock, bus_);
+    if (!save.success) {
+      log_line(target.name + " fails a massive damage save");
+      applied = std::max(applied, target.hp);
+    }
+  }
   std::string damage_log = target.name + " takes " + std::to_string(applied) + " " +
                            damage_type_name(type) + " damage";
   if (applied != raw) {
@@ -2101,8 +2199,36 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
     bus_->emit(event);
     damage = event.value;
   }
+  if (attacker.has_trait("Sneak Attack") || attacker.has_trait("Surprise Attack")) {
+    if (target.surprised) {
+      damage += dice_.roll("2d6").total;
+    }
+  }
+  if (attacker.has_trait("Martial Advantage") && ally_adjacent) {
+    damage += dice_.roll("2d6").total;
+  }
+  if (crit && attacker.has_trait("Savage Attacks")) {
+    damage += dice_.roll(attack.damage).total / std::max(1, parse_dice(attack.damage).count);
+  }
   apply_damage(target, damage, attack.damage_type, crit, attacker.id);
   apply_on_hit_rider(attacker, target, attack);
+  if (attacker.has_trait("Rampage") && !target.alive()) {
+    attacker.movement_remaining += std::max(5, attacker.speed / 2);
+    attacker.bonus_available = true;
+  }
+  if (target.has_trait("Undead Fortitude") && target.hp <= 0 && attack.damage_type != DamageType::Radiant && !crit) {
+    CheckRequest fort;
+    fort.scores = target.abilities;
+    fort.ability = Ability::Constitution;
+    fort.dc = 5 + std::max(0, damage);
+    fort.level = target.level;
+    CheckResult save = saving_throw(dice_, fort, bus_);
+    if (save.success) {
+      remove_condition(target.conditions, Condition::Dead);
+      target.hp = 1;
+      log_line(target.name + " uses Undead Fortitude");
+    }
+  }
   if (attacker.stunning_strike_armed && attacker.ki_remaining > 0 && target.conscious()) {
     attacker.ki_remaining -= 1;
     attacker.stunning_strike_armed = false;
@@ -2616,6 +2742,9 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
                        actor.id);
         }
       }
+      if (!save.success) {
+        apply_failed_save_effect(actor, *victim, *spell);
+      }
       emit_resolve(*victim, save.success ? "save_success" : "save_fail", damage,
                    spell->damage_type);
     }
@@ -2677,10 +2806,14 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
         emit_resolve(*target, "auto", 0, spell->damage_type);
       }
     }
+  } else if (resolution == "utility" || resolution == "teleport" || resolution == "reaction" ||
+             resolution == "effect") {
+    emit_cast_start({intent.target_id.empty() ? actor.id : intent.target_id});
   } else {
     return reject("spell resolution is not implemented");
   }
 
+  apply_spell_effects(actor, *spell, intent, slot_level);
   maybe_create_linger(actor, *spell, origin, aim, cells);
 
   if (spell->concentration) {
@@ -3187,6 +3320,18 @@ IntentResult Encounter::resolve_use_item(Actor& actor, const Intent& intent) {
     const int healed = dice_.roll(def->healing).total;
     apply_healing(*target, healed, actor.id);
     log_line(actor.name + " uses " + def->name + " on " + target->name);
+  } else if (def->id == "holy_water") {
+    apply_damage(*target, dice_.roll("2d6").total, DamageType::Radiant, false, actor.id);
+    log_line(actor.name + " throws holy water at " + target->name);
+  } else if (def->id == "antitoxin") {
+    target->antitoxin = true;
+    remove_condition(target->conditions, Condition::Poisoned);
+    log_line(target->name + " gains advantage on saves against poison");
+  } else if (def->id == "healers_kit" || def->id == "healer_s_kit") {
+    if (target->hp <= 0 && target->alive()) {
+      add_condition(target->conditions, Condition::Stable);
+      log_line(target->name + " is stabilized with a healer's kit");
+    }
   } else {
     log_line(actor.name + " uses " + def->name);
   }

@@ -400,7 +400,21 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
   }
   for (const fs::path& path : list_yaml(layout.pack_root / "spells")) {
     const std::string file = relative_to(layout.input, path);
-    catch_load(bag, file, [&] { load_spell_file(path.string(), schema + "/spell.schema.yaml"); });
+    catch_load(bag, file, [&] {
+      const Spell spell = load_spell_file(path.string(), schema + "/spell.schema.yaml");
+      const std::string resolution = spell.resolution;
+      const bool implied = !spell.damage.empty() || !spell.healing.empty() || !spell.save_ability.empty() ||
+                           !spell.attack_kind.empty() || resolution == "spell_attack" || resolution == "auto" ||
+                           resolution == "save" || resolution == "heal" || resolution == "buff" ||
+                           resolution == "effect" || resolution == "utility" || resolution == "teleport" ||
+                           resolution == "reaction";
+      if (!implied) {
+        bag.error(file, 1, 1, "spell resolution is not implemented", "resolution");
+      }
+      if (resolution == "buff" && spell.description.find("not implemented") != std::string::npos) {
+        bag.error(file, 1, 1, "buff or control spell has no implemented effect", "resolution");
+      }
+    });
   }
   for (const fs::path& path : list_yaml(layout.pack_root / "model_bases")) {
     const std::string file = relative_to(layout.input, path);

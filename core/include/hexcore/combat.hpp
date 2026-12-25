@@ -81,7 +81,13 @@ enum class IntentType {
   RestCancel,
   RestHitDice,
   OpenDoor,
-  CloseDoor
+  CloseDoor,
+  Help,
+  Ready,
+  Shove,
+  Grapple,
+  OffhandAttack,
+  Attune
 };
 
 // Client-submitted intent. The host validates and resolves it.
@@ -419,6 +425,18 @@ class Encounter {
   void determine_surprise();
   void emit_spell_event(SpellEvent event);
   void tick_linger_zones();
+  void apply_spell_effects(Actor& actor, const Spell& spell, const Intent& intent, int slot_level);
+  void apply_failed_save_effect(Actor& caster, Actor& target, const Spell& spell);
+  void tick_spell_effects(Actor& actor);
+  void apply_linger_effects();
+  IntentResult resolve_help(Actor& actor, const Intent& intent);
+  IntentResult resolve_ready(Actor& actor);
+  IntentResult resolve_shove(Actor& actor, const Intent& intent);
+  IntentResult resolve_grapple(Actor& actor, const Intent& intent);
+  IntentResult resolve_offhand(Actor& actor, const Intent& intent);
+  IntentResult resolve_attune(Actor& actor, const Intent& intent);
+  bool item_attuned_and_carried(const Actor& actor, const std::string& item_id) const;
+  int magic_item_ac_bonus(const Actor& actor) const;
   void refresh_follow_lingers();
   void expire_lingers_for(const std::string& caster_id, const std::string& spell_id,
                           const std::string& reason);

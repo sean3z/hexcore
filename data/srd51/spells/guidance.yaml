@@ -11,3 +11,4 @@ duration: Concentration, up to 1 minute
 description: You touch one willing creature. Once before the spell ends, the target can roll a d4 and add the number rolled to one ability check of its choice.
 concentration: true
 ritual: false
+resolution: buff

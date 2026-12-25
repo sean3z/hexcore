@@ -41,7 +41,11 @@ bool Actor::has_trait(const std::string& trait) const {
 
 bool Actor::conscious() const {
   return hp > 0 && !has_condition(conditions, Condition::Dead) &&
-         !has_condition(conditions, Condition::Unconscious);
+         !has_condition(conditions, Condition::Unconscious) &&
+         !has_condition(conditions, Condition::Paralyzed) &&
+         !has_condition(conditions, Condition::Stunned) &&
+         !has_condition(conditions, Condition::Petrified) &&
+         !has_condition(conditions, Condition::Incapacitated);
 }
 
 bool Actor::alive() const { return !has_condition(conditions, Condition::Dead); }

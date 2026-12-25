@@ -11,3 +11,4 @@ duration: 1 minute
 description: You create a sound or an image of an object within range that lasts for the duration.
 concentration: false
 ritual: false
+resolution: utility

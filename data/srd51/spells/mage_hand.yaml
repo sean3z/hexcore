@@ -11,3 +11,4 @@ duration: 1 minute
 description: A spectral, floating hand appears at a point you choose within range.
 concentration: false
 ritual: false
+resolution: utility

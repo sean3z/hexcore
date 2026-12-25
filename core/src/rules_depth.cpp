@@ -2,6 +2,7 @@
 #include "hexcore/combat.hpp"
 
 #include "hexcore/class_features.hpp"
+#include "hexcore/damage.hpp"
 #include "hexcore/error.hpp"
 
 #include <algorithm>
@@ -32,7 +33,13 @@ Cover Encounter::cover_against(const std::string& attacker_id,
 
 int Encounter::effective_armor_class(const Actor& attacker, const Actor& target,
                                      bool ignore_cover) const {
-  int ac = target.armor_class + target.shield_bonus;
+  int ac = target.armor_class + target.shield_bonus + magic_item_ac_bonus(target);
+  if (target.mage_armor_base > 0) {
+    ac = std::max(ac, target.mage_armor_base + target.abilities.modifier(Ability::Dexterity) + target.shield_bonus);
+  }
+  if (target.slowed) {
+    ac -= 2;
+  }
   if (!ignore_cover) {
     ac += cover_ac_bonus(cover_from_obstacles(map_, attacker.position, target.position));
   }
@@ -157,6 +164,15 @@ void Encounter::apply_on_hit_rider(Actor& attacker, Actor& target, const WeaponA
       add_condition(target.conditions, condition);
       log_line(target.name + " is " + condition_name(condition));
     }
+  }
+  if (attacker.hexed_by == attacker.id || target.hexed_by == attacker.id) {
+    apply_damage(target, dice_.roll("1d6").total, DamageType::Necrotic, false, attacker.id);
+  }
+  if (target.marked_by == attacker.id) {
+    apply_damage(target, dice_.roll("1d6").total, DamageType::Force, false, attacker.id);
+  }
+  if (attacker.divine_favor) {
+    apply_damage(target, dice_.roll("1d4").total, DamageType::Radiant, false, attacker.id);
   }
   (void)attacker;
 }

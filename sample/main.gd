@@ -101,7 +101,8 @@ var shot_camera_lock := false
 var loaded_map_scene := ""
 var title_screen: Node
 var manor_rooms_smoke := false
-var campaign_save_path := "user://saves/briarwatch_manor.json"
+var campaign_save_path := "user://saves/briarwatch_manor/autosave.json"
+var pause_menu: PanelContainer
 var camera_config: Dictionary = {}
 var last_saved_room := ""
 var last_host_save_ms := 0
@@ -212,6 +213,7 @@ var _bench_frames := 0
 var _bench_cpu_ms := 0.0
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	boot_started_ms = Time.get_ticks_msec()
 	headless = DisplayServer.get_name() == "headless"
 	DisplayServer.window_set_title(str(ProjectSettings.get_setting("application/config/name", "Hexcore Sample")))
@@ -1620,7 +1622,7 @@ func _hotbar_groups_for(actor: Dictionary) -> Dictionary:
 		var label := _spell_name(captured_spell)
 		spells.append({"id": "cast:" + captured_spell, "label": label, "tooltip": label})
 	var common: Array = []
-	for action_id in ["dash", "disengage", "dodge", "hide", "stand"]:
+	for action_id in ["dash", "disengage", "dodge", "hide", "stand", "help", "ready", "shove", "grapple", "offhand_attack"]:
 		common.append({"id": action_id, "label": action_id.capitalize()})
 	if _camera_off_center():
 		common.append({"id": "recenter", "label": "Recenter"})
@@ -1767,7 +1769,17 @@ func _simple(action: String) -> void:
 		return
 	var current := str(state.get("current", ""))
 	var before := state.duplicate(true)
-	var result: Dictionary = _submit_simple(current, action)
+	var result: Dictionary
+	if action in ["help", "shove", "grapple", "offhand_attack"]:
+		var target := _hovered_or_nearest_enemy()
+		if action == "help":
+			for actor in state.get("actors", []):
+				if str(actor.get("side", "")) == "party" and int(actor.get("hp", 1)) <= 0:
+					target = actor
+					break
+		result = _submit_inventory_intent({"type": action, "actor_id": current, "target_id": str(target.get("id", ""))})
+	else:
+		result = _submit_simple(current, action)
 	if not result.get("ok", false):
 		_set_error_status(str(result.get("error", "failed")))
 		return
@@ -1808,6 +1820,8 @@ func _profile_add(name: String, started_us: int) -> void:
 	_profile_sums[name] = float(_profile_sums.get(name, 0.0)) + float(Time.get_ticks_usec() - started_us) / 1000.0
 
 func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
 	var profiling := OS.get_cmdline_user_args().has("--frame-profile")
 	var wall_now := Time.get_ticks_usec()
 	if profiling and _profile_last_wall_us > 0:
@@ -1911,7 +1925,148 @@ func _process(delta: float) -> void:
 				print("HEXCORE_FRAME_BENCH_OK")
 				get_tree().quit()
 
+func _campaign_save_id() -> String:
+	var pack_id := ""
+	if pack_api != null:
+		pack_id = str(pack_api.get_mount().get("pack_id", ""))
+	if pack_id == "":
+		pack_id = "briarwatch_manor"
+	return pack_id
+
+func _campaign_save_dir() -> String:
+	return "user://saves/%s" % _campaign_save_id()
+
+func _refresh_campaign_save_path() -> void:
+	campaign_save_path = _campaign_save_dir().path_join("autosave.json")
+
+func _migrate_legacy_save() -> void:
+	_refresh_campaign_save_path()
+	var dest := _campaign_save_dir().path_join("slot1.json")
+	if FileAccess.file_exists(dest) or FileAccess.file_exists(campaign_save_path):
+		return
+	for legacy in ["user://saves/briarwatch_manor.json", "user://briarwatch_manor.save.json"]:
+		if FileAccess.file_exists(legacy):
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_campaign_save_dir()))
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(legacy), ProjectSettings.globalize_path(dest))
+			return
+
+var pause_layer: CanvasLayer
+var save_list: ItemList
+
+func _build_pause_menu() -> void:
+	if pause_menu != null or hud == null:
+		return
+	pause_layer = CanvasLayer.new()
+	pause_layer.name = "PauseLayer"
+	pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_layer.layer = 20
+	add_child(pause_layer)
+	pause_menu = PanelContainer.new()
+	pause_menu.name = "PauseMenu"
+	pause_menu.visible = false
+	pause_menu.process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_menu.theme = load("res://ui/theme_select.gd").load_active_theme()
+	pause_menu.set_anchors_preset(Control.PRESET_CENTER)
+	pause_menu.offset_left = -200
+	pause_menu.offset_top = -180
+	pause_menu.offset_right = 200
+	pause_menu.offset_bottom = 180
+	var box := VBoxContainer.new()
+	pause_menu.add_child(box)
+	var title := Label.new()
+	title.text = "Paused"
+	title.theme_type_variation = &"HudTitle"
+	box.add_child(title)
+	save_list = ItemList.new()
+	save_list.custom_minimum_size = Vector2(0, 96)
+	save_list.item_activated.connect(_on_save_slot_activated)
+	box.add_child(save_list)
+	for action in ["Resume", "Save", "Load", "Settings", "Quit to Title"]:
+		var button := Button.new()
+		button.text = action
+		button.pressed.connect(_pause_action.bind(action))
+		box.add_child(button)
+	pause_layer.add_child(pause_menu)
+
+func _refresh_save_list() -> void:
+	if save_list == null:
+		return
+	save_list.clear()
+	_migrate_legacy_save()
+	for slot_name in ["autosave", "slot1", "slot2", "slot3"]:
+		var path := _campaign_save_dir().path_join("%s.json" % slot_name)
+		var label: String = slot_name
+		if FileAccess.file_exists(path):
+			label += "  saved"
+		else:
+			label += "  empty"
+		save_list.add_item(label)
+		save_list.set_item_metadata(save_list.item_count - 1, path)
+	if save_list.item_count > 1:
+		save_list.select(1)
+
+func _selected_save_path() -> String:
+	if save_list == null:
+		return _campaign_save_dir().path_join("slot1.json")
+	var selected := save_list.get_selected_items()
+	if selected.is_empty():
+		return _campaign_save_dir().path_join("slot1.json")
+	return str(save_list.get_item_metadata(selected[0]))
+
+func _on_save_slot_activated(index: int) -> void:
+	if save_list == null:
+		return
+	save_list.select(index)
+	_pause_action("Load")
+
+func _pause_action(action: String) -> void:
+	if action == "Resume":
+		_set_paused(false)
+		return
+	if action == "Save":
+		_refresh_campaign_save_path()
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_campaign_save_dir()))
+		var slot := _selected_save_path()
+		if slot.ends_with("autosave.json"):
+			slot = _campaign_save_dir().path_join("slot1.json")
+		if encounter != null:
+			encounter.save_game(slot)
+		_refresh_save_list()
+		_set_status("Saved")
+		return
+	if action == "Load":
+		var slot := _selected_save_path()
+		if not FileAccess.file_exists(slot):
+			slot = _resolved_save_path()
+		if encounter != null and FileAccess.file_exists(slot):
+			encounter.load_game(slot)
+			_refresh(false)
+		_set_paused(false)
+		return
+	if action == "Settings":
+		if volume_panel != null:
+			volume_panel.visible = true
+			volume_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+		return
+	if action == "Quit to Title":
+		_set_paused(false)
+		_show_title_screen()
+
+func _set_paused(paused: bool) -> void:
+	_build_pause_menu()
+	get_tree().paused = paused
+	if pause_menu != null:
+		pause_menu.visible = paused
+	if paused:
+		_refresh_save_list()
+
+func _toggle_pause_menu() -> void:
+	_set_paused(not get_tree().paused)
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		_toggle_pause_menu()
+		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F3:
 		if graphics != null and graphics.has_method("toggle_overlay"):
 			graphics.toggle_overlay()
@@ -4819,11 +4974,22 @@ func _assert_level5_caster_hotbar() -> bool:
 	return _assert_hotbar_fit("level5")
 
 func _save_exists() -> bool:
-	return FileAccess.file_exists(campaign_save_path) or FileAccess.file_exists("user://briarwatch_manor.save.json")
+	_migrate_legacy_save()
+	if FileAccess.file_exists(campaign_save_path):
+		return true
+	if FileAccess.file_exists(_campaign_save_dir().path_join("slot1.json")):
+		return true
+	return FileAccess.file_exists("user://saves/briarwatch_manor.json") or FileAccess.file_exists("user://briarwatch_manor.save.json")
 
 func _resolved_save_path() -> String:
+	_migrate_legacy_save()
+	var slot := _campaign_save_dir().path_join("slot1.json")
 	if FileAccess.file_exists(campaign_save_path):
 		return campaign_save_path
+	if FileAccess.file_exists(slot):
+		return slot
+	if FileAccess.file_exists("user://saves/briarwatch_manor.json"):
+		return "user://saves/briarwatch_manor.json"
 	if FileAccess.file_exists("user://briarwatch_manor.save.json"):
 		return "user://briarwatch_manor.save.json"
 	return campaign_save_path
@@ -6981,6 +7147,7 @@ func _volume_slider(caption: String, key: String) -> HBoxContainer:
 		immersion_audio.set_volumes(master, ambient, music, sfx)
 		if sfx_audio != null and sfx_audio.has_method("set_volumes"):
 			sfx_audio.set_volumes(master, sfx)
+		_save_vfx_settings()
 	)
 	row.add_child(slider)
 	return row
@@ -7098,6 +7265,11 @@ func _load_vfx_settings() -> void:
 	spell_effects_reduced = str(cfg.get_value("vfx", "spell_effects", "full")) == "reduced"
 	camera_shake_enabled = bool(cfg.get_value("vfx", "camera_shake", true))
 	edge_pan_enabled = bool(cfg.get_value("camera", "edge_pan", false))
+	if immersion_audio != null:
+		immersion_audio.set("master_volume", float(cfg.get_value("audio", "master", immersion_audio.get("master_volume"))))
+		immersion_audio.set("ambient_volume", float(cfg.get_value("audio", "ambient", immersion_audio.get("ambient_volume"))))
+		immersion_audio.set("music_volume", float(cfg.get_value("audio", "music", immersion_audio.get("music_volume"))))
+		immersion_audio.set("sfx_volume", float(cfg.get_value("audio", "sfx", immersion_audio.get("sfx_volume"))))
 	if spell_vfx != null and spell_vfx.has_method("set_reduced"):
 		spell_vfx.set_reduced(spell_effects_reduced)
 	if camera_rig != null and camera_rig.has_method("set_edge_pan_enabled"):
@@ -7108,6 +7280,11 @@ func _save_vfx_settings() -> void:
 	cfg.set_value("vfx", "spell_effects", "reduced" if spell_effects_reduced else "full")
 	cfg.set_value("vfx", "camera_shake", camera_shake_enabled)
 	cfg.set_value("camera", "edge_pan", edge_pan_enabled)
+	if immersion_audio != null:
+		cfg.set_value("audio", "master", float(immersion_audio.get("master_volume")))
+		cfg.set_value("audio", "ambient", float(immersion_audio.get("ambient_volume")))
+		cfg.set_value("audio", "music", float(immersion_audio.get("music_volume")))
+		cfg.set_value("audio", "sfx", float(immersion_audio.get("sfx_volume")))
 	cfg.save("user://hexcore_vfx.cfg")
 
 func _force_turn(actor_id: String) -> void:

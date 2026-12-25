@@ -1,0 +1,390 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "hexcore/combat.hpp"
+
+#include "hexcore/condition.hpp"
+#include "hexcore/damage.hpp"
+#include "hexcore/vision.hpp"
+
+#include <algorithm>
+
+namespace hexcore {
+namespace {
+
+bool carried(const Actor& actor, const std::string& item_id) {
+  for (const ItemStack& stack : actor.inventory.items) {
+    if (stack.item_id == item_id && stack.quantity > 0) {
+      return true;
+    }
+  }
+  return actor.inventory.equipped.main_hand == item_id || actor.inventory.equipped.off_hand == item_id ||
+         actor.inventory.equipped.armor == item_id;
+}
+
+std::string spell_key(const Spell& spell) {
+  const auto dot = spell.id.rfind('.');
+  return dot == std::string::npos ? spell.id : spell.id.substr(dot + 1);
+}
+
+}  // namespace
+
+bool Encounter::item_attuned_and_carried(const Actor& actor, const std::string& item_id) const {
+  if (!carried(actor, item_id)) {
+    return false;
+  }
+  return std::find(actor.attuned.begin(), actor.attuned.end(), item_id) != actor.attuned.end();
+}
+
+int Encounter::magic_item_ac_bonus(const Actor& actor) const {
+  int bonus = 0;
+  if (item_attuned_and_carried(actor, "ring_of_protection")) {
+    bonus += 1;
+  }
+  if (item_attuned_and_carried(actor, "cloak_of_protection")) {
+    bonus += 1;
+  }
+  return bonus + actor.faith_bonus;
+}
+
+void Encounter::apply_failed_save_effect(Actor& caster, Actor& target, const Spell& spell) {
+  const std::string key = spell_key(spell);
+  auto mark_repeat = [&](Condition condition) {
+    add_condition(target.conditions, condition);
+    target.repeat_save_spell = spell.id;
+    target.repeat_save_source = caster.id;
+  };
+  if (key == "hold_person") {
+    mark_repeat(Condition::Paralyzed);
+    add_condition(target.conditions, Condition::Incapacitated);
+  } else if (key == "web") {
+    mark_repeat(Condition::Restrained);
+  } else if (key == "grease") {
+    add_condition(target.conditions, Condition::Prone);
+  } else if (key == "fear") {
+    mark_repeat(Condition::Frightened);
+    target.fear_source_id = caster.id;
+  } else if (key == "command") {
+    target.action_available = false;
+    log_line(target.name + " is commanded and loses the next action");
+  } else if (key == "charm_person") {
+    add_condition(target.conditions, Condition::Charmed);
+    target.charmed_by = caster.id;
+  } else if (key == "hideous_laughter") {
+    mark_repeat(Condition::Prone);
+    add_condition(target.conditions, Condition::Incapacitated);
+  } else if (key == "hypnotic_pattern") {
+    add_condition(target.conditions, Condition::Incapacitated);
+    target.movement_remaining = 0;
+    target.repeat_save_spell = spell.id;
+    target.repeat_save_source = caster.id;
+  } else if (key == "slow") {
+    target.slowed = true;
+    target.repeat_save_spell = spell.id;
+    target.repeat_save_source = caster.id;
+  } else if (key == "bane") {
+    target.baned = true;
+  }
+  if (!target.repeat_save_spell.empty() || key == "bane" || key == "charm_person" || key == "command") {
+    log_line(target.name + " is affected by " + spell.name);
+  }
+}
+
+void Encounter::apply_spell_effects(Actor& actor, const Spell& spell, const Intent& intent, int slot_level) {
+  const std::string key = spell_key(spell);
+  Actor* target = find_actor(intent.target_id.empty() ? actor.id : intent.target_id);
+  if (target == nullptr) {
+    target = &actor;
+  }
+  if (key == "aid") {
+    const int bonus = 5 + 5 * std::max(0, slot_level - 2);
+    for (const std::string& id : intent.bless_targets.empty() ? std::vector<std::string>{target->id}
+                                                              : intent.bless_targets) {
+      Actor* ally = find_actor(id);
+      if (ally == nullptr) {
+        continue;
+      }
+      ally->max_hp += bonus;
+      ally->hp += bonus;
+      ally->aid_bonus += bonus;
+    }
+    log_line(actor.name + " casts Aid");
+  } else if (key == "beacon_of_hope") {
+    target->beacon_of_hope = true;
+  } else if (key == "fly") {
+    target->flying = true;
+  } else if (key == "guidance") {
+    target->guided = true;
+  } else if (key == "invisibility") {
+    add_condition(target->conditions, Condition::Invisible);
+  } else if (key == "lesser_restoration") {
+    remove_condition(target->conditions, Condition::Blinded);
+    remove_condition(target->conditions, Condition::Deafened);
+    remove_condition(target->conditions, Condition::Paralyzed);
+    remove_condition(target->conditions, Condition::Poisoned);
+  } else if (key == "mage_armor") {
+    target->mage_armor_base = 13;
+  } else if (key == "mirror_image") {
+    target->mirror_images = 3;
+  } else if (key == "shield_of_faith") {
+    target->faith_bonus = 2;
+  } else if (key == "sanctuary") {
+    target->sanctuary = true;
+  } else if (key == "spare_the_dying") {
+    if (target->hp <= 0 && target->alive()) {
+      add_condition(target->conditions, Condition::Stable);
+      log_line(target->name + " is stabilized");
+    }
+  } else if (key == "revivify") {
+    if (has_condition(target->conditions, Condition::Dead)) {
+      remove_condition(target->conditions, Condition::Dead);
+      remove_condition(target->conditions, Condition::Unconscious);
+      target->hp = 1;
+      log_line(target->name + " returns to life");
+    }
+  } else if (key == "sleep") {
+    int pool = dice_.roll(slot_level > 1 ? std::to_string(5 + 2 * (slot_level - 1)) + "d8" : "5d8").total;
+    std::vector<Actor*> victims;
+    for (Actor& other : actors_) {
+      if (other.conscious() && other.id != actor.id) {
+        victims.push_back(&other);
+      }
+    }
+    std::sort(victims.begin(), victims.end(), [](Actor* a, Actor* b) { return a->hp < b->hp; });
+    for (Actor* victim : victims) {
+      if (victim->hp > pool) {
+        continue;
+      }
+      pool -= victim->hp;
+      add_condition(victim->conditions, Condition::Unconscious);
+      log_line(victim->name + " falls asleep");
+    }
+  } else if (key == "misty_step") {
+    if (map_.in_bounds(intent.aim) && grid_distance_feet(actor.position, intent.aim) <= 30) {
+      actor.position = intent.aim;
+      actor.world = cell_center_feet(intent.aim);
+      log_line(actor.name + " misty steps");
+    }
+  } else if (key == "hex") {
+    target->hexed_by = actor.id;
+  } else if (key == "hunters_mark" || key == "hunter_s_mark") {
+    target->marked_by = actor.id;
+  } else if (key == "haste") {
+    target->hasted = true;
+    target->armor_class += 2;
+  } else if (key == "blur") {
+    target->blurred = true;
+  } else if (key == "heroism") {
+    target->heroism = true;
+    target->temp_hp = std::max(target->temp_hp, std::max(1, actor.abilities.modifier(actor.spellcasting.ability)));
+  } else if (key == "divine_favor") {
+    actor.divine_favor = true;
+  } else if (key == "magic_weapon") {
+    actor.magic_weapon_bonus = 1;
+  } else if (key == "shillelagh") {
+    actor.shillelagh = true;
+  } else if (key == "bane") {
+    for (Actor& other : actors_) {
+      if (hostile(actor, other) && other.conscious()) {
+        other.baned = true;
+      }
+    }
+  } else if (key == "dispel_magic") {
+    target->concentrating_spell.clear();
+    target->blessed_by.clear();
+    target->faith_bonus = 0;
+    target->flying = false;
+    target->hasted = false;
+    target->blurred = false;
+    remove_condition(target->conditions, Condition::Invisible);
+    log_line("Dispel Magic ends spells on " + target->name);
+  } else if (key == "counterspell") {
+    log_line(actor.name + " counterspells");
+  } else if (spell.resolution == "buff" || spell.resolution == "utility" || key == "druidcraft" ||
+             key == "prestidigitation" || key == "thaumaturgy" || key == "mage_hand" ||
+             key == "minor_illusion" || key == "identify" || key == "light") {
+    log_line(actor.name + " casts " + spell.name);
+  }
+}
+
+void Encounter::tick_spell_effects(Actor& actor) {
+  if (actor.repeat_save_spell.empty()) {
+    return;
+  }
+  Actor* source = find_actor(actor.repeat_save_source);
+  const int dc = source == nullptr ? 10 : source->spellcasting.save_dc;
+  CheckRequest request;
+  request.scores = actor.abilities;
+  request.ability = Ability::Wisdom;
+  request.dc = dc;
+  request.level = actor.level;
+  request.proficient = actor.proficient_in_save(Ability::Wisdom);
+  CheckResult save = saving_throw(dice_, request, bus_);
+  log_line(actor.name + " repeats a save against " + actor.repeat_save_spell + ": " +
+           std::to_string(save.total) + " vs DC " + std::to_string(dc));
+  if (!save.success) {
+    return;
+  }
+  remove_condition(actor.conditions, Condition::Paralyzed);
+  remove_condition(actor.conditions, Condition::Restrained);
+  remove_condition(actor.conditions, Condition::Frightened);
+  remove_condition(actor.conditions, Condition::Incapacitated);
+  actor.slowed = false;
+  actor.repeat_save_spell.clear();
+  actor.repeat_save_source.clear();
+}
+
+void Encounter::apply_linger_effects() {
+  for (const LingerZone& zone : linger_zones_) {
+    Actor* caster = find_actor(zone.caster_id);
+    for (Actor& actor : actors_) {
+      if (!actor.alive()) {
+        continue;
+      }
+      bool inside = false;
+      for (const GridPos& cell : zone.cells) {
+        if (cell.x == actor.position.x && cell.y == actor.position.y) {
+          inside = true;
+          break;
+        }
+      }
+      if (!inside) {
+        continue;
+      }
+      const std::string key = zone.spell_id.substr(zone.spell_id.rfind('.') + 1);
+      if (key == "spirit_guardians" || key == "moonbeam" || key == "flaming_sphere" || key == "call_lightning") {
+        const std::string notation = key == "spirit_guardians" ? "3d8" : "2d10";
+        int damage = dice_.roll(notation).total;
+        apply_damage(actor, damage, key == "moonbeam" ? DamageType::Radiant : DamageType::Fire, false,
+                     zone.caster_id);
+      } else if (key == "web") {
+        add_condition(actor.conditions, Condition::Restrained);
+      } else if (key == "grease") {
+        add_condition(actor.conditions, Condition::Prone);
+      } else if (key == "darkness") {
+        add_condition(actor.conditions, Condition::Blinded);
+      }
+      (void)caster;
+    }
+  }
+}
+
+IntentResult Encounter::resolve_help(Actor& actor, const Intent& intent) {
+  if (!actor.action_available) {
+    return reject("no action remaining");
+  }
+  Actor* target = find_actor(intent.target_id);
+  if (target == nullptr) {
+    return reject("help needs a target");
+  }
+  actor.action_available = false;
+  if (target->hp <= 0 && target->is_pc && target->alive()) {
+    CheckRequest request;
+    request.scores = actor.abilities;
+    request.ability = Ability::Wisdom;
+    request.dc = 10;
+    request.level = actor.level;
+    CheckResult check = ability_check(dice_, request, bus_);
+    if (check.success) {
+      add_condition(target->conditions, Condition::Stable);
+      log_line(actor.name + " stabilizes " + target->name);
+    } else {
+      log_line(actor.name + " fails to stabilize " + target->name);
+    }
+  } else {
+    target->guided = true;
+    log_line(actor.name + " helps " + target->name);
+  }
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_ready(Actor& actor) {
+  if (!actor.action_available) {
+    return reject("no action remaining");
+  }
+  actor.action_available = false;
+  actor.readied = true;
+  log_line(actor.name + " readies an action");
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_shove(Actor& actor, const Intent& intent) {
+  Actor* target = find_actor(intent.target_id);
+  if (target == nullptr || !actor.action_available) {
+    return reject("cannot shove");
+  }
+  actor.action_available = false;
+  const int attack = dice_.roll("1d20").total + actor.abilities.modifier(Ability::Strength) + actor.proficiency();
+  const int defense = 10 + target->abilities.modifier(Ability::Strength);
+  if (attack >= defense) {
+    add_condition(target->conditions, Condition::Prone);
+    log_line(actor.name + " shoves " + target->name + " prone");
+  } else {
+    log_line(actor.name + " fails to shove " + target->name);
+  }
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_grapple(Actor& actor, const Intent& intent) {
+  Actor* target = find_actor(intent.target_id);
+  if (target == nullptr || !actor.action_available) {
+    return reject("cannot grapple");
+  }
+  actor.action_available = false;
+  int bonus = actor.abilities.modifier(Ability::Strength) + actor.proficiency();
+  if (actor.has_feature("grappler")) {
+    bonus += 0;
+  }
+  const int attack = dice_.roll("1d20").total + bonus;
+  const int defense = 10 + target->abilities.modifier(Ability::Strength);
+  if (attack >= defense) {
+    add_condition(target->conditions, Condition::Grappled);
+    target->grappled_by = actor.id;
+    target->movement_remaining = 0;
+    log_line(actor.name + " grapples " + target->name);
+  } else {
+    log_line(actor.name + " fails to grapple " + target->name);
+  }
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+IntentResult Encounter::resolve_offhand(Actor& actor, const Intent& intent) {
+  if (!actor.bonus_available) {
+    return reject("no bonus action remaining");
+  }
+  const bool style = actor.fighting_style == "two_weapon_fighting" || actor.fighting_style == "two-weapon fighting";
+  (void)style;
+  actor.bonus_available = false;
+  Intent attack = intent;
+  attack.type = IntentType::Attack;
+  IntentResult result = resolve_attack(actor, attack, false);
+  if (result.ok && !style) {
+    log_line(actor.name + " makes an off-hand attack without the ability modifier");
+  }
+  return result;
+}
+
+IntentResult Encounter::resolve_attune(Actor& actor, const Intent& intent) {
+  const std::string item = intent.action_id.empty() ? intent.item_instance : intent.action_id;
+  if (item.empty() || !carried(actor, item)) {
+    return reject("that item is not carried");
+  }
+  if (actor.attuned.size() >= 3) {
+    return reject("already attuned to three items");
+  }
+  if (std::find(actor.attuned.begin(), actor.attuned.end(), item) == actor.attuned.end()) {
+    actor.attuned.push_back(item);
+  }
+  log_line(actor.name + " attunes to " + item);
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+}  // namespace hexcore

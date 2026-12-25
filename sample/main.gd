@@ -8972,6 +8972,11 @@ func _run_look_shot() -> void:
 	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
 		read_aloud_screen.hide_text()
 	await get_tree().process_frame
+	if str(campaign_pack_path).contains("briarwatch"):
+		await _save_polish_shot("look_briarwatch")
+		print("LOOK_SHOT_OK")
+		get_tree().quit()
+		return
 	if camera_rig != null and camera_rig.has_method("snap_to_selected"):
 		camera_rig.snap_to_selected(Vector3(16.0, 0.0, 16.0))
 	await _save_polish_shot("look_mothwick_well")

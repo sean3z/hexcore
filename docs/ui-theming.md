@@ -5,10 +5,11 @@ the C++ rules core.
 
 ## Theme
 
-Creation, level-up, the title screen, and the combat/exploration HUD read
+Creation, level-up, the character sheet, the title screen, and the combat/exploration HUD read
 fonts, colors, and StyleBoxes from a Theme resource. The default is
 `sample/ui/hexcore_theme.tres` (`gothic`). `sample/ui/parchment_theme.tres`
-is the second shipped theme. A campaign pack picks one in `pack.yaml`.
+is the second shipped theme. Mothwick Vale layers `ui/mothwick_theme.tres`
+over the base Theme. A campaign pack picks one in `pack.yaml`.
 See [theming.md](theming.md). Assign that theme on the screen root, or
 replace the resource with a campaign theme that keeps the same type names:
 

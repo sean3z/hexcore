@@ -625,6 +625,25 @@ Dictionary HexcoreEncounter::get_state() const {
     entry["turned"] = actor.turned;
     entry["race"] = String(actor.race.c_str());
     entry["class"] = String(actor.class_name.c_str());
+    Dictionary abilities;
+    abilities["str"] = actor.abilities.strength;
+    abilities["dex"] = actor.abilities.dexterity;
+    abilities["con"] = actor.abilities.constitution;
+    abilities["int"] = actor.abilities.intelligence;
+    abilities["wis"] = actor.abilities.wisdom;
+    abilities["cha"] = actor.abilities.charisma;
+    entry["abilities"] = abilities;
+    Array skills;
+    for (const std::string& skill : actor.skills) {
+      skills.push_back(String(skill.c_str()));
+    }
+    entry["skills"] = skills;
+    Array saves;
+    for (hexcore::Ability save : actor.save_proficiencies) {
+      saves.push_back(String(hexcore::ability_abbrev(save)));
+    }
+    entry["save_proficiencies"] = saves;
+    entry["initiative"] = actor.abilities.modifier(hexcore::Ability::Dexterity);
     Array features;
     for (const std::string& feature : actor.features) {
       features.push_back(String(feature.c_str()));

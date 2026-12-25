@@ -153,6 +153,9 @@ func _boot() -> void:
 	if batch4_shot != "":
 		_run_batch4_shot()
 		return
+	if theme_shot_kind != "":
+		_run_theme_sheet_shot()
+		return
 	if _wants_continue() or _wants_continue_shot():
 		_continue_from_save()
 		return
@@ -332,6 +335,8 @@ func _parse_party_args() -> void:
 			batch3_shot = arg.get_slice("=", 1)
 		elif arg.begins_with("--batch4-shot="):
 			batch4_shot = arg.get_slice("=", 1)
+		elif arg.begins_with("--theme-shot="):
+			theme_shot_kind = arg.get_slice("=", 1)
 		elif arg == "--immersion-smoke":
 			immersion_smoke = true
 		elif arg == "--immersion-shot":

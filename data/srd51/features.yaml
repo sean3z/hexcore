@@ -1,0 +1,423 @@
+schema_version: 1
+id: srd51.features
+features:
+  - id: ability_score_improvement
+    name: Ability Score Improvement
+    description: Ability Score Improvement is a class feature. Its rules are recorded on the class table for this level.
+  - id: action_surge
+    name: Action Surge
+    description: You can push yourself beyond your normal limits for a moment. On your turn, you can take one additional action.
+  - id: additional_fighting_style
+    name: Additional Fighting Style
+    description: Additional Fighting Style is a class feature. Its rules are recorded on the class table for this level.
+  - id: additional_magical_secrets
+    name: Additional Magical Secrets
+    description: Additional Magical Secrets is a class feature. Its rules are recorded on the class table for this level.
+  - id: arcane_recovery
+    name: Arcane Recovery
+    description: Arcane Recovery is a class feature. Its rules are recorded on the class table for this level.
+  - id: arcane_tradition
+    name: Arcane Tradition
+    description: Arcane Tradition is a class feature. Its rules are recorded on the class table for this level.
+  - id: archdruid
+    name: Archdruid
+    description: Archdruid is a class feature. Its rules are recorded on the class table for this level.
+  - id: aura_improvements
+    name: Aura Improvements
+    description: Aura Improvements is a class feature. Its rules are recorded on the class table for this level.
+  - id: aura_of_courage
+    name: Aura Of Courage
+    description: Aura Of Courage is a class feature. Its rules are recorded on the class table for this level.
+  - id: aura_of_devotion
+    name: Aura Of Devotion
+    description: Aura Of Devotion is a class feature. Its rules are recorded on the class table for this level.
+  - id: aura_of_protection
+    name: Aura Of Protection
+    description: Aura Of Protection is a class feature. Its rules are recorded on the class table for this level.
+  - id: bard_college
+    name: Bard College
+    description: Bard College is a class feature. Its rules are recorded on the class table for this level.
+  - id: bardic_inspiration
+    name: Bardic Inspiration
+    description: Bardic Inspiration is a class feature. Its rules are recorded on the class table for this level.
+  - id: beast_spells
+    name: Beast Spells
+    description: Beast Spells is a class feature. Its rules are recorded on the class table for this level.
+  - id: blessed_healer
+    name: Blessed Healer
+    description: Blessed Healer is a class feature. Its rules are recorded on the class table for this level.
+  - id: blindsense
+    name: Blindsense
+    description: Blindsense is a class feature. Its rules are recorded on the class table for this level.
+  - id: bonus_proficiency
+    name: Bonus Proficiency
+    description: Bonus Proficiency is a class feature. Its rules are recorded on the class table for this level.
+  - id: brutal_critical
+    name: Brutal Critical
+    description: Brutal Critical is a class feature. Its rules are recorded on the class table for this level.
+  - id: channel_divinity
+    name: Channel Divinity
+    description: Channel Divinity is a class feature. Its rules are recorded on the class table for this level.
+  - id: cleansing_touch
+    name: Cleansing Touch
+    description: Cleansing Touch is a class feature. Its rules are recorded on the class table for this level.
+  - id: countercharm
+    name: Countercharm
+    description: Countercharm is a class feature. Its rules are recorded on the class table for this level.
+  - id: cunning_action
+    name: Cunning Action
+    description: Cunning Action is a class feature. Its rules are recorded on the class table for this level.
+  - id: danger_sense
+    name: Danger Sense
+    description: Danger Sense is a class feature. Its rules are recorded on the class table for this level.
+  - id: dark_ones_own_luck
+    name: Dark Ones Own Luck
+    description: Dark Ones Own Luck is a class feature. Its rules are recorded on the class table for this level.
+  - id: defensive_tactics
+    name: Defensive Tactics
+    description: Defensive Tactics is a class feature. Its rules are recorded on the class table for this level.
+  - id: deflect_missiles
+    name: Deflect Missiles
+    description: Deflect Missiles is a class feature. Its rules are recorded on the class table for this level.
+  - id: destroy_undead
+    name: Destroy Undead
+    description: Destroy Undead is a class feature. Its rules are recorded on the class table for this level.
+  - id: devotion
+    name: Oath of Devotion
+    description: Oath of Devotion is a class feature. Its rules are recorded on the class table for this level.
+  - id: diamond_soul
+    name: Diamond Soul
+    description: Diamond Soul is a class feature. Its rules are recorded on the class table for this level.
+  - id: disciple_of_life
+    name: Disciple Of Life
+    description: Disciple Of Life is a class feature. Its rules are recorded on the class table for this level.
+  - id: divine_domain
+    name: Divine Domain
+    description: Divine Domain is a class feature. Its rules are recorded on the class table for this level.
+  - id: divine_health
+    name: Divine Health
+    description: Divine Health is a class feature. Its rules are recorded on the class table for this level.
+  - id: divine_intervention
+    name: Divine Intervention
+    description: Divine Intervention is a class feature. Its rules are recorded on the class table for this level.
+  - id: divine_sense
+    name: Divine Sense
+    description: Divine Sense is a class feature. Its rules are recorded on the class table for this level.
+  - id: divine_smite
+    name: Divine Smite
+    description: Divine Smite is a class feature. Its rules are recorded on the class table for this level.
+  - id: divine_strike
+    name: Divine Strike
+    description: Divine Strike is a class feature. Its rules are recorded on the class table for this level.
+  - id: draconic_presence
+    name: Draconic Presence
+    description: Draconic Presence is a class feature. Its rules are recorded on the class table for this level.
+  - id: draconic_resilience
+    name: Draconic Resilience
+    description: Draconic Resilience is a class feature. Its rules are recorded on the class table for this level.
+  - id: dragon_wings
+    name: Dragon Wings
+    description: Dragon Wings is a class feature. Its rules are recorded on the class table for this level.
+  - id: druid_circle
+    name: Druid Circle
+    description: Druid Circle is a class feature. Its rules are recorded on the class table for this level.
+  - id: druidic
+    name: Druidic
+    description: Druidic is a class feature. Its rules are recorded on the class table for this level.
+  - id: eldritch_invocations
+    name: Eldritch Invocations
+    description: Eldritch Invocations is a class feature. Its rules are recorded on the class table for this level.
+  - id: eldritch_master
+    name: Eldritch Master
+    description: Eldritch Master is a class feature. Its rules are recorded on the class table for this level.
+  - id: elemental_affinity
+    name: Elemental Affinity
+    description: Elemental Affinity is a class feature. Its rules are recorded on the class table for this level.
+  - id: elusive
+    name: Elusive
+    description: Elusive is a class feature. Its rules are recorded on the class table for this level.
+  - id: empowered_evocation
+    name: Empowered Evocation
+    description: Empowered Evocation is a class feature. Its rules are recorded on the class table for this level.
+  - id: empty_body
+    name: Empty Body
+    description: Empty Body is a class feature. Its rules are recorded on the class table for this level.
+  - id: evasion
+    name: Evasion
+    description: Evasion is a class feature. Its rules are recorded on the class table for this level.
+  - id: evocation_savant
+    name: Evocation Savant
+    description: Evocation Savant is a class feature. Its rules are recorded on the class table for this level.
+  - id: expertise
+    name: Expertise
+    description: Expertise is a class feature. Its rules are recorded on the class table for this level.
+  - id: extra_attack
+    name: Extra Attack
+    description: You can attack twice, instead of once, whenever you take the Attack action on your turn.
+  - id: extra_attack_2
+    name: Extra Attack (2)
+    description: You can attack three times whenever you take the Attack action on your turn.
+  - id: extra_attack_3
+    name: Extra Attack (3)
+    description: You can attack four times whenever you take the Attack action on your turn.
+  - id: fast_hands
+    name: Fast Hands
+    description: Fast Hands is a class feature. Its rules are recorded on the class table for this level.
+  - id: fast_movement
+    name: Fast Movement
+    description: Fast Movement is a class feature. Its rules are recorded on the class table for this level.
+  - id: favored_enemy
+    name: Favored Enemy
+    description: Favored Enemy is a class feature. Its rules are recorded on the class table for this level.
+  - id: feral_instinct
+    name: Feral Instinct
+    description: Feral Instinct is a class feature. Its rules are recorded on the class table for this level.
+  - id: feral_senses
+    name: Feral Senses
+    description: Feral Senses is a class feature. Its rules are recorded on the class table for this level.
+  - id: fiend
+    name: The Fiend
+    description: The Fiend is a class feature. Its rules are recorded on the class table for this level.
+  - id: fiendish_resilience
+    name: Fiendish Resilience
+    description: Fiendish Resilience is a class feature. Its rules are recorded on the class table for this level.
+  - id: fighting_style
+    name: Fighting Style
+    description: Fighting Style is a class feature. Its rules are recorded on the class table for this level.
+  - id: foe_slayer
+    name: Foe Slayer
+    description: Foe Slayer is a class feature. Its rules are recorded on the class table for this level.
+  - id: font_of_inspiration
+    name: Font Of Inspiration
+    description: Font Of Inspiration is a class feature. Its rules are recorded on the class table for this level.
+  - id: font_of_magic
+    name: Font Of Magic
+    description: Font Of Magic is a class feature. Its rules are recorded on the class table for this level.
+  - id: frenzy
+    name: Frenzy
+    description: Frenzy is a class feature. Its rules are recorded on the class table for this level.
+  - id: hide_in_plain_sight
+    name: Hide In Plain Sight
+    description: Hide In Plain Sight is a class feature. Its rules are recorded on the class table for this level.
+  - id: holy_nimbus
+    name: Holy Nimbus
+    description: Holy Nimbus is a class feature. Its rules are recorded on the class table for this level.
+  - id: hunter
+    name: Hunter
+    description: Hunter is a class feature. Its rules are recorded on the class table for this level.
+  - id: hurl_through_hell
+    name: Hurl Through Hell
+    description: Hurl Through Hell is a class feature. Its rules are recorded on the class table for this level.
+  - id: improved_critical
+    name: Improved Critical
+    description: Improved Critical is a class feature. Its rules are recorded on the class table for this level.
+  - id: improved_divine_smite
+    name: Improved Divine Smite
+    description: Improved Divine Smite is a class feature. Its rules are recorded on the class table for this level.
+  - id: indomitable
+    name: Indomitable
+    description: Indomitable is a class feature. Its rules are recorded on the class table for this level.
+  - id: indomitable_might
+    name: Indomitable Might
+    description: Indomitable Might is a class feature. Its rules are recorded on the class table for this level.
+  - id: jack_of_all_trades
+    name: Jack Of All Trades
+    description: Jack Of All Trades is a class feature. Its rules are recorded on the class table for this level.
+  - id: ki
+    name: Ki
+    description: Ki is a class feature. Its rules are recorded on the class table for this level.
+  - id: ki_empowered_strikes
+    name: Ki Empowered Strikes
+    description: Ki Empowered Strikes is a class feature. Its rules are recorded on the class table for this level.
+  - id: lands_stride
+    name: Lands Stride
+    description: Lands Stride is a class feature. Its rules are recorded on the class table for this level.
+  - id: lay_on_hands
+    name: Lay On Hands
+    description: Lay On Hands is a class feature. Its rules are recorded on the class table for this level.
+  - id: magical_secrets
+    name: Magical Secrets
+    description: Magical Secrets is a class feature. Its rules are recorded on the class table for this level.
+  - id: martial_archetype
+    name: Martial Archetype
+    description: Martial Archetype is a class feature. Its rules are recorded on the class table for this level.
+  - id: martial_arts
+    name: Martial Arts
+    description: Martial Arts is a class feature. Its rules are recorded on the class table for this level.
+  - id: metamagic
+    name: Metamagic
+    description: Metamagic is a class feature. Its rules are recorded on the class table for this level.
+  - id: monastic_tradition
+    name: Monastic Tradition
+    description: Monastic Tradition is a class feature. Its rules are recorded on the class table for this level.
+  - id: multiattack
+    name: Multiattack
+    description: Multiattack is a class feature. Its rules are recorded on the class table for this level.
+  - id: mystic_arcanum
+    name: Mystic Arcanum
+    description: Mystic Arcanum is a class feature. Its rules are recorded on the class table for this level.
+  - id: natural_explorer
+    name: Natural Explorer
+    description: Natural Explorer is a class feature. Its rules are recorded on the class table for this level.
+  - id: natures_sanctuary
+    name: Natures Sanctuary
+    description: Natures Sanctuary is a class feature. Its rules are recorded on the class table for this level.
+  - id: natures_ward
+    name: Natures Ward
+    description: Natures Ward is a class feature. Its rules are recorded on the class table for this level.
+  - id: open_hand_technique
+    name: Open Hand Technique
+    description: Open Hand Technique is a class feature. Its rules are recorded on the class table for this level.
+  - id: otherworldly_patron
+    name: Otherworldly Patron
+    description: Otherworldly Patron is a class feature. Its rules are recorded on the class table for this level.
+  - id: overchannel
+    name: Overchannel
+    description: Overchannel is a class feature. Its rules are recorded on the class table for this level.
+  - id: pact_boon
+    name: Pact Boon
+    description: Pact Boon is a class feature. Its rules are recorded on the class table for this level.
+  - id: pact_magic
+    name: Pact Magic
+    description: Pact Magic is a class feature. Its rules are recorded on the class table for this level.
+  - id: path_feature
+    name: Path Feature
+    description: Path Feature is a class feature. Its rules are recorded on the class table for this level.
+  - id: peerless_skill
+    name: Peerless Skill
+    description: Peerless Skill is a class feature. Its rules are recorded on the class table for this level.
+  - id: perfect_self
+    name: Perfect Self
+    description: Perfect Self is a class feature. Its rules are recorded on the class table for this level.
+  - id: persistent_rage
+    name: Persistent Rage
+    description: Persistent Rage is a class feature. Its rules are recorded on the class table for this level.
+  - id: potent_cantrip
+    name: Potent Cantrip
+    description: Potent Cantrip is a class feature. Its rules are recorded on the class table for this level.
+  - id: preserve_life
+    name: Preserve Life
+    description: Preserve Life is a class feature. Its rules are recorded on the class table for this level.
+  - id: primal_champion
+    name: Primal Champion
+    description: Primal Champion is a class feature. Its rules are recorded on the class table for this level.
+  - id: primal_path
+    name: Primal Path
+    description: Primal Path is a class feature. Its rules are recorded on the class table for this level.
+  - id: purity_of_body
+    name: Purity Of Body
+    description: Purity Of Body is a class feature. Its rules are recorded on the class table for this level.
+  - id: rage
+    name: Rage
+    description: In battle, you fight with primal ferocity. While raging, you gain a bonus to melee damage and resistance to bludgeoning, piercing, and slashing damage.
+  - id: ranger_archetype
+    name: Ranger Archetype
+    description: Ranger Archetype is a class feature. Its rules are recorded on the class table for this level.
+  - id: reckless_attack
+    name: Reckless Attack
+    description: Reckless Attack is a class feature. Its rules are recorded on the class table for this level.
+  - id: relentless_rage
+    name: Relentless Rage
+    description: Relentless Rage is a class feature. Its rules are recorded on the class table for this level.
+  - id: reliable_talent
+    name: Reliable Talent
+    description: Reliable Talent is a class feature. Its rules are recorded on the class table for this level.
+  - id: remarkable_athlete
+    name: Remarkable Athlete
+    description: Remarkable Athlete is a class feature. Its rules are recorded on the class table for this level.
+  - id: roguish_archetype
+    name: Roguish Archetype
+    description: Roguish Archetype is a class feature. Its rules are recorded on the class table for this level.
+  - id: sacred_oath
+    name: Sacred Oath
+    description: Sacred Oath is a class feature. Its rules are recorded on the class table for this level.
+  - id: sculpt_spells
+    name: Sculpt Spells
+    description: Sculpt Spells is a class feature. Its rules are recorded on the class table for this level.
+  - id: second_story_work
+    name: Second Story Work
+    description: Second Story Work is a class feature. Its rules are recorded on the class table for this level.
+  - id: second_wind
+    name: Second Wind
+    description: On your turn, you can use a bonus action to regain hit points equal to 1d10 + your fighter level.
+  - id: signature_spells
+    name: Signature Spells
+    description: Signature Spells is a class feature. Its rules are recorded on the class table for this level.
+  - id: slippery_mind
+    name: Slippery Mind
+    description: Slippery Mind is a class feature. Its rules are recorded on the class table for this level.
+  - id: slow_fall
+    name: Slow Fall
+    description: Slow Fall is a class feature. Its rules are recorded on the class table for this level.
+  - id: sneak_attack
+    name: Sneak Attack
+    description: Once per turn, you can deal extra damage to one creature you hit with an attack if you have advantage or an ally is within 5 feet of the target.
+  - id: song_of_rest
+    name: Song Of Rest
+    description: Song Of Rest is a class feature. Its rules are recorded on the class table for this level.
+  - id: sorcerous_origin
+    name: Sorcerous Origin
+    description: Sorcerous Origin is a class feature. Its rules are recorded on the class table for this level.
+  - id: sorcerous_restoration
+    name: Sorcerous Restoration
+    description: Sorcerous Restoration is a class feature. Its rules are recorded on the class table for this level.
+  - id: spell_mastery
+    name: Spell Mastery
+    description: Spell Mastery is a class feature. Its rules are recorded on the class table for this level.
+  - id: spellcasting
+    name: Spellcasting
+    description: You can cast spells from your class list, using the spell slots granted by your level.
+  - id: stillness_of_mind
+    name: Stillness Of Mind
+    description: Stillness Of Mind is a class feature. Its rules are recorded on the class table for this level.
+  - id: stroke_of_luck
+    name: Stroke Of Luck
+    description: Stroke Of Luck is a class feature. Its rules are recorded on the class table for this level.
+  - id: stunning_strike
+    name: Stunning Strike
+    description: Stunning Strike is a class feature. Its rules are recorded on the class table for this level.
+  - id: superior_critical
+    name: Superior Critical
+    description: Superior Critical is a class feature. Its rules are recorded on the class table for this level.
+  - id: superior_inspiration
+    name: Superior Inspiration
+    description: Superior Inspiration is a class feature. Its rules are recorded on the class table for this level.
+  - id: supreme_healing
+    name: Supreme Healing
+    description: Supreme Healing is a class feature. Its rules are recorded on the class table for this level.
+  - id: survivor
+    name: Survivor
+    description: Survivor is a class feature. Its rules are recorded on the class table for this level.
+  - id: thieves_cant
+    name: Thieves Cant
+    description: Thieves Cant is a class feature. Its rules are recorded on the class table for this level.
+  - id: timeless_body
+    name: Timeless Body
+    description: Timeless Body is a class feature. Its rules are recorded on the class table for this level.
+  - id: tongue_of_the_sun_and_moon
+    name: Tongue Of The Sun And Moon
+    description: Tongue Of The Sun And Moon is a class feature. Its rules are recorded on the class table for this level.
+  - id: tranquility
+    name: Tranquility
+    description: Tranquility is a class feature. Its rules are recorded on the class table for this level.
+  - id: turn_undead
+    name: Turn Undead
+    description: Turn Undead is a class feature. Its rules are recorded on the class table for this level.
+  - id: unarmored_defense
+    name: Unarmored Defense
+    description: Unarmored Defense is a class feature. Its rules are recorded on the class table for this level.
+  - id: unarmored_movement
+    name: Unarmored Movement
+    description: Unarmored Movement is a class feature. Its rules are recorded on the class table for this level.
+  - id: uncanny_dodge
+    name: Uncanny Dodge
+    description: Uncanny Dodge is a class feature. Its rules are recorded on the class table for this level.
+  - id: vanish
+    name: Vanish
+    description: Vanish is a class feature. Its rules are recorded on the class table for this level.
+  - id: wholeness_of_body
+    name: Wholeness Of Body
+    description: Wholeness Of Body is a class feature. Its rules are recorded on the class table for this level.
+  - id: wild_shape
+    name: Wild Shape
+    description: Wild Shape is a class feature. Its rules are recorded on the class table for this level.

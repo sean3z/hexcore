@@ -154,6 +154,9 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		if _info_panel != null and is_instance_valid(_info_panel):
+			_toggle_info_panel("sheet")
+			return
 		_toggle_pause_menu()
 		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F1:

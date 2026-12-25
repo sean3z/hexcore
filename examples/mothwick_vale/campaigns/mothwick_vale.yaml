@@ -1,6 +1,8 @@
 schema_version: 1
 id: hexcore.campaign.mothwick_vale
 name: Mothwick Vale
+theme: ui/mothwick_theme.tres
+palette: ui/mothwick_palette.yaml
 start_room: mothwick_square
 starting_gold:
   gp: 20

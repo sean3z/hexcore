@@ -61,6 +61,8 @@ required:
         hidden: bool
         perception_dc: int
 optional:
+  theme: string
+  palette: string
   starting_gold:
     type: map
     optional:

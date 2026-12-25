@@ -44,7 +44,28 @@ func _toggle_info_panel(kind: String) -> void:
 		_info_panel.queue_free()
 		_info_panel = null
 		return
+	if kind == "sheet":
+		_ensure_play_sheets()
+		var packed: PackedScene = load("res://ui/character_sheet.tscn")
+		_info_panel = packed.instantiate()
+		_info_panel.theme = load("res://ui/theme_select.gd").load_active_theme()
+		var actor := _current_actor()
+		var sheets: Dictionary = host_sheet_paths if coop and coop_role == "host" else party_sheets
+		var sheet: Dictionary = {}
+		var actor_id := str(actor.get("id", ""))
+		if sheets.has(actor_id):
+			sheet = sheets[actor_id].get("sheet", {})
+		_info_panel.closed.connect(func():
+			if _info_panel != null and is_instance_valid(_info_panel):
+				_info_panel.queue_free()
+				_info_panel = null
+		)
+		add_child(_info_panel)
+		_info_panel.show_actor(actor, sheet)
+		return
 	_info_panel = PanelContainer.new()
+	_info_panel.theme = load("res://ui/theme_select.gd").load_active_theme()
+	_info_panel.theme_type_variation = &"OpaquePanel"
 	_info_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_info_panel.offset_left = -280
 	_info_panel.offset_top = -220
@@ -52,20 +73,11 @@ func _toggle_info_panel(kind: String) -> void:
 	_info_panel.offset_bottom = 220
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if kind == "controls":
-		label.text = tr("Controls") + "\n" + tr("Left click: move, attack, or cast") + "\n" + tr("Right click: cancel") + "\n" + tr("Esc: pause") + "\n" + tr("F1: this list") + "\n" + tr("C: character sheet") + "\n" + tr("M: modded packs") + "\n" + tr("Space: end turn")
-	else:
-		var actor := _current_actor()
-		var lines: PackedStringArray = [str(actor.get("name", "Character"))]
-		lines.append(tr("Level") + " %s  %s" % [str(actor.get("level", 1)), str(actor.get("class", "")).capitalize()])
-		var abilities: Dictionary = actor.get("abilities", {})
-		for key in ["str", "dex", "con", "int", "wis", "cha"]:
-			lines.append("%s %s" % [key.to_upper(), str(abilities.get(key, abilities.get(key.to_upper(), "?")))])
-		lines.append(tr("Traits") + ": " + ", ".join(actor.get("traits", [])))
-		lines.append(tr("Features") + ": " + ", ".join(actor.get("features", [])))
-		label.text = tr("\n").join(lines)
+	label.text = tr("Controls") + "\n" + tr("Left click: move, attack, or cast") + "\n" + tr("Right click: cancel") + "\n" + tr("Esc: pause") + "\n" + tr("F1: this list") + "\n" + tr("C: character sheet") + "\n" + tr("M: modded packs") + "\n" + tr("Space: end turn")
 	_info_panel.add_child(label)
 	add_child(_info_panel)
+
+
 
 
 

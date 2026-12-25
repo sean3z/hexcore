@@ -9,7 +9,7 @@ texts sit next to the font files.
 - License: SIL Open Font License 1.1
 - Source: https://github.com/google/fonts/tree/main/ofl/cinzel
 - Files: `Cinzel-Variable.ttf`
-- Used for gothic and parchment titles
+- Used for parchment titles and the Mothwick Vale heading variant
 
 ## Source Sans 3
 
@@ -17,7 +17,7 @@ texts sit next to the font files.
 - License: SIL Open Font License 1.1
 - Source: https://github.com/google/fonts/tree/main/ofl/sourcesans3
 - Files: `SourceSans3-Variable.ttf`
-- Used for gothic body text, buttons, and HUD labels
+- Used for default body text, buttons, and HUD labels
 
 ## EB Garamond
 
@@ -25,4 +25,4 @@ texts sit next to the font files.
 - License: SIL Open Font License 1.1
 - Source: https://github.com/google/fonts/tree/main/ofl/ebgaramond
 - Files: `EBGaramond-Variable.ttf`
-- Used for parchment body text, buttons, and HUD labels
+- Used for default headings and parchment body text

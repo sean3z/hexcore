@@ -31,6 +31,16 @@ var reference_view_height := 900.0
 var shake_time := 0.0
 var shake_strength := 0.0
 var locked := false
+var edge_pan_enabled := false
+var edge_pan_delay := 0.28
+var edge_hold := 0.0
+var edge_pan_dir := Vector2.ZERO
+var leash_radius := 16.0
+var area_margin := 4.0
+var area_min := Vector3(-4.0, 0.0, -4.0)
+var area_max := Vector3(40.0, 0.0, 32.0)
+var party_anchor := Vector3.ZERO
+var pan_cursors: Dictionary = {}
 
 func _ready() -> void:
 	camera = get_node_or_null("Camera3D") as Camera3D
@@ -70,10 +80,38 @@ func _load_camera_config() -> void:
 	combat_focus_radius_feet = yaml.as_float(values, "combat_focus_radius_feet", combat_focus_radius_feet, 1.0, 200.0)
 	min_unit_height_px = yaml.as_float(values, "min_unit_height_px", min_unit_height_px, 1.0, 400.0)
 	reference_view_height = yaml.as_float(values, "reference_view_height", reference_view_height, 100.0, 4000.0)
+	if values.has("edge_pan"):
+		edge_pan_enabled = bool(values["edge_pan"])
+	edge_pan_delay = yaml.as_float(values, "edge_pan_delay", edge_pan_delay, 0.05, 2.0)
+	leash_radius = yaml.as_float(values, "camera_leash", leash_radius, 4.0, 80.0)
+	area_margin = yaml.as_float(values, "area_margin", area_margin, 0.0, 20.0)
 
 func set_follow(point: Vector3) -> void:
 	framing_combat = false
 	follow_point = point + follow_offset
+	party_anchor = point
+
+func set_edge_pan_enabled(enabled: bool) -> void:
+	edge_pan_enabled = enabled
+	if not enabled:
+		edge_hold = 0.0
+		edge_pan_dir = Vector2.ZERO
+		_restore_cursor()
+
+func set_play_bounds(width_cells: int, height_cells: int, party: Vector3, cell: float = 2.0) -> void:
+	area_min = Vector3(-area_margin, 0.0, -area_margin)
+	area_max = Vector3(float(width_cells) * cell + area_margin, 0.0, float(height_cells) * cell + area_margin)
+	party_anchor = party
+	_clamp_focus()
+
+func snap_to_selected(point: Vector3) -> void:
+	framing_combat = false
+	follow_enabled = true
+	follow_point = point
+	party_anchor = point
+	global_position = point
+	_clamp_focus()
+	_apply_camera()
 
 func snap_shot(point: Vector3, shot_distance: float, shot_pitch: float) -> void:
 	entry_skip_requested = true
@@ -355,6 +393,7 @@ func play_entry_pan(from_point: Vector3, to_point: Vector3, duration: float) -> 
 func snap_to_follow() -> void:
 	global_position = follow_point
 	follow_enabled = true
+	_clamp_focus()
 	_apply_camera()
 
 func _process(delta: float) -> void:
@@ -370,22 +409,16 @@ func _process(delta: float) -> void:
 		pan.z -= 1.0
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		pan.z += 1.0
-	var mouse := get_viewport().get_mouse_position()
-	var size := get_viewport().get_visible_rect().size
-	if mouse.x <= EDGE:
-		pan.x -= 1.0
-	elif mouse.x >= size.x - EDGE:
-		pan.x += 1.0
-	if mouse.y <= EDGE:
-		pan.z -= 1.0
-	elif mouse.y >= size.y - EDGE:
-		pan.z += 1.0
+	var edge := _edge_pan_vector(delta)
+	if edge != Vector3.ZERO:
+		pan += edge
 	if pan != Vector3.ZERO:
 		follow_enabled = false
 		var basis_yaw := Basis(Vector3.UP, deg_to_rad(yaw))
 		global_position += basis_yaw * pan.normalized() * 12.0 * delta
 	elif follow_enabled:
 		global_position = global_position.lerp(follow_point, 1.0 - exp(-4.0 * delta))
+	_clamp_focus()
 	if Input.is_key_pressed(KEY_Q):
 		yaw += 70.0 * delta
 	if Input.is_key_pressed(KEY_E):
@@ -414,7 +447,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and orbiting:
 		yaw -= event.relative.x * 0.25
 		pitch = clampf(pitch - event.relative.y * 0.2, -75.0, -28.0)
-	elif event is InputEventKey and event.pressed and (event.keycode == KEY_SPACE or event.keycode == KEY_HOME):
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
 		recenter_combat()
 
 func _apply_camera() -> void:
@@ -429,3 +462,95 @@ func _apply_camera() -> void:
 	) * distance
 	camera.global_position = global_position + offset
 	camera.look_at(global_position + Vector3(0.0, 0.8, 0.0), Vector3.UP)
+
+func _edge_pan_vector(delta: float) -> Vector3:
+	if not edge_pan_enabled:
+		if edge_pan_dir != Vector2.ZERO:
+			edge_pan_dir = Vector2.ZERO
+			_restore_cursor()
+		edge_hold = 0.0
+		return Vector3.ZERO
+	var hovered := get_viewport().gui_get_hovered_control()
+	if hovered != null:
+		edge_hold = 0.0
+		if edge_pan_dir != Vector2.ZERO:
+			edge_pan_dir = Vector2.ZERO
+			_restore_cursor()
+		return Vector3.ZERO
+	var mouse := get_viewport().get_mouse_position()
+	var size := get_viewport().get_visible_rect().size
+	var dir := Vector2.ZERO
+	if mouse.x <= EDGE:
+		dir.x -= 1.0
+	elif mouse.x >= size.x - EDGE:
+		dir.x += 1.0
+	if mouse.y <= EDGE:
+		dir.y -= 1.0
+	elif mouse.y >= size.y - EDGE:
+		dir.y += 1.0
+	if dir == Vector2.ZERO:
+		edge_hold = 0.0
+		if edge_pan_dir != Vector2.ZERO:
+			edge_pan_dir = Vector2.ZERO
+			_restore_cursor()
+		return Vector3.ZERO
+	edge_hold += delta
+	if edge_hold < edge_pan_delay:
+		return Vector3.ZERO
+	if dir != edge_pan_dir:
+		edge_pan_dir = dir
+		_show_pan_cursor(dir)
+	return Vector3(dir.x, 0.0, dir.y)
+
+func _clamp_focus() -> void:
+	global_position.x = clampf(global_position.x, area_min.x, area_max.x)
+	global_position.z = clampf(global_position.z, area_min.z, area_max.z)
+	if party_anchor != Vector3.ZERO and leash_radius > 0.0:
+		var offset := Vector3(global_position.x - party_anchor.x, 0.0, global_position.z - party_anchor.z)
+		if offset.length() > leash_radius:
+			var leashed := party_anchor + offset.normalized() * leash_radius
+			global_position.x = clampf(leashed.x, area_min.x, area_max.x)
+			global_position.z = clampf(leashed.z, area_min.z, area_max.z)
+	follow_point.x = clampf(follow_point.x, area_min.x, area_max.x)
+	follow_point.z = clampf(follow_point.z, area_min.z, area_max.z)
+
+func _show_pan_cursor(dir: Vector2) -> void:
+	var key := "%d:%d" % [int(signf(dir.x)), int(signf(dir.y))]
+	if not pan_cursors.has(key):
+		pan_cursors[key] = _make_pan_cursor(dir)
+	Input.set_custom_mouse_cursor(pan_cursors[key], Input.CURSOR_ARROW, Vector2(16, 16))
+
+func _restore_cursor() -> void:
+	Input.set_custom_mouse_cursor(null)
+
+func _make_pan_cursor(dir: Vector2) -> ImageTexture:
+	var image := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var ink := Color(0.98, 0.92, 0.72, 1)
+	var outline := Color(0.08, 0.06, 0.04, 1)
+	var tip := Vector2(16, 16) + dir.normalized() * 12.0
+	_stamp_arrow(image, tip, dir.normalized(), outline, 3)
+	_stamp_arrow(image, tip, dir.normalized(), ink, 2)
+	return ImageTexture.create_from_image(image)
+
+func _stamp_arrow(image: Image, tip: Vector2, dir: Vector2, color: Color, radius: int) -> void:
+	var back := tip - dir * 14.0
+	for i in 15:
+		var point := back.lerp(tip, float(i) / 14.0)
+		_stamp_dot(image, point, color, radius)
+	var side := Vector2(-dir.y, dir.x)
+	for i in 7:
+		var wing := tip - dir * float(i) + side * float(i) * 0.7
+		var wing_b := tip - dir * float(i) - side * float(i) * 0.7
+		_stamp_dot(image, wing, color, radius)
+		_stamp_dot(image, wing_b, color, radius)
+
+func _stamp_dot(image: Image, point: Vector2, color: Color, radius: int) -> void:
+	var cx := int(round(point.x))
+	var cy := int(round(point.y))
+	for y in range(cy - radius, cy + radius + 1):
+		for x in range(cx - radius, cx + radius + 1):
+			if x < 0 or y < 0 or x >= 32 or y >= 32:
+				continue
+			if Vector2(x - cx, y - cy).length() <= float(radius):
+				image.set_pixel(x, y, color)

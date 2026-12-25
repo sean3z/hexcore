@@ -18,6 +18,7 @@ var held_off_model := ""
 var rest_pose := "idle"
 var fallback_sit := false
 var moving := false
+var move_running := false
 var nameplate: Node3D
 var palette: Dictionary = {}
 
@@ -129,8 +130,9 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 		if not moving:
 			_play_rest_pose(actor)
 
-func set_moving(is_moving: bool) -> void:
+func set_moving(is_moving: bool, running: bool = false) -> void:
 	moving = is_moving
+	move_running = running and is_moving
 	if dying:
 		return
 	if moving:
@@ -224,7 +226,10 @@ func is_standing_idle_clip(clip_name: String = "") -> bool:
 	return leaf == "Idle" or leaf == "Idle_Combat" or leaf == "Unarmed_Idle" or leaf == "Idle_A"
 
 func play_move() -> void:
-	_play_clip(["Walking_A", "Walking_B", "Running_A", "Walking", "Walk", "Rat_Walk", "Spider_Walk", "Rat_Run", "Slime_Walk"], true)
+	if move_running:
+		_play_clip(["Running_A", "Running_B", "Walking_A", "Walking_B", "Walking", "Walk", "Rat_Run", "Rat_Walk", "Spider_Walk", "Slime_Walk"], true)
+		return
+	_play_clip(["Walking_A", "Walking_B", "Walking", "Walk", "Running_A", "Rat_Walk", "Spider_Walk", "Rat_Run", "Slime_Walk"], true)
 
 func play_attack() -> void:
 	_play_clip(["1H_Melee_Attack_Chop", "1H_Melee_Attack_Stab", "Unarmed_Melee_Attack_Punch_A"], false)

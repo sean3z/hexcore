@@ -166,6 +166,7 @@ var spell_events_seen := 0
 var spell_vfx: Node3D
 var spell_effects_reduced := false
 var camera_shake_enabled := true
+var edge_pan_enabled := false
 var spell_vfx_shot := ""
 var read_aloud_screen: Node
 var dice_tray: Node
@@ -192,6 +193,7 @@ var goblin_den_shot := false
 var goblin_den_guide_shots := false
 var theme_smoke := false
 var theme_shot := false
+var polish_shot := false
 var loading_screen: Node
 var boot_started_ms := 0
 var _cached_packs: Array = []
@@ -310,6 +312,9 @@ func _boot() -> void:
 	if theme_shot:
 		_show_title_screen()
 		_run_theme_shot()
+		return
+	if polish_shot:
+		_run_polish_shot()
 		return
 	if picker_smoke or picker_shot or picker_empty_shot or picker_broken_shot:
 		_show_title_screen()
@@ -932,6 +937,7 @@ func _refresh(animate: bool) -> void:
 	_update_reaction_prompt()
 	last_overlay_key = ""
 	_update_overlays()
+	_sync_camera_bounds()
 	_follow_active()
 	var room_now := str(state.get("current_room", ""))
 	if room_now != "" and room_now != last_camera_room:
@@ -1003,10 +1009,12 @@ func _sync_units(previous: Dictionary, animate: bool) -> void:
 			units[id] = figure
 		var figure: Node3D = units[id]
 		var dest := _actor_world_pos(actor)
+		var exploring := str(state.get("mode", "")) == "exploration" or _has_roamer()
 		if coop and not _owns_actor(id) and figure.position.distance_to(dest) > 0.05:
 			figure.position = figure.position.lerp(dest, 0.28)
-			if figure.has_method("set_moving"):
-				figure.set_moving(true)
+			_set_figure_moving(figure, actor, dest, true)
+		elif exploring and not headless:
+			_sync_explore_motion(figure, actor, dest)
 		elif animate and not headless and figure.position.distance_to(dest) > 0.05:
 			_tween_unit(figure, dest)
 		elif not animate or headless:
@@ -1060,6 +1068,53 @@ func _present_transition(before: Dictionary, after: Dictionary) -> void:
 	_play_spell_vfx()
 	_play_attack_flash(before, after)
 	_rebuild_hud()
+
+func _sync_explore_motion(figure: Node3D, actor: Dictionary, dest: Vector3) -> void:
+	var delta_move := figure.position.distance_to(dest)
+	var path_feet := float(actor.get("explore_path_feet", 0.0))
+	var moving_now := delta_move > 0.012 or path_feet > 0.2
+	if delta_move > 0.001:
+		var flat := Vector3(dest.x, figure.global_position.y, dest.z)
+		if figure.global_position.distance_to(flat) > 0.02:
+			figure.look_at(flat, Vector3.UP)
+		figure.position = dest
+		if figure.has_method("invalidate_aabb"):
+			figure.invalidate_aabb()
+	_set_figure_moving(figure, actor, dest, moving_now)
+
+func _set_figure_moving(figure: Node3D, actor: Dictionary, dest: Vector3, moving_now: bool) -> void:
+	if not figure.has_method("set_moving"):
+		return
+	if not moving_now:
+		figure.set_moving(false)
+		return
+	var path_feet := float(actor.get("explore_path_feet", 0.0))
+	var running := path_feet > 20.0
+	figure.set_moving(true, running)
+
+func _sync_camera_bounds() -> void:
+	if camera_rig == null or not camera_rig.has_method("set_play_bounds"):
+		return
+	var width := int(state.get("width", 0))
+	var height := int(state.get("height", 0))
+	if width <= 0 or height <= 0:
+		return
+	camera_rig.set_play_bounds(width, height, _party_centroid(), CELL)
+
+func _recenter_camera_on_selected() -> void:
+	if camera_rig == null:
+		return
+	var current := _current_actor()
+	if current.is_empty():
+		current = _actor_in(state, str(state.get("leader", "")))
+	if current.is_empty():
+		return
+	var point := _actor_world_pos(current)
+	if camera_rig.has_method("snap_to_selected"):
+		camera_rig.snap_to_selected(point)
+	else:
+		camera_rig.set_follow(point)
+		camera_rig.snap_to_follow()
 
 func _tween_unit(figure: Node3D, dest: Vector3) -> void:
 	if figure.has_method("set_moving"):
@@ -1622,9 +1677,7 @@ func _on_hotbar_action(action_id: String) -> void:
 		_open_pending_level_up()
 		return
 	if action_id == "recenter":
-		if camera_rig != null and camera_rig.has_method("recenter_combat"):
-			camera_rig.recenter_combat()
-		_follow_active()
+		_recenter_camera_on_selected()
 		return
 	if str(state.get("mode", "")) == "exploration":
 		if action_id == "short_rest" or action_id == "long_rest":
@@ -1744,7 +1797,10 @@ func _process(delta: float) -> void:
 		var party_origin := Vector3.ZERO
 		if not state.is_empty():
 			party_origin = _actor_world_pos(_actor_in(state, str(state.get("leader", "fighter"))))
-		graphics.tick(_active_camera(), party_origin)
+		var look_at := party_origin
+		if camera_rig != null:
+			look_at = camera_rig.global_position
+		graphics.tick(_active_camera(), party_origin, look_at)
 	if profiling:
 		_profile_add("graphics.tick", t0)
 	if coop:
@@ -1785,6 +1841,8 @@ func _process(delta: float) -> void:
 			_profile_add("gameplay_sfx", t0)
 		t0 = Time.get_ticks_usec()
 		_refresh_exploration_frame()
+		_sync_camera_bounds()
+		_follow_active()
 		if profiling:
 			_profile_add("refresh_exploration", t0)
 	else:
@@ -1836,6 +1894,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F3:
 		if graphics != null and graphics.has_method("toggle_overlay"):
 			graphics.toggle_overlay()
+		return
+	if event is InputEventKey and event.pressed and event.keycode == KEY_HOME:
+		_recenter_camera_on_selected()
 		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F8:
 		if volume_panel != null:
@@ -3524,6 +3585,8 @@ func _parse_party_args() -> void:
 			picker_smoke = true
 		elif arg == "--theme-shot":
 			theme_shot = true
+		elif arg == "--polish-shot":
+			polish_shot = true
 		elif arg == "--picker-shot":
 			picker_shot = true
 		elif arg == "--picker-empty-shot":
@@ -3626,6 +3689,10 @@ func _hide_party_select() -> void:
 	var panel: Node = hud_root.slot("party_select") if hud_root != null else null
 	if panel != null:
 		panel.visible = false
+	for id in ["status", "hotbar", "log"]:
+		var slot_node: Node = hud_root.slot(id) if hud_root != null else null
+		if slot_node is CanvasItem:
+			(slot_node as CanvasItem).visible = true
 
 func _strip_root_prefix(text: String, root: String, replacement: String) -> String:
 	if root == "":
@@ -6752,7 +6819,17 @@ func _build_volume_panel() -> void:
 		_save_vfx_settings()
 	)
 	box.add_child(shake)
-	volume_panel.offset_bottom = 280
+	var edge := CheckBox.new()
+	edge.text = "Edge panning"
+	edge.button_pressed = edge_pan_enabled
+	edge.toggled.connect(func(pressed: bool) -> void:
+		edge_pan_enabled = pressed
+		if camera_rig != null and camera_rig.has_method("set_edge_pan_enabled"):
+			camera_rig.set_edge_pan_enabled(edge_pan_enabled)
+		_save_vfx_settings()
+	)
+	box.add_child(edge)
+	volume_panel.offset_bottom = 320
 	hud.add_child(volume_panel)
 
 func _volume_slider(caption: String, key: String) -> HBoxContainer:
@@ -6909,13 +6986,17 @@ func _load_vfx_settings() -> void:
 		return
 	spell_effects_reduced = str(cfg.get_value("vfx", "spell_effects", "full")) == "reduced"
 	camera_shake_enabled = bool(cfg.get_value("vfx", "camera_shake", true))
+	edge_pan_enabled = bool(cfg.get_value("camera", "edge_pan", false))
 	if spell_vfx != null and spell_vfx.has_method("set_reduced"):
 		spell_vfx.set_reduced(spell_effects_reduced)
+	if camera_rig != null and camera_rig.has_method("set_edge_pan_enabled"):
+		camera_rig.set_edge_pan_enabled(edge_pan_enabled)
 
 func _save_vfx_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("vfx", "spell_effects", "reduced" if spell_effects_reduced else "full")
 	cfg.set_value("vfx", "camera_shake", camera_shake_enabled)
+	cfg.set_value("camera", "edge_pan", edge_pan_enabled)
 	cfg.save("user://hexcore_vfx.cfg")
 
 func _force_turn(actor_id: String) -> void:
@@ -8448,8 +8529,32 @@ func _dump_perf_and_quit() -> void:
 	get_tree().quit()
 
 func _finish_area_graphics() -> void:
+	_ensure_area_backdrop()
+	_sync_camera_bounds()
 	if graphics != null and graphics.has_method("on_area_built"):
 		graphics.on_area_built(get_node_or_null("Board"), lights_root)
+
+func _ensure_area_backdrop() -> void:
+	var width := int(state.get("width", 16))
+	var height := int(state.get("height", 12))
+	var outdoor := _board_is_outdoor()
+	var existing := get_node_or_null("AreaBackdrop")
+	if existing != null:
+		existing.queue_free()
+	var backdrop := MeshInstance3D.new()
+	backdrop.name = "AreaBackdrop"
+	var plane := BoxMesh.new()
+	plane.size = Vector3(float(width) * CELL + 96.0, 0.2, float(height) * CELL + 96.0)
+	backdrop.mesh = plane
+	backdrop.position = Vector3(float(width) * CELL * 0.5, -0.28, float(height) * CELL * 0.5)
+	var color := Color(0.30, 0.42, 0.22) if outdoor else Color(0.16, 0.14, 0.12)
+	if not outdoor:
+		color = Color(0.27, 0.23, 0.19)
+	var mat := _mat(color, 0.96)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	backdrop.material_override = mat
+	backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(backdrop)
 
 func _preload_map_scene(scene_path: String) -> void:
 	if scene_path == "" or _preloaded_maps.has(scene_path) or not ResourceLoader.exists(scene_path):
@@ -8518,5 +8623,87 @@ func _refresh_exploration_frame() -> void:
 		_rebuild_hud()
 		if profiling:
 			_profile_add("rebuild_hud", t0)
+
+func _save_polish_shot(label: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var image := get_viewport().get_texture().get_image()
+	if image == null:
+		push_error("polish shot missing image for %s" % label)
+		return
+	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
+	var path := "/opt/cursor/artifacts/%s.png" % label
+	image.save_png(path)
+	print("POLISH_SHOT %s %sx%s" % [path, image.get_width(), image.get_height()])
+
+func _run_polish_shot() -> void:
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
+	_prepare_campaign_pack()
+	_apply_campaign_theme()
+	_show_party_select()
+	await _save_polish_shot("party_1080")
+	_hide_party_select()
+	await _start_solo_encounter()
+	_hide_loading()
+	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+		read_aloud_screen.hide_text()
+	_on_read_aloud_skipped()
+	await get_tree().process_frame
+	if camera_rig != null:
+		camera_rig.set("distance", 28.0)
+		if camera_rig.has_method("snap_to_follow"):
+			camera_rig.snap_to_follow()
+	await get_tree().create_timer(0.35).timeout
+	await _save_polish_shot("briarwatch_zoom_out")
+	if camera_rig != null:
+		camera_rig.set("follow_enabled", false)
+		var party := _party_centroid()
+		camera_rig.global_position = party + Vector3(40.0, 0.0, 40.0)
+		_sync_camera_bounds()
+		if camera_rig.has_method("_clamp_focus"):
+			camera_rig._clamp_focus()
+		if camera_rig.has_method("_apply_camera"):
+			camera_rig._apply_camera()
+	await get_tree().create_timer(0.2).timeout
+	await _save_polish_shot("camera_clamp_edge")
+	_recenter_camera_on_selected()
+	var leader := str(state.get("leader", "fighter"))
+	_submit_explore_move(leader, 32.5, 27.5)
+	for _i in 16:
+		encounter.advance_exploration(0.05)
+		_refresh_exploration_frame()
+		_sync_camera_bounds()
+		await get_tree().process_frame
+		if units.has(leader) and units[leader].has_method("current_animation_clip"):
+			var clip := str(units[leader].current_animation_clip())
+			if clip.contains("Walk") or clip.contains("Run"):
+				break
+	if units.has(leader) and units[leader].has_method("current_animation_clip"):
+		print("POLISH_WALK_CLIP ", units[leader].current_animation_clip())
+	await _save_polish_shot("walk_mid_stride")
+	_submit_explore_move(leader, 17.5, 32.5)
+	for _j in 28:
+		encounter.advance_exploration(0.08)
+		_refresh_exploration_frame()
+		await get_tree().process_frame
+	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+		read_aloud_screen.hide_text()
+	_start_dialogue("pell")
+	_sync_dialogue()
+	await get_tree().create_timer(0.25).timeout
+	await _save_polish_shot("dialogue_1080")
+	if dialogue_screen != null:
+		dialogue_screen.visible = false
+	_set_modal_hud(false)
+	_last_hud_key = ""
+	_rebuild_hud()
+	_rebuild_log()
+	await _save_polish_shot("hud_log_1080")
+	DisplayServer.window_set_size(Vector2i(2560, 1440))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_polish_shot("hud_log_1440")
+	print("POLISH_SHOT_OK")
+	get_tree().quit()
 
 

@@ -30,9 +30,9 @@ func set_actions(actions: Array) -> void:
 func set_groups(groups: Dictionary, show_end_turn: bool) -> void:
 	_fill_row(action_row, groups.get("actions", []))
 	var spells: Array = groups.get("spells", [])
-	var mid := int(ceil(float(spells.size()) / 2.0))
-	_fill_row(spell_row_a, spells.slice(0, mid))
-	_fill_row(spell_row_b, spells.slice(mid, spells.size()))
+	# Keep character/lead buttons on one row; wrapping was splitting them.
+	_fill_row(spell_row_a, spells)
+	_fill_row(spell_row_b, [])
 	_fill_row(common_row, groups.get("common", []))
 	end_turn_button.visible = show_end_turn
 

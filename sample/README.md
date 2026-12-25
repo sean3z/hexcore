@@ -15,8 +15,9 @@ concentration on unit labels, and a reaction prompt for opportunity
 attacks and Shield. Exploration has short rest, long rest, hit dice, and
 Hide.
 
-Camera: Q/E or middle-mouse orbit, WASD or screen-edge pan, scroll zoom,
-Space to resume following the active unit.
+Camera: Q/E or middle-mouse orbit, WASD pan, scroll zoom,
+Space to resume following the active unit, Home to snap back to the selected character.
+Edge panning is off by default and can be enabled in the F8 panel.
 
 Build the GDExtension first, then copy or let CMake place the library in
 `sample/bin/`.

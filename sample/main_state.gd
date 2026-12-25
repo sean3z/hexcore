@@ -67,8 +67,11 @@ var smoke_started_ms := 0
 
 var status_bar: Node
 var turn_bar: Node
+var party_bar: Node
 var hotbar_panel: Node
 var log_panel: Node
+var turn_banner: Label
+var last_banner_turn := ""
 var hud_root: Node
 var hud: CanvasLayer
 var float_layer: CanvasLayer
@@ -1143,7 +1146,7 @@ func _show_party_select() -> void:
 	_hide_loading()
 	_set_hud_visible(true)
 	pending_party_choice = true
-	for id in ["status", "initiative", "hotbar", "log", "lobby", "reaction"]:
+	for id in ["status", "initiative", "hotbar", "log", "lobby", "reaction", "party_bar"]:
 		var slot_node: Node = hud_root.slot(id) if hud_root != null else null
 		if slot_node is CanvasItem:
 			(slot_node as CanvasItem).visible = false
@@ -1194,7 +1197,7 @@ func _hide_party_select() -> void:
 	var panel: Node = hud_root.slot("party_select") if hud_root != null else null
 	if panel != null:
 		panel.visible = false
-	for id in ["status", "hotbar", "log"]:
+	for id in ["status", "hotbar", "log", "party_bar"]:
 		var slot_node: Node = hud_root.slot(id) if hud_root != null else null
 		if slot_node is CanvasItem:
 			(slot_node as CanvasItem).visible = true
@@ -2857,7 +2860,10 @@ func _build_hud() -> void:
 		hud_root._load_layout()
 	status_bar = hud_root.slot("status")
 	turn_bar = hud_root.slot("initiative")
+	party_bar = hud_root.slot("party_bar")
 	hotbar_panel = hud_root.slot("hotbar")
+	if party_bar != null and party_bar.has_signal("member_pressed"):
+		party_bar.member_pressed.connect(_on_party_bar_member)
 	log_panel = hud_root.slot("log")
 	reaction_panel = hud_root.slot("reaction")
 	lobby_panel = hud_root.slot("lobby")
@@ -4124,80 +4130,99 @@ func _run_ux_shot() -> void:
 func _run_portrait_shot() -> void:
 	_hide_loading()
 	var npcs := [
-		{"id": "ulric", "model": "farmer_a", "tint": "#6a4030"},
-		{"id": "branna", "model": "farmer_b", "tint": "#c4a15a"},
-		{"id": "caldra", "model": "cleric_body", "tint": "#d8d0b0"},
+		{"id": "fighter", "model": "knight", "tint": ""},
+		{"id": "wizard", "model": "mage", "tint": ""},
+		{"id": "cleric", "model": "knight", "tint": "#d8d0b0"},
+		{"id": "goblin", "model": "goblin", "tint": "#6d8a3c"},
+		{"id": "bugbear", "model": "barbarian", "tint": "#6a4a32"},
+		{"id": "skeleton", "model": "skeleton", "tint": ""},
+		{"id": "zombie", "model": "skeleton", "tint": "#6a7a58"},
+		{"id": "wolf", "model": "wolf", "tint": ""},
+		{"id": "pell", "model": "rogue_hooded", "tint": "#c5d4ea"},
+		{"id": "mira", "model": "mage", "tint": "#8a6a9a"},
+		{"id": "skrit", "model": "goblin", "tint": "#6d8a3c"},
+		{"id": "steward", "model": "knight", "tint": "#8a7040"},
+		{"id": "ulric", "model": "barbarian", "tint": "#6a4030"},
+		{"id": "branna", "model": "knight", "tint": "#c4a15a"},
+		{"id": "caldra", "model": "mage", "tint": "#d8d0b0"},
 		{"id": "elowen", "model": "mage", "tint": "#6a5a7a"},
 		{"id": "garrick", "model": "barbarian", "tint": "#8a4a32"},
-		{"id": "harl", "model": "lorekeeper", "tint": "#c5d4ea"},
-		{"id": "hesta", "model": "farmer_b", "tint": "#b8894a"},
-		{"id": "joss", "model": "farmer_a", "tint": "#8a4a32"},
-		{"id": "market_local", "model": "farmer_b", "tint": "#c8b48a"},
-		{"id": "ned", "model": "farmer_a", "tint": "#7a6248"},
-		{"id": "odo", "model": "farmer_b", "tint": "#6b5344"},
-		{"id": "sera", "model": "plant_warrior", "tint": "#4f7a3a"},
-		{"id": "square_local", "model": "farmer_a", "tint": "#9a8060"},
+		{"id": "harl", "model": "knight", "tint": "#c5d4ea"},
+		{"id": "hesta", "model": "rogue_hooded", "tint": "#b8894a"},
+		{"id": "joss", "model": "barbarian", "tint": "#8a4a32"},
+		{"id": "market_local", "model": "rogue_hooded", "tint": "#c8b48a"},
+		{"id": "ned", "model": "barbarian", "tint": "#7a6248"},
+		{"id": "odo", "model": "knight", "tint": "#6b5344"},
+		{"id": "sera", "model": "rogue_hooded", "tint": "#4f7a3a"},
+		{"id": "square_local", "model": "barbarian", "tint": "#9a8060"},
 		{"id": "tamsin", "model": "rogue_hooded", "tint": "#8a7040"},
-		{"id": "tovin", "model": "marksman", "tint": "#5a6840"},
-		{"id": "wenna", "model": "farmer_b", "tint": "#d0a070"},
+		{"id": "tovin", "model": "rogue_hooded", "tint": "#5a6840"},
+		{"id": "wenna", "model": "mage", "tint": "#d0a070"},
 	]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/portraits"))
 	for npc in npcs:
 		var viewport := SubViewport.new()
-		viewport.size = Vector2i(192, 192)
+		viewport.size = Vector2i(256, 256)
 		viewport.transparent_bg = false
 		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		viewport.own_world_3d = true
 		add_child(viewport)
 		var holder := Node3D.new()
 		viewport.add_child(holder)
-		var light := DirectionalLight3D.new()
-		light.rotation_degrees = Vector3(-35, 30, 0)
-		light.light_energy = 1.2
-		holder.add_child(light)
+		var env := WorldEnvironment.new()
+		var environment := Environment.new()
+		environment.background_mode = Environment.BG_COLOR
+		environment.background_color = Color(0.07, 0.06, 0.05)
+		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		environment.ambient_light_color = Color(0.18, 0.15, 0.12)
+		environment.ambient_light_energy = 0.35
+		env.environment = environment
+		holder.add_child(env)
+		var key := DirectionalLight3D.new()
+		key.rotation_degrees = Vector3(-28, 38, 0)
+		key.light_energy = 1.25
+		key.light_color = Color(1.0, 0.92, 0.78)
+		key.shadow_enabled = true
+		holder.add_child(key)
+		var fill := DirectionalLight3D.new()
+		fill.rotation_degrees = Vector3(-10, -50, 0)
+		fill.light_energy = 0.35
+		fill.light_color = Color(0.55, 0.62, 0.78)
+		holder.add_child(fill)
 		var cam := Camera3D.new()
-		cam.position = Vector3(0.0, 1.48, 1.55)
+		cam.fov = 26.0
 		holder.add_child(cam)
-		cam.look_at(Vector3(0.0, 1.38, 0.0), Vector3.UP)
 		var model_id := str(npc.get("model", ""))
-		var base_path := "res://data/srd51/model_bases/%s.yaml" % model_id
-		if not FileAccess.file_exists(base_path):
-			base_path = _data_root().path_join("srd51").path_join("model_bases").path_join(model_id + ".yaml")
+		var base_path := _data_root().path_join("srd51").path_join("model_bases").path_join(model_id + ".yaml")
 		var packed_path := ""
+		var model_scale := 1.0
 		if FileAccess.file_exists(base_path):
 			for line in FileAccess.get_file_as_string(base_path).split("\n"):
-				if line.strip_edges().begins_with("path:"):
-					packed_path = line.strip_edges().substr(5).strip_edges()
-		if packed_path == "" or not ResourceLoader.exists(packed_path):
-			var fallback := "res://data/srd51/model_fallbacks.yaml"
-			if not FileAccess.file_exists(fallback):
-				fallback = _data_root().path_join("srd51").path_join("model_fallbacks.yaml")
-			var base_id := ""
-			if FileAccess.file_exists(fallback):
-				var pending := false
-				for line in FileAccess.get_file_as_string(fallback).split("\n"):
-					var trimmed := line.strip_edges()
-					if trimmed == "- id: " + model_id:
-						pending = true
-					elif pending and trimmed.begins_with("base:"):
-						base_id = trimmed.substr(5).strip_edges()
-						break
-			if base_id != "":
-				var base_file := "res://data/srd51/model_bases/%s.yaml" % base_id
-				if not FileAccess.file_exists(base_file):
-					base_file = _data_root().path_join("srd51").path_join("model_bases").path_join(base_id + ".yaml")
-				if FileAccess.file_exists(base_file):
-					for line in FileAccess.get_file_as_string(base_file).split("\n"):
-						if line.strip_edges().begins_with("path:"):
-							packed_path = line.strip_edges().substr(5).strip_edges()
+				var trimmed := line.strip_edges()
+				if trimmed.begins_with("path:"):
+					packed_path = trimmed.substr(5).strip_edges()
+				elif trimmed.begins_with("scale:"):
+					model_scale = float(trimmed.substr(6).strip_edges())
 		if packed_path.begins_with("res://") and ResourceLoader.exists(packed_path):
 			var packed: PackedScene = load(packed_path)
 			if packed != null:
 				var inst := packed.instantiate()
 				holder.add_child(inst)
 				if inst is Node3D:
-					(inst as Node3D).rotation_degrees.y = 0.0
-					(inst as Node3D).scale = Vector3(1.35, 1.35, 1.35)
+					(inst as Node3D).rotation_degrees.y = 32.0
+					(inst as Node3D).scale = Vector3.ONE * model_scale
+					var tint := str(npc.get("tint", ""))
+					if tint != "":
+						_tint_portrait_model(inst, Color(tint))
+					await get_tree().process_frame
+					var bounds := _portrait_bounds(inst)
+					var head := bounds.position + Vector3(bounds.size.x * 0.5, bounds.size.y * 0.70, bounds.size.z * 0.5)
+					var dist := maxf(1.05, bounds.size.y * 1.25)
+					if model_id == "wolf":
+						head = bounds.position + Vector3(bounds.size.x * 0.78, bounds.size.y * 0.58, bounds.size.z * 0.5)
+						dist = maxf(1.35, bounds.size.x * 0.42)
+					cam.position = head + Vector3(dist * 0.42, dist * 0.08, dist)
+					cam.look_at(head, Vector3.UP)
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var image := viewport.get_texture().get_image()
@@ -4207,6 +4232,41 @@ func _run_portrait_shot() -> void:
 			print("PORTRAIT ", id)
 		viewport.queue_free()
 	get_tree().quit()
+
+
+func _portrait_bounds(node: Node) -> AABB:
+	var bounds := AABB()
+	var started := false
+	var stack: Array = [node]
+	while not stack.is_empty():
+		var current: Node = stack.pop_back()
+		if current is MeshInstance3D:
+			var mesh := current as MeshInstance3D
+			var local := mesh.get_aabb()
+			var xf := mesh.global_transform
+			var world := xf * local
+			if not started:
+				bounds = world
+				started = true
+			else:
+				bounds = bounds.merge(world)
+		for child in current.get_children():
+			stack.append(child)
+	if not started:
+		return AABB(Vector3(-0.3, 0, -0.3), Vector3(0.6, 1.2, 0.6))
+	return bounds
+
+
+func _tint_portrait_model(node: Node, tint: Color) -> void:
+	if node is MeshInstance3D:
+		var mesh := node as MeshInstance3D
+		var mat := mesh.get_active_material(0)
+		if mat is BaseMaterial3D:
+			var copy := (mat as BaseMaterial3D).duplicate()
+			copy.albedo_color = tint
+			mesh.material_override = copy
+	for child in node.get_children():
+		_tint_portrait_model(child, tint)
 
 
 
@@ -4326,6 +4386,13 @@ func _save_theme_shot(name: String) -> void:
 	var late_tutorial := find_child("TutorialPanel", true, false)
 	if late_tutorial != null:
 		late_tutorial.visible = false
+	if dice_tray is CanvasItem:
+		(dice_tray as CanvasItem).visible = false
+	var dice_layer := get_node_or_null("DiceLayer")
+	if dice_layer != null:
+		dice_layer.visible = false
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var image := get_viewport().get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
 	if image != null:
@@ -4340,9 +4407,14 @@ func _run_theme_sheet_shot() -> void:
 		_show_title_screen()
 		await _save_theme_shot("title_screen")
 		return
+	if theme_shot_kind == "mothwick" or theme_shot_kind == "sheet-mothwick":
+		campaign_pack_path = _game_root().path_join("examples").path_join("mothwick_vale")
+		_prepare_campaign_pack()
+		_apply_campaign_theme()
 	_ensure_campaign_ready()
 	_ensure_world()
 	await _start_solo_encounter()
+	_apply_campaign_theme()
 	_hide_loading()
 	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
 		read_aloud_screen.hide_text()
@@ -4362,6 +4434,12 @@ func _run_theme_sheet_shot() -> void:
 		_enter_combat_for_layout()
 		_refresh(false)
 		await _save_theme_shot("hud_combat")
+		return
+	if theme_shot_kind == "explore":
+		await _save_theme_shot("hud_explore")
+		return
+	if theme_shot_kind == "mothwick":
+		await _save_theme_shot("mothwick_variant")
 		return
 	if theme_shot_kind == "inventory":
 		_open_inventory()
@@ -7719,8 +7797,10 @@ func _rebuild_hud() -> void:
 		])
 	_set_mode_caption("Mode: %s" % _mode_caption())
 	_rebuild_turn_bar()
+	_rebuild_party_bar()
 	_rebuild_hotbar()
 	_rebuild_log()
+	_maybe_turn_banner()
 	_sync_combat_log_visibility()
 	if modal_open:
 		_set_modal_hud(true)
@@ -9201,7 +9281,7 @@ func _rebuild_hotbar() -> void:
 		return
 	var actions: Array = []
 	if str(state.get("mode", "")) == "exploration":
-		hotbar_panel.set_resources("Click ground to walk. Click a party member to lead. Darkvision shows in gray beyond torchlight.")
+		hotbar_panel.set_resources("Exploration")
 		actions.append({"id": "short_rest", "label": "Short Rest", "tooltip": "Short Rest", "icon": "campfire"})
 		actions.append({"id": "long_rest", "label": "Long Rest", "tooltip": "Long Rest", "icon": "moon"})
 		actions.append({"id": "spend_hit_die", "label": "Hit Die"})
@@ -9217,7 +9297,7 @@ func _rebuild_hotbar() -> void:
 			if str(actor.get("side", "")) == "party":
 				var captured := str(actor.get("id", ""))
 				leads.append({"id": "lead:" + captured, "label": "Lead " + str(actor.get("name", captured))})
-		hotbar_panel.set_groups({"actions": actions, "spells": leads, "common": []}, false)
+		hotbar_panel.set_groups({"actions": actions, "spells": [], "common": leads}, false)
 		return
 	var current := _current_actor()
 	if current.is_empty():
@@ -9288,11 +9368,17 @@ func _sync_dialogue_async() -> void:
 	var talk: Dictionary = state.get("dialogue", {}).duplicate(true)
 	var npc := _actor_in(state, str(talk.get("npc_id", "")))
 	if not npc.is_empty():
-		var bust := await _npc_bust_portrait(npc)
-		if bust != "":
-			talk["portrait"] = bust
-		elif str(talk.get("portrait", "")) == "":
+		if str(talk.get("portrait", "")) == "":
 			talk["portrait"] = str(npc.get("portrait", ""))
+		if str(talk.get("portrait", "")) == "":
+			var npc_id := str(npc.get("id", ""))
+			var shipped := "res://assets/portraits/%s.png" % npc_id
+			if ResourceLoader.exists(shipped):
+				talk["portrait"] = shipped
+		if str(talk.get("portrait", "")) == "":
+			var bust := await _npc_bust_portrait(npc)
+			if bust != "":
+				talk["portrait"] = bust
 	elif str(talk.get("portrait", "")) == "":
 		pass
 	if bool(talk.get("active", false)):
@@ -9399,6 +9485,52 @@ func _rebuild_turn_bar() -> void:
 		})
 	last_order = order.duplicate()
 	turn_bar.set_order(entries)
+
+
+func _rebuild_party_bar() -> void:
+	if party_bar == null or not party_bar.has_method("set_party"):
+		return
+	party_bar.set_party(state.get("actors", []), str(state.get("leader", "")))
+
+
+func _on_party_bar_member(actor_id: String) -> void:
+	if str(state.get("mode", "")) == "exploration":
+		_on_hotbar_action("lead:" + actor_id)
+	else:
+		player_id = str(_actor_in(state, actor_id).get("player_id", player_id))
+
+
+func _maybe_turn_banner() -> void:
+	if str(state.get("mode", "")) != "combat":
+		last_banner_turn = ""
+		if turn_banner != null:
+			turn_banner.visible = false
+		return
+	var current := str(state.get("current", ""))
+	if current == "" or current == last_banner_turn:
+		return
+	last_banner_turn = current
+	if hud == null:
+		return
+	if turn_banner == null:
+		turn_banner = Label.new()
+		turn_banner.name = "TurnBanner"
+		turn_banner.theme_type_variation = &"TitleLabel"
+		turn_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		turn_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		turn_banner.offset_left = -280
+		turn_banner.offset_right = 280
+		turn_banner.offset_top = 118
+		turn_banner.offset_bottom = 168
+		turn_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hud.add_child(turn_banner)
+	turn_banner.text = _actor_display_name(current)
+	turn_banner.visible = true
+	turn_banner.modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_property(turn_banner, "modulate:a", 1.0, 0.14)
+	tween.tween_interval(0.7)
+	tween.tween_property(turn_banner, "modulate:a", 0.0, 0.18)
 
 
 
@@ -9537,16 +9669,18 @@ func _build_pause_menu() -> void:
 	pause_menu.visible = false
 	pause_menu.process_mode = Node.PROCESS_MODE_ALWAYS
 	pause_menu.theme = load("res://ui/theme_select.gd").load_active_theme()
+	pause_menu.theme_type_variation = &"OpaquePanel"
 	pause_menu.set_anchors_preset(Control.PRESET_CENTER)
-	pause_menu.offset_left = -200
-	pause_menu.offset_top = -180
-	pause_menu.offset_right = 200
-	pause_menu.offset_bottom = 180
+	pause_menu.offset_left = -240
+	pause_menu.offset_top = -260
+	pause_menu.offset_right = 240
+	pause_menu.offset_bottom = 260
 	var box := VBoxContainer.new()
 	pause_menu.add_child(box)
 	var title := Label.new()
 	title.text = tr("Paused")
-	title.theme_type_variation = &"HudTitle"
+	title.theme_type_variation = &"TitleLabel"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	save_list = ItemList.new()
 	save_list.custom_minimum_size = Vector2(0, 96)
@@ -9555,6 +9689,11 @@ func _build_pause_menu() -> void:
 	for action in ["Resume", "Save", "Load", "Settings", "Quit to Title"]:
 		var button := Button.new()
 		button.text = action
+		button.theme_type_variation = &"ChoiceButton"
+		if action == "Save":
+			button.icon = load("res://assets/ui/icons/save.png")
+		elif action == "Settings":
+			button.icon = load("res://assets/ui/icons/settings.png")
 		button.pressed.connect(_pause_action.bind(action))
 		box.add_child(button)
 	pause_layer.add_child(pause_menu)
@@ -10138,6 +10277,10 @@ func _spawn_floater_for(actor_name: String, text: String, color: Color, prefer_h
 		"color": color,
 	})
 	_place_floater(floaters.back())
+	screen_label.modulate.a = 0.0
+	var tween := screen_label.create_tween()
+	tween.tween_property(screen_label, "modulate:a", 1.0, 0.12)
+	tween.parallel().tween_property(screen_label, "position:y", screen_label.position.y - 28.0, 0.7)
 
 
 

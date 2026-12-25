@@ -49,8 +49,9 @@ text = "Choose a campaign, continue a save, or host and join co-op."
 horizontal_alignment = 1
 
 [node name="CampaignCaption" type="Label" parent="Box"]
+theme_type_variation = &"SectionLabel"
 layout_mode = 2
-text = "Campaigns"
+text = "CAMPAIGNS"
 horizontal_alignment = 1
 
 [node name="CampaignList" type="ItemList" parent="Box"]

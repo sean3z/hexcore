@@ -16,6 +16,7 @@ func apply(actor: Dictionary, active: bool, color: Color) -> void:
 	_apply_portrait(str(actor.get("portrait", "")), caption)
 	name_label.text = caption
 	hp_label.text = "%s/%s" % [actor.get("hp", 0), actor.get("max_hp", 0)]
+	modulate = Color(1.08, 1.02, 0.88) if active else Color(0.86, 0.84, 0.8)
 
 func _apply_portrait(path: String, caption: String) -> void:
 	var texture: Texture2D = null

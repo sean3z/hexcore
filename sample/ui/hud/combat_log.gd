@@ -10,6 +10,25 @@ var spell_names: Dictionary = {}
 func set_spell_names(names: Dictionary) -> void:
 	spell_names = names
 
+func _ready() -> void:
+	var title := get_node_or_null("Box/LogTitle")
+	if title is Label:
+		(title as Label).mouse_filter = Control.MOUSE_FILTER_STOP
+		(title as Label).gui_input.connect(func(event: InputEvent):
+			if event is InputEventMouseButton and event.pressed:
+				_toggle_collapsed()
+		)
+
+func _toggle_collapsed() -> void:
+	var collapsed := log_scroll.visible
+	log_scroll.visible = not collapsed
+	dice_scroll.visible = not collapsed
+	var dice_title := get_node_or_null("Box/DiceTitle")
+	if dice_title:
+		dice_title.visible = not collapsed
+	var tween := create_tween()
+	tween.tween_property(self, "modulate:a", 0.92 if collapsed else 1.0, 0.14)
+
 func set_logs(combat_lines: Array, dice_entries: Array) -> void:
 	var text := "\n\n"
 	for line in combat_lines:

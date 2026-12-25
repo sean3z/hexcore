@@ -24,15 +24,20 @@ func _ready() -> void:
 
 func _place_above_actions() -> void:
 	set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	offset_left = -340.0
-	offset_right = 340.0
-	offset_bottom = -212.0
-	offset_top = -500.0
+	offset_left = -460.0
+	offset_right = 460.0
+	offset_bottom = -168.0
+	offset_top = -560.0
 
 func show_dialogue(dialogue: Dictionary, local_player_id: String) -> void:
+	var was_visible := visible
 	visible = bool(dialogue.get("active", false))
 	if not visible:
 		return
+	if not was_visible:
+		modulate.a = 0.0
+		var tween := create_tween()
+		tween.tween_property(self, "modulate:a", 1.0, 0.16)
 	speaker_label.text = str(dialogue.get("speaker", dialogue.get("npc_name", "NPC")))
 	_apply_portrait(dialogue)
 	body_label.text = str(dialogue.get("text", ""))
@@ -50,6 +55,8 @@ func show_dialogue(dialogue: Dictionary, local_player_id: String) -> void:
 		if bool(response.get("has_check", false)):
 			label = "%s  [%s DC %s]" % [label, str(response.get("skill", "check")).capitalize(), str(response.get("dc", 0))]
 		button.text = label
+		button.theme_type_variation = &"ChoiceButton"
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.disabled = not can_choose
 		var response_id := str(response.get("id", ""))
 		button.pressed.connect(func(): response_chosen.emit(response_id))

@@ -11,73 +11,74 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -380.0
-offset_top = -500.0
-offset_right = 380.0
-offset_bottom = -204.0
+offset_left = -460.0
+offset_top = -560.0
+offset_right = 460.0
+offset_bottom = -168.0
 grow_horizontal = 2
 grow_vertical = 0
-custom_minimum_size = Vector2(640, 240)
+custom_minimum_size = Vector2(920, 320)
 script = ExtResource("1")
 
-[node name="Root" type="VBoxContainer" parent="."]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="PortraitRow" type="HBoxContainer" parent="Root"]
+[node name="Root" type="HBoxContainer" parent="."]
 layout_mode = 2
 
-[node name="PortraitFrame" type="PanelContainer" parent="Root/PortraitRow"]
+[node name="PortraitFrame" type="PanelContainer" parent="Root"]
 unique_name_in_owner = true
 theme_type_variation = &"PortraitFrame"
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(168, 168)
 layout_mode = 2
+size_flags_vertical = 0
 
-[node name="Portrait" type="TextureRect" parent="Root/PortraitRow/PortraitFrame"]
+[node name="Portrait" type="TextureRect" parent="Root/PortraitFrame"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(88, 88)
+custom_minimum_size = Vector2(156, 156)
 layout_mode = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="LetterTile" type="Label" parent="Root/PortraitRow/PortraitFrame"]
+[node name="LetterTile" type="Label" parent="Root/PortraitFrame"]
 unique_name_in_owner = true
 layout_mode = 2
 horizontal_alignment = 1
 vertical_alignment = 1
 text = "?"
 
-[node name="SpeakerLabel" type="Label" parent="Root"]
+[node name="Talk" type="VBoxContainer" parent="Root"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SpeakerLabel" type="Label" parent="Root/Talk"]
 unique_name_in_owner = true
 theme_type_variation = &"TitleLabel"
 layout_mode = 2
 text = "Speaker"
-horizontal_alignment = 1
 
-[node name="BodyLabel" type="Label" parent="Root"]
+[node name="BodyLabel" type="Label" parent="Root/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 3
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 72)
 
-[node name="CheckLabel" type="Label" parent="Root"]
+[node name="CheckLabel" type="Label" parent="Root/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 3
 
-[node name="HintLabel" type="Label" parent="Root"]
+[node name="HintLabel" type="Label" parent="Root/Talk"]
 unique_name_in_owner = true
+theme_type_variation = &"SectionLabel"
 layout_mode = 2
 autowrap_mode = 3
 text = "Choose a response."
 
-[node name="ResponseList" type="VBoxContainer" parent="Root"]
+[node name="ResponseList" type="VBoxContainer" parent="Root/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 12
 size_flags_vertical = 3
 
-[node name="CloseButton" type="Button" parent="Root"]
+[node name="CloseButton" type="Button" parent="Root/Talk"]
 unique_name_in_owner = true
+theme_type_variation = &"ChoiceButton"
 layout_mode = 2
 text = "Leave"

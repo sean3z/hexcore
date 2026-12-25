@@ -33,6 +33,9 @@ var tabs: TabContainer
 func _ready() -> void:
 	theme = load("res://ui/theme_select.gd").load_active_theme()
 	theme_type_variation = &"OpaquePanel"
+	modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_property(self, "modulate:a", 1.0, 0.16)
 	set_anchors_preset(Control.PRESET_CENTER)
 	offset_left = -460
 	offset_top = -320
@@ -159,8 +162,11 @@ func _fill_overview() -> void:
 	var box := _tab_body(0)
 	var row := HBoxContainer.new()
 	box.add_child(row)
+	var frame := PanelContainer.new()
+	frame.theme_type_variation = &"PortraitFrame"
+	frame.custom_minimum_size = Vector2(148, 148)
 	var portrait := TextureRect.new()
-	portrait.custom_minimum_size = Vector2(128, 128)
+	portrait.custom_minimum_size = Vector2(136, 136)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var portrait_path := str(actor.get("portrait", ""))
@@ -169,7 +175,8 @@ func _fill_overview() -> void:
 		portrait_path = "res://assets/portraits/%s.png" % class_id
 	if ResourceLoader.exists(portrait_path) or FileAccess.file_exists(portrait_path):
 		portrait.texture = load(portrait_path)
-	row.add_child(portrait)
+	frame.add_child(portrait)
+	row.add_child(frame)
 	var ident := VBoxContainer.new()
 	ident.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(ident)
@@ -195,7 +202,7 @@ func _fill_overview() -> void:
 		var cell := VBoxContainer.new()
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.add_child(_label(str(pair[0]), "SectionLabel"))
-		cell.add_child(_label(str(pair[1]), "TitleLabel"))
+		cell.add_child(_label(str(pair[1]), "StatValue"))
 		stats.add_child(cell)
 	box.add_child(_label(tr("Abilities"), "SectionLabel"))
 	var abilities := HBoxContainer.new()
@@ -204,13 +211,39 @@ func _fill_overview() -> void:
 		var score := _ability_score(key)
 		var cell := VBoxContainer.new()
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(36, 36)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var icon_path := "res://assets/ui/icons/%s.png" % key
+		if ResourceLoader.exists(icon_path):
+			icon.texture = load(icon_path)
+		cell.add_child(icon)
 		cell.add_child(_label(key.to_upper(), "SectionLabel"))
-		cell.add_child(_label(str(score), "TitleLabel"))
+		cell.add_child(_label(str(score), "StatValue"))
 		cell.add_child(_label(_fmt_mod(_mod(score))))
 		abilities.add_child(cell)
 	var conditions: Array = actor.get("conditions", [])
 	box.add_child(_label(tr("Conditions"), "SectionLabel"))
-	box.add_child(_label(tr("None") if conditions.is_empty() else ", ".join(conditions)))
+	if conditions.is_empty():
+		box.add_child(_label(tr("None")))
+	else:
+		var cond_row := HBoxContainer.new()
+		box.add_child(cond_row)
+		for condition in conditions:
+			var chip := HBoxContainer.new()
+			var cond_icon := TextureRect.new()
+			cond_icon.custom_minimum_size = Vector2(24, 24)
+			cond_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			var cond_key := str(condition).to_lower()
+			var cond_path := "res://assets/ui/icons/%s.png" % cond_key
+			if not ResourceLoader.exists(cond_path):
+				cond_path = "res://assets/ui/icons/condition.png"
+			if ResourceLoader.exists(cond_path):
+				cond_icon.texture = load(cond_path)
+			chip.add_child(cond_icon)
+			chip.add_child(_label(str(condition).capitalize()))
+			cond_row.add_child(chip)
 
 func _class_line() -> String:
 	var classes: Array = sheet.get("classes", [])
@@ -294,7 +327,15 @@ func _fill_spells() -> void:
 			box.add_child(_label("%s %d: %d" % [tr("Level"), i, int(slots[i])]))
 	box.add_child(_label(tr("Spells"), "SectionLabel"))
 	for spell in spells:
-		box.add_child(_label(str(spell).get_slice(".", 1).replace("_", " ").capitalize()))
+		var spell_row := HBoxContainer.new()
+		var spell_icon := TextureRect.new()
+		spell_icon.custom_minimum_size = Vector2(24, 24)
+		spell_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		var icons = load("res://ui/icon_map.gd")
+		spell_icon.texture = icons.texture_for("cast:" + str(spell))
+		spell_row.add_child(spell_icon)
+		spell_row.add_child(_label(str(spell).get_slice(".", 1).replace("_", " ").capitalize()))
+		box.add_child(spell_row)
 
 func _fill_gear() -> void:
 	var box := _tab_body(4)

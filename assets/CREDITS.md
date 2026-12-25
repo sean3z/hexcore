@@ -210,6 +210,26 @@ the Coast art and they are not SRD product identity.
 - Source: https://opengameart.org/content/crickets-ambient-noise-loopable
 - Files: `audio/ambient_forest_night.ogg` (re-encoded short loop)
 
+## Kenney Game Icons
+
+- Author: Kenney
+- License: CC0 1.0 Universal
+- Official page: https://kenney.nl/assets/game-icons
+- Files: selected silhouettes in `ui/icons/` for combat, rest, items, and HUD actions
+
+## Kenney Board Game Icons
+
+- Author: Kenney
+- License: CC0 1.0 Universal
+- Official page: https://kenney.nl/assets/board-game-icons
+- Files: selected silhouettes in `ui/icons/` for dice, weapons, and table actions
+
+## Hexcore UI frames and glyphs
+
+- Author: Hexcore contributors
+- License: CC0 1.0 Universal
+- Files: `ui/frame_*.png`, `ui/portrait_ring.png`, and monochrome ability, school, and condition glyphs in `ui/icons/`
+
 ## Hexcore UI icons
 
 - Author: Hexcore contributors

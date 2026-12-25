@@ -16,6 +16,8 @@ slots:
     scene: res://ui/hud/lobby_panel.tscn
   - id: party_select
     scene: res://ui/hud/party_select.tscn
+  - id: party_bar
+    scene: res://ui/hud/party_bar.tscn
   - id: nameplate
     scene: res://ui/hud/nameplate.tscn
   - id: floater

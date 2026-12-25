@@ -23,6 +23,7 @@ var rebind_buttons: Dictionary = {}
 
 func _ready() -> void:
 	theme = load("res://ui/theme_select.gd").load_active_theme()
+	theme_type_variation = &"OpaquePanel"
 	set_anchors_preset(Control.PRESET_CENTER)
 	offset_left = -320
 	offset_top = -340
@@ -33,6 +34,7 @@ func _ready() -> void:
 	add_child(box)
 	var title := Label.new()
 	title.text = tr("Settings")
+	title.theme_type_variation = &"TitleLabel"
 	box.add_child(title)
 	_add_window_row(box)
 	_add_scale_row(box)

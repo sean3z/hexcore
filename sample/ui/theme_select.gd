@@ -39,11 +39,36 @@ static func load_theme(path: String) -> Theme:
 	elif FileAccess.file_exists(path):
 		loaded = load(path)
 	if loaded is Theme:
-		_theme_cache[path] = loaded
-		return loaded
+		var merged := _layer_over_base(loaded, path)
+		_theme_cache[path] = merged
+		return merged
 	var fallback: Theme = load(DEFAULT_THEME)
 	_theme_cache[path] = fallback
 	return fallback
+
+static func _layer_over_base(overlay: Theme, path: String) -> Theme:
+	if path == DEFAULT_THEME or path.ends_with("hexcore_theme.tres"):
+		return overlay
+	var base: Theme = load(DEFAULT_THEME)
+	if base == null:
+		return overlay
+	var merged: Theme = base.duplicate(true)
+	for type_name in overlay.get_type_list():
+		for color_name in overlay.get_color_list(type_name):
+			merged.set_color(color_name, type_name, overlay.get_color(color_name, type_name))
+		for constant_name in overlay.get_constant_list(type_name):
+			merged.set_constant(constant_name, type_name, overlay.get_constant(constant_name, type_name))
+		for font_name in overlay.get_font_list(type_name):
+			merged.set_font(font_name, type_name, overlay.get_font(font_name, type_name))
+		for font_size_name in overlay.get_font_size_list(type_name):
+			merged.set_font_size(font_size_name, type_name, overlay.get_font_size(font_size_name, type_name))
+		for style_name in overlay.get_stylebox_list(type_name):
+			merged.set_stylebox(style_name, type_name, overlay.get_stylebox(style_name, type_name))
+	if overlay.default_font != null:
+		merged.default_font = overlay.default_font
+	if overlay.default_font_size > 0:
+		merged.default_font_size = overlay.default_font_size
+	return merged
 
 static func load_active_theme() -> Theme:
 	return load_theme(active_theme_path())

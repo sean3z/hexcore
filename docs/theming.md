@@ -11,7 +11,7 @@ Two Themes ship with the sample:
 
 | Id | Resource | Look |
 | --- | --- | --- |
-| `gothic` | `sample/ui/hexcore_theme.tres` | Dark panels, brass borders, Cinzel titles |
+| `gothic` | `sample/ui/hexcore_theme.tres` | Dark charcoal panels, warm-gold hairlines, Garamond headings |
 | `parchment` | `sample/ui/parchment_theme.tres` | Warm paper panels, ink text, moss accents |
 
 The catalog is `sample/ui/themes.yaml`. Both Themes keep the same type
@@ -30,8 +30,9 @@ not replace that palette.
 
 Shipped fonts are SIL Open Font License 1.1:
 
-- Cinzel for titles
-- Source Sans 3 for the gothic body
+- EB Garamond for the default headings
+- Source Sans 3 for the default body
+- Cinzel for the parchment titles and the Mothwick heading variant
 - EB Garamond for the parchment body
 
 Credits and OFL texts are in `sample/ui/fonts/`.
@@ -51,10 +52,20 @@ theme: parchment
 
 - `theme: gothic` or an omitted field uses the default gothic Theme.
 - `theme: parchment` uses the shipped parchment Theme.
-- `theme: ui/my_theme.tres` loads a Theme from the pack folder or zip.
+- `theme: ui/my_theme.tres` loads a Theme from the pack folder or zip and layers it over the base Theme.
+
+A campaign YAML may also set `theme` and `palette`. The campaign value wins over `pack.yaml`.
+
+```yaml
+theme: ui/mothwick_theme.tres
+palette: ui/mothwick_palette.yaml
+```
 
 Briarwatch Manor sets `theme: gothic`. Goblin Den sets `theme: parchment`.
+Mothwick Vale ships `ui/mothwick_theme.tres` and `ui/mothwick_palette.yaml`.
 The title screen applies the selected pack's Theme as soon as you pick it.
+
+Pack Themes are data-only. `hexcore-lint` runs the same script-free resource checks used for pack map scenes: text `.tres` only, allowlisted resource types, and paths that stay inside the pack or shipped `res://` assets.
 
 `hexcore-lint` checks the id or path. An unknown id, a missing `.tres`, a
 path that leaves the pack, or a file that is not a Theme resource is an

@@ -167,6 +167,12 @@ bool allowed_resource_type(const std::string& type) {
       "StyleBoxFlat",
       "StyleBoxTexture",
       "Theme",
+      "FontFile",
+      "FontVariation",
+      "StyleBoxFlat",
+      "StyleBoxTexture",
+      "StyleBoxLine",
+      "StyleBoxEmpty",
       "Gradient",
       "Curve",
       "Curve2D",
@@ -321,7 +327,7 @@ std::string resolve_ext_path(const std::string& raw, const fs::path& scene_file,
       return "resource path escapes the shipped assets";
     }
     if (!starts_with(raw, "res://assets/") && !starts_with(raw, "res://maps/") &&
-        !starts_with(raw, "res://models/")) {
+        !starts_with(raw, "res://models/") && !starts_with(raw, "res://ui/")) {
       return "resource path is outside shipped res:// assets: " + raw;
     }
     if (!roots.shipped_root.empty()) {
@@ -457,6 +463,18 @@ std::string validate_map_scene(const std::string& scene_path, const std::string&
   roots.shipped_root = shipped_root;
   std::unordered_set<std::string> visiting;
   return validate_scene_file(scene_path, roots, visiting, true);
+}
+
+std::string validate_pack_theme(const std::string& theme_path, const std::string& pack_root,
+                                const std::string& shipped_root) {
+  SceneRoots roots;
+  roots.pack_root = pack_root;
+  roots.shipped_root = shipped_root;
+  std::unordered_set<std::string> visiting;
+  if (!ends_with_ci(theme_path, ".tres")) {
+    return "pack themes must be text .tres files";
+  }
+  return validate_scene_file(theme_path, roots, visiting, false);
 }
 
 }  // namespace hexcore

@@ -98,4 +98,9 @@ bool pck_contains_scripts(const std::string& pck_path);
 std::string validate_map_scene(const std::string& scene_path, const std::string& pack_root,
                                const std::string& shipped_root = {});
 
+// Empty when a pack Theme is a text .tres whose resources stay on the allowlist
+// and whose ext_resource paths stay inside the pack or shipped res:// assets.
+std::string validate_pack_theme(const std::string& theme_path, const std::string& pack_root,
+                                const std::string& shipped_root = {});
+
 }  // namespace hexcore

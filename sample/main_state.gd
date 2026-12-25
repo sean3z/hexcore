@@ -175,6 +175,7 @@ var ux_shot := ""
 var portrait_shot := false
 var batch3_shot := ""
 var batch4_shot := ""
+var theme_shot_kind := ""
 var read_aloud_screen: Node
 var dice_tray: Node
 var visited_read_aloud: Dictionary = {}
@@ -1514,6 +1515,15 @@ func _resolved_save_path() -> String:
 func _show_title_screen() -> void:
 	_set_loading("Finding campaigns...", 0.88)
 	_set_hud_visible(false)
+	if get_node_or_null("TitleBackdrop") == null:
+		var layer := CanvasLayer.new()
+		layer.name = "TitleBackdrop"
+		layer.layer = -1
+		var backdrop := ColorRect.new()
+		backdrop.color = Color(0.22, 0.18, 0.14, 1)
+		backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(backdrop)
+		add_child(layer)
 	if title_screen != null and title_screen.has_method("show_title"):
 		title_screen.show_title(_save_exists(), _discovered_packs())
 	_hide_loading()
@@ -2809,6 +2819,28 @@ func reload_palette() -> void:
 	if cfg.load("user://hexcore_settings.cfg") == OK and bool(cfg.get_value("settings", "colorblind", false)):
 		path = "res://ui/hud_palette_colorblind.yaml"
 	palette = load("res://ui/yaml_config.gd").load_map(path)
+	var overlay := _pack_palette_path()
+	if overlay != "" and FileAccess.file_exists(overlay):
+		var extra: Dictionary = load("res://ui/yaml_config.gd").load_map(overlay)
+		for key in extra.keys():
+			palette[key] = extra[key]
+
+func _pack_palette_path() -> String:
+	var root := str(mounted_pack.get("pack_root", ""))
+	if root == "":
+		return ""
+	for candidate in [root.path_join("ui/mothwick_palette.yaml"), root.path_join("palette.yaml")]:
+		if FileAccess.file_exists(candidate):
+			return candidate
+	var pack_yaml := root.path_join("pack.yaml")
+	if FileAccess.file_exists(pack_yaml):
+		for line in FileAccess.get_file_as_string(pack_yaml).split("\n"):
+			if line.strip_edges().begins_with("palette:"):
+				var rel := line.get_slice(":", 1).strip_edges()
+				var path := root.path_join(rel)
+				if FileAccess.file_exists(path):
+					return path
+	return ""
 
 
 
@@ -4271,6 +4303,115 @@ func _run_batch4_shot() -> void:
 		image.save_png("/opt/cursor/artifacts/%s" % filename)
 		print("BATCH4_SHOT ", batch4_shot)
 	get_tree().quit()
+
+
+func _save_theme_shot(name: String) -> void:
+	for node in get_tree().get_nodes_in_group("tutorial"):
+		node.visible = false
+	var tutorial := find_child("TutorialPanel", true, false)
+	if tutorial != null:
+		tutorial.visible = false
+	if hud_root != null:
+		var hud_tutorial := hud_root.find_child("TutorialPanel", true, false)
+		if hud_tutorial != null:
+			hud_tutorial.visible = false
+	var hud_layer := get_node_or_null("HudLayer")
+	if hud_layer != null:
+		for child in hud_layer.get_children():
+			if str(child.name).contains("Tutorial"):
+				child.visible = false
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var late_tutorial := find_child("TutorialPanel", true, false)
+	if late_tutorial != null:
+		late_tutorial.visible = false
+	var image := get_viewport().get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
+	if image != null:
+		image.save_png("/opt/cursor/artifacts/%s.png" % name)
+	print("THEME_SHOT ", name)
+	get_tree().quit()
+
+
+func _run_theme_sheet_shot() -> void:
+	_hide_loading()
+	if theme_shot_kind == "title":
+		_show_title_screen()
+		await _save_theme_shot("title_screen")
+		return
+	_ensure_campaign_ready()
+	_ensure_world()
+	await _start_solo_encounter()
+	_hide_loading()
+	if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+		read_aloud_screen.hide_text()
+	var tutorial := get_node_or_null("TutorialPanel")
+	if tutorial == null and hud_root != null:
+		tutorial = hud_root.get_node_or_null("TutorialPanel")
+	if tutorial != null:
+		tutorial.visible = false
+	if hud_root != null:
+		for child in hud_root.get_children():
+			if str(child.name).contains("Tutorial"):
+				child.visible = false
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_refresh(false)
+	if theme_shot_kind == "hud":
+		_enter_combat_for_layout()
+		_refresh(false)
+		await _save_theme_shot("hud_combat")
+		return
+	if theme_shot_kind == "inventory":
+		_open_inventory()
+		await _save_theme_shot("inventory_screen")
+		return
+	if theme_shot_kind == "dialogue":
+		if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+			read_aloud_screen.hide_text()
+		for actor in state.get("actors", []):
+			if str(actor.get("dialogue", "")) != "" or str(actor.get("id", "")) == "pell":
+				_start_dialogue(str(actor.get("id", "")))
+				break
+		await get_tree().process_frame
+		if dialogue_screen != null and (not dialogue_screen.visible) and dialogue_screen.has_method("show_dialogue"):
+			dialogue_screen.show_dialogue({
+				"active": true,
+				"speaker": "Pell",
+				"text": "The manor doors are shut. If you mean to go in, keep your lantern lit.",
+				"portrait": "res://assets/portraits/pell.png",
+				"responses": [
+					{"id": "ask", "text": "What happened here?"},
+					{"id": "leave", "text": "We will be careful."},
+				],
+			}, player_id)
+			dialogue_screen.visible = true
+		await _save_theme_shot("dialogue_screen")
+		return
+	var want := "wizard" if theme_shot_kind == "sheet-caster" else "fighter"
+	var chosen: Dictionary = {}
+	for actor in state.get("actors", []):
+		if str(actor.get("id", "")) == want or str(actor.get("class", "")).to_lower() == want:
+			chosen = actor
+			player_id = str(actor.get("player_id", player_id))
+			break
+	if chosen.is_empty():
+		chosen = _current_actor()
+	_ensure_play_sheets()
+	var packed: PackedScene = load("res://ui/character_sheet.tscn")
+	_info_panel = packed.instantiate()
+	_info_panel.theme = load("res://ui/theme_select.gd").load_active_theme()
+	add_child(_info_panel)
+	_info_panel.show_actor(chosen, {})
+	var shot_name := "character_sheet_martial"
+	if theme_shot_kind == "sheet-caster":
+		shot_name = "character_sheet_caster"
+	elif theme_shot_kind == "sheet-mothwick":
+		shot_name = "character_sheet_mothwick"
+	elif theme_shot_kind == "sheet-base":
+		shot_name = "character_sheet_base"
+	await _save_theme_shot(shot_name)
 
 
 func _wants_continue() -> bool:

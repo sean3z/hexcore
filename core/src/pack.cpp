@@ -660,7 +660,19 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
       mount.pck_path = pck.string();
     }
   }
-  const ResolvedTheme resolved = resolve_campaign_theme(mount.game_root, mount.pack_root, info.theme);
+  std::string requested_theme = info.theme;
+  const fs::path campaign_file = fs::path(mount.pack_root) / info.campaign;
+  if (fs::exists(campaign_file)) {
+    try {
+      const auto campaign_doc = yaml_io::parse_yaml(yaml_io::read_file(campaign_file.string()));
+      const std::string campaign_theme = yaml_io::optional_string(campaign_doc.tree.rootref(), "theme");
+      if (!campaign_theme.empty()) {
+        requested_theme = campaign_theme;
+      }
+    } catch (...) {
+    }
+  }
+  const ResolvedTheme resolved = resolve_campaign_theme(mount.game_root, mount.pack_root, requested_theme);
   if (resolved.error.empty()) {
     mount.theme = resolved.id;
     mount.theme_path = resolved.path;
@@ -759,6 +771,11 @@ ResolvedTheme resolve_campaign_theme(const std::string& game_root, const std::st
     resolved.error = "theme file is not a Godot Theme resource: " + value;
     return resolved;
   }
+  const std::string theme_error = validate_pack_theme(theme_file.string(), pack_root, game_root);
+  if (!theme_error.empty()) {
+    resolved.error = theme_error;
+    return resolved;
+  }
   resolved.id = value;
   resolved.path = fs::absolute(theme_file).string();
   return resolved;
@@ -817,7 +834,19 @@ DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string
       bag.error(pack_path, 1, 1, "campaign file missing after merge: " + mount.campaign_relative);
     }
     const PackInfo info = read_pack_info(pack_path);
-    const ResolvedTheme theme = resolve_campaign_theme(mount.game_root, mount.pack_root, info.theme);
+    std::string requested_theme = info.theme;
+    const fs::path campaign_file = fs::path(mount.pack_root) / info.campaign;
+    if (fs::exists(campaign_file)) {
+      try {
+        const auto campaign_doc = yaml_io::parse_yaml(yaml_io::read_file(campaign_file.string()));
+        const std::string campaign_theme = yaml_io::optional_string(campaign_doc.tree.rootref(), "theme");
+        if (!campaign_theme.empty()) {
+          requested_theme = campaign_theme;
+        }
+      } catch (...) {
+      }
+    }
+    const ResolvedTheme theme = resolve_campaign_theme(mount.game_root, mount.pack_root, requested_theme);
     if (!theme.error.empty()) {
       bag.error(pack_path, 1, 1, theme.error);
     }

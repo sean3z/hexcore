@@ -9530,8 +9530,8 @@ func _maybe_turn_banner() -> void:
 		turn_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 		turn_banner.offset_left = -280
 		turn_banner.offset_right = 280
-		turn_banner.offset_top = 118
-		turn_banner.offset_bottom = 168
+		turn_banner.offset_top = 212
+		turn_banner.offset_bottom = 262
 		turn_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hud.add_child(turn_banner)
 	turn_banner.text = _actor_display_name(current)

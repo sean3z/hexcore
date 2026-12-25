@@ -198,7 +198,7 @@ func _build_hearth(parent: Node3D) -> void:
 	light.light_color = Color(1.0, 0.55, 0.22)
 	light.light_energy = 2.8
 	light.omni_range = 7.5
-	light.shadow_enabled = true
+	light.shadow_enabled = false
 	light.position = Vector3(0.7, 1.1, 0.0)
 	hearth.add_child(light)
 	var torch := _instance_model(DUNGEON + "torch_lit.gltf.glb")

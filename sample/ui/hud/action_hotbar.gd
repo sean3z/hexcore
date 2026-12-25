@@ -4,10 +4,10 @@ signal action_pressed(action_id: String)
 signal save_pressed
 
 @onready var resource_label: Label = %ResourceLabel
-@onready var action_row: HBoxContainer = %ActionRow
-@onready var spell_row_a: HBoxContainer = %SpellRowA
-@onready var spell_row_b: HBoxContainer = %SpellRowB
-@onready var common_row: HBoxContainer = %CommonRow
+@onready var action_row: HFlowContainer = %ActionRow
+@onready var spell_row_a: HFlowContainer = %SpellRowA
+@onready var spell_row_b: HFlowContainer = %SpellRowB
+@onready var common_row: HFlowContainer = %CommonRow
 @onready var end_turn_button: Button = %EndTurnButton
 @onready var save_button: Button = %SaveButton
 
@@ -55,7 +55,7 @@ func _all_buttons() -> Array:
 		buttons.append(end_turn_button)
 	return buttons
 
-func _fill_row(row: HBoxContainer, actions: Array) -> void:
+func _fill_row(row: Container, actions: Array) -> void:
 	for child in row.get_children():
 		row.remove_child(child)
 		child.queue_free()
@@ -63,7 +63,7 @@ func _fill_row(row: HBoxContainer, actions: Array) -> void:
 		var button := Button.new()
 		button.text = str(action.get("label", action.get("id", "")))
 		button.tooltip_text = str(action.get("tooltip", button.text))
-		button.custom_minimum_size = Vector2(0, 28)
+		button.custom_minimum_size = Vector2(96, 32)
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
 		var captured := str(action.get("id", ""))
 		button.pressed.connect(func(): action_pressed.emit(captured))

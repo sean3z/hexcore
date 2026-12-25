@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.1.2
+
+- Windows and Linux exports fail when the log has script, parse, or GDExtension errors
+- Party select uses a scaling layout and Unassigned slots that open character selection
+- Exploration uses a shadow budget, visibility ranges, chunk culling, and cheaper lighting
+- Area loads show progress instead of freezing the window
+- HUD panels wrap and stay on screen at 1280x720, 1920x1080, and 2560x1440
+- F3 shows a performance overlay and writes renderer details to user://logs
+
 ## v0.1.1
 
 - Player campaign list no longer repeats the same folder

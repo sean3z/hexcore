@@ -121,10 +121,10 @@ func apply_environment(environment: Environment) -> void:
 	if not look_pass_enabled():
 		return
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	environment.tonemap_exposure = YAML.as_float(config, "exposure", 1.08, 0.4, 2.0)
+	environment.tonemap_exposure = YAML.as_float(config, "exposure", 0.92, 0.4, 2.0)
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 1.06
-	environment.adjustment_contrast = 1.04
+	environment.adjustment_saturation = YAML.as_float(config, "saturation", 0.82, 0.0, 2.0)
+	environment.adjustment_contrast = YAML.as_float(config, "contrast", 1.02, 0.5, 2.0)
 	environment.fog_enabled = true
 	environment.fog_density = maxf(environment.fog_density, YAML.as_float(config, "height_fog", 0.012, 0.0, 0.08))
 	environment.fog_height = 0.4

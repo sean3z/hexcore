@@ -2,6 +2,7 @@
 #include "hexcore/pack.hpp"
 
 #include "hexcore/error.hpp"
+#include "hexcore/hxpak.hpp"
 #include "hexcore/lint.hpp"
 #include "hexcore/sounds.hpp"
 #include "hexcore/zip_io.hpp"
@@ -114,7 +115,8 @@ fs::path find_game_root_from(fs::path start) {
   }
   fs::path walk = start;
   while (true) {
-    if (fs::exists(walk / "data" / "srd51") && fs::exists(walk / "schemas" / "v1")) {
+    if ((fs::exists(walk / "data" / "srd51") || fs::exists(walk / "packs" / "srd51.hxpak")) &&
+        fs::exists(walk / "schemas" / "v1")) {
       return walk;
     }
     if (walk.filename() == "data" && fs::exists(walk / "srd51") &&
@@ -164,8 +166,24 @@ std::string materialize_pack_dir(const fs::path& pack_path, const fs::path& cach
     throw Error("campaign pack not found: " + pack_path.string());
   }
   const auto ext = lower_copy(pack_path.extension().string());
+  if (ext == ".hxpak") {
+    const fs::path dest = cache_root / "hxpak" / pack_path.stem();
+    std::error_code remove_ec;
+    fs::remove_all(dest, remove_ec);
+    const HxpakStatus status = extract_hxpak(pack_path.string(), dest.string());
+    set_active_content_modded(status.modded);
+    HandshakePack identity;
+    identity.id = status.manifest.id;
+    identity.version = status.manifest.version;
+    identity.manifest_hash = status.manifest.sha256;
+    set_active_handshake_packs({identity});
+    if (fs::exists(dest / "pack.yaml")) {
+      return dest.string();
+    }
+    return dest.string();
+  }
   if (ext != ".zip") {
-    throw Error("campaign pack must be a folder or .zip: " + pack_path.string());
+    throw Error("campaign pack must be a folder, .zip, or .hxpak: " + pack_path.string());
   }
   const fs::path dest = cache_root / "zip" / pack_path.stem();
   std::error_code remove_ec;
@@ -389,6 +407,7 @@ std::vector<std::string> default_campaign_search_dirs(const std::string& game_ro
   }
   const fs::path root = resolve_game_root(game_root);
   add(root / "campaigns");
+  add(root / "packs");
   add(root / "examples");
   add(root / "sample" / "campaigns");
   return dirs;
@@ -396,10 +415,18 @@ std::vector<std::string> default_campaign_search_dirs(const std::string& game_ro
 
 PackInfo read_pack_info(const std::string& pack_path) {
   const fs::path path = fs::absolute(pack_path);
-  const bool zip = fs::is_regular_file(path) && lower_copy(path.extension().string()) == ".zip";
+  const bool hxpak = fs::is_regular_file(path) && lower_copy(path.extension().string()) == ".hxpak";
+  const bool zip = fs::is_regular_file(path) &&
+                   (lower_copy(path.extension().string()) == ".zip" || hxpak);
   try {
     fs::path root = path;
-    if (zip) {
+    HxpakStatus hxpak_status;
+    if (hxpak) {
+      const fs::path cache = fs::temp_directory_path() / "hexcore-pack-preview" / path.stem();
+      fs::remove_all(cache);
+      hxpak_status = extract_hxpak(path.string(), cache.string());
+      root = cache;
+    } else if (zip) {
       const fs::path cache = fs::temp_directory_path() / "hexcore-pack-preview" / path.stem();
       fs::remove_all(cache);
       extract_zip_archive(path.string(), cache.string());
@@ -413,7 +440,13 @@ PackInfo read_pack_info(const std::string& pack_path) {
         }
       }
     }
-    return parse_pack_manifest(root, pack_path, zip);
+    PackInfo info = parse_pack_manifest(root, pack_path, zip);
+    info.hxpak = hxpak;
+    info.modded = !hxpak || hxpak_status.modded;
+    if (hxpak && !hxpak_status.reason.empty() && info.warning.empty()) {
+      info.warning = hxpak_status.reason;
+    }
+    return info;
   } catch (const std::exception& ex) {
     PackInfo info;
     info.path = pack_path;
@@ -445,8 +478,12 @@ std::vector<PackInfo> discover_packs(const std::vector<std::string>& search_dirs
     std::sort(entries.begin(), entries.end());
     for (const fs::path& entry : entries) {
       const bool zip = fs::is_regular_file(entry) && lower_copy(entry.extension().string()) == ".zip";
+      const bool hxpak = fs::is_regular_file(entry) && lower_copy(entry.extension().string()) == ".hxpak";
       const bool folder = fs::is_directory(entry) && fs::exists(entry / "pack.yaml");
-      if (!zip && !folder) {
+      if (!zip && !folder && !hxpak) {
+        continue;
+      }
+      if (hxpak && entry.stem() == "srd51") {
         continue;
       }
       if (!seen_packs.insert(canonical_path_key(entry)).second) {
@@ -528,6 +565,13 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
   }
   mount.pack_id = info.id;
   mount.pack_name = info.name;
+  if (lower_copy(fs::path(pack_path).extension().string()) != ".hxpak") {
+    HandshakePack loose;
+    loose.id = info.id;
+    loose.version = info.version;
+    loose.manifest_hash = sha256_file((fs::path(mount.pack_root) / "pack.yaml").string());
+    set_active_handshake_packs({loose});
+  }
   mount.theme = info.theme.empty() ? kDefaultThemeId : info.theme;
   const fs::path play = cache / "mount" / info.id;
   if (root == play || root.string().rfind(play.string(), 0) == 0) {
@@ -537,7 +581,27 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
   std::error_code remove_ec;
   fs::remove_all(play, remove_ec);
   fs::create_directories(play / "data" / "srd51");
-  copy_tree(root / "data" / "srd51", play / "data" / "srd51");
+  fs::path srd_root = root / "data" / "srd51";
+  bool base_modded = !fs::exists(root / "data" / "srd51");
+  if (!fs::exists(srd_root) && fs::exists(root / "packs" / "srd51.hxpak")) {
+    const fs::path srd_dest = cache / "hxpak" / "srd51";
+    const HxpakStatus srd_status = extract_hxpak((root / "packs" / "srd51.hxpak").string(), srd_dest.string());
+    srd_root = srd_dest;
+    base_modded = srd_status.modded;
+    HandshakePack srd_id;
+    srd_id.id = srd_status.manifest.id.empty() ? "srd51" : srd_status.manifest.id;
+    srd_id.version = srd_status.manifest.version;
+    srd_id.manifest_hash = srd_status.manifest.sha256;
+    auto packs = active_handshake_packs();
+    packs.insert(packs.begin(), srd_id);
+    set_active_handshake_packs(std::move(packs));
+  }
+  copy_tree(srd_root, play / "data" / "srd51");
+  if (fs::exists(srd_root / "rules.yaml")) {
+    fs::create_directories(play / "examples");
+    fs::copy_file(srd_root / "rules.yaml", play / "examples" / "rules.yaml",
+                  fs::copy_options::overwrite_existing);
+  }
   std::error_code pack_ec;
   fs::remove(play / "data" / "srd51" / "pack.yaml", pack_ec);
   for (const std::string& dir : kContentDirs) {
@@ -609,6 +673,18 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
   } else {
     mount.theme_path = "res://ui/hexcore_theme.tres";
   }
+  const bool campaign_hxpak = lower_copy(fs::path(pack_path).extension().string()) == ".hxpak";
+  mount.modded = base_modded || !campaign_hxpak || active_content_modded();
+  if (campaign_hxpak) {
+    const HxpakStatus again = verify_hxpak(pack_path);
+    mount.modded = base_modded || again.modded;
+    mount.pack_version = again.manifest.version;
+    mount.manifest_hash = again.manifest.sha256;
+  } else {
+    mount.modded = true;
+    set_active_content_modded(true);
+  }
+  set_active_content_modded(mount.modded);
   return mount;
 }
 
@@ -628,6 +704,7 @@ MountedPack ensure_default_mount(const std::string& game_root_or_data_root,
       game_root / "campaigns" / kDefaultPackId,
       game_root / "examples" / kDefaultPackId,
       game_root / "campaigns" / (std::string(kDefaultPackId) + ".zip"),
+      game_root / "packs" / (std::string(kDefaultPackId) + ".hxpak"),
   };
   for (const fs::path& candidate : candidates) {
     if (fs::exists(candidate)) {

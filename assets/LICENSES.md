@@ -1,5 +1,8 @@
 # Asset licenses
 
+Ed25519 pack signatures use TweetNaCl, which is in the public domain. See the
+repository `LICENSES.md`.
+
 Each pack below was checked on its official source page. All redistributed
 models in this folder are CC0 1.0 Universal and may be shipped in this
 Apache-2.0 repository.

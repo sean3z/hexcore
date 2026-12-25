@@ -36,11 +36,15 @@ add_subdirectory(core)
 
 add_executable(hexcore-lint tools/hexcore_lint.cpp)
 target_link_libraries(hexcore-lint PRIVATE hexcore::core)
+add_executable(hexcore-pack tools/hexcore_pack.cpp)
+target_link_libraries(hexcore-pack PRIVATE hexcore::core)
 if(NOT MSVC)
   target_compile_options(hexcore-lint PRIVATE -Wall -Wextra -Wpedantic)
   target_compile_definitions(hexcore-lint PRIVATE _GLIBCXX_ASSERTIONS)
   # Ship a lint binary that runs on a stock distro without gcc-16 libstdc++.
   target_link_options(hexcore-lint PRIVATE -static-libstdc++ -static-libgcc)
+  target_compile_options(hexcore-pack PRIVATE -Wall -Wextra -Wpedantic)
+  target_link_options(hexcore-pack PRIVATE -static-libstdc++ -static-libgcc)
   if(HEXCORE_GLIBC_COMPAT)
     target_link_options(hexcore-lint PRIVATE
       -Wl,--undefined=__isoc23_strtol
@@ -50,6 +54,7 @@ if(NOT MSVC)
   endif()
   if(MINGW OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_link_options(hexcore-lint PRIVATE -static)
+    target_link_options(hexcore-pack PRIVATE -static)
   endif()
 endif()
 

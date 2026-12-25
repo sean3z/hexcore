@@ -2,6 +2,9 @@
 
 You do not need to compile C++. Use the author SDK zip.
 
+Player builds load signed `.hxpak` packs. See [content-packs.md](content-packs.md)
+for `hexcore-pack build`, `sign`, and `verify`.
+
 ## Install
 
 1. Download `hexcore-author-sdk-0.1.0.zip`.

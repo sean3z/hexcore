@@ -35,6 +35,7 @@ class HexcorePack : public RefCounted {
   String validate_pck(const String& pck_path) const;
   bool load_sound_map(const String& data_root);
   Dictionary resolve_sound(const Dictionary& event) const;
+  String pack_handshake_error(const Array& client_packs) const;
 
  private:
   Dictionary fail(const String& error) const;

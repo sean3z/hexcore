@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "hexcore/hxpak.hpp"
+#include "hexcore/lint.hpp"
+
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int usage() {
+  std::cerr << "usage: hexcore-pack build <dir> -o <file.hxpak>\n";
+  std::cerr << "       hexcore-pack sign <file.hxpak> --key <ed25519 PEM>\n";
+  std::cerr << "       hexcore-pack verify <file.hxpak>\n";
+  return 2;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc < 3) {
+    return usage();
+  }
+  const std::string command = argv[1];
+  try {
+    if (command == "build") {
+      std::string source;
+      std::string output;
+      for (int i = 2; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "-o" && i + 1 < argc) {
+          output = argv[++i];
+        } else if (source.empty()) {
+          source = arg;
+        } else {
+          return usage();
+        }
+      }
+      if (source.empty() || output.empty()) {
+        return usage();
+      }
+      const char* skip_lint = std::getenv("HEXCORE_PACK_SKIP_LINT");
+      if (skip_lint == nullptr || skip_lint[0] == '\0') {
+        const auto lint = hexcore::lint_path(source);
+        if (!lint) {
+          std::cerr << lint.error() << '\n';
+          return 1;
+        }
+        if (lint->has_errors()) {
+          std::cerr << lint->format_all();
+          return 1;
+        }
+      }
+      hexcore::build_hxpak(source, output);
+      std::cout << "built " << output << '\n';
+      return 0;
+    }
+    if (command == "sign") {
+      if (argc != 5 || std::string(argv[3]) != "--key") {
+        return usage();
+      }
+      hexcore::sign_hxpak(argv[2], argv[4]);
+      std::cout << "signed " << argv[2] << '\n';
+      return 0;
+    }
+    if (command == "verify") {
+      const hexcore::HxpakStatus status = hexcore::verify_hxpak(argv[2]);
+      if (!status.ok) {
+        std::cerr << status.reason << '\n';
+        return 1;
+      }
+      std::cout << status.manifest.id << " " << status.manifest.version << " "
+                << (status.modded ? "Modded" : "official") << '\n';
+      if (!status.reason.empty()) {
+        std::cout << status.reason << '\n';
+      }
+      return 0;
+    }
+  } catch (const std::exception& ex) {
+    std::cerr << ex.what() << '\n';
+    return 1;
+  }
+  return usage();
+}

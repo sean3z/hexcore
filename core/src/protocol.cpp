@@ -962,6 +962,12 @@ std::vector<std::uint8_t> encode_message(const NetMessage& message) {
       payload.str(message.hello.display_name);
       payload.str(message.hello.rejoin_token);
       payload.str(message.hello.game_version);
+      payload.u16(static_cast<std::uint16_t>(message.hello.pack_ids.size()));
+      for (std::size_t i = 0; i < message.hello.pack_ids.size(); ++i) {
+        payload.str(message.hello.pack_ids[i]);
+        payload.str(i < message.hello.pack_versions.size() ? message.hello.pack_versions[i] : "");
+        payload.str(i < message.hello.pack_hashes.size() ? message.hello.pack_hashes[i] : "");
+      }
       break;
     case MsgType::Welcome:
       payload.u16(message.welcome.protocol_version);
@@ -1059,6 +1065,14 @@ NetMessage decode_message(const std::vector<std::uint8_t>& bytes) {
       message.hello.display_name = body.str();
       message.hello.rejoin_token = body.str();
       message.hello.game_version = body.str();
+      if (!body.done()) {
+        const std::uint16_t count = body.u16();
+        for (std::uint16_t i = 0; i < count; ++i) {
+          message.hello.pack_ids.push_back(body.str());
+          message.hello.pack_versions.push_back(body.str());
+          message.hello.pack_hashes.push_back(body.str());
+        }
+      }
       break;
     case MsgType::Welcome:
       message.welcome.protocol_version = body.u16();

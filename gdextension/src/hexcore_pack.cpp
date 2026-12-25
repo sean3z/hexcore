@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore_pack.h"
 
+#include "hexcore/hxpak.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/protocol.hpp"
 
@@ -25,6 +26,8 @@ Dictionary pack_dict(const hexcore::PackInfo& info) {
   out["pck"] = String(info.pck.c_str());
   out["theme"] = String(info.theme.c_str());
   out["zip"] = info.zip;
+  out["hxpak"] = info.hxpak;
+  out["modded"] = info.modded;
   out["ok"] = info.ok;
   out["duplicate"] = info.duplicate;
   out["error"] = String(info.error.c_str());
@@ -46,6 +49,9 @@ Dictionary mount_dict(const hexcore::MountedPack& mount) {
   out["cache_root"] = String(mount.cache_root.c_str());
   out["theme"] = String(mount.theme.c_str());
   out["theme_path"] = String(mount.theme_path.c_str());
+  out["modded"] = mount.modded;
+  out["pack_version"] = String(mount.pack_version.c_str());
+  out["manifest_hash"] = String(mount.manifest_hash.c_str());
   return out;
 }
 
@@ -67,6 +73,7 @@ void HexcorePack::_bind_methods() {
   ClassDB::bind_method(D_METHOD("validate_pck", "pck_path"), &HexcorePack::validate_pck);
   ClassDB::bind_method(D_METHOD("load_sound_map", "data_root"), &HexcorePack::load_sound_map);
   ClassDB::bind_method(D_METHOD("resolve_sound", "event"), &HexcorePack::resolve_sound);
+  ClassDB::bind_method(D_METHOD("pack_handshake_error", "client_packs"), &HexcorePack::pack_handshake_error);
 }
 
 HexcorePack::HexcorePack() = default;
@@ -194,6 +201,19 @@ bool HexcorePack::load_sound_map(const String& data_root) {
     UtilityFunctions::push_error(String("HexcorePack: ") + ex.what());
     return false;
   }
+}
+
+String HexcorePack::pack_handshake_error(const Array& client_packs) const {
+  std::vector<hexcore::HandshakePack> client;
+  for (int i = 0; i < client_packs.size(); ++i) {
+    const Dictionary row = client_packs[i];
+    hexcore::HandshakePack pack;
+    pack.id = utf8(String(row.get("id", "")));
+    pack.version = utf8(String(row.get("version", "")));
+    pack.manifest_hash = utf8(String(row.get("manifest_hash", "")));
+    client.push_back(std::move(pack));
+  }
+  return String(hexcore::pack_handshake_error(hexcore::active_handshake_packs(), client).c_str());
 }
 
 Dictionary HexcorePack::resolve_sound(const Dictionary& event) const {

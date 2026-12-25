@@ -20,6 +20,8 @@ struct PackInfo {
   std::string pck;
   std::string theme;
   bool zip = false;
+  bool hxpak = false;
+  bool modded = false;
   bool ok = true;
   bool duplicate = false;
   std::string error;
@@ -38,6 +40,9 @@ struct MountedPack {
   std::string cache_root;
   std::string theme;
   std::string theme_path;
+  bool modded = false;
+  std::string pack_version;
+  std::string manifest_hash;
 };
 
 struct ResolvedTheme {

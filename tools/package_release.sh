@@ -69,6 +69,8 @@ mkdir -p "$SDK/linux" "$SDK/windows" "$SDK/examples" "$SDK/docs"
 cp -a "$DIST/linux/." "$SDK/linux/"
 cp -a "$DIST/windows/." "$SDK/windows/"
 rm -rf "$SDK/linux/assets/kaykit/extras" "$SDK/windows/assets/kaykit/extras"
+mkdir -p "$SDK/data"
+cp -a "$ROOT/data/srd51" "$SDK/data/srd51"
 cp -a "$ROOT/examples/briarwatch_manor" "$SDK/examples/briarwatch_manor"
 cp -a "$ROOT/examples/goblin_den" "$SDK/examples/goblin_den"
 cp -a "$ROOT/examples/mothwick_vale" "$SDK/examples/mothwick_vale"
@@ -77,11 +79,23 @@ cp -f "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/CHANGELOG.md" "$SDK/"
 cp -f "$ROOT/assets/CREDITS.md" "$ROOT/assets/LICENSES.md" "$SDK/"
 if [[ -x "$ROOT/build-linux/hexcore-lint" ]]; then
   cp -f "$ROOT/build-linux/hexcore-lint" "$SDK/linux/hexcore-lint"
+elif [[ -x "$ROOT/build/hexcore-lint" ]]; then
+  cp -f "$ROOT/build/hexcore-lint" "$SDK/linux/hexcore-lint"
+fi
+if [[ -x "$ROOT/build-linux/hexcore-pack" ]]; then
+  cp -f "$ROOT/build-linux/hexcore-pack" "$SDK/linux/hexcore-pack"
+elif [[ -x "$ROOT/build/hexcore-pack" ]]; then
+  cp -f "$ROOT/build/hexcore-pack" "$SDK/linux/hexcore-pack"
 fi
 if [[ -f "$ROOT/build-windows/hexcore-lint.exe" ]]; then
   cp -f "$ROOT/build-windows/hexcore-lint.exe" "$SDK/windows/hexcore-lint.exe"
 elif [[ -f "$ROOT/build-windows/hexcore-lint" ]]; then
   cp -f "$ROOT/build-windows/hexcore-lint" "$SDK/windows/hexcore-lint.exe"
+fi
+if [[ -f "$ROOT/build-windows/hexcore-pack.exe" ]]; then
+  cp -f "$ROOT/build-windows/hexcore-pack.exe" "$SDK/windows/hexcore-pack.exe"
+elif [[ -f "$ROOT/build-windows/hexcore-pack" ]]; then
+  cp -f "$ROOT/build-windows/hexcore-pack" "$SDK/windows/hexcore-pack.exe"
 fi
 rm -f "$DIST/hexcore-author-sdk-${VERSION}.zip"
 ( cd "$SDK" && zip -qr "../hexcore-author-sdk-${VERSION}.zip" . )

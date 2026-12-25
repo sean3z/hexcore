@@ -233,18 +233,69 @@ def _alias_dungeon_prop(files: list[Path], dest: Path, needle: str, alias: str) 
         shutil.copy2(bin_src, alias_path.with_suffix(".bin"))
 
 
+def _pack_tool(repo: Path) -> Path | None:
+    candidates = [
+        repo / "build" / "hexcore-pack",
+        repo / "build-linux" / "hexcore-pack",
+        repo / "build" / "hexcore-pack.exe",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def build_player_packs(repo: Path, dest: Path) -> None:
+    tool = _pack_tool(repo)
+    if tool is None:
+        raise SystemExit("hexcore-pack is required to stage player packs")
+    lint = tool.with_name("hexcore-lint")
+    if not lint.is_file():
+        lint = tool.with_name("hexcore-lint.exe")
+    subprocess_build = __import__("subprocess")
+    for source in (
+        repo / "data" / "srd51",
+        repo / "examples" / "briarwatch_manor",
+        repo / "examples" / "goblin_den",
+        repo / "examples" / "mothwick_vale",
+    ):
+        checked = subprocess_build.run([str(lint), str(source)], check=False)
+        if checked.returncode != 0:
+            raise SystemExit(f"lint failed for {source}")
+    packs = dest / "packs"
+    packs.mkdir(parents=True, exist_ok=True)
+    srd_stage = dest / ".srd51-stage"
+    if srd_stage.exists():
+        shutil.rmtree(srd_stage)
+    copy_tree(repo / "data" / "srd51", srd_stage)
+    shutil.copy2(repo / "examples" / "rules.yaml", srd_stage / "rules.yaml")
+    sources = {
+        "srd51": srd_stage,
+        "briarwatch_manor": repo / "examples" / "briarwatch_manor",
+        "goblin_den": repo / "examples" / "goblin_den",
+        "mothwick_vale": repo / "examples" / "mothwick_vale",
+    }
+    key = os.environ.get("HEXCORE_SIGNING_KEY", "").strip()
+    for pack_id, source in sources.items():
+        output = packs / f"{pack_id}.hxpak"
+        env = os.environ.copy()
+        env["HEXCORE_PACK_SKIP_LINT"] = "1"
+        built = subprocess_build.run([str(tool), "build", str(source), "-o", str(output)], check=False, env=env)
+        if built.returncode != 0:
+            raise SystemExit(f"hexcore-pack build failed for {pack_id}")
+        if key:
+            signed = subprocess_build.run([str(tool), "sign", str(output), "--key", key], check=False)
+            if signed.returncode != 0:
+                raise SystemExit(f"hexcore-pack sign failed for {pack_id}")
+        else:
+            print(f"WARNING: {output.name} is unsigned; set HEXCORE_SIGNING_KEY to sign release packs")
+    shutil.rmtree(srd_stage)
+
+
 def stage(repo: Path, dest: Path, extras_dir: Path | None = None) -> None:
     dest.mkdir(parents=True, exist_ok=True)
-    copy_tree(repo / "data", dest / "data")
     copy_tree(repo / "schemas", dest / "schemas")
-    (dest / "examples").mkdir(exist_ok=True)
-    shutil.copy2(repo / "examples" / "rules.yaml", dest / "examples" / "rules.yaml")
-    copy_tree(repo / "examples" / "briarwatch_manor", dest / "examples" / "briarwatch_manor")
-    copy_tree(repo / "examples" / "briarwatch_manor", dest / "campaigns" / "briarwatch_manor")
-    copy_tree(repo / "examples" / "goblin_den", dest / "examples" / "goblin_den")
-    copy_tree(repo / "examples" / "goblin_den", dest / "campaigns" / "goblin_den")
-    copy_tree(repo / "examples" / "mothwick_vale", dest / "examples" / "mothwick_vale")
-    copy_tree(repo / "examples" / "mothwick_vale", dest / "campaigns" / "mothwick_vale")
+    build_player_packs(repo, dest)
     copy_tree(repo / "assets", dest / "assets")
     leftover_extras = dest / "assets" / "kaykit" / "extras"
     if leftover_extras.exists() and extras_dir is None:

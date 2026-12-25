@@ -5403,7 +5403,7 @@ func _npc_bust_portrait(npc: Dictionary) -> String:
 		return ""
 	var figure: Node3D = units[id]
 	var viewport := SubViewport.new()
-	viewport.size = Vector2i(128, 128)
+	viewport.size = Vector2i(192, 192)
 	viewport.transparent_bg = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	viewport.own_world_3d = true
@@ -5415,9 +5415,9 @@ func _npc_bust_portrait(npc: Dictionary) -> String:
 	light.light_energy = 1.1
 	holder.add_child(light)
 	var cam := Camera3D.new()
-	cam.position = Vector3(0.0, 1.45, 1.15)
+	cam.position = Vector3(0.0, 1.42, 1.85)
 	holder.add_child(cam)
-	cam.look_at(Vector3(0.0, 1.35, 0.0), Vector3.UP)
+	cam.look_at(Vector3(0.0, 1.22, 0.0), Vector3.UP)
 	var model_path := str(npc.get("model", ""))
 	if figure.get("loaded_model") != null and str(figure.get("loaded_model")) != "":
 		model_path = str(figure.get("loaded_model"))
@@ -7647,6 +7647,9 @@ func _sync_combat_log_visibility() -> void:
 		return
 	var in_combat := str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false))
 	log_panel.visible = in_combat
+	var dice_layer := get_node_or_null("DiceLayer")
+	if dice_layer is CanvasLayer:
+		(dice_layer as CanvasLayer).visible = in_combat
 
 func _closed_campaign_door_at(cell: Vector2i) -> Dictionary:
 	for door in state.get("doors", []):
@@ -8953,11 +8956,8 @@ func _run_model_idle_check() -> void:
 					has_idle = true
 					break
 		if figure.get("model_root") != null and not has_idle:
-			# Creatures without clips must at least leave the T-pose via a posed bind.
-			var path := str(actor.get("model", ""))
-			if not path.to_lower().contains("quaternius"):
-				push_error("placed unit %s has no idle clip" % id)
-				failed = true
+			push_error("placed unit %s has no idle clip" % id)
+			failed = true
 	if failed:
 		print("MODEL_IDLE_FAILED")
 		get_tree().quit(1)

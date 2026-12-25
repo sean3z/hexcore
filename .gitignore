@@ -29,6 +29,8 @@ CMakeUserPresets.json
 !/assets/branding/*.png
 !/assets/particles/
 !/assets/particles/*.png
+!/assets/ui/
+!/assets/ui/*.png
 .godot/
 !/sample/.godot/
 /sample/.godot/*

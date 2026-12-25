@@ -45,6 +45,7 @@ func on_area_built(board: Node, lights_root: Node) -> void:
 		_prepare_lights(lights_root)
 		_chunk_tree(lights_root)
 	_apply_shadow_budget(true)
+	_dress_look_pass(board, lights_root)
 	_update_chunks(true)
 	_log_area()
 
@@ -505,6 +506,91 @@ func _log_area() -> void:
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 	])
+
+func _dress_look_pass(board: Node, lights_root: Node) -> void:
+	if host == null or not look_pass_enabled():
+		return
+	var existing := host.get_node_or_null("LookPassDressing")
+	if existing != null:
+		existing.queue_free()
+	var dressing := Node3D.new()
+	dressing.name = "LookPassDressing"
+	host.add_child(dressing)
+	if bool(config.get("ground_detail", true)) and board != null and board.find_child("Grass", true, false) != null:
+		_scatter_ground(dressing)
+	if bool(config.get("dust_motes", true)):
+		_add_dust_motes(dressing, lights_root)
+
+func _scatter_ground(dressing: Node3D) -> void:
+	var grass_paths: PackedStringArray = [
+		"res://assets/kaykit/forest/grass_1_a_color1.glb",
+		"res://assets/kaykit/forest/grass_2_b_color1.glb",
+	]
+	var rock_paths: PackedStringArray = [
+		"res://assets/kaykit/forest/rock_1_a_color1.glb",
+		"res://assets/kaykit/forest/rock_2_c_color1.glb",
+	]
+	var spots: Array[Vector3] = [
+		Vector3(3.2, 0.0, 4.4), Vector3(6.8, 0.0, 9.1), Vector3(11.4, 0.0, 5.6),
+		Vector3(14.2, 0.0, 12.8), Vector3(18.6, 0.0, 7.2), Vector3(21.0, 0.0, 15.4),
+		Vector3(24.5, 0.0, 4.8), Vector3(8.4, 0.0, 18.2), Vector3(16.8, 0.0, 20.1),
+		Vector3(27.2, 0.0, 11.6), Vector3(4.6, 0.0, 14.8), Vector3(12.2, 0.0, 22.4),
+		Vector3(19.4, 0.0, 2.6), Vector3(25.8, 0.0, 18.8), Vector3(9.6, 0.0, 3.1),
+		Vector3(22.8, 0.0, 21.5), Vector3(5.5, 0.0, 21.0), Vector3(29.0, 0.0, 8.4),
+	]
+	for i in spots.size():
+		var paths := grass_paths if i % 3 != 0 else rock_paths
+		var path := paths[i % paths.size()]
+		if not ResourceLoader.exists(path):
+			continue
+		var packed: PackedScene = load(path)
+		if packed == null:
+			continue
+		var inst := packed.instantiate()
+		if inst is Node3D:
+			var node := inst as Node3D
+			node.position = spots[i]
+			node.rotation_degrees.y = float((i * 37) % 360)
+			node.scale = Vector3.ONE * (0.55 if i % 3 != 0 else 0.42)
+			dressing.add_child(node)
+
+func _add_dust_motes(dressing: Node3D, lights_root: Node) -> void:
+	if lights_root == null:
+		return
+	var lights: Array = []
+	_collect_lights(lights_root, lights)
+	var placed := 0
+	for light in lights:
+		if placed >= 4 or not (light is OmniLight3D):
+			continue
+		var motes := GPUParticles3D.new()
+		motes.amount = 10
+		motes.lifetime = 3.2
+		motes.visibility_aabb = AABB(Vector3(-1.2, -0.4, -1.2), Vector3(2.4, 2.2, 2.4))
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.025
+		mesh.height = 0.05
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1.0, 0.82, 0.48, 0.55)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mesh.material = mat
+		motes.draw_pass_1 = mesh
+		var process := ParticleProcessMaterial.new()
+		process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		process.emission_sphere_radius = 0.55
+		process.direction = Vector3(0.0, 1.0, 0.0)
+		process.spread = 40.0
+		process.initial_velocity_min = 0.04
+		process.initial_velocity_max = 0.12
+		process.gravity = Vector3(0.0, 0.02, 0.0)
+		process.scale_min = 0.4
+		process.scale_max = 1.0
+		motes.process_material = process
+		motes.position = (light as OmniLight3D).global_position + Vector3(0.0, 0.15, 0.0)
+		dressing.add_child(motes)
+		placed += 1
 
 func _append_log(line: String) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://logs"))

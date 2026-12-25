@@ -11,3 +11,4 @@ duration: 1 minute
 description: You ward a creature within range against attack.
 concentration: false
 ritual: false
+resolution: buff

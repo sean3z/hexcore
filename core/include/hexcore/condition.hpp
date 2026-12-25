@@ -15,7 +15,16 @@ enum class Condition {
   Incapacitated,
   Dead,
   Stable,
-  Restrained
+  Restrained,
+  Blinded,
+  Charmed,
+  Deafened,
+  Grappled,
+  Invisible,
+  Paralyzed,
+  Petrified,
+  Stunned,
+  Exhaustion
 };
 
 const char* condition_name(Condition condition);

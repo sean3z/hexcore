@@ -37,6 +37,24 @@ const char* condition_name(Condition condition) {
       return "stable";
     case Condition::Restrained:
       return "restrained";
+    case Condition::Blinded:
+      return "blinded";
+    case Condition::Charmed:
+      return "charmed";
+    case Condition::Deafened:
+      return "deafened";
+    case Condition::Grappled:
+      return "grappled";
+    case Condition::Invisible:
+      return "invisible";
+    case Condition::Paralyzed:
+      return "paralyzed";
+    case Condition::Petrified:
+      return "petrified";
+    case Condition::Stunned:
+      return "stunned";
+    case Condition::Exhaustion:
+      return "exhaustion";
   }
   throw Error("unknown condition");
 }
@@ -66,6 +84,33 @@ Condition parse_condition(std::string_view text) {
   }
   if (key == "restrained") {
     return Condition::Restrained;
+  }
+  if (key == "blinded") {
+    return Condition::Blinded;
+  }
+  if (key == "charmed") {
+    return Condition::Charmed;
+  }
+  if (key == "deafened") {
+    return Condition::Deafened;
+  }
+  if (key == "grappled") {
+    return Condition::Grappled;
+  }
+  if (key == "invisible") {
+    return Condition::Invisible;
+  }
+  if (key == "paralyzed") {
+    return Condition::Paralyzed;
+  }
+  if (key == "petrified") {
+    return Condition::Petrified;
+  }
+  if (key == "stunned") {
+    return Condition::Stunned;
+  }
+  if (key == "exhaustion") {
+    return Condition::Exhaustion;
   }
   throw Error("unknown condition");
 }

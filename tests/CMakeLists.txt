@@ -27,6 +27,7 @@ add_executable(hexcore_tests
   test_rest.cpp
   test_doors.cpp
   test_hxpak.cpp
+  test_rules_batch.cpp
 )
 
 target_link_libraries(hexcore_tests PRIVATE hexcore::core)

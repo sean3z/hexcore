@@ -11,3 +11,4 @@ duration: Concentration, up to 1 hour
 description: A creature you touch becomes invisible until the spell ends.
 concentration: true
 ritual: false
+resolution: buff

@@ -12,3 +12,4 @@ description: You attempt to interrupt a creature in the process of casting a spe
 reaction_trigger: cast
 concentration: false
 ritual: false
+resolution: reaction

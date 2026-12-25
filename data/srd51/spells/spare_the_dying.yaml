@@ -11,3 +11,4 @@ duration: Instantaneous
 description: You touch a living creature that has 0 hit points. The creature becomes stable.
 concentration: false
 ritual: false
+resolution: effect

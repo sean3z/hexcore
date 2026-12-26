@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "test_harness.hpp"
 
+#include "hexcore/combat.hpp"
+#include "hexcore/content.hpp"
+#include "hexcore/dice.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/lint.hpp"
 #include "hexcore/pack.hpp"
@@ -265,4 +268,39 @@ void test_pack() {
   CHECK(!validate_map_scene((scene_dir / "binary.tscn").string(), scene_dir.string(), shipped).empty());
   write_text(scene_dir / "binary.scn", "not a text scene");
   CHECK(!validate_map_scene((scene_dir / "binary.scn").string(), scene_dir.string(), shipped).empty());
+
+  set_active_campaign_pack("");
+  const MountedPack plain = load_plain_content(root, root + "/data");
+  CHECK(!plain.modded);
+  CHECK_EQ(plain.pack_id, "plain");
+  CHECK(std::filesystem::exists(plain.data_root + "/srd51/creatures/goblin.yaml"));
+  CHECK(std::filesystem::exists(resolve_rules_path(plain.data_root)));
+  CHECK_EQ(play_data_root(root + "/data"), plain.data_root);
+  CHECK(active_campaign_pack().empty());
+
+  DiceEngine dice(3);
+  Encounter encounter(dice);
+  encounter.load_from_data_root(root + "/data", "srd51/encounters/sample_skirmish.yaml");
+  encounter.start();
+  CHECK(encounter.started());
+
+  const auto loose = make_temp("plain-folders");
+  const auto loose_data = loose / "data";
+  std::filesystem::create_directories(loose_data);
+  for (const auto& entry : std::filesystem::directory_iterator(root + "/data/srd51")) {
+    std::filesystem::copy(entry.path(), loose_data / entry.path().filename(),
+                          std::filesystem::copy_options::recursive);
+  }
+  std::filesystem::copy_file(root + "/data/rules.yaml", loose_data / "rules.yaml");
+  const auto loose_cache = make_temp("plain-folders-cache");
+  const MountedPack staged = load_plain_content(root, loose_data.string(), loose_cache.string(),
+                                                root + "/schemas/v1");
+  CHECK(!staged.modded);
+  CHECK(std::filesystem::exists(staged.data_root + "/srd51/creatures/goblin.yaml"));
+  CHECK(std::filesystem::exists(resolve_rules_path(staged.data_root)));
+
+  set_active_campaign_pack(root + "/tests/fixtures/briarwatch_manor");
+  const MountedPack remount =
+      mount_campaign_pack(root, root + "/tests/fixtures/briarwatch_manor", cache.string());
+  CHECK(std::filesystem::exists(remount.data_root + "/srd51/campaigns/briarwatch_manor.yaml"));
 }

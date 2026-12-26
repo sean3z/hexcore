@@ -1,6 +1,9 @@
 # Signed content packs
 
-Player builds ship content as `.hxpak` files in `packs/`. A pack is a zip with
+The default content path loads plain YAML from `res://data`. `.hxpak` packs
+are optional. A consumer opts in through `Hexcore.packs.mount`.
+
+Player builds may ship content as `.hxpak` files in `packs/`. A pack is a zip with
 `manifest.yaml`, the content files, `content.cache`, and, when signed,
 `manifest.sig`.
 

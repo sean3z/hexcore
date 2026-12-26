@@ -761,10 +761,7 @@ CreationCatalog load_creation_catalog(const std::string& data_root, const std::s
       schema_root.empty()
           ? (std::filesystem::path(play_root).parent_path() / "schemas" / "v1").string()
           : schema_root;
-  const std::string play_rules =
-      rules_path.empty()
-          ? (std::filesystem::path(play_root).parent_path() / "examples" / "rules.yaml").string()
-          : rules_path;
+  const std::string play_rules = rules_path.empty() ? resolve_rules_path(play_root) : rules_path;
   CreationCatalog catalog;
   const std::string rules_schema = play_schema + "/rules.schema.yaml";
   if (std::filesystem::exists(play_rules)) {

@@ -1021,8 +1021,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
 
   ambient_ = def.ambient;
   join_radius_feet_ = 30;
-  const std::string rules_path =
-      (std::filesystem::path(load_root).parent_path() / "examples" / "rules.yaml").string();
+  const std::string rules_path = resolve_rules_path(load_root);
   const std::string rules_schema = join_path(schema_root, "rules.schema.yaml");
   if (std::filesystem::exists(rules_path)) {
     rules_ = load_rules_file(rules_path, rules_schema);

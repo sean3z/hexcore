@@ -368,6 +368,30 @@ fs::path stage_pack_theme(const fs::path& pack_root, const fs::path& play, const
   return dest;
 }
 
+bool has_content_folders(const fs::path& dir) {
+  return fs::exists(dir / "creatures") || fs::exists(dir / "spells") || fs::exists(dir / "classes") ||
+         fs::exists(dir / "items") || fs::exists(dir / "encounters");
+}
+
+fs::path resolve_content_dir(const fs::path& data_root) {
+  if (data_root.empty()) {
+    return {};
+  }
+  if (fs::exists(data_root / "srd51") && has_content_folders(data_root / "srd51")) {
+    return data_root / "srd51";
+  }
+  if (has_content_folders(data_root)) {
+    return data_root;
+  }
+  if (fs::exists(data_root / "data" / "srd51") && has_content_folders(data_root / "data" / "srd51")) {
+    return data_root / "data" / "srd51";
+  }
+  if (has_content_folders(data_root / "data")) {
+    return data_root / "data";
+  }
+  return {};
+}
+
 }  // namespace
 
 std::string configured_schema_root() {
@@ -712,6 +736,90 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
   return mount;
 }
 
+std::string resolve_rules_path(const std::string& data_root) {
+  const fs::path root(data_root);
+  const fs::path candidates[] = {
+      root / "rules.yaml",
+      root / "srd51" / "rules.yaml",
+      root.parent_path() / "data" / "rules.yaml",
+      root.parent_path() / "examples" / "rules.yaml",
+      root / "examples" / "rules.yaml",
+  };
+  for (const fs::path& candidate : candidates) {
+    if (!candidate.empty() && fs::exists(candidate)) {
+      return candidate.string();
+    }
+  }
+  return (root / "rules.yaml").string();
+}
+
+MountedPack load_plain_content(const std::string& game_root, const std::string& data_root,
+                               const std::string& cache_dir, const std::string& schema_root) {
+  MountedPack mount;
+  mount.game_root = configured_game_root(game_root);
+  std::string data_text = data_root;
+  if (data_text.empty()) {
+    data_text = configured_data_root();
+  }
+  if (data_text.empty()) {
+    data_text = (fs::path(mount.game_root) / "data").string();
+  }
+  const fs::path requested = fs::absolute(data_text);
+  const fs::path content = resolve_content_dir(requested);
+  if (content.empty()) {
+    throw Error("plain content not found under " + requested.string());
+  }
+
+  const bool in_place = content.filename() == "srd51" && fs::exists(content.parent_path());
+  if (in_place) {
+    mount.data_root = content.parent_path().string();
+    mount.pack_root = content.string();
+    mount.models_root = (content / "models").string();
+  } else {
+    const fs::path cache = cache_dir.empty() ? default_cache_dir(mount.game_root) : fs::path(cache_dir);
+    const fs::path play = cache / "plain";
+    std::error_code remove_ec;
+    fs::remove_all(play, remove_ec);
+    fs::create_directories(play / "data" / "srd51");
+    copy_tree(content, play / "data" / "srd51");
+    mount.cache_root = cache.string();
+    mount.data_root = (play / "data").string();
+    mount.pack_root = content.string();
+    mount.models_root = (play / "data" / "srd51" / "models").string();
+    const std::string schema_text = !schema_root.empty() ? schema_root : configured_schema_root();
+    if (!schema_text.empty() && fs::exists(schema_text)) {
+      fs::create_directories(play / "schemas" / "v1");
+      for (const auto& entry : fs::directory_iterator(schema_text)) {
+        if (entry.is_regular_file()) {
+          fs::copy_file(entry.path(), play / "schemas" / "v1" / entry.path().filename(),
+                        fs::copy_options::overwrite_existing);
+        }
+      }
+    }
+  }
+
+  const std::string rules = resolve_rules_path(mount.data_root);
+  if (fs::exists(rules)) {
+    const fs::path staged_rules = fs::path(mount.data_root) / "rules.yaml";
+    if (fs::absolute(rules) != fs::absolute(staged_rules)) {
+      fs::create_directories(staged_rules.parent_path());
+      fs::copy_file(rules, staged_rules, fs::copy_options::overwrite_existing);
+    }
+    const fs::path examples = fs::path(mount.data_root).parent_path() / "examples" / "rules.yaml";
+    fs::create_directories(examples.parent_path());
+    fs::copy_file(rules, examples, fs::copy_options::overwrite_existing);
+  }
+
+  mount.pack_id = "plain";
+  mount.pack_name = "Plain content";
+  mount.modded = false;
+  set_active_content_modded(false);
+  g_active_pack.clear();
+  g_active_mount = mount;
+  g_active_mount_key = mount.game_root + "|plain|" + mount.data_root;
+  return mount;
+}
+
 MountedPack ensure_default_mount(const std::string& game_root_or_data_root,
                                  const std::string& cache_dir) {
   if (!g_active_pack.empty()) {
@@ -723,14 +831,11 @@ MountedPack ensure_default_mount(const std::string& game_root_or_data_root,
     g_active_mount_key = key;
     return g_active_mount;
   }
-  const fs::path game_root = resolve_game_root(game_root_or_data_root);
-  MountedPack fallback;
-  fallback.game_root = game_root.string();
-  fallback.data_root = (game_root / "data").string();
-  if (!fs::exists(fallback.data_root) && fs::exists(game_root_or_data_root)) {
-    fallback.data_root = game_root_or_data_root;
+  if (!g_active_mount.data_root.empty() && g_active_mount.pack_id == "plain" &&
+      fs::exists(fs::path(g_active_mount.data_root) / "srd51")) {
+    return g_active_mount;
   }
-  return fallback;
+  return load_plain_content(game_root_or_data_root, game_root_or_data_root, cache_dir);
 }
 
 ResolvedTheme resolve_campaign_theme(const std::string& game_root, const std::string& pack_root,
@@ -785,7 +890,14 @@ std::string play_data_root(const std::string& data_root) {
     }
     return ensure_default_mount(data_root).data_root;
   }
-  return data_root;
+  if (!g_active_mount.data_root.empty() && g_active_mount.pack_id == "plain" &&
+      fs::exists(fs::path(g_active_mount.data_root) / "srd51")) {
+    return g_active_mount.data_root;
+  }
+  if (!data_root.empty() && fs::exists(fs::path(data_root) / "srd51")) {
+    return data_root;
+  }
+  return load_plain_content("", data_root).data_root;
 }
 
 DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string& pack_path) {

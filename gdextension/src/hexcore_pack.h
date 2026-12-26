@@ -23,6 +23,7 @@ class HexcorePack : public RefCounted {
   Array discover(const PackedStringArray& search_dirs) const;
   Dictionary read_pack(const String& pack_path) const;
   Dictionary mount(const String& game_root, const String& pack_path, const String& cache_dir);
+  Dictionary load_content(const String& game_root, const String& data_root, const String& cache_dir);
   Dictionary lint_pack(const String& game_root, const String& pack_path) const;
   void set_active(const String& pack_path);
   String get_active() const;

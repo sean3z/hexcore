@@ -74,7 +74,17 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
                                 const std::string& schema_root = {},
                                 const std::string& data_root = {});
 
+// Load plain YAML from a data root: rules.yaml plus content folders.
+// No .hxpak is required. The resulting mount is not Modded.
+MountedPack load_plain_content(const std::string& game_root, const std::string& data_root = {},
+                               const std::string& cache_dir = {},
+                               const std::string& schema_root = {});
+
+// rules.yaml next to the play data root, then examples/rules.yaml.
+std::string resolve_rules_path(const std::string& data_root);
+
 // Remount the pack selected with set_active_campaign_pack. Does not choose a pack.
+// With no active pack, loads plain YAML content.
 MountedPack ensure_default_mount(const std::string& game_root_or_data_root,
                                  const std::string& cache_dir = {});
 

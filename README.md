@@ -40,6 +40,13 @@ Default campaign search is `$HEXCORE_GAME_ROOT/campaign`, plus
 `tests/fixtures` when that folder exists. `hexcore-lint` also accepts
 `--schema-root`, `--data-root`, and `--asset-root`.
 
+The default content path loads plain YAML from `res://data`: `rules.yaml`
+plus content folders such as `srd51/` or the content folders themselves.
+No `.hxpak` is required. `Hexcore.packs.load_content` mounts that tree.
+`Hexcore.packs.mount` remains the opt-in path for a folder, zip, or
+`.hxpak`. A signed pack keeps the current verification rules. An unsigned
+pack still loads as Modded.
+
 ## Architecture
 
 The framework boundary is documented in [docs/architecture.md](docs/architecture.md).

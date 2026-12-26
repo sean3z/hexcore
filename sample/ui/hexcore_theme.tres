@@ -164,6 +164,22 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxFlat" id="initiative_badge"]
+content_margin_left = 4.0
+content_margin_top = 1.0
+content_margin_right = 4.0
+content_margin_bottom = 1.0
+bg_color = Color(0.12, 0.10, 0.07, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.82, 0.66, 0.34, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [sub_resource type="StyleBoxFlat" id="slot_selected"]
 content_margin_left = 4.0
 content_margin_top = 4.0
@@ -480,3 +496,9 @@ EndTurnButton/styles/pressed = SubResource("button_pressed")
 EndTurnButton/styles/focus = SubResource("button_hover")
 EndTurnButton/fonts/font = ExtResource("2")
 EndTurnButton/font_sizes/font_size = 20
+InitiativeBadge/base_type = &"PanelContainer"
+InitiativeBadge/styles/panel = SubResource("initiative_badge")
+InitiativeBadgeLabel/base_type = &"Label"
+InitiativeBadgeLabel/colors/font_color = Color(0.96, 0.90, 0.72, 1)
+InitiativeBadgeLabel/font_sizes/font_size = 16
+InitiativeBadgeLabel/fonts/font = ExtResource("2")

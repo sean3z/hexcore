@@ -4472,11 +4472,7 @@ func _run_theme_sheet_shot() -> void:
 		_refresh(false)
 		await get_tree().process_frame
 		await get_tree().process_frame
-		_reflow_roll_popups()
-		await get_tree().create_timer(1.2).timeout
-		_reflow_roll_popups()
-		await get_tree().process_frame
-		await _save_theme_shot("initiative_popups")
+		await _save_theme_shot("combat_start")
 		return
 	if theme_shot_kind == "level-feature":
 		shot_hold = true
@@ -10568,7 +10564,21 @@ func _spawn_roll_popups(entries: Array) -> void:
 		if is_instance_valid(popup):
 			stack += 1
 	active_roll_popups = active_roll_popups.filter(func(node): return is_instance_valid(node))
+	var kept: Array = []
+	var initiative_totals: Dictionary = {}
 	for chunk in groups:
+		var initiative := false
+		for entry in chunk:
+			if str(entry.get("label", "")).to_lower() == "initiative":
+				initiative = true
+				var actor_id := str(entry.get("actor_id", ""))
+				if actor_id != "":
+					initiative_totals[actor_id] = int(entry.get("total", 0))
+		if not initiative:
+			kept.append(chunk)
+	if not initiative_totals.is_empty() and turn_bar != null and turn_bar.has_method("show_initiative_badges"):
+		turn_bar.show_initiative_badges(initiative_totals)
+	for chunk in kept:
 		var popup := PanelContainer.new()
 		popup.set_script(roll_popup_script)
 		if hud_root is Control and (hud_root as Control).theme != null:

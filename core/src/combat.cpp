@@ -901,9 +901,6 @@ void Encounter::load_from_data_root(const std::string& data_root) {
 void Encounter::load_from_data_root(const std::string& data_root,
                                    const std::string& encounter_relative) {
   std::string load_root = play_data_root(data_root);
-  if (!std::filesystem::exists(join_path(load_root, encounter_relative))) {
-    load_root = ensure_default_mount(load_root).data_root;
-  }
   const std::string schema_root =
       (std::filesystem::path(load_root).parent_path() / "schemas" / "v1").string();
   const EncounterDef def = load_encounter_file(

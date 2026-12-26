@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "test_harness.hpp"
 
+#include "hexcore/pack.hpp"
+
+#ifndef HEXCORE_SOURCE_DIR
+#define HEXCORE_SOURCE_DIR "."
+#endif
+
 void test_models();
 void test_shop();
 void test_rest();
@@ -11,6 +17,9 @@ void test_hxpak();
 void test_rules_batch();
 
 int main() {
+  const std::string root = HEXCORE_SOURCE_DIR;
+  hexcore::set_active_campaign_pack(root + "/examples/briarwatch_manor");
+  hexcore::mount_campaign_pack(root, root + "/examples/briarwatch_manor");
   test_dice();
   test_ability();
   test_checks();

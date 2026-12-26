@@ -1105,9 +1105,14 @@ void CampaignSession::continue_from_save(const std::string& data_root,
       (std::filesystem::path(play_root).parent_path() / "schemas" / "v1").string();
   std::string campaign_path = join_path(play_root, campaign_relative);
   if (!std::filesystem::exists(campaign_path)) {
-    const MountedPack mount = ensure_default_mount(play_root);
-    campaign_path = join_path(mount.data_root, mount.campaign_relative);
-    data_root_ = mount.data_root;
+    const MountedPack mount = active_mount();
+    if (!mount.data_root.empty() && !mount.campaign_relative.empty()) {
+      campaign_path = join_path(mount.data_root, campaign_relative.empty() ? mount.campaign_relative
+                                                                          : campaign_relative);
+      if (std::filesystem::exists(campaign_path)) {
+        data_root_ = mount.data_root;
+      }
+    }
   }
   campaign_ = load_campaign_file(
       campaign_path,
@@ -1141,9 +1146,16 @@ void CampaignSession::start(const std::string& data_root, const std::string& cam
       (std::filesystem::path(play_root).parent_path() / "schemas" / "v1").string();
   std::string campaign_path = join_path(play_root, campaign_relative);
   if (!std::filesystem::exists(campaign_path)) {
-    const MountedPack mount = ensure_default_mount(play_root);
-    data_root_ = mount.data_root;
-    campaign_path = join_path(mount.data_root, mount.campaign_relative);
+    const MountedPack mount = active_mount();
+    if (!mount.data_root.empty()) {
+      const std::string relative =
+          campaign_relative.empty() ? mount.campaign_relative : campaign_relative;
+      const std::string mounted_path = join_path(mount.data_root, relative);
+      if (std::filesystem::exists(mounted_path)) {
+        data_root_ = mount.data_root;
+        campaign_path = mounted_path;
+      }
+    }
   }
   campaign_ = load_campaign_file(campaign_path,
                                  join_path((std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string(),

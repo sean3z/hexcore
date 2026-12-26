@@ -93,7 +93,11 @@ void collect_asset_roots(ModelCatalog& catalog, const fs::path& pack_dir) {
   add_asset_root(catalog, pack_dir.parent_path().parent_path());
   add_asset_root(catalog, pack_dir.parent_path().parent_path().parent_path());
   add_asset_root(catalog, fs::current_path());
-  add_asset_root(catalog, fs::current_path() / "sample");
+  if (const char* assets = std::getenv("HEXCORE_ASSET_ROOT")) {
+    if (assets[0] != '\0') {
+      add_asset_root(catalog, assets);
+    }
+  }
   if (const char* extras = std::getenv("HEXCORE_EXTRAS_DIR")) {
     if (extras[0] != '\0') {
       add_asset_root(catalog, extras);
@@ -102,7 +106,7 @@ void collect_asset_roots(ModelCatalog& catalog, const fs::path& pack_dir) {
   fs::path walk = pack_dir;
   for (int i = 0; i < 6 && !walk.empty(); ++i) {
     add_asset_root(catalog, walk);
-    add_asset_root(catalog, walk / "sample");
+    add_asset_root(catalog, walk / "assets");
     if (!walk.has_parent_path() || walk == walk.parent_path()) {
       break;
     }

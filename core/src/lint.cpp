@@ -127,7 +127,7 @@ PackLayout resolve_layout(const fs::path& input) {
     fs::path walk = start;
     while (true) {
       if (fs::exists(walk / "schemas" / "v1") &&
-          (fs::exists(walk / "sample") || fs::exists(walk / "assets") || fs::exists(walk / "data"))) {
+          (fs::exists(walk / "assets") || fs::exists(walk / "data"))) {
         return walk;
       }
       if (!walk.has_parent_path() || walk == walk.parent_path()) {
@@ -147,9 +147,15 @@ PackLayout resolve_layout(const fs::path& input) {
   if (!fs::exists(layout.schema_root) && fs::exists(layout.pack_root.parent_path() / "schemas" / "v1")) {
     layout.schema_root = layout.pack_root.parent_path() / "schemas" / "v1";
   }
-  if (fs::exists(layout.repo_root / "sample")) {
-    layout.asset_root = layout.repo_root / "sample";
-  } else {
+  if (const char* asset_root = std::getenv("HEXCORE_ASSET_ROOT")) {
+    if (asset_root[0] != '\0') {
+      layout.asset_root = asset_root;
+    }
+  }
+  if (layout.asset_root.empty() && fs::exists(layout.repo_root / "assets")) {
+    layout.asset_root = layout.repo_root / "assets";
+  }
+  if (layout.asset_root.empty()) {
     layout.asset_root = layout.repo_root;
   }
   return layout;
@@ -1315,7 +1321,7 @@ DiagnosticBag lint_layout(const PackLayout& layout, const LintOptions& options) 
   }
   load_pack(pack, bag);
   validate_cross_refs(pack, bag, options);
-  const fs::path map_dir = layout.repo_root / "sample" / "campaign_map";
+  const fs::path map_dir = layout.pack_root / "campaign_map";
   if (fs::exists(map_dir / "map.yaml")) {
     DiagnosticBag map_bag = lint_campaign_map_dir(map_dir.string(), layout.schema_root.string());
     for (const Diagnostic& item : map_bag.items()) {

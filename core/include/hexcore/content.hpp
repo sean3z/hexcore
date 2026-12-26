@@ -431,10 +431,6 @@ struct EncounterDef {
   RestInterrupt rest_interrupt;
 };
 
-inline constexpr const char* kDefaultSampleEncounter =
-    "srd51/encounters/manor_entry_hall.yaml";
-inline constexpr const char* kDefaultSampleCampaign =
-    "srd51/campaigns/briarwatch_manor.yaml";
 inline constexpr const char* kSampleExplorationEncounter =
     "srd51/encounters/sample_exploration.yaml";
 inline constexpr const char* kSampleSkirmishEncounter =

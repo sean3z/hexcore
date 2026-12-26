@@ -259,7 +259,11 @@ def build_player_packs(repo: Path, dest: Path) -> None:
         repo / "examples" / "goblin_den",
         repo / "examples" / "mothwick_vale",
     ):
-        checked = subprocess_build.run([str(lint), str(source)], check=False)
+        lint_env = os.environ.copy()
+        asset_root = repo / "sample"
+        if asset_root.is_dir() and not lint_env.get("HEXCORE_ASSET_ROOT"):
+            lint_env["HEXCORE_ASSET_ROOT"] = str(asset_root)
+        checked = subprocess_build.run([str(lint), str(source)], check=False, env=lint_env)
         if checked.returncode != 0:
             raise SystemExit(f"lint failed for {source}")
     packs = dest / "packs"

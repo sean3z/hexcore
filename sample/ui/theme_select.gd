@@ -23,6 +23,9 @@ static func active_theme_path() -> String:
 	var path := str(mount.get("theme_path", ""))
 	if path != "":
 		return path
+	var mapped := shipped_path(str(mount.get("theme", "")))
+	if mapped != "":
+		return mapped
 	return DEFAULT_THEME
 
 static func load_theme(path: String) -> Theme:

@@ -2,6 +2,9 @@ extends PanelContainer
 
 var actor_id := ""
 var stack_index := 0
+var anchor_point := Vector2.ZERO
+var queued := false
+var queue_tries := 0
 
 func _ready() -> void:
 	theme_type_variation = &"RollPopup"
@@ -10,6 +13,9 @@ func _ready() -> void:
 func present(entries: Array, anchor: Vector2, stack: int) -> void:
 	actor_id = str(entries[0].get("actor_id", "")) if not entries.is_empty() else ""
 	stack_index = stack
+	anchor_point = anchor
+	queued = false
+	queue_tries = 0
 	for child in get_children():
 		child.queue_free()
 	var box := VBoxContainer.new()
@@ -33,9 +39,9 @@ func present(entries: Array, anchor: Vector2, stack: int) -> void:
 		outcome_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(outcome_label)
 	await get_tree().process_frame
-	_place(anchor)
+	reflow()
 	await get_tree().process_frame
-	_place(anchor)
+	reflow()
 	modulate.a = 0.0
 	var tween := create_tween()
 	tween.tween_property(self, "modulate:a", 1.0, 0.12)
@@ -46,45 +52,122 @@ func present(entries: Array, anchor: Vector2, stack: int) -> void:
 		tween.tween_interval(hold)
 		tween.tween_callback(queue_free)
 		return
-	tween.tween_property(self, "position:y", position.y - 36.0, hold)
-	tween.parallel().tween_property(self, "modulate:a", 0.0, hold)
+	tween.tween_interval(hold)
+	tween.tween_property(self, "modulate:a", 0.0, 0.35)
 	tween.tween_callback(queue_free)
 
 func follow(anchor: Vector2) -> void:
-	_place(anchor)
+	anchor_point = anchor
+	reflow()
 
-func _place(anchor: Vector2) -> void:
+func reflow() -> void:
+	_place()
+
+func _place() -> void:
 	var view := get_viewport_rect().size
 	var popup_size := get_combined_minimum_size()
 	if popup_size.x < 8.0:
 		popup_size = size
+	if popup_size.x < 8.0 or popup_size.y < 8.0:
+		return
 	var gap := float(get_theme_constant(&"separation", &"VBoxContainer"))
 	if gap < 4.0:
 		gap = 8.0
-	var lane_top := 148.0 if view.y >= 900.0 else 132.0
-	var lane_left := 108.0
-	var lane_right := view.x - (300.0 if view.x < 1500.0 else 380.0)
-	var lane_bottom := view.y - (220.0 if view.y < 820.0 else 240.0)
-	var x := anchor.x - popup_size.x * 0.5
-	var y := anchor.y - popup_size.y - 52.0
-	if anchor.x < lane_left or anchor.y < lane_top:
-		x = lane_left + float(stack_index % 2) * (popup_size.x + gap)
-		y = lane_top + float(stack_index) * (popup_size.y + gap)
-	else:
-		x += float(stack_index % 3) * gap
-		y -= float(stack_index) * (popup_size.y + gap)
-	var log_left := view.x - (292.0 if view.x < 1500.0 else 372.0)
-	var log_top := view.y - (250.0 if view.y < 820.0 else 280.0)
-	if x + popup_size.x > log_left - 8.0 and y + popup_size.y > log_top:
-		x = log_left - popup_size.x - gap - 12.0
-		y = minf(y, log_top - popup_size.y - gap)
-	if x + popup_size.x > lane_right:
-		x = lane_right - popup_size.x
-	if y + popup_size.y > lane_bottom:
-		y = minf(y, lane_bottom - popup_size.y)
-	x = clampf(x, lane_left, maxf(lane_left, view.x - popup_size.x - 8.0))
-	y = clampf(y, lane_top, maxf(lane_top, view.y - popup_size.y - 8.0))
-	position = Vector2(x, y)
+	var margin := gap
+	var obstacles := _obstacle_rects(gap)
+	var preferred := Vector2(anchor_point.x - popup_size.x * 0.5, anchor_point.y - popup_size.y - gap * 2.0)
+	preferred.x = clampf(preferred.x, margin, maxf(margin, view.x - popup_size.x - margin))
+	preferred.y = clampf(preferred.y, margin, maxf(margin, view.y - popup_size.y - margin))
+	var chosen := _free_position(preferred, popup_size, view, obstacles, gap, margin)
+	if chosen.x < -1000.0:
+		queued = true
+		visible = false
+		_retry_queue()
+		return
+	queued = false
+	visible = true
+	position = chosen
+
+func _retry_queue() -> void:
+	if queue_tries >= 8:
+		return
+	queue_tries += 1
+	await get_tree().create_timer(0.12).timeout
+	if is_instance_valid(self) and queued:
+		_place()
+
+func _obstacle_rects(gap: float) -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	var main := get_tree().current_scene
+	var hud: Node = null
+	if main != null:
+		hud = main.get("hud_root")
+	if hud != null and hud.has_method("slot"):
+		for id in ["status", "initiative", "party_bar", "hotbar", "log", "reaction", "lobby"]:
+			_append_control_rect(rects, hud.slot(id), gap)
+		var banner: Node = hud.get_node_or_null("TurnBanner")
+		if banner == null and hud.get_parent() != null:
+			banner = hud.get_parent().get_node_or_null("TurnBanner")
+		_append_control_rect(rects, banner, gap)
+	var parent := get_parent()
+	if parent != null:
+		for child in parent.get_children():
+			if child == self or not (child is Control):
+				continue
+			if child.get_script() != get_script():
+				continue
+			if not (child as Control).visible:
+				continue
+			if child.get_index() > get_index():
+				continue
+			var rect := (child as Control).get_global_rect()
+			if rect.size.x > 1.0 and rect.size.y > 1.0:
+				rects.append(rect.grow(gap * 0.5))
+	return rects
+
+func _append_control_rect(rects: Array[Rect2], node: Variant, gap: float) -> void:
+	if not (node is Control):
+		return
+	var control := node as Control
+	if not control.visible:
+		return
+	var rect := control.get_global_rect()
+	if rect.size.x > 1.0 and rect.size.y > 1.0:
+		rects.append(rect.grow(gap * 0.5))
+
+func _free_position(preferred: Vector2, popup_size: Vector2, view: Vector2, obstacles: Array[Rect2], gap: float, margin: float) -> Vector2:
+	var candidates: Array[Vector2] = [preferred]
+	var step_x := popup_size.x + gap
+	var step_y := popup_size.y + gap
+	for ring in range(1, 10):
+		for dx in range(-ring, ring + 1):
+			candidates.append(preferred + Vector2(float(dx) * step_x, float(ring) * step_y))
+			candidates.append(preferred + Vector2(float(dx) * step_x, float(-ring) * step_y))
+		for dy in range(-ring + 1, ring):
+			candidates.append(preferred + Vector2(float(ring) * step_x, float(dy) * step_y))
+			candidates.append(preferred + Vector2(float(-ring) * step_x, float(dy) * step_y))
+	var y := margin
+	while y + popup_size.y <= view.y - margin:
+		var x := margin
+		while x + popup_size.x <= view.x - margin:
+			candidates.append(Vector2(x, y))
+			x += step_x
+		y += step_y
+	for candidate in candidates:
+		var point := Vector2(
+			clampf(candidate.x, margin, maxf(margin, view.x - popup_size.x - margin)),
+			clampf(candidate.y, margin, maxf(margin, view.y - popup_size.y - margin))
+		)
+		if _fits(point, popup_size, obstacles):
+			return point
+	return Vector2(-99999.0, -99999.0)
+
+func _fits(point: Vector2, popup_size: Vector2, obstacles: Array[Rect2]) -> bool:
+	var rect := Rect2(point, popup_size)
+	for obstacle in obstacles:
+		if rect.intersects(obstacle):
+			return false
+	return true
 
 func _row_for(entry: Dictionary) -> Control:
 	var row := HBoxContainer.new()

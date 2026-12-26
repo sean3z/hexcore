@@ -69,6 +69,13 @@ class HexcoreEncounter : public RefCounted {
   Dictionary resolve_spell_vfx(const String& spell_id) const;
   Array spell_area_cells(const String& spell_id, int origin_x, int origin_y, int aim_x, int aim_y) const;
   Dictionary resolve_sound(const Dictionary& event) const;
+  Array registered_areas() const;
+  void fire_trigger(const String& trigger_id, const String& detail);
+  void open_door(const String& door_id);
+  void close_door(const String& door_id);
+  void request_transition(const String& link_id, const String& target_area);
+  Dictionary start_in_place_combat(const String& reason, int radius_feet);
+  Dictionary derive_grid(double min_x, double min_z, double max_x, double max_z);
 
  private:
   Dictionary result_dict(const hexcore::IntentResult& result) const;

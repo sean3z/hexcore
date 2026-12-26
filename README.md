@@ -131,7 +131,10 @@ print(result.total)
 
 `HexcoreEncounter` is the host-side session. Out of initiative the party
 explores in continuous space; clients still submit intents. Combat starts
-when an enemy notices the party or a player attacks. Only creatures inside
+when an enemy notices the party or a player attacks, or when a
+`HexcoreEncounterTrigger` starts in-place combat where the party stands.
+A co-op player outside the combat bubble joins at the next round after
+stepping inside. Only creatures inside
 the combat join radius (default 30 ft, with line of sight) or who are
 noticed roll initiative. A late joiner is inserted into the existing order
 and acts this round if that slot has not passed, otherwise next round.
@@ -190,8 +193,10 @@ Race, class, and creature YAML `model` fields name a shared base id. See
 size fallback instead of a capsule. Pack authors, licenses, and source URLs
 for consumer art belong in the consumer repository.
 
-Maps are editor-built scenes. Encounters name the scene, spawns, monsters,
-lights, triggers, and join radius in YAML. Campaign YAML links rooms with
+Maps are editor-built scenes. Drop `HexcoreArea`, spawn, trigger, door,
+link, and combat-grid nodes into the scene. Legacy YAML rooms still load.
+Encounters name the scene, spawns, monsters, lights, triggers, and join
+radius in YAML. Campaign YAML links rooms with
 doors, entry spawns, and locked or closed state. See
 [docs/maps-and-encounters.md](docs/maps-and-encounters.md). NPCs, branching
 dialogue, and quests are documented in

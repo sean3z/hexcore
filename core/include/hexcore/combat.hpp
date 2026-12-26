@@ -186,6 +186,8 @@ class Encounter {
                            const std::string& encounter_relative);
   void start();
   void start_exploration();
+  void start_in_place_combat(const std::string& reason, int radius_feet = 0);
+  void apply_combat_grid(const GridMap& grid);
   void setup_single_player(const std::string& player_id, const std::string& leader_id);
 
   IntentResult submit(const Intent& intent);
@@ -582,6 +584,7 @@ class Encounter {
   std::vector<char> party_explored_;
   std::unordered_map<std::string, std::vector<char>> player_explored_;
   std::vector<std::string> deferred_join_ids_;
+  std::vector<std::string> pending_round_joins_;
   AmbientLight ambient_ = AmbientLight::Bright;
   PlayMode mode_ = PlayMode::Combat;
   std::string leader_id_;

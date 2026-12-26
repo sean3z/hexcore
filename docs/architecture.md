@@ -52,7 +52,19 @@ Briarwatch Manor and Goblin Den live in `tests/fixtures/`.
   those ids as opaque and does not ship Theme resources, fonts, or UI
   scenes.
 - A public campaign-map API in `hexcore/campaign_map.hpp`.
-- Area scene node types.
+- Native area nodes: `HexcoreArea`, `HexcoreSpawnPoint`, `HexcoreActorSpawn`,
+  `HexcoreEncounterTrigger`, `HexcoreDoor`, `HexcoreAreaLink`, and
+  `HexcoreCombatGrid`. A consumer drops these into an editor-built area.
+  `HexcoreArea` registers with `Hexcore.areas`. Triggers fire
+  `Hexcore.areas.trigger_fired`. Doors fire `door_opened` and `door_closed`.
+  Area links request a transition. `HexcoreCombatGrid` derives a 5 ft grid
+  from the area bounds or navmesh samples. Legacy YAML rooms still load.
+- In-place combat starts from an encounter trigger where the party stands.
+  The combat bubble includes nearby party members and enemies. A co-op
+  player outside the bubble is not pulled into initiative until they step
+  inside, then joins at the next round. Movement inside the bubble is
+  snapped to the 5 ft grid. Combat ends back in free exploration and fires
+  the `Hexcore.combat` signals.
 - Optional native helpers, such as a camera rig, with no styling.
 
 Callers pass the consumer game root, schema root, and data root explicitly.

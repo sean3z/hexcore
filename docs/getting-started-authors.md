@@ -11,7 +11,7 @@ An unsigned pack, or a pack whose signature does not match, loads as **Modded**.
 
 1. Download `hexcore-author-sdk-0.1.3.zip`.
 2. Unzip it. The Linux game and linter are in `linux/`. The Windows game and
-   linter are in `windows/`. The example pack is in `examples/briarwatch_manor/`.
+   linter are in `windows/`. The example pack is in `tests/fixtures/briarwatch_manor/`.
 3. On Linux:
 
 ```bash
@@ -26,13 +26,13 @@ On Windows, open a terminal in the `windows` folder.
 From the `linux` or `windows` folder:
 
 ```bash
-cp -a ../examples/briarwatch_manor campaigns/my_campaign
+cp -a ../tests/fixtures/briarwatch_manor campaigns/my_campaign
 ```
 
 On Windows:
 
 ```bat
-xcopy /E /I ..\examples\briarwatch_manor campaigns\my_campaign
+xcopy /E /I ..\tests\fixtures\briarwatch_manor campaigns\my_campaign
 ```
 
 Edit `campaigns/my_campaign/pack.yaml` and give the pack a new `id` and `name`.

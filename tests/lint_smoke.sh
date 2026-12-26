@@ -9,8 +9,8 @@ trap 'rm -rf "$TMP" "$LOG"' EXIT
 
 mkdir -p "$TMP/data" "$TMP/examples" "$TMP/campaigns"
 cp -a "$ROOT/data/srd51" "$TMP/data/srd51"
-cp -a "$ROOT/examples/briarwatch_manor" "$TMP/examples/briarwatch_manor"
-cp -a "$ROOT/examples/briarwatch_manor" "$TMP/campaigns/briarwatch_manor"
+cp -a "$ROOT/tests/fixtures/briarwatch_manor" "$TMP/tests/fixtures/briarwatch_manor"
+cp -a "$ROOT/tests/fixtures/briarwatch_manor" "$TMP/campaigns/briarwatch_manor"
 cp -a "$ROOT/examples/rules.yaml" "$TMP/examples/rules.yaml"
 ln -s "$ROOT/schemas" "$TMP/schemas"
 ln -s "$ROOT/assets" "$TMP/assets"

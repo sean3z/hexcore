@@ -63,4 +63,4 @@ equipped:
   main_hand: longsword
 armor_proficiencies: [light, medium, heavy, shields]
 weapon_proficiencies: [simple, martial]
-portrait: res://assets/portraits/fighter.png
+portrait: portrait_fighter

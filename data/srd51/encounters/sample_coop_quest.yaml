@@ -23,8 +23,8 @@ party:
     y: 6
 enemies: []
 npcs:
-  - file: npcs/pell.yaml
-    id: pell
+  - file: npcs/xp_clerk.yaml
+    id: xp_clerk
     x: 4
     y: 6
 lights:

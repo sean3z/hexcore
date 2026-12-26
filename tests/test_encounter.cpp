@@ -19,7 +19,7 @@ void test_encounter() {
   const std::string schema = root + "/schemas/v1/encounter.schema.yaml";
 
   const EncounterDef manor = load_encounter_file(
-      root + "/examples/briarwatch_manor/encounters/manor_entry_hall.yaml", schema);
+      root + "/tests/fixtures/briarwatch_manor/encounters/manor_entry_hall.yaml", schema);
   CHECK_EQ(manor.id, "hexcore.encounter.manor_entry_hall");
   CHECK_EQ(manor.map_scene, "res://maps/manor_entry_hall.tscn");
   CHECK_EQ(manor.width, 16);

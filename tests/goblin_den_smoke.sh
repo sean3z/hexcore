@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT_BIN="${GODOT_BIN:-godot}"
-PACK="${GOBLIN_DEN_PACK:-$ROOT/examples/goblin_den}"
+PACK="${GOBLIN_DEN_PACK:-$ROOT/tests/fixtures/goblin_den}"
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 

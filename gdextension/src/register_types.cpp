@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "register_types.h"
 
+#include "hexcore_assets.h"
 #include "hexcore_creator.h"
 #include "hexcore_dice.h"
 #include "hexcore_encounter.h"
+#include "hexcore_engine.h"
 #include "hexcore_pack.h"
 #include "hexcore_session.h"
 
 #include <gdextension_interface.h>
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/godot.hpp>
 
 using namespace godot;
+
+namespace {
+Hexcore* hexcore_singleton = nullptr;
+}
 
 void initialize_hexcore_module(ModuleInitializationLevel level) {
   if (level != MODULE_INITIALIZATION_LEVEL_SCENE) {
@@ -22,11 +29,20 @@ void initialize_hexcore_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(HexcoreSession);
   GDREGISTER_CLASS(HexcoreCreator);
   GDREGISTER_CLASS(HexcorePack);
+  GDREGISTER_CLASS(HexcoreAssets);
+  GDREGISTER_CLASS(Hexcore);
+  hexcore_singleton = memnew(Hexcore);
+  Engine::get_singleton()->register_singleton("Hexcore", hexcore_singleton);
 }
 
 void uninitialize_hexcore_module(ModuleInitializationLevel level) {
   if (level != MODULE_INITIALIZATION_LEVEL_SCENE) {
     return;
+  }
+  if (hexcore_singleton != nullptr) {
+    Engine::get_singleton()->unregister_singleton("Hexcore");
+    memdelete(hexcore_singleton);
+    hexcore_singleton = nullptr;
   }
 }
 

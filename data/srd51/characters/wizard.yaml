@@ -67,4 +67,4 @@ equipped:
   main_hand: dagger
 armor_proficiencies: []
 weapon_proficiencies: [dagger, dart, sling, quarterstaff, light_crossbow]
-portrait: res://assets/portraits/wizard.png
+portrait: portrait_wizard

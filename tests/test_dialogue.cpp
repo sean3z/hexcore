@@ -20,7 +20,7 @@ void test_dialogue() {
   using namespace hexcore;
 
   const std::string root = HEXCORE_SOURCE_DIR;
-  const DialogueDef pell = load_dialogue_file(root + "/data/srd51/dialogue/pell.yaml",
+  const DialogueDef pell = load_dialogue_file(root + "/tests/fixtures/briarwatch_manor/dialogue/pell.yaml",
                                               root + "/schemas/v1/dialogue.schema.yaml");
   CHECK_EQ(pell.start, "greet");
   CHECK(pell.nodes.size() >= 4u);
@@ -34,7 +34,7 @@ void test_dialogue() {
       "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  start: string\n  nodes: seq\n");
   CHECK(!broken.has_value());
 
-  const NpcDef npc = load_npc_file(root + "/data/srd51/npcs/pell.yaml",
+  const NpcDef npc = load_npc_file(root + "/tests/fixtures/briarwatch_manor/npcs/pell.yaml",
                                    root + "/schemas/v1/npc.schema.yaml",
                                    root + "/schemas/v1/creature.schema.yaml", root + "/data");
   CHECK_EQ(npc.name, "Pell");
@@ -50,7 +50,7 @@ void test_dialogue() {
   CHECK_EQ(patron.pose, "sit");
   CHECK_EQ(patron.facing, 180);
 
-  const QuestDef quest = load_quest_file(root + "/data/srd51/quests/west_gallery.yaml",
+  const QuestDef quest = load_quest_file(root + "/tests/fixtures/briarwatch_manor/quests/west_gallery.yaml",
                                          root + "/schemas/v1/quest.schema.yaml");
   CHECK_EQ(quest.stages.size(), 3u);
 

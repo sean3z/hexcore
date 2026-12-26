@@ -31,7 +31,7 @@ challenge: "1/4"
 xp: 50
 loot_table: srd51/loot/goblin.yaml
 model: goblin
-portrait: res://assets/portraits/goblin.png
+portrait: portrait_goblin
 model_scale: 0.42
 model_width: 0.92
 model_tint: "#6d8a3c"

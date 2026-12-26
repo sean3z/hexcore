@@ -42,7 +42,7 @@ condition_immunities:
 challenge: "4"
 xp: 1100
 model: ghost
-portrait: res://assets/portraits/skeleton.png
+portrait: portrait_skeleton
 model_scale: 0.55
 model_width: 1.05
 traits:

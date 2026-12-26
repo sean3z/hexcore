@@ -7,7 +7,10 @@ submodule.
 
 The API is 0.x and unstable until that campaign proves it.
 
-This document records the boundary. It does not move code.
+Briarwatch Manor and Goblin Den live in `tests/fixtures/`. Mothwick Vale is
+staged in `campaign/` until the game repository exists. Campaign map lint
+sources and schemas are staged in `campaign/` and are not part of the core
+build.
 
 ## Hexcore owns
 

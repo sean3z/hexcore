@@ -31,7 +31,7 @@ languages:
 challenge: "1"
 xp: 200
 model: bugbear
-portrait: res://assets/portraits/bugbear.png
+portrait: portrait_bugbear
 model_scale: 0.72
 model_width: 1.14
 model_tint: "#8a5a32"

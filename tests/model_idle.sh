@@ -13,7 +13,7 @@ fi
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 set +e
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$ROOT/examples/mothwick_vale" --demo-party --model-idle-check >"$LOG" 2>&1
+"$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$ROOT/campaign/mothwick_vale" --demo-party --model-idle-check >"$LOG" 2>&1
 status=$?
 set -e
 cat "$LOG"

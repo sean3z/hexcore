@@ -156,7 +156,7 @@ and a quest that unlocks the dining hall's west door into the gallery.
 The west wing continues through the servants hall, chapel, hidden crypt,
 and sanctum.
 
-Run `hexcore-lint data/srd51` for the base pack, and `hexcore-lint examples/briarwatch_manor` after editing manor NPC, dialogue, or quest YAML.
+Run `hexcore-lint data/srd51` for the base pack, and `hexcore-lint tests/fixtures/briarwatch_manor` after editing manor NPC, dialogue, or quest YAML.
 The linter uses the same C++ loaders as the game and reports schema errors,
 broken cross-references, unreachable nodes, and unfinished quests. See
 [content-lint.md](content-lint.md).

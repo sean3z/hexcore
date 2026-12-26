@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/sounds.hpp"
 
+#include "hexcore/assets.hpp"
 #include "hexcore/error.hpp"
 #include "yaml_io.hpp"
 
 #include <cctype>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -34,8 +36,9 @@ void require_audio_file(ryml::ConstNodeRef node, const std::string& path) {
     return path.size() >= suffix.size() &&
            path.compare(path.size() - suffix.size(), suffix.size(), suffix) == 0;
   };
-  if (!ends_with(".ogg") && !ends_with(".wav")) {
-    yaml_io::fail(node, "files", "sound file must be an .ogg or .wav path");
+  if (!ends_with(".ogg") && !ends_with(".wav") &&
+      (path.find('/') != std::string::npos || path.find('.') != std::string::npos)) {
+    yaml_io::fail(node, "files", "sound file must be an .ogg or .wav path or an asset id");
   }
 }
 
@@ -146,7 +149,14 @@ SoundMap load_sound_map_yaml(const std::string& yaml, const std::string& schema_
 }
 
 SoundMap load_sound_map_file(const std::string& path, const std::string& schema_path) {
-  return load_sound_map_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
+  SoundMap map = load_sound_map_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
+  const std::string pack_dir = std::filesystem::path(path).parent_path().string();
+  for (SoundCue& cue : map.cues) {
+    for (std::string& file : cue.files) {
+      file = resolve_asset_ref(pack_dir, file);
+    }
+  }
+  return map;
 }
 
 SoundMap merge_sound_maps(const SoundMap& base, const SoundMap& overlay) {

@@ -13,7 +13,7 @@ signature over the exact manifest bytes.
 `hexcore-pack` ships in the author SDK next to `hexcore-lint`.
 
 ```bash
-hexcore-pack build examples/goblin_den -o goblin_den.hxpak
+hexcore-pack build tests/fixtures/goblin_den -o goblin_den.hxpak
 hexcore-pack sign goblin_den.hxpak --key /path/to/release.pem
 hexcore-pack verify goblin_den.hxpak
 ```

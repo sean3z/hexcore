@@ -104,8 +104,8 @@ triggers:
     width: 6
     height: 14
 immersion:
-  ambient: res://assets/audio/ambient_den.ogg
-  music: res://assets/audio/music_den.ogg
+  ambient: audio_ambient_den
+  music: audio_music_den
   read_aloud: "Torch smoke clings to the cave mouth. Goblin tracks braid through the mud toward the dark beyond the broken wall."
   camera:
     enabled: true

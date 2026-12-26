@@ -12,8 +12,8 @@ Build the core, then point the tool at a pack or campaign directory:
 cmake -S . -B build-core -G Ninja -DHEXCORE_BUILD_GDEXTENSION=OFF
 cmake --build build-core
 ./build-core/hexcore-lint data/srd51
-./build-core/hexcore-lint examples/briarwatch_manor
-./build-core/hexcore-lint examples/briarwatch_manor.zip
+./build-core/hexcore-lint tests/fixtures/briarwatch_manor
+./build-core/hexcore-lint tests/fixtures/briarwatch_manor.zip
 ```
 
 The tool loads the pack as a whole: items, loot tables, monsters, characters,
@@ -69,7 +69,7 @@ same 256-level nesting cap.
 
 ## Authoring loop
 
-1. Copy `examples/briarwatch_manor` and edit the YAML in that pack.
+1. Copy `tests/fixtures/briarwatch_manor` and edit the YAML in that pack.
 2. Run `hexcore-lint path/to/pack` or `hexcore-lint path/to/pack.zip`.
 3. Fix every `error` line. Treat `warning` lines as unfinished wiring.
 4. Start the game with `--campaign path/to/pack` only after the pack is clean.

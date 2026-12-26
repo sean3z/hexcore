@@ -26,7 +26,7 @@ passive_perception: 13
 challenge: "1"
 xp: 200
 model: wolf
-portrait: res://assets/portraits/wolf.png
+portrait: portrait_wolf
 model_scale: 0.32
 model_width: 1.35
 model_tint: "#4a4038"

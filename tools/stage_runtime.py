@@ -255,9 +255,9 @@ def build_player_packs(repo: Path, dest: Path) -> None:
     subprocess_build = __import__("subprocess")
     for source in (
         repo / "data" / "srd51",
-        repo / "examples" / "briarwatch_manor",
-        repo / "examples" / "goblin_den",
-        repo / "examples" / "mothwick_vale",
+        repo / "tests" / "fixtures" / "briarwatch_manor",
+        repo / "tests" / "fixtures" / "goblin_den",
+        repo / "campaign" / "mothwick_vale",
     ):
         lint_env = os.environ.copy()
         asset_root = repo / "sample"
@@ -278,9 +278,7 @@ def build_player_packs(repo: Path, dest: Path) -> None:
     shutil.copy2(repo / "examples" / "rules.yaml", srd_stage / "rules.yaml")
     sources = {
         "srd51": srd_stage,
-        "briarwatch_manor": repo / "examples" / "briarwatch_manor",
-        "goblin_den": repo / "examples" / "goblin_den",
-        "mothwick_vale": repo / "examples" / "mothwick_vale",
+        "mothwick_vale": repo / "campaign" / "mothwick_vale",
     }
     key = os.environ.get("HEXCORE_SIGNING_KEY", "").strip()
     for pack_id, source in sources.items():

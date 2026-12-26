@@ -50,8 +50,8 @@ func _boot() -> bool:
 	trigger.fire()
 
 	var grid := get_node_or_null("Area/CombatGrid")
-	if grid != null and grid.has_method("derive_from_bounds"):
-		grid.derive_from_bounds()
+	if grid != null and grid.has_method("derive_grid"):
+		grid.derive_grid()
 
 	var state: Dictionary = Hexcore.combat.get_state()
 	var mode := str(state.get("mode", ""))

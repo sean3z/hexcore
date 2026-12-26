@@ -94,8 +94,8 @@ unassigned. Set `shared_party_vision: true` in `rules.yaml` for BG3-style
 shared party vision.
 
 Optional rules are limited to those in the 2014 books and are toggled in a
-per-campaign `rules.yaml`. Homebrew is out of scope for v1. The sample
-campaign leaves DMG flanking off. Spell slots, upcasting, concentration,
+per-campaign `rules.yaml`. Homebrew is out of scope for v1. The starter
+`rules.yaml` leaves DMG flanking off. Spell slots, upcasting, concentration,
 reactions, surprise, Hide, cover, rests, and the listed class features are
 data-driven from the SRD 5.1 YAML pack.
 
@@ -154,7 +154,7 @@ and acts this round if that slot has not passed, otherwise next round.
 
 ```gdscript
 var encounter = HexcoreEncounter.new()
-encounter.start_sample(data_root, 42)
+encounter.start_encounter(data_root, "srd51/encounters/sample_exploration.yaml", 42)
 encounter.submit_explore_move("fighter", "player-1", 22.0, 12.5)
 encounter.advance_exploration(0.25)
 encounter.submit_attack("fighter", "goblin-1", "Longsword")
@@ -224,10 +224,8 @@ with `hexcore-lint` before loading it; see
 [docs/content-lint.md](docs/content-lint.md). Set `HEXCORE_ASSET_ROOT` to the consumer folder that holds `res://` assets.
 Without that root, lint skips asset file checks. When the root is set, missing
 assets are warnings. A 15-minute YAML walkthrough is
-[docs/your-first-campaign.md](docs/your-first-campaign.md). The multi-session demo is
-[docs/demo-campaign.md](docs/demo-campaign.md). Player controls and settings are in
-[docs/controls-and-settings.md](docs/controls-and-settings.md). Co-op connection problems are in
-[docs/coop-troubleshooting.md](docs/coop-troubleshooting.md). Implemented spells, conditions, traits, and actions are listed in
-[docs/implemented-rules.md](docs/implemented-rules.md).
+[docs/your-first-campaign.md](docs/your-first-campaign.md). Implemented spells, conditions, traits, and actions are listed in
+[docs/implemented-rules.md](docs/implemented-rules.md). The 0.x API list is
+[docs/api.md](docs/api.md).
 
 This work is 5E compatible.

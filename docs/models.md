@@ -1,12 +1,11 @@
 # Shared model bases
 
 Campaign authors can dress a monster or class by naming a base in YAML.
-The C++ core resolves that base to a shipped mesh, then applies optional
+The C++ core resolves that base to a consumer mesh id, then applies optional
 `model_tint`, `model_scale`, `model_width`, and `model_keep`.
 
 A monster with no `model` uses the type and size fallback table in
-`data/srd51/model_fallbacks.yaml`. The sample no longer drops those
-creatures onto a capsule.
+`data/srd51/model_fallbacks.yaml`.
 
 ## Authoring
 
@@ -53,8 +52,8 @@ the current free body, prop, or weapon.
 
 ## Weapons and shields
 
-SRD weapons and shields name a `model` base. The sample hides the
-adventurer body's built-in gear and parents the equipped item mesh to
+SRD weapons and shields name a `model` base. A consumer can hide the
+adventurer body's built-in gear and parent the equipped item mesh to
 `handslot.r` or `handslot.l`. Shop stock, inventory rows, and container
 contents include the resolved model path so a selected weapon can show
 its mesh.

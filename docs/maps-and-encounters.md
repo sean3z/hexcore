@@ -5,23 +5,21 @@ adds a playable room by authoring two files: an editor-built map scene and
 a YAML encounter that the core validates against
 `schemas/v1/encounter.schema.yaml`.
 
-The sample's default encounter is the Briarwatch Manor entry hall. The
-older test rooms remain loadable:
-
-Load those encounters from the consumer game after the extension is built.
+A consumer loads encounters from its own game after the extension is built.
+Briarwatch Manor and Goblin Den remain test fixtures under `tests/fixtures/`.
 
 ## Add a map scene
 
 1. Create a Godot 4.5 scene under the consumer `maps/` folder, for example
    `maps/west_gallery.tscn`.
 2. Set the root node to `Node3D`.
-3. Place floor, wall, and prop pieces from `assets/` (KayKit CC0 packs in
-   this repository). GridMap is also fine if the campaign supplies a
-   MeshLibrary. Outdoor rooms can instance forest trees, bushes, grass,
-   and rocks. Mark blocking trees and rocks in the encounter `blocked`
-   list, and leave door, entry, and spawn cells clear.
-4. Keep one grid square equal to 5 feet. The sample uses 2 Godot units per
-   square, so cell `(x, y)` is centered at
+3. Place floor, wall, and prop pieces from the consumer `assets/` folder.
+   GridMap is also fine if the campaign supplies a MeshLibrary. Outdoor
+   rooms can instance trees, bushes, grass, and rocks. Mark blocking trees
+   and rocks in the encounter `blocked` list, and leave door, entry, and
+   spawn cells clear.
+4. Keep one grid square equal to 5 feet. A common consumer scale is 2 Godot
+   units per square, so cell `(x, y)` is centered at
    `((x + 0.5) * 2, 0, (y + 0.5) * 2)`.
 5. Add a `StaticBody3D` ground collider on layer 1 so click-to-move still
    hits the floor.
@@ -130,8 +128,8 @@ gallery. The chapel north door is hidden until a Perception check finds it.
 
 ## Campaign saves
 
-The C++ core writes a versioned JSON save to a host path (the sample uses
-`user://saves/briarwatch_manor.json`). Save version 7 stores party HP, XP,
+The C++ core writes a versioned JSON save to a host path chosen by the
+consumer. Save version 7 stores party HP, XP,
 level, spent resources, inventory and equipment, opened containers, loot
 drops, cleared encounters, campaign door states, encounter door reveals,
 flags, quests, NPC state, trap state, hidden-door reveals, the ending

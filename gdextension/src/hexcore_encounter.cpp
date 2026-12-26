@@ -62,6 +62,8 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::start_campaign);
   ClassDB::bind_method(D_METHOD("continue_game", "data_root", "save_path", "seed"),
                        &HexcoreEncounter::continue_game);
+  ClassDB::bind_method(D_METHOD("start_default_combat", "data_root", "seed"),
+                       &HexcoreEncounter::start_default_combat);
   ClassDB::bind_method(D_METHOD("start_combat_sample", "data_root", "seed"),
                        &HexcoreEncounter::start_combat_sample);
   ClassDB::bind_method(D_METHOD("save_game", "path"), &HexcoreEncounter::save_game);
@@ -376,6 +378,10 @@ Dictionary HexcoreEncounter::apply_leveled_sheet(const String& actor_id, const S
 }
 
 Dictionary HexcoreEncounter::start_combat_sample(const String& data_root, int64_t seed) {
+  return start_default_combat(data_root, seed);
+}
+
+Dictionary HexcoreEncounter::start_default_combat(const String& data_root, int64_t seed) {
   try {
     hexcore::DiceEngine& dice = prepare_dice(live_, dice_, seed);
     encounter_ = std::make_unique<hexcore::Encounter>(dice);

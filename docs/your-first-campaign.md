@@ -5,7 +5,7 @@ You edit YAML only. The game loads the pack from `campaigns/` or `--campaign`
 with no recompile.
 
 The finished pack lives in [`tests/fixtures/goblin_den`](../tests/fixtures/goblin_den).
-It reuses the shipped sample maps and the shared model bases in
+It reuses consumer map scenes and the shared model bases in
 [models.md](models.md).
 
 ## 1. Copy the folder
@@ -41,9 +41,7 @@ Goblin Den uses the parchment Theme. Omit `theme`, or set `theme: gothic`,
 to keep the default dark gothic look. A pack can also ship its own Theme
 `.tres`. See [theming.md](theming.md).
 
-The title screen lists every pack it finds:
-
-![Campaign picker showing Goblin Den](images/goblin_den_picker.png)
+A consumer title screen can list every pack it finds.
 
 ## 3. Add a room
 
@@ -58,11 +56,9 @@ Each room points at an encounter file:
     - {id: start, x: 1, y: 6}
 ```
 
-The encounter names a shipped map scene. Goblin Den uses
+The encounter names a consumer map scene. Goblin Den uses
 `res://maps/sample_skirmish.tscn` for the mouth, `sample_exploration.tscn` for
 the tunnel, and `manor_entry_hall.tscn` for the chief cave.
-
-![Den Mouth exploration](images/goblin_den_den_mouth.png)
 
 ## 4. Place monsters
 
@@ -76,8 +72,6 @@ enemies:
 
 A goblin with `model: goblin` uses the shared goblin base. The tunnel also
 holds one snare trap. The last room holds a bugbear chief and a loot chest.
-
-![Goblin Den combat](images/goblin_den_combat.png)
 
 ## 5. Add dialogue
 
@@ -98,8 +92,6 @@ nodes:
 
 Click Mira outside initiative to talk. The quest completes when the chief
 falls.
-
-![Talking to Mira](images/goblin_den_dialogue.png)
 
 ## 6. Run hexcore-lint
 

@@ -13,7 +13,7 @@ override that encounter:
 immersion:
   ambient: res://assets/audio/ambient_manor.ogg
   music: res://assets/audio/music_manor.ogg
-  read_aloud: "The doors of Briarwatch Manor stand unlatched."
+  read_aloud: "The hall is quiet."
   camera:
     enabled: true
     pan: true
@@ -29,7 +29,7 @@ immersion:
     volumetric_density: 0.0
 ```
 
-Omitted fields keep the sample defaults. `ambient` and `music` must be
+Omitted fields keep the default values. `ambient` and `music` must be
 `.ogg` or `.wav` files that exist. Lighting colors use `#RGB`, `#RRGGBB`, or
 `#RRGGBBAA`. `ambient_energy` is 0-4. Fog and volumetric density are 0-0.2.
 The compatibility renderer ignores volumetric fog even when a room asks for
@@ -41,7 +41,7 @@ the two panels never cover each other. Camera pans are also skippable
 with a click or key.
 
 Press F8 in play to open volume sliders for master, ambient, music, and SFX.
-The sample stores those values in `user://hexcore_audio.cfg`. Sound-effect
+A consumer may store those values in `user://hexcore_audio.cfg`. Sound-effect
 mapping is documented in [audio.md](audio.md).
 
 ## Portraits
@@ -72,5 +72,5 @@ Concentrating sits under the HP so the lines do not overlap.
 
 ## Examples
 
-Briarwatch Manor and Goblin Den ship with immersion data, CC0 audio, and
-portraits. Validate a pack with `hexcore-lint` before play.
+The Briarwatch Manor and Goblin Den test fixtures include immersion data.
+Validate a pack with `hexcore-lint` before play.

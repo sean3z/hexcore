@@ -57,14 +57,13 @@ flag that is read but never set, do not fail the lint by themselves.
 - Rest permissions (`none`, `short`, `long`) and `rest_interrupt` encounter refs
 - Encounter doors: cells, hidden area lists, and `on_open` NPC or encounter refs
 
-The shipped Briarwatch pack is lint-clean.
+The Briarwatch Manor test fixture is lint-clean.
 
 ## Game load
 
-The sample runs the same validation pass when a campaign or encounter starts.
-A broken pack does not enter play. The sample shows the errors on a themed
-error screen. A headless run prints the errors and quits with a non-zero
-code.
+A consumer runs the same validation pass when a campaign or encounter starts.
+A broken pack does not enter play. A headless run prints the errors and quits
+with a non-zero code.
 
 Saves are checked on load. Hit points must sit between 0 and max HP, level
 must be 1-20, quantities must be non-negative, and item, quest, stage, and

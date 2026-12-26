@@ -240,7 +240,7 @@ void test_pack() {
   CHECK(bad_path.format_all().find("theme file missing") != std::string::npos);
 
   const auto scene_dir = make_temp("map-scene-security");
-  const std::string shipped = root + "/sample";
+  const std::string shipped = root;
   write_text(scene_dir / "ok.tscn",
              "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"res://assets/kaykit/dungeon/wall.gltf.glb\" id=\"1\"]\n\n[node name=\"Root\" type=\"Node3D\"]\n");
   CHECK(validate_map_scene((scene_dir / "ok.tscn").string(), scene_dir.string(), shipped).empty());

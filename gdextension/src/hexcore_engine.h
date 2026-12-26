@@ -34,12 +34,8 @@ class Hexcore : public Object {
 
  private:
   Ref<HexcoreDice> dice_;
-  Ref<HexcoreCreator> rules_;
-  Ref<HexcorePack> content_;
   Ref<HexcoreCreator> party_;
   Ref<HexcoreEncounter> combat_;
-  Ref<HexcoreEncounter> areas_;
-  Ref<HexcoreEncounter> saves_;
   Ref<HexcoreSession> net_;
   Ref<HexcorePack> packs_;
   Ref<HexcoreAssets> assets_;

@@ -18,7 +18,18 @@ Briarwatch Manor and Goblin Den live in `tests/fixtures/`.
 - A single `Hexcore` engine singleton with sub-objects:
   `dice`, `rules`, `content`, `party`, `combat`, `areas`, `saves`, `net`,
   `packs`, and `assets`.
-- Signals on those sub-objects, for example `Hexcore.combat.started`.
+- Those sub-objects share one live dice engine, catalog, pack, and combat
+  session. `rules` and `party` are the same creator. `content` and `packs`
+  are the same pack object. `areas` and `saves` act on the live combat
+  session. `assets.resolve_model` resolves a model id.
+- Signals on those sub-objects, emitted from the C++ core:
+  `Hexcore.combat.started`, `ended`, and `turn_started`;
+  `Hexcore.areas.trigger_fired`, `door_opened`, `door_closed`, and
+  `dialogue_started`;
+  `Hexcore.party.quest_started`, `quest_advanced`, `quest_completed`,
+  `rest_started`, and `rest_completed`.
+- Standalone `HexcoreEncounter`, `HexcoreCreator`, `HexcorePack`, and
+  `HexcoreSession` objects keep their own state.
 - Asset lookup by id through a folder convention, with optional overrides.
   A missing asset uses a placeholder and a lint warning.
 - A public campaign-map API in `hexcore/campaign_map.hpp`.

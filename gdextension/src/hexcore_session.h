@@ -23,6 +23,8 @@ class HexcoreSession : public RefCounted {
  public:
   HexcoreSession();
 
+  void bind_live();
+
   Dictionary start_host(const String& data_root, int64_t seed, int max_players);
   Dictionary start_host_encounter(const String& data_root, const String& encounter_path, int64_t seed,
                                   int max_players);
@@ -67,6 +69,7 @@ class HexcoreSession : public RefCounted {
   std::vector<std::uint8_t> from_packed(const PackedByteArray& bytes) const;
 
   std::unique_ptr<hexcore::HostSession> session_;
+  bool live_ = false;
 };
 
 }  // namespace godot

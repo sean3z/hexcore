@@ -3,6 +3,7 @@
 
 #include "hexcore/error.hpp"
 #include "hexcore/hxpak.hpp"
+#include "hexcore/runtime.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -60,6 +61,8 @@ void HexcoreSession::_bind_methods() {
 
 HexcoreSession::HexcoreSession() = default;
 
+void HexcoreSession::bind_live() { live_ = true; }
+
 Dictionary HexcoreSession::fail(const String& error) const {
   Dictionary result;
   result["ok"] = false;
@@ -94,6 +97,9 @@ std::vector<std::uint8_t> HexcoreSession::from_packed(const PackedByteArray& byt
 Dictionary HexcoreSession::start_host_encounter(const String& data_root, const String& encounter_path,
                                                int64_t seed, int max_players) {
   try {
+    if (live_) {
+      hexcore::live_runtime().reseed(static_cast<std::uint64_t>(seed));
+    }
     session_ = std::make_unique<hexcore::HostSession>();
     session_->start_exploration(std::string(data_root.utf8().get_data()),
                                 std::string(encounter_path.utf8().get_data()),
@@ -112,6 +118,9 @@ Dictionary HexcoreSession::start_host_encounter(const String& data_root, const S
 Dictionary HexcoreSession::start_host_campaign(const String& data_root, const String& campaign_path,
                                               int64_t seed, int max_players) {
   try {
+    if (live_) {
+      hexcore::live_runtime().reseed(static_cast<std::uint64_t>(seed));
+    }
     session_ = std::make_unique<hexcore::HostSession>();
     if (campaign_path.is_empty()) {
       return fail("campaign path is required");
@@ -133,6 +142,9 @@ Dictionary HexcoreSession::start_host_campaign(const String& data_root, const St
 
 Dictionary HexcoreSession::start_host(const String& data_root, int64_t seed, int max_players) {
   try {
+    if (live_) {
+      hexcore::live_runtime().reseed(static_cast<std::uint64_t>(seed));
+    }
     session_ = std::make_unique<hexcore::HostSession>();
     session_->start_exploration(std::string(data_root.utf8().get_data()),
                                 static_cast<std::uint64_t>(seed), max_players);

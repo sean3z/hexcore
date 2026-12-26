@@ -25,6 +25,10 @@ class HexcoreEncounter : public RefCounted {
  public:
   HexcoreEncounter();
 
+  void bind_live();
+  hexcore::DiceEngine* dice_engine();
+  hexcore::Encounter* encounter_ptr();
+
   Dictionary start_sample(const String& data_root, int64_t seed);
   Dictionary start_encounter(const String& data_root, const String& encounter_path, int64_t seed);
   Dictionary start_campaign(const String& data_root, const String& campaign_path, int64_t seed);
@@ -74,6 +78,7 @@ class HexcoreEncounter : public RefCounted {
   std::unique_ptr<hexcore::Encounter> encounter_;
   std::unique_ptr<hexcore::CampaignSession> campaign_;
   hexcore::CreationCatalog catalog_;
+  bool live_ = false;
   std::string data_root_;
   bool catalog_loaded_ = false;
 };

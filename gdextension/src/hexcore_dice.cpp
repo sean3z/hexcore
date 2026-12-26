@@ -15,7 +15,13 @@ void HexcoreDice::_bind_methods() {
   ClassDB::bind_method(D_METHOD("clear_log"), &HexcoreDice::clear_log);
 }
 
-HexcoreDice::HexcoreDice() : engine_(std::make_unique<hexcore::DiceEngine>(1)) {}
+HexcoreDice::HexcoreDice() : owned_(std::make_unique<hexcore::DiceEngine>(1)), engine_(owned_.get()) {}
+
+void HexcoreDice::bind_engine(hexcore::DiceEngine* engine) {
+  engine_ = engine != nullptr ? engine : owned_.get();
+}
+
+hexcore::DiceEngine* HexcoreDice::engine() { return engine_; }
 
 void HexcoreDice::set_seed(int64_t seed) {
   try {

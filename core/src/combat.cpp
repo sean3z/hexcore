@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
+#include "hexcore/signals.hpp"
 
 #include "hexcore/class_features.hpp"
 #include "hexcore/content.hpp"
@@ -1190,6 +1191,7 @@ void Encounter::start() {
   started_ = true;
   finished_ = false;
   winner_.clear();
+  emit_runtime_signal("combat.started");
   refresh_zone_center();
   update_party_fog();
   determine_surprise();
@@ -1227,6 +1229,7 @@ void Encounter::begin_turn() {
     throw Error("turn order references a missing actor");
   }
 
+  emit_runtime_signal("combat.turn_started", actor->id);
   actor->reaction_available = true;
   actor->dodging = false;
   actor->disengaged = false;
@@ -1422,11 +1425,13 @@ void Encounter::check_finished() {
     finished_ = true;
     winner_ = "enemy";
     log_line("The party is defeated");
+    emit_runtime_signal("combat.ended", winner_);
   } else if (!enemy_alive) {
     finished_ = true;
     winner_ = "party";
     award_pending_xp();
     log_line("The party is victorious");
+    emit_runtime_signal("combat.ended", winner_);
   }
 }
 
@@ -1458,6 +1463,7 @@ void Encounter::evaluate_region_triggers() {
       if (cell.x >= trigger.x && cell.y >= trigger.y && cell.x < trigger.x + trigger.width &&
           cell.y < trigger.y + trigger.height) {
         log_line("A party member crosses " + (trigger.id.empty() ? trigger.kind : trigger.id));
+        emit_runtime_signal("areas.trigger_fired", trigger.id.empty() ? trigger.kind : trigger.id);
         enter_combat("region");
         return;
       }

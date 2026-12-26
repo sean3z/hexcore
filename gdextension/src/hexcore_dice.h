@@ -20,6 +20,9 @@ class HexcoreDice : public RefCounted {
  public:
   HexcoreDice();
 
+  void bind_engine(hexcore::DiceEngine* engine);
+  hexcore::DiceEngine* engine();
+
   void set_seed(int64_t seed);
   int64_t get_seed() const;
   Dictionary roll(const String& notation);
@@ -27,7 +30,8 @@ class HexcoreDice : public RefCounted {
   void clear_log();
 
  private:
-  std::unique_ptr<hexcore::DiceEngine> engine_;
+  std::unique_ptr<hexcore::DiceEngine> owned_;
+  hexcore::DiceEngine* engine_ = nullptr;
 };
 
 }  // namespace godot

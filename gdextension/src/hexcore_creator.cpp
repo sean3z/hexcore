@@ -4,6 +4,7 @@
 #include "hexcore/ability.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/pack.hpp"
+#include "hexcore/runtime.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -66,6 +67,16 @@ hexcore::AbilityScores abilities_from_dict(const Dictionary& values) {
 }  // namespace
 
 void HexcoreCreator::_bind_methods() {
+  ADD_SIGNAL(MethodInfo("quest_started", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("quest_advanced", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("quest_completed", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("rest_started", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("rest_completed", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
   ClassDB::bind_method(D_METHOD("load_catalog", "data_root", "seed"), &HexcoreCreator::load_catalog);
   ClassDB::bind_method(D_METHOD("list_races"), &HexcoreCreator::list_races);
   ClassDB::bind_method(D_METHOD("list_classes"), &HexcoreCreator::list_classes);
@@ -102,6 +113,27 @@ Dictionary HexcoreCreator::fail(const String& error) const {
   return result;
 }
 
+void HexcoreCreator::bind_live() { live_ = true; }
+
+namespace {
+void sync_live_creator(bool live, hexcore::CreationCatalog& catalog, bool& loaded) {
+  if (!live) {
+    return;
+  }
+  if (hexcore::live_runtime().catalog_loaded()) {
+    catalog = hexcore::live_runtime().catalog();
+    loaded = true;
+  }
+}
+
+hexcore::DiceEngine* creator_dice(bool live, std::unique_ptr<hexcore::DiceEngine>& dice) {
+  if (live) {
+    return &hexcore::live_runtime().dice();
+  }
+  return dice.get();
+}
+}  // namespace
+
 Dictionary HexcoreCreator::load_catalog(const String& data_root, int64_t seed) {
   try {
     const std::string play_root = hexcore::play_data_root(utf8(data_root));
@@ -109,7 +141,12 @@ Dictionary HexcoreCreator::load_catalog(const String& data_root, int64_t seed) {
     const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
     const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
     catalog_ = hexcore::load_creation_catalog(play_root, schema_root, rules_path);
-    dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
+    if (live_) {
+      hexcore::live_runtime().reseed(static_cast<std::uint64_t>(seed));
+      hexcore::live_runtime().load_catalog(play_root, schema_root, rules_path);
+    } else {
+      dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
+    }
     loaded_ = true;
     Dictionary result;
     result["ok"] = true;
@@ -125,6 +162,7 @@ Dictionary HexcoreCreator::load_catalog(const String& data_root, int64_t seed) {
 }
 
 Array HexcoreCreator::list_races() const {
+  sync_live_creator(live_, const_cast<HexcoreCreator*>(this)->catalog_, const_cast<HexcoreCreator*>(this)->loaded_);
   Array out;
   try {
   for (const auto& entry : catalog_.races) {
@@ -149,6 +187,7 @@ Array HexcoreCreator::list_races() const {
 }
 
 Array HexcoreCreator::list_classes() const {
+  sync_live_creator(live_, const_cast<HexcoreCreator*>(this)->catalog_, const_cast<HexcoreCreator*>(this)->loaded_);
   Array out;
   try {
   for (const auto& entry : catalog_.classes) {
@@ -167,6 +206,7 @@ Array HexcoreCreator::list_classes() const {
 }
 
 Array HexcoreCreator::list_backgrounds() const {
+  sync_live_creator(live_, const_cast<HexcoreCreator*>(this)->catalog_, const_cast<HexcoreCreator*>(this)->loaded_);
   Array out;
   try {
   for (const auto& entry : catalog_.backgrounds) {
@@ -183,6 +223,7 @@ Array HexcoreCreator::list_backgrounds() const {
 }
 
 Dictionary HexcoreCreator::get_race(const String& race_id) const {
+  sync_live_creator(live_, const_cast<HexcoreCreator*>(this)->catalog_, const_cast<HexcoreCreator*>(this)->loaded_);
   try {
   const std::string key = utf8(race_id);
   auto it = catalog_.races.find(key);
@@ -236,6 +277,7 @@ Dictionary HexcoreCreator::get_race(const String& race_id) const {
 }
 
 Dictionary HexcoreCreator::get_class(const String& class_id) const {
+  sync_live_creator(live_, const_cast<HexcoreCreator*>(this)->catalog_, const_cast<HexcoreCreator*>(this)->loaded_);
   try {
   const std::string key = utf8(class_id);
   auto it = catalog_.classes.find(key);
@@ -295,6 +337,7 @@ Dictionary HexcoreCreator::get_class(const String& class_id) const {
 }
 
 Dictionary HexcoreCreator::get_background(const String& background_id) const {
+  sync_live_creator(live_, const_cast<HexcoreCreator*>(this)->catalog_, const_cast<HexcoreCreator*>(this)->loaded_);
   try {
     const std::string key = utf8(background_id);
     auto it = catalog_.backgrounds.find(key);
@@ -315,6 +358,7 @@ Dictionary HexcoreCreator::get_background(const String& background_id) const {
 }
 
 Array HexcoreCreator::list_spells(const String& class_id, int spell_level) const {
+  sync_live_creator(live_, const_cast<HexcoreCreator*>(this)->catalog_, const_cast<HexcoreCreator*>(this)->loaded_);
   Array out;
   try {
     auto it = catalog_.classes.find(utf8(class_id));
@@ -343,6 +387,7 @@ Array HexcoreCreator::list_spells(const String& class_id, int spell_level) const
 }
 
 Dictionary HexcoreCreator::get_spell(const String& spell_id) const {
+  sync_live_creator(live_, const_cast<HexcoreCreator*>(this)->catalog_, const_cast<HexcoreCreator*>(this)->loaded_);
   try {
     auto it = catalog_.spells.find(utf8(spell_id));
     if (it == catalog_.spells.end()) {
@@ -361,11 +406,12 @@ Dictionary HexcoreCreator::get_spell(const String& spell_id) const {
 }
 
 Dictionary HexcoreCreator::roll_ability_scores() {
-  if (!dice_) {
+  hexcore::DiceEngine* dice = creator_dice(live_, dice_);
+  if (dice == nullptr) {
     return fail("catalog not loaded");
   }
   try {
-    const std::vector<int> scores = hexcore::roll_ability_scores(*dice_);
+    const std::vector<int> scores = hexcore::roll_ability_scores(*dice);
     Dictionary result;
     result["ok"] = true;
     Array values;
@@ -373,7 +419,7 @@ Dictionary HexcoreCreator::roll_ability_scores() {
       values.push_back(score);
     }
     result["scores"] = values;
-    result["log_size"] = static_cast<int64_t>(dice_->log().size());
+    result["log_size"] = static_cast<int64_t>(dice->log().size());
     return result;
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
@@ -447,7 +493,7 @@ Dictionary HexcoreCreator::validate_draft(const Dictionary& draft) const {
 Dictionary HexcoreCreator::build_character(const Dictionary& draft) {
   try {
     const hexcore::CreationResult result = hexcore::build_character(
-        hexcore::draft_from_json(utf8(draft_to_json(draft))), catalog_, dice_.get());
+        hexcore::draft_from_json(utf8(draft_to_json(draft))), catalog_, creator_dice(live_, dice_));
     return result_dict(result);
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
@@ -583,11 +629,12 @@ Dictionary HexcoreCreator::validate_level_up(const Dictionary& sheet, const Dict
 
 Dictionary HexcoreCreator::apply_level_up(const Dictionary& sheet, const Dictionary& choice) {
   try {
-    if (!dice_) {
+    hexcore::DiceEngine* dice = creator_dice(live_, dice_);
+    if (dice == nullptr) {
       return fail("catalog not loaded");
     }
     return result_dict(hexcore::apply_level_up(hexcore::sheet_from_json(utf8(sheet_to_json(sheet))),
-                                               choice_from_dict(choice), catalog_, *dice_));
+                                               choice_from_dict(choice), catalog_, *dice));
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcoreCreator: ") + ex.what());
     return fail(String(ex.what()));
@@ -638,6 +685,7 @@ int HexcoreCreator::xp_for_level(int level) const {
 }
 
 bool HexcoreCreator::feats_enabled() const {
+  sync_live_creator(live_, const_cast<HexcoreCreator*>(this)->catalog_, const_cast<HexcoreCreator*>(this)->loaded_);
   try {
     return catalog_.rules.feats;
   } catch (const std::exception& ex) {
@@ -647,6 +695,7 @@ bool HexcoreCreator::feats_enabled() const {
 }
 
 bool HexcoreCreator::multiclassing_enabled() const {
+  sync_live_creator(live_, const_cast<HexcoreCreator*>(this)->catalog_, const_cast<HexcoreCreator*>(this)->loaded_);
   try {
     return catalog_.rules.multiclassing;
   } catch (const std::exception& ex) {

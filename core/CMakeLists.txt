@@ -47,6 +47,8 @@ add_library(hexcore STATIC
   src/content.cpp
   src/damage.cpp
   src/dice.cpp
+  src/signals.cpp
+  src/runtime.cpp
   src/grid.cpp
   src/initiative.cpp
   src/modifier.cpp

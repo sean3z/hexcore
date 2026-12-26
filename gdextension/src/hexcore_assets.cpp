@@ -12,6 +12,7 @@ using namespace godot;
 
 void HexcoreAssets::_bind_methods() {
   ClassDB::bind_method(D_METHOD("resolve", "asset_id"), &HexcoreAssets::resolve);
+  ClassDB::bind_method(D_METHOD("resolve_model", "model_id"), &HexcoreAssets::resolve_model);
 }
 
 String HexcoreAssets::resolve(const String& asset_id) const {
@@ -26,4 +27,12 @@ String HexcoreAssets::resolve(const String& asset_id) const {
     pack_dir = "../data/srd51";
   }
   return String(hexcore::resolve_asset_ref(pack_dir, ref).c_str());
+}
+
+String HexcoreAssets::resolve_model(const String& model_id) const {
+  const String resolved = resolve(model_id);
+  if (resolved.begins_with("res://") || resolved.begins_with("user://")) {
+    return resolved;
+  }
+  return resolved;
 }

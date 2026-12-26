@@ -241,10 +241,11 @@ func _campaign_search_dirs() -> PackedStringArray:
 	_append_search_dir(dirs, seen, _game_root().path_join("campaigns"))
 	_append_search_dir(dirs, seen, _game_root().path_join("packs"))
 	_append_search_dir(dirs, seen, OS.get_executable_path().get_base_dir().path_join("packs"))
-	# Packaged players keep shipped copies in campaigns/. Searching examples too
-	# lists the same ids from a second folder.
+	# Packaged players keep shipped copies in packs/. Source checkouts also
+	# search campaign/ and tests/fixtures/.
 	if not _packaged_player():
-		_append_search_dir(dirs, seen, _game_root().path_join("examples"))
+		_append_search_dir(dirs, seen, _game_root().path_join("campaign"))
+		_append_search_dir(dirs, seen, _game_root().path_join("tests").path_join("fixtures"))
 	_append_search_dir(dirs, seen, ProjectSettings.globalize_path("res://").path_join("campaigns"))
 	return dirs
 
@@ -332,10 +333,14 @@ func _discovered_packs() -> Array:
 
 func _prepare_campaign_pack() -> void:
 	pack_api = HexcorePack.new()
+	if campaign_pack_path == "" and (coop_party_smoke or coop_campaign_smoke or coop_quest_smoke or coop_smoke):
+		var manor := _game_root().path_join("tests").path_join("fixtures").path_join("briarwatch_manor")
+		if DirAccess.dir_exists_absolute(manor):
+			campaign_pack_path = manor
 	if campaign_pack_path == "":
 		var packs: Array = _discovered_packs()
 		for pack in packs:
-			if str(pack.get("id", "")) == "briarwatch_manor" or str(pack.get("name", "")).contains("Briarwatch"):
+			if str(pack.get("id", "")) == "mothwick_vale" or str(pack.get("name", "")).contains("Mothwick"):
 				campaign_pack_path = str(pack.get("path", ""))
 				break
 		if campaign_pack_path == "" and packs.size() > 0:
@@ -3418,13 +3423,13 @@ func _run_theme_smoke() -> void:
 		return
 	if pack_api == null:
 		pack_api = HexcorePack.new()
-	var manor: Dictionary = pack_api.mount(_game_root(), _game_root().path_join("examples").path_join("briarwatch_manor"), "/tmp/hexcore-pack-cache")
+	var manor: Dictionary = pack_api.mount(_game_root(), _game_root().path_join("tests").path_join("fixtures").path_join("briarwatch_manor"), "/tmp/hexcore-pack-cache")
 	if str(manor.get("theme", "")) != "gothic":
 		push_error("Briarwatch Manor should use the gothic theme")
 		get_tree().quit(1)
 		return
 	_apply_campaign_theme()
-	var den: Dictionary = pack_api.mount(_game_root(), _game_root().path_join("examples").path_join("goblin_den"), "/tmp/hexcore-pack-cache")
+	var den: Dictionary = pack_api.mount(_game_root(), _game_root().path_join("tests").path_join("fixtures").path_join("goblin_den"), "/tmp/hexcore-pack-cache")
 	if str(den.get("theme", "")) != "parchment":
 		push_error("Goblin Den should use the parchment theme")
 		get_tree().quit(1)
@@ -3467,14 +3472,14 @@ func _run_theme_shot() -> void:
 	await get_tree().process_frame
 	if pack_api == null:
 		pack_api = HexcorePack.new()
-	campaign_pack_path = _game_root().path_join("examples").path_join("briarwatch_manor")
+	campaign_pack_path = _game_root().path_join("tests").path_join("fixtures").path_join("briarwatch_manor")
 	_prepare_campaign_pack()
 	_apply_campaign_theme()
 	if title_screen != null and title_screen.has_method("show_title"):
 		title_screen.show_title(_save_exists(), _discovered_packs())
 	await get_tree().process_frame
 	await _save_manor_shot("theme_gothic_picker")
-	campaign_pack_path = _game_root().path_join("examples").path_join("goblin_den")
+	campaign_pack_path = _game_root().path_join("tests").path_join("fixtures").path_join("goblin_den")
 	_prepare_campaign_pack()
 	_apply_campaign_theme()
 	if title_screen != null and title_screen.has_method("show_title"):
@@ -4117,7 +4122,7 @@ func _run_ux_shot() -> void:
 	encounter = HexcoreEncounter.new()
 	var started: Dictionary = encounter.start_encounter(_data_root(), "srd51/encounters/pasture.yaml", 7)
 	if not started.get("ok", false):
-		started = encounter.start_encounter(_game_root().path_join("examples").path_join("mothwick_vale"), "encounters/pasture.yaml", 7)
+		started = encounter.start_encounter(_game_root().path_join("campaign").path_join("mothwick_vale"), "encounters/pasture.yaml", 7)
 	if not started.get("ok", false):
 		print("UX_SHOT_FAILED ", started.get("error", ""))
 		get_tree().quit(1)
@@ -4536,7 +4541,7 @@ func _run_theme_sheet_shot() -> void:
 		await _save_theme_shot("title_screen")
 		return
 	if theme_shot_kind == "mothwick" or theme_shot_kind == "sheet-mothwick":
-		campaign_pack_path = _game_root().path_join("examples").path_join("mothwick_vale")
+		campaign_pack_path = _game_root().path_join("campaign").path_join("mothwick_vale")
 		_prepare_campaign_pack()
 		_apply_campaign_theme()
 	_ensure_campaign_ready()
@@ -4626,7 +4631,7 @@ func _run_theme_sheet_shot() -> void:
 			room = "drowned_mill"
 		elif theme_shot_kind == "oath-keep" or theme_shot_kind == "level-fight":
 			room = "oath_keep"
-		campaign_pack_path = _game_root().path_join("examples").path_join("mothwick_vale")
+		campaign_pack_path = _game_root().path_join("campaign").path_join("mothwick_vale")
 		_prepare_campaign_pack()
 		var started: Dictionary = encounter.start_encounter(_data_root(), "srd51/encounters/%s.yaml" % room, 7)
 		if not bool(started.get("ok", false)):
@@ -4665,7 +4670,7 @@ func _run_theme_sheet_shot() -> void:
 		await _save_theme_shot(theme_shot_kind.replace("-", "_"))
 		return
 	if theme_shot_kind == "oath-road-legacy":
-		campaign_pack_path = _game_root().path_join("examples").path_join("mothwick_vale")
+		campaign_pack_path = _game_root().path_join("campaign").path_join("mothwick_vale")
 		_prepare_campaign_pack()
 		var started: Dictionary = encounter.start_encounter(_data_root(), "srd51/encounters/oath_road.yaml", 7)
 		if not bool(started.get("ok", false)):

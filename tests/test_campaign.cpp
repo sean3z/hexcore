@@ -23,7 +23,7 @@ void test_campaign() {
   const std::string schema = root + "/schemas/v1/campaign.schema.yaml";
 
   const CampaignDef manor = load_campaign_file(
-      root + "/examples/briarwatch_manor/campaigns/briarwatch_manor.yaml", schema);
+      root + "/tests/fixtures/briarwatch_manor/campaigns/briarwatch_manor.yaml", schema);
   CHECK_EQ(manor.id, "hexcore.campaign.briarwatch_manor");
   CHECK_EQ(manor.start_room, "entry_hall");
   CHECK(manor.rooms.size() >= 5u);

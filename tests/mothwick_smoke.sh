@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=resolve_godot.sh
 source "$ROOT/tests/resolve_godot.sh"
-PACK="${MOTHWICK_PACK:-$ROOT/examples/mothwick_vale}"
+PACK="${MOTHWICK_PACK:-$ROOT/campaign/mothwick_vale}"
 
 if ! GODOT_BIN="$(resolve_godot)"; then
   echo "MOTHWICK_SMOKE_SKIP no Godot binary (set GODOT or GODOT_BIN)"

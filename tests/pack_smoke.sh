@@ -16,7 +16,7 @@ grep -q "PACK_PICKER_SMOKE_OK" "$PICKER_LOG"
 echo "== zip pack =="
 python3 - <<PY
 import shutil, zipfile, pathlib
-src = pathlib.Path("$ROOT/examples/briarwatch_manor")
+src = pathlib.Path("$ROOT/tests/fixtures/briarwatch_manor")
 dst = pathlib.Path("$TMP/briarwatch_manor.zip")
 with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zf:
     for path in src.rglob("*"):
@@ -104,7 +104,7 @@ reject_pack "$TMP/no_manifest" no_manifest
 echo "== id override =="
 OVERRIDE="$TMP/override_pack"
 mkdir -p "$OVERRIDE/creatures" "$OVERRIDE/campaigns"
-cp -a "$ROOT/examples/briarwatch_manor/." "$OVERRIDE/"
+cp -a "$ROOT/tests/fixtures/briarwatch_manor/." "$OVERRIDE/"
 python3 - <<PY
 from pathlib import Path
 p = Path("$OVERRIDE/pack.yaml")
@@ -135,7 +135,7 @@ cp "$ROOT/sample/export_presets.cfg" "$PCK_PROJ/export_presets.cfg"
 echo 'extends Node' >"$PCK_PROJ/campaign_script.gd"
 "$GODOT_BIN" --headless --path "$PCK_PROJ" --export-pack "Linux" "$TMP/screens.pck"
 SCRIPT_PACK="$TMP/script_pack"
-cp -a "$ROOT/examples/briarwatch_manor" "$SCRIPT_PACK"
+cp -a "$ROOT/tests/fixtures/briarwatch_manor" "$SCRIPT_PACK"
 cp "$TMP/screens.pck" "$SCRIPT_PACK/screens.pck"
 SCRIPT_LOG="$TMP/script.log"
 set +e
@@ -170,7 +170,7 @@ assert int.from_bytes(data[4:8], "little") == 3
 assert int.from_bytes(data[32:40], "little") == 0
 PY
 EMPTY_PACK="$TMP/empty_pck_pack"
-cp -a "$ROOT/examples/briarwatch_manor" "$EMPTY_PACK"
+cp -a "$ROOT/tests/fixtures/briarwatch_manor" "$EMPTY_PACK"
 cp "$TMP/empty-screens.pck" "$EMPTY_PACK/screens.pck"
 set +e
 EMPTY_LINT="$("$LINT_BIN" "$EMPTY_PACK" 2>&1)"
@@ -203,7 +203,7 @@ grep -q "CORRUPT_GLB_SMOKE_OK" "$CORRUPT_LOG"
 
 echo "== corrupt steward glb fails smoke =="
 CORRUPT_PACK="$TMP/corrupt_glb_pack"
-cp -a "$ROOT/examples/briarwatch_manor" "$CORRUPT_PACK"
+cp -a "$ROOT/tests/fixtures/briarwatch_manor" "$CORRUPT_PACK"
 printf 'not a glb' >"$CORRUPT_PACK/models/briar_steward.glb"
 CORRUPT_STEWARD_LOG="$TMP/corrupt_steward.log"
 set +e

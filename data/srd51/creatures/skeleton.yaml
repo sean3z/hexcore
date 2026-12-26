@@ -33,7 +33,7 @@ challenge: "1/4"
 xp: 50
 loot_table: srd51/loot/skeleton.yaml
 model: skeleton
-portrait: res://assets/portraits/skeleton.png
+portrait: portrait_skeleton
 model_scale: 0.62
 model_width: 1.0
 actions:

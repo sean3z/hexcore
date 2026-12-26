@@ -12,7 +12,7 @@
 namespace fs = std::filesystem;
 
 void test_hxpak() {
-  const fs::path root = fs::path(HEXCORE_SOURCE_DIR) / "examples" / "goblin_den";
+  const fs::path root = fs::path(HEXCORE_SOURCE_DIR) / "tests" / "fixtures" / "goblin_den";
   const fs::path tmp = fs::temp_directory_path() / "hexcore-hxpak-test";
   fs::remove_all(tmp);
   fs::create_directories(tmp);

@@ -15,8 +15,8 @@ Hexcore is a slim framework. It is not a game and not a campaign editor.
 Players: download a player zip, unzip it, and run `Hexcore.x86_64` or
 `Hexcore.exe`. See [docs/playing.md](docs/playing.md).
 
-Authors: download the author SDK, copy `examples/goblin_den` or
-`examples/briarwatch_manor`, edit YAML, run `hexcore-lint`, then launch with
+Authors: download the author SDK, copy `tests/fixtures/goblin_den` or
+`tests/fixtures/briarwatch_manor`, edit YAML, run `hexcore-lint`, then launch with
 `--campaign`. See [docs/your-first-campaign.md](docs/your-first-campaign.md)
 and [docs/getting-started-authors.md](docs/getting-started-authors.md).
 The longer demo campaign is [Mothwick Vale](docs/demo-campaign.md).
@@ -45,6 +45,8 @@ The framework boundary is documented in [docs/architecture.md](docs/architecture
 - **`tests/`** — core unit tests.
 - **`sample/`** — thin Godot 4.5 exploration and combat prototype.
 - **`examples/`** — campaign `rules.yaml` and notes.
+- **`campaign/`** — Mothwick Vale staging pack, moved later to hexcore-campaign.
+- **`tests/fixtures/`** — Briarwatch Manor and Goblin Den test packs.
 
 Rules extensibility uses modifiers hooked to events. For example, a modifier
 can listen for an attack roll and add `1d4`.
@@ -189,7 +191,9 @@ read-aloud text, lighting, and portraits are documented in
 [docs/audio.md](docs/audio.md). Spell visual effects are documented in
 [docs/spell-vfx.md](docs/spell-vfx.md). Validate a pack
 with `hexcore-lint` before loading it; see
-[docs/content-lint.md](docs/content-lint.md). A 15-minute YAML walkthrough is
+[docs/content-lint.md](docs/content-lint.md). Set `HEXCORE_ASSET_ROOT` to the
+folder that holds `res://` assets when that folder is not the repository root.
+The sample uses `HEXCORE_ASSET_ROOT=sample`. A 15-minute YAML walkthrough is
 [docs/your-first-campaign.md](docs/your-first-campaign.md). The multi-session demo is
 [docs/demo-campaign.md](docs/demo-campaign.md). Player controls and settings are in
 [docs/controls-and-settings.md](docs/controls-and-settings.md). Co-op connection problems are in

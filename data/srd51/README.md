@@ -4,8 +4,8 @@ This directory holds SRD 5.1 content used by the loader tests and the
 sample: creatures from CR 1/8 to 4, spells through 3rd level, all 12 class
 tables through level 20, races, backgrounds, lights, three level-3 player
 characters, a skirmish encounter, and a darker exploration ambush.
-Briarwatch Manor lives in `examples/briarwatch_manor` and Goblin Den lives
-in `examples/goblin_den` as runtime campaign packs. Encounter YAML names a
+Briarwatch Manor lives in `tests/fixtures/briarwatch_manor` and Goblin Den lives
+in `tests/fixtures/goblin_den` as runtime campaign packs. Encounter YAML names a
 map scene, spawn points, monsters, lights, triggers, and the initiative
 radius. Spell YAML records ritual, concentration, upcasting, and cantrip
 scaling. Class tables include level features, skill lists, and starting

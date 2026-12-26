@@ -19,8 +19,9 @@ void require_audio_path(ryml::ConstNodeRef node, const char* key, const std::str
     return path.size() >= suffix.size() &&
            path.compare(path.size() - suffix.size(), suffix.size(), suffix) == 0;
   };
-  if (!ends_with(".ogg") && !ends_with(".wav")) {
-    yaml_io::fail(node, key, std::string(key) + " must be an .ogg or .wav path");
+  if (!ends_with(".ogg") && !ends_with(".wav") &&
+      (path.find('/') != std::string::npos || path.find('.') != std::string::npos)) {
+    yaml_io::fail(node, key, std::string(key) + " must be an .ogg or .wav path or an asset id");
   }
 }
 

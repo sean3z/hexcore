@@ -19,7 +19,7 @@ void test_immersion() {
 
   const std::string root = HEXCORE_SOURCE_DIR;
   const EncounterDef manor = load_encounter_file(
-      root + "/examples/briarwatch_manor/encounters/manor_entry_hall.yaml",
+      root + "/tests/fixtures/briarwatch_manor/encounters/manor_entry_hall.yaml",
       root + "/schemas/v1/encounter.schema.yaml");
   CHECK_EQ(manor.immersion.ambient, "res://assets/audio/ambient_manor.ogg");
   CHECK_EQ(manor.immersion.music, "res://assets/audio/music_manor.ogg");
@@ -30,7 +30,7 @@ void test_immersion() {
   CHECK(!manor.immersion.lighting.volumetric);
 
   const EncounterDef den = load_encounter_file(
-      root + "/examples/goblin_den/encounters/den_mouth.yaml",
+      root + "/tests/fixtures/goblin_den/encounters/den_mouth.yaml",
       root + "/schemas/v1/encounter.schema.yaml");
   CHECK_EQ(den.immersion.ambient, "res://assets/audio/ambient_den.ogg");
   CHECK(!den.immersion.read_aloud.empty());
@@ -41,7 +41,7 @@ void test_immersion() {
   const Character fighter = load_character_file(root + "/data/srd51/characters/fighter.yaml",
                                                 root + "/schemas/v1/character.schema.yaml");
   CHECK_EQ(fighter.portrait, "res://assets/portraits/fighter.png");
-  const NpcDef pell = load_npc_file(root + "/examples/briarwatch_manor/npcs/pell.yaml",
+  const NpcDef pell = load_npc_file(root + "/tests/fixtures/briarwatch_manor/npcs/pell.yaml",
                                     root + "/schemas/v1/npc.schema.yaml",
                                     root + "/schemas/v1/creature.schema.yaml",
                                     root + "/data");

@@ -69,8 +69,6 @@ SDK_LIST="$(list_zip "$SDK_ZIP")"
 for listing_name in LINUX_LIST WINDOWS_LIST; do
   listing="${!listing_name}"
   has_path "$listing" "packs/srd51.hxpak" || fail "$listing_name is missing packs/srd51.hxpak"
-  has_path "$listing" "packs/goblin_den.hxpak" || fail "$listing_name is missing packs/goblin_den.hxpak"
-  has_path "$listing" "packs/briarwatch_manor.hxpak" || fail "$listing_name is missing packs/briarwatch_manor.hxpak"
   has_path "$listing" "packs/mothwick_vale.hxpak" || fail "$listing_name is missing packs/mothwick_vale.hxpak"
   if has_path "$listing" "campaigns/"; then
     fail "$listing_name still ships loose campaigns/"
@@ -78,15 +76,15 @@ for listing_name in LINUX_LIST WINDOWS_LIST; do
   if has_path "$listing" "data/srd51/"; then
     fail "$listing_name still ships loose data/srd51 YAML"
   fi
-  if has_path "$listing" "examples/goblin_den/"; then
+  if has_path "$listing" "tests/fixtures/goblin_den/"; then
     fail "$listing_name still ships loose examples YAML"
   fi
 done
 
-has_path "$SDK_LIST" "examples/goblin_den/pack.yaml" || fail "SDK zip is missing examples/goblin_den"
+has_path "$SDK_LIST" "tests/fixtures/goblin_den/pack.yaml" || fail "SDK zip is missing tests/fixtures/goblin_den"
 has_path "$SDK_LIST" "data/srd51" || fail "SDK zip is missing loose data/srd51"
 has_path "$SDK_LIST" "linux/hexcore-pack" || fail "SDK zip is missing linux/hexcore-pack"
-has_path "$SDK_LIST" "examples/mothwick_vale/pack.yaml" || fail "SDK zip is missing examples/mothwick_vale"
+has_path "$SDK_LIST" "campaign/mothwick_vale/pack.yaml" || fail "SDK zip is missing campaign/mothwick_vale"
 
 has_path "$LINUX_LIST" "assets/kaykit/extras" || fail "linux player zip is missing extras"
 has_path "$WINDOWS_LIST" "assets/kaykit/extras" || fail "windows player zip is missing extras"
@@ -97,11 +95,11 @@ if has_path "$SDK_LIST" "assets/kaykit/extras"; then
   fail "SDK zip contains assets/kaykit/extras"
 fi
 
-[[ -f "$DEST/linux/packs/goblin_den.hxpak" ]] || fail "linux stage is missing goblin_den pack"
-[[ -f "$DEST/windows/packs/goblin_den.hxpak" ]] || fail "windows stage is missing goblin_den pack"
+[[ -f "$DEST/linux/packs/mothwick_vale.hxpak" ]] || fail "linux stage is missing mothwick_vale pack"
+[[ -f "$DEST/windows/packs/mothwick_vale.hxpak" ]] || fail "windows stage is missing mothwick_vale pack"
 [[ -d "$DEST/linux/assets/kaykit/extras" ]] || fail "linux stage is missing extras"
 [[ -d "$DEST/windows/assets/kaykit/extras" ]] || fail "windows stage is missing extras"
-[[ -f "$DEST/sdk/examples/goblin_den/pack.yaml" ]] || fail "SDK stage is missing goblin_den"
+[[ -f "$DEST/sdk/tests/fixtures/goblin_den/pack.yaml" ]] || fail "SDK stage is missing goblin_den"
 [[ ! -e "$DEST/linux/data/srd51" ]] || fail "linux stage still has loose data/srd51"
 [[ ! -e "$DEST/sdk/linux/assets/kaykit/extras" ]] || fail "SDK linux stage still has extras"
 [[ ! -e "$DEST/sdk/windows/assets/kaykit/extras" ]] || fail "SDK windows stage still has extras"

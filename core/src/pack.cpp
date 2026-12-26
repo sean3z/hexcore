@@ -398,6 +398,8 @@ std::vector<std::string> default_campaign_search_dirs(const std::string& game_ro
   const fs::path root = resolve_game_root(game_root);
   add(root / "campaigns");
   add(root / "packs");
+  add(root / "campaign");
+  add(root / "tests" / "fixtures");
   add(root / "examples");
   return dirs;
 }
@@ -493,14 +495,16 @@ std::vector<PackInfo> discover_packs(const std::vector<std::string>& search_dirs
   for (std::size_t i = 0; i < packs.size(); ++i) {
     const std::string key = lower_copy(packs[i].id.empty() ? fs::path(packs[i].path).filename().string() : packs[i].id);
     const std::string pack_path = fs::path(packs[i].path).generic_string();
-    const bool shipped = pack_path.find("/examples/") != std::string::npos;
+    const bool shipped = pack_path.find("/campaign/") != std::string::npos ||
+                         pack_path.find("/examples/") != std::string::npos;
     const auto found = winner.find(key);
     if (found == winner.end()) {
       winner.emplace(key, i);
       continue;
     }
     const std::string current_path = fs::path(packs[found->second].path).generic_string();
-    const bool current_shipped = current_path.find("/examples/") != std::string::npos;
+    const bool current_shipped = current_path.find("/campaign/") != std::string::npos ||
+                                 current_path.find("/examples/") != std::string::npos;
     if (shipped && !current_shipped) {
       packs[found->second].duplicate = true;
       packs[found->second].warning = "duplicate pack id: " + packs[found->second].id + " (the shipped pack is used)";

@@ -29,7 +29,7 @@ languages:
 challenge: "1/2"
 xp: 100
 model: worg
-portrait: res://assets/portraits/wolf.png
+portrait: portrait_wolf
 model_scale: 0.32
 model_width: 1.3
 traits:

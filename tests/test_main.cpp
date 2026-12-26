@@ -18,8 +18,8 @@ void test_rules_batch();
 
 int main() {
   const std::string root = HEXCORE_SOURCE_DIR;
-  hexcore::set_active_campaign_pack(root + "/examples/briarwatch_manor");
-  hexcore::mount_campaign_pack(root, root + "/examples/briarwatch_manor");
+  hexcore::set_active_campaign_pack(root + "/tests/fixtures/briarwatch_manor");
+  hexcore::mount_campaign_pack(root, root + "/tests/fixtures/briarwatch_manor");
   test_dice();
   test_ability();
   test_checks();

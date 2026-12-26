@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-#include "hexcore/campaign_map.hpp"
+#include "campaign_map.hpp"
 
 #include "hexcore/error.hpp"
 #include "yaml_io.hpp"

@@ -4,7 +4,7 @@ This guide builds **Goblin Den**, a tiny runtime pack, in about 15 minutes.
 You edit YAML only. The game loads the pack from `campaigns/` or `--campaign`
 with no recompile.
 
-The finished pack lives in [`examples/goblin_den`](../examples/goblin_den).
+The finished pack lives in [`tests/fixtures/goblin_den`](../tests/fixtures/goblin_den).
 It reuses the shipped sample maps and the shared model bases in
 [models.md](models.md).
 
@@ -13,7 +13,7 @@ It reuses the shipped sample maps and the shared model bases in
 From a source checkout or the author SDK:
 
 ```bash
-cp -a examples/goblin_den campaigns/my_den
+cp -a tests/fixtures/goblin_den campaigns/my_den
 ```
 
 On Windows:
@@ -220,4 +220,4 @@ is styled only through the Theme.
 - [npcs-dialogue-quests.md](npcs-dialogue-quests.md) — NPCs, dialogue, and quests
 - [theming.md](theming.md) — shipped Themes, pack selection, and custom Themes
 - [content-lint.md](content-lint.md) — lint errors and save checks
-- [../examples/briarwatch_manor](../examples/briarwatch_manor) — the larger example pack
+- [../tests/fixtures/briarwatch_manor](../tests/fixtures/briarwatch_manor) — the larger example pack

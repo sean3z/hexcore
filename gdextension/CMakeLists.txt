@@ -16,6 +16,8 @@ add_library(hexcore_gdextension SHARED
   src/hexcore_session.cpp
   src/hexcore_creator.cpp
   src/hexcore_pack.cpp
+  src/hexcore_assets.cpp
+  src/hexcore_engine.cpp
   src/register_types.cpp
 )
 

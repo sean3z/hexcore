@@ -27,6 +27,6 @@ run_area() {
   rm -f "$log"
 }
 
-run_area "$ROOT/examples/mothwick_vale"
-run_area "$ROOT/examples/briarwatch_manor"
+run_area "$ROOT/campaign/mothwick_vale"
+run_area "$ROOT/tests/fixtures/briarwatch_manor"
 echo "FRAME_TIME_OK"

@@ -28,7 +28,7 @@ languages:
 challenge: "1/2"
 xp: 100
 model: hobgoblin
-portrait: res://assets/portraits/goblin.png
+portrait: portrait_goblin
 model_scale: 0.55
 model_width: 1.05
 model_tint: "#8a3a28"

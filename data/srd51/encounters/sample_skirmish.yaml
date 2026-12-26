@@ -49,8 +49,8 @@ enemies:
     x: 14
     y: 5
 immersion:
-  ambient: res://assets/audio/ambient_den.ogg
-  music: res://assets/audio/music_combat.ogg
+  ambient: audio_ambient_den
+  music: audio_music_combat
   read_aloud: "The den opens into a rough hall of stolen crates. Goblins, a wolf, and a rattling skeleton hold the far side."
   camera:
     enabled: true

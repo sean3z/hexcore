@@ -15,21 +15,21 @@ if ! grep -q "0 errors" <<<"$SHIPPED"; then
   exit 1
 fi
 echo "== example Briarwatch pack =="
-PACK="$("$LINT_BIN" "$ROOT/examples/briarwatch_manor")"
+PACK="$("$LINT_BIN" "$ROOT/tests/fixtures/briarwatch_manor")"
 echo "$PACK"
 if ! grep -q "0 errors" <<<"$PACK"; then
   echo "example pack is not lint-clean" >&2
   exit 1
 fi
 echo "== example Goblin Den pack =="
-DEN="$("$LINT_BIN" "$ROOT/examples/goblin_den")"
+DEN="$("$LINT_BIN" "$ROOT/tests/fixtures/goblin_den")"
 echo "$DEN"
 if ! grep -q "0 errors" <<<"$DEN"; then
   echo "goblin den pack is not lint-clean" >&2
   exit 1
 fi
 echo "== example Mothwick Vale pack =="
-VALE="$("$LINT_BIN" "$ROOT/examples/mothwick_vale")"
+VALE="$("$LINT_BIN" "$ROOT/campaign/mothwick_vale")"
 echo "$VALE"
 if ! grep -q "0 errors" <<<"$VALE"; then
   echo "mothwick vale pack is not lint-clean" >&2
@@ -41,12 +41,12 @@ for case_dir in "$ROOT/tests/lint_corpus"/*; do
   [[ -d "$case_dir" ]] || continue
   name="$(basename "$case_dir")"
   tmp="$(mktemp -d)"
-  mkdir -p "$tmp/data" "$tmp/examples"
+  mkdir -p "$tmp/data" "$tmp/examples" "$tmp/tests/fixtures"
   cp -a "$ROOT/data/srd51" "$tmp/data/srd51"
-  cp -a "$ROOT/examples/briarwatch_manor" "$tmp/examples/briarwatch_manor"
+  cp -a "$ROOT/tests/fixtures/briarwatch_manor" "$tmp/tests/fixtures/briarwatch_manor"
   cp -a "$ROOT/examples/rules.yaml" "$tmp/examples/rules.yaml"
   # Manor content now lives in the example pack; merge it so corpus overlays still apply.
-  cp -a "$ROOT/examples/briarwatch_manor/." "$tmp/data/srd51/"
+  cp -a "$ROOT/tests/fixtures/briarwatch_manor/." "$tmp/data/srd51/"
   rm -f "$tmp/data/srd51/pack.yaml"
   ln -s "$ROOT/schemas" "$tmp/schemas"
   ln -s "$ROOT/sample" "$tmp/sample"

@@ -124,7 +124,7 @@ Room links live in a campaign YAML file validated against
 `schemas/v1/campaign.schema.yaml`. Each room names an encounter, entry
 spawn points, and doors with cells plus closed or locked state.
 
-`examples/briarwatch_manor/campaigns/briarwatch_manor.yaml` connects the entry hall,
+`tests/fixtures/briarwatch_manor/campaigns/briarwatch_manor.yaml` connects the entry hall,
 dining hall, west gallery, servants hall, chapel, crypt, and sanctum.
 Walking onto an open door cell out of initiative loads the next map and
 carries the party over. Transitions are refused during initiative. The
@@ -143,7 +143,7 @@ writes that file on the host.
 
 ## Reference room
 
-`examples/briarwatch_manor/encounters/manor_entry_hall.yaml` and
+`tests/fixtures/briarwatch_manor/encounters/manor_entry_hall.yaml` and
 `sample/maps/manor_entry_hall.tscn` are the first room of the original
 Briarwatch Manor setting. The hall is dim, lit by a hooded lantern and
 torches, and held by a skeleton and a zombie. Later rooms add traps, a

@@ -59,23 +59,23 @@ void test_pack() {
   }
   CHECK(found_den);
 
-  const auto omitted = resolve_campaign_theme(root, root + "/examples/briarwatch_manor", "");
+  const auto omitted = resolve_campaign_theme(root, root + "/tests/fixtures/briarwatch_manor", "");
   CHECK(omitted.error.empty());
   CHECK(omitted.id.empty());
   CHECK(omitted.path.empty());
-  const auto parchment = resolve_campaign_theme(root, root + "/examples/goblin_den", "parchment");
+  const auto parchment = resolve_campaign_theme(root, root + "/tests/fixtures/goblin_den", "parchment");
   CHECK(parchment.error.empty());
   CHECK_EQ(parchment.id, "parchment");
   CHECK(parchment.path.empty());
-  const auto unknown = resolve_campaign_theme(root, root + "/examples/goblin_den", "neon");
+  const auto unknown = resolve_campaign_theme(root, root + "/tests/fixtures/goblin_den", "neon");
   CHECK(unknown.error.empty());
   CHECK_EQ(unknown.id, "neon");
-  const auto traversal = resolve_campaign_theme(root, root + "/examples/goblin_den", "../secret.tres");
+  const auto traversal = resolve_campaign_theme(root, root + "/tests/fixtures/goblin_den", "../secret.tres");
   CHECK(!traversal.error.empty());
 
   const auto cache = make_temp("pack-mount");
   const MountedPack mounted =
-      mount_campaign_pack(root, root + "/examples/briarwatch_manor", cache.string());
+      mount_campaign_pack(root, root + "/tests/fixtures/briarwatch_manor", cache.string());
   CHECK(std::filesystem::exists(mounted.data_root + "/srd51/campaigns/briarwatch_manor.yaml"));
   CHECK(std::filesystem::exists(mounted.data_root + "/srd51/creatures/briar_steward.yaml"));
   CHECK(std::filesystem::exists(mounted.models_root + "/briar_steward.glb"));
@@ -84,18 +84,18 @@ void test_pack() {
 
   const auto den_cache = make_temp("pack-den-mount");
   const MountedPack den_mounted =
-      mount_campaign_pack(root, root + "/examples/goblin_den", den_cache.string());
+      mount_campaign_pack(root, root + "/tests/fixtures/goblin_den", den_cache.string());
   CHECK_EQ(den_mounted.theme, "parchment");
   CHECK(den_mounted.theme_path.empty());
 
-  const DiagnosticBag lint = lint_campaign_pack(root, root + "/examples/briarwatch_manor");
+  const DiagnosticBag lint = lint_campaign_pack(root, root + "/tests/fixtures/briarwatch_manor");
   CHECK(!lint.has_errors());
-  const DiagnosticBag den_lint = lint_campaign_pack(root, root + "/examples/goblin_den");
+  const DiagnosticBag den_lint = lint_campaign_pack(root, root + "/tests/fixtures/goblin_den");
   CHECK(!den_lint.has_errors());
 
   const auto zip_dir = make_temp("pack-zip-src");
   const auto zip_path = zip_dir / "briarwatch_manor.zip";
-  write_zip_archive(root + "/examples/briarwatch_manor", zip_path.string());
+  write_zip_archive(root + "/tests/fixtures/briarwatch_manor", zip_path.string());
   const auto zip_cache = make_temp("pack-zip-mount");
   const MountedPack zipped = mount_campaign_pack(root, zip_path.string(), zip_cache.string());
   CHECK(std::filesystem::exists(zipped.data_root + "/srd51/encounters/manor_entry_hall.yaml"));

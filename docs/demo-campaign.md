@@ -1,12 +1,12 @@
 # Mothwick Vale demo campaign
 
 Mothwick Vale is a multi-session demo pack for a party of up to six, levels 1
-to 5. It lives in [`examples/mothwick_vale`](../examples/mothwick_vale) and
+to 5. It lives in [`campaign/mothwick_vale`](../campaign/mothwick_vale) and
 loads like the other runtime packs:
 
 ```bash
-hexcore-lint examples/mothwick_vale
-godot --path sample -- --campaign examples/mothwick_vale --demo-party
+hexcore-lint campaign/mothwick_vale
+godot --path sample -- --campaign campaign/mothwick_vale --demo-party
 ```
 
 The pack uses the parchment Theme, CC0 room audio, and optional KayKit EXTRA

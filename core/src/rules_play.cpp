@@ -157,7 +157,7 @@ void Encounter::apply_srd_failed_save(Actor& caster, Actor& target, const Spell&
     log_line(target.name + " is polymorphed");
   } else if (key == "modify_memory" || key == "scrying") {
     log_line(target.name + " fails the save against " + spell.name);
-  } else if (key == "ray_of_sickness" || key == "contagion") {
+  } else if (key == "contagion") {
     impose(Condition::Poisoned);
   } else if (key == "black_tentacles") {
     impose(Condition::Restrained);
@@ -306,14 +306,7 @@ void Encounter::apply_spell_effects(Actor& actor, const Spell& spell, const Inte
 
 void Encounter::apply_srd_buff(Actor& actor, Actor& target, const Spell& spell, int slot_level) {
   const std::string key = spell_key(spell);
-  if (key == "blade_ward") {
-    for (DamageType type : {DamageType::Bludgeoning, DamageType::Piercing, DamageType::Slashing}) {
-      if (!has_damage_type(target.defenses.resistances, type)) {
-        target.defenses.resistances.push_back(type);
-      }
-    }
-    log_line(target.name + " gains Blade Ward");
-  } else if (key == "false_life") {
+  if (key == "false_life") {
     target.temp_hp = std::max(target.temp_hp, dice_.roll("1d4").total + 4 + 5 * std::max(0, slot_level - 1));
     log_line(target.name + " gains temporary hit points");
   } else if (key == "longstrider") {
@@ -332,20 +325,16 @@ void Encounter::apply_srd_buff(Actor& actor, Actor& target, const Spell& spell, 
     }
     log_line(target.name + " is protected from poison");
   } else if (key == "see_invisibility" || key == "enhance_ability" || key == "spider_climb" || key == "jump" ||
-             key == "expeditious_retreat" || key == "true_strike" || key == "friends" || key == "alter_self" ||
+             key == "expeditious_retreat" || key == "true_strike" || key == "alter_self" ||
              key == "gaseous_form" || key == "tongues" || key == "water_breathing" || key == "water_walk" ||
              key == "nondetection" || key == "death_ward" || key == "protection_from_evil_and_good" ||
              key == "dispel_evil_and_good" || key == "antilife_shell" || key == "blink" || key == "mislead" ||
-             key == "seeming" || key == "blinding_smite" || key == "crusaders_mantle" || key == "elemental_weapon" ||
-             key == "lightning_arrow" || key == "warding_bond") {
+             key == "seeming" || key == "warding_bond") {
     if (key == "mislead") {
       add_condition(target.conditions, Condition::Invisible);
     }
     if (key == "gaseous_form") {
       target.flying = true;
-    }
-    if (key == "elemental_weapon") {
-      target.magic_weapon_bonus = std::max(target.magic_weapon_bonus, 1);
     }
     log_line(target.name + " gains " + spell.name);
   } else if (key == "greater_restoration") {

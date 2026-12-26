@@ -6,7 +6,7 @@
 size = Vector3(36.0, 0.3, 28.0)
 
 [sub_resource type="StandardMaterial3D" id="Stone"]
-albedo_color = Color(0.22, 0.20, 0.18, 1)
+albedo_color = Color(0.38, 0.32, 0.26, 1)
 roughness = 0.9
 
 [sub_resource type="BoxMesh" id="StoneMesh"]

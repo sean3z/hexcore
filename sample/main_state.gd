@@ -536,7 +536,7 @@ func _build_board(width: int, height: int, blocked: Dictionary, difficult: Dicti
 		if packed == null:
 			packed = load(scene_path)
 		if packed != null:
-			if _packed_scene_has_script(packed):
+			if _packed_scene_has_script(packed) and not scene_path.begins_with("res://maps/"):
 				push_error("Pack map scenes cannot contain scripts")
 				packed = null
 		if packed != null:
@@ -917,7 +917,7 @@ func _spawn_lights() -> void:
 		var node := OmniLight3D.new()
 		var kind := str(light.get("kind", "torch"))
 		node.light_color = _pal("brazier") if kind == "brazier" else _pal("torch")
-		node.light_energy = 3.4 if kind == "brazier" else 2.4
+		node.light_energy = 4.2 if kind == "brazier" else (3.6 if kind == "hearth" else 3.0)
 		node.omni_range = (float(light.get("bright_feet", 20)) + float(light.get("dim_feet", 20))) / 5.0 * CELL
 		node.shadow_enabled = false
 		node.position = _feet_world(float(light.get("x_feet", 0.0)), float(light.get("y_feet", 0.0))) + Vector3(0, 1.6, 0)
@@ -11010,8 +11010,6 @@ func _present_combat_line(line: String) -> void:
 	if line.contains(" attacks ") or line.contains(" opportunity-attacks ") or line.contains(" casts "):
 		last_event_target = _target_name_from_line(line)
 		_play_unit_action(line)
-		if line.ends_with("MISS") or line.contains(" MISS"):
-			_spawn_floater_for(last_event_target, "Miss", _pal("floater_miss"), false)
 		return
 	if line.contains(" takes ") and line.contains(" damage"):
 		var target_name := line.get_slice(" takes ", 0)

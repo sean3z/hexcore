@@ -6,7 +6,7 @@
 size = Vector3(48.0, 0.3, 40.0)
 
 [sub_resource type="StandardMaterial3D" id="Mud"]
-albedo_color = Color(0.28, 0.32, 0.24, 1)
+albedo_color = Color(0.40, 0.42, 0.28, 1)
 roughness = 0.95
 
 [sub_resource type="BoxMesh" id="MudMesh"]

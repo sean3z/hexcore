@@ -14,6 +14,7 @@ class HexcoreAssets : public RefCounted {
 
  public:
   String resolve(const String& asset_id) const;
+  String resolve_model(const String& model_id) const;
 };
 
 }  // namespace godot

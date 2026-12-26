@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore_engine.h"
 
+#include "hexcore/runtime.hpp"
+#include "hexcore/signals.hpp"
+
 #include <godot_cpp/core/class_db.hpp>
 
 using namespace godot;
@@ -30,24 +33,36 @@ void Hexcore::_bind_methods() {
 
 Hexcore::Hexcore() {
   dice_.instantiate();
-  rules_.instantiate();
-  content_.instantiate();
   party_.instantiate();
   combat_.instantiate();
-  areas_.instantiate();
-  saves_.instantiate();
   net_.instantiate();
   packs_.instantiate();
   assets_.instantiate();
+  dice_->bind_engine(&hexcore::live_runtime().dice());
+  party_->bind_live();
+  combat_->bind_live();
+  net_->bind_live();
+  hexcore::runtime_signals().subscribe([this](const hexcore::RuntimeSignal& signal) {
+    const String name(signal.name.c_str());
+    const String subject(signal.subject.c_str());
+    const String detail(signal.detail.c_str());
+    if (signal.name.rfind("combat.", 0) == 0) {
+      combat_->emit_signal(name.substr(7), subject, detail);
+    } else if (signal.name.rfind("areas.", 0) == 0) {
+      combat_->emit_signal(name.substr(6), subject, detail);
+    } else if (signal.name.rfind("party.", 0) == 0) {
+      party_->emit_signal(name.substr(6), subject, detail);
+    }
+  });
 }
 
 HexcoreDice* Hexcore::get_dice() const { return dice_.ptr(); }
-HexcoreCreator* Hexcore::get_rules() const { return rules_.ptr(); }
-HexcorePack* Hexcore::get_content() const { return content_.ptr(); }
+HexcoreCreator* Hexcore::get_rules() const { return party_.ptr(); }
+HexcorePack* Hexcore::get_content() const { return packs_.ptr(); }
 HexcoreCreator* Hexcore::get_party() const { return party_.ptr(); }
 HexcoreEncounter* Hexcore::get_combat() const { return combat_.ptr(); }
-HexcoreEncounter* Hexcore::get_areas() const { return areas_.ptr(); }
-HexcoreEncounter* Hexcore::get_saves() const { return saves_.ptr(); }
+HexcoreEncounter* Hexcore::get_areas() const { return combat_.ptr(); }
+HexcoreEncounter* Hexcore::get_saves() const { return combat_.ptr(); }
 HexcoreSession* Hexcore::get_net() const { return net_.ptr(); }
 HexcorePack* Hexcore::get_packs() const { return packs_.ptr(); }
 HexcoreAssets* Hexcore::get_assets() const { return assets_.ptr(); }

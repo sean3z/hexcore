@@ -22,6 +22,8 @@ class HexcoreCreator : public RefCounted {
  public:
   HexcoreCreator();
 
+  void bind_live();
+
   Dictionary load_catalog(const String& data_root, int64_t seed);
   Array list_races() const;
   Array list_classes() const;
@@ -58,6 +60,7 @@ class HexcoreCreator : public RefCounted {
   hexcore::CreationCatalog catalog_;
   std::unique_ptr<hexcore::DiceEngine> dice_;
   bool loaded_ = false;
+  bool live_ = false;
 };
 
 }  // namespace godot

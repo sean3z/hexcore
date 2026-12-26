@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
+#include "hexcore/signals.hpp"
 
 #include "hexcore/content.hpp"
 #include "hexcore/error.hpp"
@@ -129,6 +130,7 @@ IntentResult Encounter::begin_rest() {
   rest_.last_event = "started";
   rest_.event_seq += 1;
   log_line("The party begins a " + rest_.kind + " rest");
+  emit_runtime_signal("party.rest_started", rest_.kind);
   GameplayEvent event;
   event.key = "rest";
   emit_gameplay(std::move(event));
@@ -165,6 +167,7 @@ IntentResult Encounter::finish_short_rest() {
   }
   hours_since_long_rest_ += 1;
   log_line("The party finishes a short rest");
+  emit_runtime_signal("party.rest_completed", "short");
   maybe_interrupt_rest();
   rest_ = RestState{};
   rest_.last_event = "completed";
@@ -183,6 +186,7 @@ IntentResult Encounter::finish_long_rest() {
   }
   hours_since_long_rest_ = 0;
   log_line("The party finishes a long rest");
+  emit_runtime_signal("party.rest_completed", "long");
   maybe_interrupt_rest();
   rest_ = RestState{};
   rest_.last_event = "completed";

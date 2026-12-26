@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
+#include "hexcore/signals.hpp"
 
 #include "hexcore/check.hpp"
 #include "hexcore/creation.hpp"
@@ -386,6 +387,7 @@ void Encounter::start_quest(const std::string& quest_id) {
     progress.stage_id = quest->stages.front().id;
   }
   log_line("Quest started: " + quest->name);
+  emit_runtime_signal("party.quest_started", quest->id);
   refresh_collect_objectives();
   refresh_flag_objectives();
 }
@@ -413,9 +415,11 @@ void Encounter::advance_quest(const std::string& quest_id) {
     progress.stage_id = quest->stages[index + 1].id;
     progress.objectives.clear();
     log_line("Quest advanced: " + quest->name);
+    emit_runtime_signal("party.quest_advanced", quest->id, progress.stage_id);
   } else {
     progress.status = "complete";
     log_line("Quest complete: " + quest->name);
+    emit_runtime_signal("party.quest_completed", quest->id);
     Actor* talker = find_actor(narrative_.dialogue.initiator_actor_id);
     apply_dialogue_effects(talker != nullptr ? *talker : *find_actor(leader_id_), stage->effects);
   }

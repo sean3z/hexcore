@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
+#include "hexcore/signals.hpp"
 
 #include "hexcore/error.hpp"
 #include "hexcore/initiative.hpp"
@@ -930,6 +931,7 @@ void Encounter::enter_combat(const std::string& reason) {
   legendary_window_open_ = false;
   legendary_window_ended_id_.clear();
   log_line("Combat starts (" + reason + ")");
+  emit_runtime_signal("combat.started", reason);
 
   std::vector<Actor*> seeds;
   for (Actor& actor : actors_) {
@@ -1010,6 +1012,7 @@ void Encounter::enter_combat(const std::string& reason) {
 }
 
 void Encounter::enter_exploration_after_combat() {
+  emit_runtime_signal("combat.ended", "exploration");
   mode_ = PlayMode::Exploration;
   turn_order_.clear();
   round_ = 0;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
+#include "hexcore/signals.hpp"
 
 #include "hexcore/content.hpp"
 #include "hexcore/error.hpp"
@@ -144,6 +145,7 @@ void Encounter::begin_dialogue_with(Actor& actor, const std::string& npc_id, boo
   narrative_.npcs[npc->id].talked = true;
   narrative_.npcs[npc->id].id = npc->id;
   log_line(actor.name + " talks with " + npc->name);
+  emit_runtime_signal("areas.dialogue_started", npc->id, actor.id);
   enter_dialogue_node(actor, graph->start);
   bump_objective("talk", npc->id);
   bump_objective("talk", npc->content_id);
@@ -239,6 +241,7 @@ bool Encounter::open_area_door(const std::string& door_id, Actor* opener) {
       sound.y_feet = at.y;
     }
     emit_gameplay(std::move(sound));
+    emit_runtime_signal("areas.door_opened", door.def.id);
     if (opener != nullptr) {
       fire_door_open_hooks(*opener, door);
     }
@@ -272,6 +275,7 @@ bool Encounter::close_area_door(const std::string& door_id, Actor* closer) {
       sound.y_feet = at.y;
     }
     emit_gameplay(std::move(sound));
+    emit_runtime_signal("areas.door_closed", door.def.id);
     return true;
   }
   return false;

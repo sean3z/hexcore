@@ -16,6 +16,7 @@
 #include "hexcore/spell_vfx.hpp"
 #include "hexcore/vision.hpp"
 #include "hexcore/campaign.hpp"
+#include "hexcore/runtime.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -26,6 +27,20 @@
 using namespace godot;
 
 void HexcoreEncounter::_bind_methods() {
+  ADD_SIGNAL(MethodInfo("started", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("ended", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("turn_started", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("trigger_fired", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("door_opened", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("door_closed", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("dialogue_started", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
   ClassDB::bind_method(D_METHOD("start_sample", "data_root", "seed"),
                        &HexcoreEncounter::start_sample);
   ClassDB::bind_method(D_METHOD("start_encounter", "data_root", "encounter_path", "seed"),
@@ -92,6 +107,28 @@ void HexcoreEncounter::_bind_methods() {
 
 HexcoreEncounter::HexcoreEncounter() = default;
 
+void HexcoreEncounter::bind_live() { live_ = true; }
+
+hexcore::DiceEngine* HexcoreEncounter::dice_engine() {
+  if (live_) {
+    return &hexcore::live_runtime().dice();
+  }
+  return dice_.get();
+}
+
+hexcore::Encounter* HexcoreEncounter::encounter_ptr() { return encounter_.get(); }
+
+namespace {
+hexcore::DiceEngine& prepare_dice(bool live, std::unique_ptr<hexcore::DiceEngine>& dice, int64_t seed) {
+  if (live) {
+    hexcore::live_runtime().reseed(static_cast<std::uint64_t>(seed));
+    return hexcore::live_runtime().dice();
+  }
+  dice = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
+  return *dice;
+}
+}  // namespace
+
 Dictionary HexcoreEncounter::fail(const String& error) const {
   Dictionary result;
   result["ok"] = false;
@@ -110,9 +147,9 @@ Dictionary HexcoreEncounter::start_encounter(const String& data_root, const Stri
                                             int64_t seed) {
   try {
     data_root_ = hexcore::play_data_root(std::string(data_root.utf8().get_data()));
-    dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
-    encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
-    campaign_ = std::make_unique<hexcore::CampaignSession>(*dice_, *encounter_);
+    hexcore::DiceEngine& dice = prepare_dice(live_, dice_, seed);
+    encounter_ = std::make_unique<hexcore::Encounter>(dice);
+    campaign_ = std::make_unique<hexcore::CampaignSession>(dice, *encounter_);
     if (encounter_path.is_empty()) {
       return fail("encounter or campaign path is required");
     }
@@ -127,6 +164,9 @@ Dictionary HexcoreEncounter::start_encounter(const String& data_root, const Stri
     const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
     catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
     catalog_loaded_ = true;
+    if (live_) {
+      hexcore::live_runtime().load_catalog(data_root_, schema_root, rules_path);
+    }
     Dictionary result;
     result["ok"] = true;
     result["state"] = get_state();
@@ -155,9 +195,9 @@ Dictionary HexcoreEncounter::continue_game(const String& data_root, const String
                                           int64_t seed) {
   try {
     data_root_ = hexcore::play_data_root(std::string(data_root.utf8().get_data()));
-    dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
-    encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
-    campaign_ = std::make_unique<hexcore::CampaignSession>(*dice_, *encounter_);
+    hexcore::DiceEngine& dice = prepare_dice(live_, dice_, seed);
+    encounter_ = std::make_unique<hexcore::Encounter>(dice);
+    campaign_ = std::make_unique<hexcore::CampaignSession>(dice, *encounter_);
     const String resolved = ProjectSettings::get_singleton()->globalize_path(save_path);
     const hexcore::MountedPack mount = hexcore::active_mount();
     if (mount.campaign_relative.empty()) {
@@ -170,6 +210,9 @@ Dictionary HexcoreEncounter::continue_game(const String& data_root, const String
     const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
     catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
     catalog_loaded_ = true;
+    if (live_) {
+      hexcore::live_runtime().load_catalog(data_root_, schema_root, rules_path);
+    }
     Dictionary result;
     result["ok"] = true;
     result["state"] = get_state();
@@ -321,8 +364,8 @@ Dictionary HexcoreEncounter::apply_leveled_sheet(const String& actor_id, const S
 
 Dictionary HexcoreEncounter::start_combat_sample(const String& data_root, int64_t seed) {
   try {
-    dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
-    encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
+    hexcore::DiceEngine& dice = prepare_dice(live_, dice_, seed);
+    encounter_ = std::make_unique<hexcore::Encounter>(dice);
     data_root_ = std::string(data_root.utf8().get_data());
     campaign_.reset();
     encounter_->load_from_data_root(data_root_);
@@ -333,6 +376,9 @@ Dictionary HexcoreEncounter::start_combat_sample(const String& data_root, int64_
     const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
     catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
     catalog_loaded_ = true;
+    if (live_) {
+      hexcore::live_runtime().load_catalog(data_root_, schema_root, rules_path);
+    }
     Dictionary result;
     result["ok"] = true;
     result["state"] = get_state();
@@ -1413,11 +1459,12 @@ Dictionary HexcoreEncounter::resolve_sound(const Dictionary& event) const {
 
 Array HexcoreEncounter::get_dice_log() const {
   Array lines;
-  if (!dice_) {
+  hexcore::DiceEngine* dice = const_cast<HexcoreEncounter*>(this)->dice_engine();
+  if (dice == nullptr) {
     return lines;
   }
   try {
-    for (const hexcore::RollLogEntry& entry : dice_->log()) {
+    for (const hexcore::RollLogEntry& entry : dice->log()) {
       Dictionary row;
       row["sequence"] = static_cast<int64_t>(entry.sequence);
       row["notation"] = String(entry.notation.c_str());

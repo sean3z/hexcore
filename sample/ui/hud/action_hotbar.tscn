@@ -23,11 +23,14 @@ script = ExtResource("1")
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+alignment = 0
 
 [node name="Pips" type="VBoxContainer" parent="Root"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(92, 0)
+size_flags_vertical = 0
+alignment = 0
+custom_minimum_size = Vector2(128, 0)
 
 [node name="ActionPip" type="Label" parent="Root/Pips"]
 unique_name_in_owner = true
@@ -50,6 +53,7 @@ text = "MOVE"
 [node name="Groups" type="VBoxContainer" parent="Root"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 0
 
 [node name="ResourceLabel" type="Label" parent="Root/Groups"]
 unique_name_in_owner = true

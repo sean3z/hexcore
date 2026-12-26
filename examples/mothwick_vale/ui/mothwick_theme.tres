@@ -44,7 +44,10 @@ texture_margin_bottom = 18.0
 [resource]
 TitleLabel/base_type = &"Label"
 TitleLabel/colors/font_color = Color(0.86, 0.90, 0.68, 1)
-TitleLabel/font_sizes/font_size = 32
+TitleLabel/font_sizes/font_size = 36
+HudTitle/font_sizes/font_size = 28
+SectionLabel/font_sizes/font_size = 22
+ModeLabel/font_sizes/font_size = 22
 TitleLabel/fonts/font = ExtResource("1")
 HudTitle/base_type = &"Label"
 HudTitle/colors/font_color = Color(0.86, 0.90, 0.68, 1)

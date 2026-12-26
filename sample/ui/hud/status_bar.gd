@@ -7,7 +7,7 @@ func _ready() -> void:
 	status_label.visible = false
 	status_label.clip_text = false
 	mode_label.clip_text = false
-	custom_minimum_size = Vector2(168, 36)
+	custom_minimum_size = Vector2(196, 40)
 	_fit_width()
 
 func set_status(text: String) -> void:
@@ -27,5 +27,5 @@ func set_mode(text: String) -> void:
 	_fit_width()
 
 func _fit_width() -> void:
-	var width := 188.0
-	custom_minimum_size = Vector2(width, 36)
+	var width := 212.0
+	custom_minimum_size = Vector2(width, 40)

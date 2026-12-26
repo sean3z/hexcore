@@ -78,11 +78,13 @@ func scroll_to_end() -> void:
 
 func _fit_log_width() -> void:
 	if log_scroll != null and log_box != null:
-		var width := maxf(log_scroll.size.x - 24.0, 160.0)
+		var width := maxf(log_scroll.size.x - 28.0, 180.0)
 		log_box.custom_minimum_size.x = width
+		log_box.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if dice_scroll != null and dice_box != null:
-		var dice_width := maxf(dice_scroll.size.x - 8.0, 140.0)
+		var dice_width := maxf(dice_scroll.size.x - 16.0, 160.0)
 		dice_box.custom_minimum_size.x = dice_width
+		dice_box.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _display_log_line(line: String) -> String:
 	var shown := line

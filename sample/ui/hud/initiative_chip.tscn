@@ -4,7 +4,7 @@
 
 [node name="InitiativeChip" type="PanelContainer"]
 theme_type_variation = &"InitiativeChip"
-custom_minimum_size = Vector2(128, 120)
+custom_minimum_size = Vector2(168, 160)
 script = ExtResource("1")
 
 [node name="Box" type="VBoxContainer" parent="."]

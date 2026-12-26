@@ -8221,7 +8221,7 @@ func _sync_units(previous: Dictionary, animate: bool) -> void:
 			figure.visible = visible
 		var plate: Node = figure.get("nameplate")
 		if plate != null:
-			plate.visible = figure.visible
+			plate.visible = figure.visible and _nameplate_should_show(actor)
 	for id in units.keys():
 		if not seen.has(id):
 			units[id].queue_free()
@@ -9290,6 +9290,11 @@ func _rebuild_hotbar() -> void:
 	if hotbar_panel == null:
 		return
 	var actions: Array = []
+	if hotbar_panel.has_method("set_focus"):
+		var focus := _current_actor()
+		if str(state.get("mode", "")) == "exploration" or focus.is_empty():
+			focus = _actor_in(state, str(state.get("leader", "")))
+		hotbar_panel.set_focus(focus)
 	if str(state.get("mode", "")) == "exploration":
 		hotbar_panel.set_resources("Exploration")
 		actions.append({"id": "short_rest", "label": "Short Rest", "tooltip": "Short Rest", "icon": "campfire"})
@@ -9308,6 +9313,8 @@ func _rebuild_hotbar() -> void:
 				var captured := str(actor.get("id", ""))
 				leads.append({"id": "lead:" + captured, "label": "Lead " + str(actor.get("name", captured))})
 		hotbar_panel.set_groups({"actions": actions, "spells": [], "common": leads}, false)
+		if hud_root != null and hud_root.has_method("_layout_hud"):
+			hud_root._layout_hud()
 		return
 	var current := _current_actor()
 	if current.is_empty():
@@ -9328,6 +9335,8 @@ func _rebuild_hotbar() -> void:
 		hotbar_panel.set_groups({"actions": [], "spells": [], "common": []}, false)
 		return
 	hotbar_panel.set_groups(_hotbar_groups_for(current), true)
+	if hud_root != null and hud_root.has_method("_layout_hud"):
+		hud_root._layout_hud()
 
 
 
@@ -9826,6 +9835,33 @@ func _tween_unit(figure: Node3D, dest: Vector3) -> void:
 
 
 
+
+func _nameplate_should_show(actor: Dictionary) -> bool:
+	var id := str(actor.get("id", ""))
+	if id == "":
+		return false
+	if str(state.get("mode", "")) == "combat" and id == str(state.get("current", "")):
+		return true
+	var selected := _current_actor()
+	if str(state.get("mode", "")) != "combat":
+		selected = _actor_in(state, str(state.get("leader", "")))
+	if id == str(selected.get("id", "")):
+		return true
+	if hover_cell.x >= 0:
+		var hovered := _actor_at(hover_cell)
+		if id == str(hovered.get("id", "")):
+			return true
+	return false
+
+func _refresh_nameplate_visibility() -> void:
+	for actor in state.get("actors", []):
+		var id := str(actor.get("id", ""))
+		if not units.has(id):
+			continue
+		var figure: Node3D = units[id]
+		var plate: Node = figure.get("nameplate")
+		if plate != null:
+			plate.visible = figure.visible and _nameplate_should_show(actor)
 
 func _nameplate_name_visible(actor: Dictionary) -> bool:
 	if not bool(actor.get("ambient", false)):

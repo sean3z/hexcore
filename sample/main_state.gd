@@ -4472,6 +4472,10 @@ func _run_theme_sheet_shot() -> void:
 		_refresh(false)
 		await get_tree().process_frame
 		await get_tree().process_frame
+		_reflow_roll_popups()
+		await get_tree().create_timer(1.2).timeout
+		_reflow_roll_popups()
+		await get_tree().process_frame
 		await _save_theme_shot("initiative_popups")
 		return
 	if theme_shot_kind == "level-feature":
@@ -4490,12 +4494,18 @@ func _run_theme_sheet_shot() -> void:
 			if str(actor.get("side", "")) != "party" and int(actor.get("hp", 0)) > 0:
 				foe_id = str(actor.get("id", ""))
 				break
+		_clear_roll_popups()
 		if foe_id != "" and encounter != null:
 			var foe := _actor_in(state, foe_id)
-			var cast: Dictionary = encounter.submit_cast_slot("wizard", "srd51.fireball", foe_id, int(foe.get("x", 0)), int(foe.get("y", 0)), 3)
+			encounter.submit_cast_slot("wizard", "srd51.fireball", foe_id, int(foe.get("x", 0)), int(foe.get("y", 0)), 3)
 			_refresh(false)
 		await get_tree().process_frame
-		await _save_theme_shot("level_feature_combat")
+		await get_tree().process_frame
+		_reflow_roll_popups()
+		await get_tree().create_timer(0.4).timeout
+		_reflow_roll_popups()
+		await get_tree().process_frame
+		await _save_theme_shot("fireball_save")
 		return
 	if theme_shot_kind == "oath-road":
 		campaign_pack_path = _game_root().path_join("examples").path_join("mothwick_vale")
@@ -10568,6 +10578,13 @@ func _spawn_roll_popups(entries: Array) -> void:
 		popup.present(chunk, anchor, stack)
 		active_roll_popups.append(popup)
 		stack += 1
+	call_deferred("_reflow_roll_popups")
+
+func _reflow_roll_popups() -> void:
+	active_roll_popups = active_roll_popups.filter(func(node): return is_instance_valid(node))
+	for popup in active_roll_popups:
+		if popup.has_method("reflow"):
+			popup.reflow()
 
 func _roll_popup_anchor(entries: Array) -> Vector2:
 	var camera := _active_camera()

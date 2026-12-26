@@ -1,7 +1,6 @@
 schema_version: 1
 id: weapon_axe_d
 name: Axe D
-path: res://assets/kaykit/extras/weapons/axe_D.gltf
 scale: 0.52
 width: 1.0
 role: weapon

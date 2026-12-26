@@ -1,7 +1,6 @@
 schema_version: 1
 id: orc
 name: Orc
-path: res://assets/quaternius/GreenDemon.glb
 scale: 0.55
 width: 1.08
 role: monster

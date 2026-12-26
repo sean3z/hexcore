@@ -1,7 +1,6 @@
 schema_version: 1
 id: skeleton
 name: Skeleton
-path: res://assets/kaykit/skeletons/Skeleton_Minion.glb
 scale: 0.62
 width: 1.0
 role: monster

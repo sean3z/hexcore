@@ -26,8 +26,9 @@ model: weapon_sword_d
 
 `model` may be:
 
-- a base id from the tables below
-- a `res://assets/...` path shipped with the game
+- a base id from the tables below, resolved through `Hexcore.assets` to
+  `res://assets/models/<id>.glb` or an `assets.yaml` override
+- a `res://assets/...` path owned by the consumer
 - a pack-relative `.glb` such as `models/briar_steward.glb`
 
 `hexcore-lint` reports `unknown model id: ...` when a base id is not in

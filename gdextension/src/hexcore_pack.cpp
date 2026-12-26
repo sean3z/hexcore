@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore_pack.h"
 
+#include "hexcore/assets.hpp"
 #include "hexcore/hxpak.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/protocol.hpp"
@@ -152,8 +153,15 @@ int HexcorePack::protocol_version() const { return hexcore::kProtocolVersion; }
 
 String HexcorePack::resolve_model(const String& model_path) const {
   const std::string path = utf8(model_path);
-  if (path.empty() || path.rfind("res://", 0) == 0) {
+  if (path.empty() || path.rfind("res://", 0) == 0 || path.rfind("user://", 0) == 0) {
     return model_path;
+  }
+  if (hexcore::looks_like_asset_id(path)) {
+    const hexcore::ResolvedAsset resolved = hexcore::resolve_model_asset(path);
+    if (!resolved.warning.empty()) {
+      UtilityFunctions::push_warning(String(resolved.warning.c_str()));
+    }
+    return String(resolved.path.c_str());
   }
   const hexcore::MountedPack mount = hexcore::active_mount();
   const std::filesystem::path raw(path);
@@ -168,13 +176,6 @@ String HexcorePack::resolve_model(const String& model_path) const {
   }
   if (!mount.models_root.empty()) {
     const std::filesystem::path candidate = std::filesystem::path(mount.models_root) / raw.filename();
-    if (std::filesystem::exists(candidate)) {
-      return String(candidate.string().c_str());
-    }
-  }
-  if (!mount.data_root.empty()) {
-    const std::filesystem::path candidate =
-        std::filesystem::path(mount.data_root) / "srd51" / path;
     if (std::filesystem::exists(candidate)) {
       return String(candidate.string().c_str());
     }
@@ -246,7 +247,11 @@ Dictionary HexcorePack::resolve_sound(const Dictionary& event) const {
   cue["event"] = String(found->event.c_str());
   Array files;
   for (const std::string& file : found->files) {
-    files.push_back(String(file.c_str()));
+    const hexcore::ResolvedAsset resolved = hexcore::resolve_asset(file, hexcore::AssetKind::Sound);
+    if (!resolved.warning.empty()) {
+      UtilityFunctions::push_warning(String(resolved.warning.c_str()));
+    }
+    files.push_back(String(resolved.path.c_str()));
   }
   cue["files"] = files;
   cue["pitch_jitter"] = found->pitch_jitter;

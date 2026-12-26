@@ -1,7 +1,6 @@
 schema_version: 1
 id: weapon_hammer_c
 name: Hammer C
-path: res://assets/kaykit/weapons/hammer_c.glb
 scale: 0.52
 width: 1.0
 role: weapon

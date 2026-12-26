@@ -241,12 +241,19 @@ std::string peek_id(const fs::path& path) {
 
 void check_asset(DiagnosticBag& bag, const PackLayout& layout, const FileLoc& loc,
                  const std::string& ref, const std::string& key_path) {
-  if (ref.empty()) {
+  if (ref.empty() || layout.asset_root.empty()) {
+    return;
+  }
+  if (looks_like_asset_id(ref)) {
+    const ResolvedAsset resolved = resolve_asset(ref);
+    if (!resolved.found) {
+      bag.warning(loc.file, loc.line, loc.col, "missing asset: " + ref, key_path);
+    }
     return;
   }
   const std::string resolved = resolve_asset_ref(layout.pack_root.string(), ref);
   if (!asset_exists(layout, resolved)) {
-    bag.error(loc.file, loc.line, loc.col, "missing asset: " + ref, key_path);
+    bag.warning(loc.file, loc.line, loc.col, "missing asset: " + ref, key_path);
   }
 }
 
@@ -275,8 +282,9 @@ void check_model_ref(DiagnosticBag& bag, const PackLayout& layout, const ModelCa
     return;
   }
   if (check_assets) {
-    if (!asset_exists(layout, base->path) && extras_model_id(*base) &&
-        !model_id_fallback(models, base->id).empty()) {
+    if (!asset_exists(layout, looks_like_asset_id(base->path) ? resolve_model_asset(base->path).path
+                                                              : base->path) &&
+        extras_model_id(models, *base) && !model_id_fallback(models, base->id).empty()) {
       const ModelBase* fallback = find_model_base(models, model_id_fallback(models, base->id));
       if (fallback != nullptr) {
         check_asset(bag, layout, loc, fallback->path, key_path);
@@ -660,7 +668,9 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
     for (const auto& [id, base] : pack.models.bases) {
       (void)id;
       const FileLoc loc{"model_bases/" + base.id + ".yaml", 1, 1};
-      if (!asset_exists(layout, base.path) && extras_model_id(base)) {
+      if (!asset_exists(layout, looks_like_asset_id(base.path) ? resolve_model_asset(base.path).path
+                                                               : base.path) &&
+          extras_model_id(pack.models, base)) {
         const std::string fallback_id = model_id_fallback(pack.models, base.id);
         if (fallback_id.empty()) {
           bag.error(loc.file, loc.line, loc.col, "extras model id missing fallback: " + base.id,
@@ -685,7 +695,7 @@ void validate_cross_refs(LoadedPack& pack, DiagnosticBag& bag, const LintOptions
   }
   for (const auto& [id, base] : pack.models.bases) {
     (void)id;
-    if (!extras_model_id(base)) {
+    if (!extras_model_id(pack.models, base)) {
       continue;
     }
     const std::string fallback_id = model_id_fallback(pack.models, base.id);
@@ -1322,6 +1332,14 @@ DiagnosticBag lint_layout(const PackLayout& layout, const LintOptions& options) 
   }
   if (!options.asset_root.empty()) {
     pack.layout.asset_root = options.asset_root;
+  }
+  if (!pack.layout.asset_root.empty()) {
+#ifdef _WIN32
+    _putenv_s("HEXCORE_ASSET_ROOT", pack.layout.asset_root.string().c_str());
+#else
+    setenv("HEXCORE_ASSET_ROOT", pack.layout.asset_root.string().c_str(), 1);
+#endif
+    clear_asset_cache();
   }
   load_pack(pack, bag);
   validate_cross_refs(pack, bag, options);

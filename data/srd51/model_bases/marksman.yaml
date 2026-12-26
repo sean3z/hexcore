@@ -1,7 +1,6 @@
 schema_version: 1
 id: marksman
 name: Marksman
-path: res://assets/kaykit/extras/characters/Marksman.glb
 scale: 0.96
 width: 1.0
 role: both

@@ -1,7 +1,6 @@
 schema_version: 1
 id: tree_4_a
 name: Tree 4 A
-path: res://assets/kaykit/forest/tree_4_a_color1.glb
 scale: 0.7
 width: 1.0
 role: prop

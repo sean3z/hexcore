@@ -1,7 +1,6 @@
 schema_version: 1
 id: bear
 name: Bear
-path: res://assets/quaternius/Yeti.glb
 scale: 0.48
 width: 1.12
 role: monster

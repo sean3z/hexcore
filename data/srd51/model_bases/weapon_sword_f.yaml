@@ -1,7 +1,6 @@
 schema_version: 1
 id: weapon_sword_f
 name: Sword F
-path: res://assets/kaykit/extras/weapons/sword_F.gltf
 scale: 0.55
 width: 1.0
 role: weapon

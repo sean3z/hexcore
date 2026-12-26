@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/models.hpp"
 
+#include "hexcore/assets.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/inventory.hpp"
 #include "yaml_io.hpp"
@@ -54,7 +55,7 @@ bool is_hex(char ch) {
 void apply_base_defaults(std::string& model, float& scale, float& width, std::string& tint,
                          std::vector<std::string>& keep, bool scale_set, bool width_set,
                          const ModelBase& base) {
-  model = base.path;
+  model = looks_like_asset_id(base.path) ? resolve_model_asset(base.path).path : base.path;
   if (!scale_set) {
     scale = base.scale;
   }
@@ -142,7 +143,10 @@ ModelBase load_model_base_file(const std::string& path, const std::string& schem
   base.schema_version = yaml_io::require_int(root, "schema_version");
   base.id = yaml_io::require_string(root, "id");
   base.name = yaml_io::require_string(root, "name");
-  base.path = yaml_io::require_string(root, "path");
+  base.path = yaml_io::optional_string(root, "path", base.id);
+  if (base.path.empty()) {
+    base.path = base.id;
+  }
   base.scale = yaml_io::optional_float(root, "scale", 1.0f);
   yaml_io::require_finite_positive(root, "scale", base.scale);
   base.width = yaml_io::optional_float(root, "width", 1.0f);
@@ -254,16 +258,28 @@ bool extras_model_id(const ModelBase& base) {
          base.path.find("\\extras\\") != std::string::npos;
 }
 
+bool extras_model_id(const ModelCatalog& catalog, const ModelBase& base) {
+  return extras_model_id(base) || !model_id_fallback(catalog, base.id).empty();
+}
+
 bool model_asset_exists(const ModelCatalog& catalog, const std::string& ref) {
   if (ref.empty()) {
     return true;
   }
-  std::string rest = ref;
+  std::string resolved = ref;
+  if (looks_like_asset_id(ref)) {
+    const ResolvedAsset asset = resolve_model_asset(ref);
+    if (asset.placeholder) {
+      return false;
+    }
+    resolved = asset.path;
+  }
+  std::string rest = resolved;
   if (rest.rfind("res://", 0) == 0) {
     rest = rest.substr(6);
   }
   std::vector<fs::path> candidates;
-  candidates.push_back(fs::path(ref));
+  candidates.push_back(fs::path(resolved));
   candidates.push_back(fs::path(rest));
   for (const std::string& root : catalog.asset_roots) {
     candidates.push_back(fs::path(root) / rest);
@@ -304,7 +320,7 @@ const ModelBase* resolve_available_base(const ModelCatalog& catalog, const std::
   }
   std::string current = base_key(base->id);
   for (int hop = 0; hop < 8; ++hop) {
-    if (model_asset_exists(catalog, base->path) || !extras_model_id(*base)) {
+    if (model_asset_exists(catalog, base->path) || !extras_model_id(catalog, *base)) {
       return base;
     }
     const std::string next = model_id_fallback(catalog, current);
@@ -409,7 +425,7 @@ void resolve_class_model(ClassDef& class_def, const ModelCatalog& catalog) {
   if (base == nullptr) {
     return;
   }
-  class_def.model = base->path;
+  class_def.model = looks_like_asset_id(base->path) ? resolve_model_asset(base->path).path : base->path;
   if (class_def.model_tint.empty()) {
     class_def.model_tint = base->tint;
   }
@@ -423,7 +439,7 @@ void resolve_race_model(RaceDef& race, const ModelCatalog& catalog) {
   if (base == nullptr) {
     return;
   }
-  race.model = base->path;
+  race.model = looks_like_asset_id(base->path) ? resolve_model_asset(base->path).path : base->path;
   if (race.model_tint.empty()) {
     race.model_tint = base->tint;
   }
@@ -437,7 +453,7 @@ void resolve_item_model(ItemDef& item, const ModelCatalog& catalog) {
   if (base == nullptr) {
     return;
   }
-  item.model = base->path;
+  item.model = looks_like_asset_id(base->path) ? resolve_model_asset(base->path).path : base->path;
   item.model_scale = base->scale;
 }
 
@@ -449,12 +465,16 @@ std::string resolved_item_model_path(const ItemDef& item, const ModelCatalog& ca
     const ModelBase* named = find_model_base(catalog, item.model);
     if (named != nullptr) {
       const ModelBase* resolved = resolve_available_base(catalog, named->id);
-      return resolved == nullptr ? named->path : resolved->path;
+      const std::string path = resolved == nullptr ? named->path : resolved->path;
+      return looks_like_asset_id(path) ? resolve_model_asset(path).path : path;
     }
     return item.model;
   }
   const ModelBase* base = resolve_available_base(catalog, item.model);
-  return base == nullptr ? std::string{} : base->path;
+  if (base == nullptr) {
+    return {};
+  }
+  return looks_like_asset_id(base->path) ? resolve_model_asset(base->path).path : base->path;
 }
 
 void resolve_actor_model(Actor& actor, const ModelCatalog& catalog, const std::string& type,

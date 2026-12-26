@@ -1,7 +1,6 @@
 schema_version: 1
 id: giant_spider
 name: Giant Spider
-path: res://assets/quaternius/Spider.glb
 scale: 0.55
 width: 1.15
 role: monster

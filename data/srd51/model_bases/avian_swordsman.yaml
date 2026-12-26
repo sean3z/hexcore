@@ -1,7 +1,6 @@
 schema_version: 1
 id: avian_swordsman
 name: Avian Swordsman
-path: res://assets/kaykit/extras/characters/AvianSwordsman.glb
 scale: 0.92
 width: 1.0
 role: both

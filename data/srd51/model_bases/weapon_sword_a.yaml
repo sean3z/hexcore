@@ -1,7 +1,6 @@
 schema_version: 1
 id: weapon_sword_a
 name: Sword A
-path: res://assets/kaykit/weapons/sword_a.glb
 scale: 0.55
 width: 1.0
 role: weapon

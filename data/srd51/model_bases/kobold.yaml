@@ -1,7 +1,6 @@
 schema_version: 1
 id: kobold
 name: Kobold
-path: res://assets/kaykit/adventurers/Rogue_Hooded.glb
 scale: 0.38
 width: 0.88
 role: monster

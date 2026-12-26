@@ -149,14 +149,7 @@ SoundMap load_sound_map_yaml(const std::string& yaml, const std::string& schema_
 }
 
 SoundMap load_sound_map_file(const std::string& path, const std::string& schema_path) {
-  SoundMap map = load_sound_map_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
-  const std::string pack_dir = std::filesystem::path(path).parent_path().string();
-  for (SoundCue& cue : map.cues) {
-    for (std::string& file : cue.files) {
-      file = resolve_asset_ref(pack_dir, file);
-    }
-  }
-  return map;
+  return load_sound_map_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 SoundMap merge_sound_maps(const SoundMap& base, const SoundMap& overlay) {

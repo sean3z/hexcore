@@ -1,7 +1,6 @@
 schema_version: 1
 id: goblin
 name: Goblin
-path: res://assets/kaykit/adventurers/Rogue_Hooded.glb
 scale: 0.42
 width: 0.92
 role: monster

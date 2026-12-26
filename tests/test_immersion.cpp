@@ -37,10 +37,10 @@ void test_immersion() {
 
   const Creature goblin = load_creature_file(root + "/data/srd51/creatures/goblin.yaml",
                                              root + "/schemas/v1/creature.schema.yaml");
-  CHECK_EQ(goblin.portrait, "res://assets/portraits/goblin.png");
+  CHECK_EQ(goblin.portrait, "portrait_goblin");
   const Character fighter = load_character_file(root + "/data/srd51/characters/fighter.yaml",
                                                 root + "/schemas/v1/character.schema.yaml");
-  CHECK_EQ(fighter.portrait, "res://assets/portraits/fighter.png");
+  CHECK_EQ(fighter.portrait, "portrait_fighter");
   const NpcDef pell = load_npc_file(root + "/tests/fixtures/briarwatch_manor/npcs/pell.yaml",
                                     root + "/schemas/v1/npc.schema.yaml",
                                     root + "/schemas/v1/creature.schema.yaml",

@@ -1,7 +1,6 @@
 schema_version: 1
 id: giant_rat
 name: Giant Rat
-path: res://assets/quaternius/Rat.glb
 scale: 0.35
 width: 1.0
 role: monster

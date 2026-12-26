@@ -1,7 +1,6 @@
 schema_version: 1
 id: ooze
 name: Ooze
-path: res://assets/quaternius/Slime.glb
 scale: 0.45
 width: 1.0
 role: monster

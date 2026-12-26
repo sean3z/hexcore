@@ -1,7 +1,6 @@
 schema_version: 1
 id: weapon_shield_d
 name: Shield D
-path: res://assets/kaykit/extras/weapons/shield_D.gltf
 scale: 0.55
 width: 1.0
 role: weapon

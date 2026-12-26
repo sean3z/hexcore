@@ -1,7 +1,6 @@
 schema_version: 1
 id: weapon_staff_a
 name: Staff A
-path: res://assets/kaykit/weapons/staff_a.glb
 scale: 0.55
 width: 1.0
 role: weapon

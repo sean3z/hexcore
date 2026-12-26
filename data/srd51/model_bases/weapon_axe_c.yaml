@@ -1,7 +1,6 @@
 schema_version: 1
 id: weapon_axe_c
 name: Axe C
-path: res://assets/kaykit/weapons/axe_c.glb
 scale: 0.52
 width: 1.0
 role: weapon

@@ -1,7 +1,6 @@
 schema_version: 1
 id: weapon_wand_b
 name: Wand B
-path: res://assets/kaykit/extras/weapons/wand_B.gltf
 scale: 0.55
 width: 1.0
 role: weapon

@@ -1,7 +1,6 @@
 schema_version: 1
 id: dungeon_table
 name: Dungeon Table
-path: res://assets/kaykit/dungeon/table_long.gltf.glb
 scale: 1.0
 width: 1.0
 role: prop

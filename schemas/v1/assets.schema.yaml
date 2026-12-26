@@ -1,0 +1,5 @@
+schema_version: 1
+kind: assets
+required:
+  schema_version: int
+  assets: map

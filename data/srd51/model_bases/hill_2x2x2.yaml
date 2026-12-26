@@ -1,7 +1,6 @@
 schema_version: 1
 id: hill_2x2x2
 name: Hill 2x2x2
-path: res://assets/kaykit/extras/forest/Hill_2x2x2_Color1.gltf
 scale: 0.82
 width: 1.0
 role: prop

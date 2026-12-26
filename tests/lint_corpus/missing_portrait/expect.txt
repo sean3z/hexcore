@@ -1,1 +1,1 @@
-creatures/skeleton.yaml:36:11: error: missing asset: res://assets/portraits/missing_skull.png [portrait]
+creatures/skeleton.yaml:36:11: warning: missing asset: res://assets/portraits/missing_skull.png [portrait]

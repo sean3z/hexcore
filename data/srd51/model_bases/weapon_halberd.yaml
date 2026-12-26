@@ -1,7 +1,6 @@
 schema_version: 1
 id: weapon_halberd
 name: Halberd
-path: res://assets/kaykit/weapons/halberd.glb
 scale: 0.5
 width: 1.0
 role: weapon

@@ -30,8 +30,20 @@ Briarwatch Manor and Goblin Den live in `tests/fixtures/`.
   `rest_started`, and `rest_completed`.
 - Standalone `HexcoreEncounter`, `HexcoreCreator`, `HexcorePack`, and
   `HexcoreSession` objects keep their own state.
-- Asset lookup by id through a folder convention, with optional overrides.
-  A missing asset uses a placeholder and a lint warning.
+- Asset lookup by id through a folder convention under the consumer asset
+  root, with an optional `assets.yaml` override map:
+  `res://assets/models/<id>.glb`,
+  `res://assets/spells/<id>.png`,
+  `res://assets/icons/portraits/<id>.png`,
+  `res://assets/icons/<kind>/<id>.png`,
+  and `res://assets/sounds/<id>.ogg`.
+  Icon kinds are `portraits`, `items`, `conditions`, `actions`, `abilities`,
+  `schools`, and `ui`. A missing id returns a placeholder
+  (`res://assets/placeholders/model.glb`, `spell.png`, `icon.png`, or
+  `sound.ogg`) and a warning. `Hexcore.assets.find_missing()` lists content
+  ids with no asset. `hexcore-lint` warns, and does not error, about missing
+  assets when an asset root is given. `Hexcore.packs.resolve_model` is a
+  thin wrapper over `Hexcore.assets`. Hexcore ships no game art.
 - A public campaign-map API in `hexcore/campaign_map.hpp`.
 - Area scene node types.
 - An optional camera rig helper.

@@ -182,12 +182,24 @@ Hexcore source is licensed under the Apache License, Version 2.0. See
 SRD 5.1 material is used under CC-BY-4.0. The required attribution is in
 [NOTICE](NOTICE).
 
-Default 3D figures are CC0 KayKit models under [`assets/`](assets/). Pack
-authors, licenses, and source URLs are listed in
-[`assets/CREDITS.md`](assets/CREDITS.md) and [`assets/LICENSES.md`](assets/LICENSES.md).
-Race, class, and creature YAML `model` fields name a shared base or a
-shipped path. See [docs/models.md](docs/models.md). A monster with no
-model uses the type and size fallback instead of a capsule.
+Hexcore ships no game art. The consumer owns models, portraits, icons, and
+sounds under its asset root. `Hexcore.assets` resolves ids by convention:
+
+- models: `res://assets/models/<id>.glb`
+- spells: `res://assets/spells/<id>.png`
+- portraits: `res://assets/icons/portraits/<id>.png`
+- icons: `res://assets/icons/<kind>/<id>.png`
+- sounds: `res://assets/sounds/<id>.ogg`
+
+Icon kinds are `portraits`, `items`, `conditions`, `actions`, `abilities`,
+`schools`, and `ui`. An optional `$HEXCORE_ASSET_ROOT/assets.yaml` map can
+override a path per id. A missing id returns a placeholder and a warning.
+`Hexcore.assets.find_missing()` lists content ids with no asset.
+`Hexcore.packs.resolve_model` remains as a thin wrapper over assets.
+Race, class, and creature YAML `model` fields name a shared base id. See
+[docs/models.md](docs/models.md). A monster with no model uses the type and
+size fallback instead of a capsule. Pack authors, licenses, and source URLs
+for consumer art belong in the consumer repository.
 
 Maps are editor-built scenes. Encounters name the scene, spawns, monsters,
 lights, triggers, and join radius in YAML. Campaign YAML links rooms with
@@ -203,7 +215,8 @@ read-aloud text, lighting, and portraits are documented in
 [docs/spell-vfx.md](docs/spell-vfx.md). Validate a pack
 with `hexcore-lint` before loading it; see
 [docs/content-lint.md](docs/content-lint.md). Set `HEXCORE_ASSET_ROOT` to the consumer folder that holds `res://` assets.
-Without that root, lint skips asset file checks. A 15-minute YAML walkthrough is
+Without that root, lint skips asset file checks. When the root is set, missing
+assets are warnings. A 15-minute YAML walkthrough is
 [docs/your-first-campaign.md](docs/your-first-campaign.md). The multi-session demo is
 [docs/demo-campaign.md](docs/demo-campaign.md). Player controls and settings are in
 [docs/controls-and-settings.md](docs/controls-and-settings.md). Co-op connection problems are in

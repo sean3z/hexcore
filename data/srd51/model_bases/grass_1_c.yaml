@@ -1,7 +1,6 @@
 schema_version: 1
 id: grass_1_c
 name: Grass 1 C
-path: res://assets/kaykit/forest/grass_1_c_color1.glb
 scale: 0.7
 width: 1.0
 role: prop

@@ -1,7 +1,6 @@
 schema_version: 1
 id: vampire
 name: Vampire
-path: res://assets/kaykit/extras/characters/Vampire.glb
 scale: 0.91
 width: 1.0
 role: monster

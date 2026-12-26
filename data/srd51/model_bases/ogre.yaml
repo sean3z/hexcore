@@ -1,7 +1,6 @@
 schema_version: 1
 id: ogre
 name: Ogre
-path: res://assets/quaternius/Cyclops.glb
 scale: 0.78
 width: 1.18
 role: monster

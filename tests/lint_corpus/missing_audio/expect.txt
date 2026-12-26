@@ -1,1 +1,1 @@
-encounters/manor_entry_hall.yaml:96:12: error: missing asset: res://assets/audio/missing_loop.ogg [immersion.ambient]
+encounters/manor_entry_hall.yaml:96:12: warning: missing asset: res://assets/audio/missing_loop.ogg [immersion.ambient]

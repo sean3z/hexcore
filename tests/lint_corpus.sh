@@ -100,7 +100,7 @@ for case_dir in "$ROOT/tests/lint_corpus"/*; do
   else
     echo "CASE $name ok"
   fi
-  if [[ "$name" != "flag_warning" && "$status" -eq 0 ]]; then
+  if [[ "$name" != "flag_warning" && "$name" != missing_* && "$status" -eq 0 ]]; then
     echo "CASE $name expected non-zero exit" >&2
     fail=1
   fi

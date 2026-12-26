@@ -426,6 +426,7 @@ func _build_world() -> void:
 		spell_vfx.setup(palette, yaml_color)
 	_load_vfx_settings()
 	lights_root = Node3D.new()
+	lights_root.name = "Lights"
 	add_child(lights_root)
 	fog_root = Node3D.new()
 	add_child(fog_root)
@@ -916,6 +917,7 @@ func _spawn_lights() -> void:
 	for light in state.get("lights", []):
 		var node := OmniLight3D.new()
 		var kind := str(light.get("kind", "torch"))
+		node.name = kind.capitalize() + "Light"
 		node.light_color = _pal("brazier") if kind == "brazier" else _pal("torch")
 		node.light_energy = 4.2 if kind == "brazier" else (3.6 if kind == "hearth" else 3.0)
 		node.omni_range = (float(light.get("bright_feet", 20)) + float(light.get("dim_feet", 20))) / 5.0 * CELL
@@ -4399,6 +4401,12 @@ func _run_batch4_shot() -> void:
 
 
 func _save_theme_shot(name: String) -> void:
+	if get_node_or_null("CampaignMap") != null:
+		var board := get_node_or_null("Board")
+		if board != null:
+			board.visible = false
+		if lights_root != null:
+			lights_root.visible = false
 	for node in get_tree().get_nodes_in_group("tutorial"):
 		node.visible = false
 	var tutorial := find_child("TutorialPanel", true, false)
@@ -4434,8 +4442,69 @@ func _save_theme_shot(name: String) -> void:
 	get_tree().quit()
 
 
+func _run_campaign_map_shot() -> void:
+	_hide_loading()
+	_ensure_world()
+	for child in get_children():
+		if child is Node3D and child != world_env:
+			(child as Node3D).visible = false
+	var map := Node3D.new()
+	map.name = "CampaignMap"
+	map.set_script(load("res://campaign_map.gd"))
+	add_child(map)
+	var hud_layer := get_node_or_null("HudLayer")
+	if hud_layer != null:
+		hud_layer.visible = false
+	if camera_rig != null:
+		camera_rig.visible = false
+	var camera := Camera3D.new()
+	camera.name = "CampaignMapCamera"
+	camera.fov = 46.0
+	add_child(camera)
+	camera.position = Vector3(-1.6, 13.2, 21.0)
+	camera.look_at(Vector3(0.4, 1.3, 0.0), Vector3.UP)
+	camera.current = true
+	var sun := DirectionalLight3D.new()
+	sun.name = "CampaignMapSun"
+	sun.rotation_degrees = Vector3(-38.0, 42.0, 0.0)
+	sun.light_energy = 1.12
+	sun.light_color = Color(1.0, 0.84, 0.62)
+	sun.shadow_enabled = true
+	add_child(sun)
+	if world_env != null and world_env.environment != null:
+		world_env.environment.background_mode = Environment.BG_COLOR
+		world_env.environment.background_color = Color(0.46, 0.60, 0.74)
+		world_env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		world_env.environment.ambient_light_color = Color(0.72, 0.62, 0.48)
+		world_env.environment.ambient_light_energy = 0.34
+		world_env.environment.fog_enabled = true
+		world_env.environment.fog_light_color = Color(0.70, 0.62, 0.50)
+		world_env.environment.fog_density = 0.003
+		if graphics != null and graphics.has_method("apply_environment"):
+			graphics.apply_environment(world_env.environment)
+		world_env.environment.fog_density = 0.0032
+		world_env.environment.fog_height_density = 0.05
+		world_env.environment.fog_light_color = Color(0.70, 0.62, 0.50)
+		world_env.environment.adjustment_enabled = true
+		world_env.environment.adjustment_saturation = 1.12
+		world_env.environment.adjustment_contrast = 1.06
+	for _i in 8:
+		if graphics != null and graphics.has_method("tick"):
+			graphics.tick(camera, Vector3.ZERO, Vector3(0.5, 1.1, -0.4))
+		await get_tree().process_frame
+	for child in get_children():
+		if child is Node3D and child != world_env and str(child.name) != "CampaignMap" and str(child.name) != "CampaignMapCamera" and str(child.name) != "CampaignMapSun":
+			(child as Node3D).visible = false
+	var clouds := get_node_or_null("CloudShadows")
+	if clouds != null:
+		clouds.visible = false
+	await _save_theme_shot("campaign_map")
+
 func _run_theme_sheet_shot() -> void:
 	_hide_loading()
+	if theme_shot_kind == "campaign-map":
+		await _run_campaign_map_shot()
+		return
 	if theme_shot_kind == "title":
 		_show_title_screen()
 		await _save_theme_shot("title_screen")

@@ -20,6 +20,10 @@ var blob_material: StandardMaterial3D
 func setup(owner_host: Node3D) -> void:
 	host = owner_host
 	config = YAML.load_map(CONFIG_PATH)
+	var cfg := ConfigFile.new()
+	if cfg.load("user://hexcore_settings.cfg") == OK and cfg.has_section_key("settings", "quality"):
+		var index := int(cfg.get_value("settings", "quality"))
+		config["quality"] = "low" if index <= 0 else ("high" if index >= 2 else "medium")
 	_ensure_blob_resources()
 	_apply_project_defaults()
 	_ensure_overlay()
@@ -130,26 +134,88 @@ func apply_environment(environment: Environment) -> void:
 	environment.fog_height = 0.4
 	environment.fog_height_density = 0.18
 	var method := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
-	if bool(config.get("ssao", true)) and quality_name() != "low" and method == "forward_plus":
+	var driver := RenderingServer.get_current_rendering_driver_name()
+	if bool(config.get("ssao", true)) and quality_name() != "low" and method == "forward_plus" and driver != "opengl3":
 		environment.ssao_enabled = true
 		environment.ssao_radius = 1.2
 		environment.ssao_intensity = 1.4
+	_apply_dof()
 	if bool(config.get("flame_bloom", true)):
 		environment.glow_enabled = true
 		environment.glow_hdr_threshold = 0.85
 		environment.glow_bloom = 0.12
 
+func _apply_dof() -> void:
+	if host == null:
+		return
+	var camera := host.get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	if quality_name() == "low" or not look_pass_enabled():
+		camera.attributes = null
+		return
+	var attrs := CameraAttributesPractical.new()
+	attrs.dof_blur_far_enabled = true
+	attrs.dof_blur_near_enabled = true
+	attrs.dof_blur_far_distance = 26.0
+	attrs.dof_blur_far_transition = 10.0
+	attrs.dof_blur_near_distance = 6.0
+	attrs.dof_blur_near_transition = 4.0
+	attrs.dof_blur_amount = 0.07
+	camera.attributes = attrs
+
+var _cloud: MeshInstance3D
+var _cloud_drift := 0.0
+
+func _ensure_cloud_shadow() -> void:
+	if host == null or quality_name() == "low" or not look_pass_enabled():
+		if _cloud != null:
+			_cloud.visible = false
+		return
+	if _cloud != null and is_instance_valid(_cloud):
+		_cloud.visible = true
+		return
+	_cloud = MeshInstance3D.new()
+	_cloud.name = "CloudShadows"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(48.0, 40.0)
+	_cloud.mesh = plane
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/cloud_shadow.gdshader")
+	_cloud.material_override = mat
+	_cloud.position = Vector3(16.0, 0.08, 12.0)
+	var plane_mesh := _cloud.mesh as PlaneMesh
+	if plane_mesh != null:
+		plane_mesh.size = Vector2(56.0, 44.0)
+	_cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(_cloud)
+
 func _tick_look_pass() -> void:
+	_ensure_cloud_shadow()
+	if _cloud != null and is_instance_valid(_cloud) and _cloud.visible:
+		_cloud_drift += 0.0008
+		var mat := _cloud.material_override as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("drift", _cloud_drift)
 	if host == null or not look_pass_enabled() or not bool(config.get("light_flicker", true)):
 		return
 	var t := Time.get_ticks_msec() * 0.001
 	var lights: Array = []
 	_collect_lights(host, lights)
 	for light in lights:
-		if light is OmniLight3D:
+		if light is OmniLight3D and _is_flame_light(light):
 			var base := float(light.get_meta("base_energy", light.light_energy))
 			light.set_meta("base_energy", base)
 			light.light_energy = base * (0.88 + 0.12 * sin(t * 7.0 + light.global_position.x))
+
+func _is_flame_light(light: Node) -> bool:
+	var cursor: Node = light
+	while cursor != null:
+		var named := str(cursor.name).to_lower()
+		if named == "lights" or named.contains("torch") or named.contains("brazier") or named.contains("candle") or named.contains("hearth") or named.contains("lantern") or named.contains("flame") or named.contains("fire"):
+			return true
+		cursor = cursor.get_parent()
+	return false
 
 func _prepare_static_tree(node: Node) -> void:
 	_batch_repeated_meshes(node)
@@ -518,7 +584,7 @@ func _dress_look_pass(board: Node, lights_root: Node) -> void:
 	host.add_child(dressing)
 	if bool(config.get("ground_detail", true)) and board != null and board.find_child("Grass", true, false) != null:
 		_scatter_ground(dressing)
-	if bool(config.get("dust_motes", true)):
+	if bool(config.get("dust_motes", true)) and quality_name() != "low":
 		_add_dust_motes(dressing, lights_root)
 
 func _scatter_ground(dressing: Node3D) -> void:

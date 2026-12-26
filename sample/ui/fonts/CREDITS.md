@@ -17,7 +17,7 @@ texts sit next to the font files.
 - License: SIL Open Font License 1.1
 - Source: https://github.com/google/fonts/tree/main/ofl/sourcesans3
 - Files: `SourceSans3-Variable.ttf`
-- Used for default body text, buttons, and HUD labels
+- Used for compact HUD labels where a narrower face is needed
 
 ## EB Garamond
 
@@ -25,4 +25,4 @@ texts sit next to the font files.
 - License: SIL Open Font License 1.1
 - Source: https://github.com/google/fonts/tree/main/ofl/ebgaramond
 - Files: `EBGaramond-Variable.ttf`
-- Used for default headings and parchment body text
+- Used for default body text and parchment panels

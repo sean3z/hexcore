@@ -76,6 +76,7 @@ func _place(path: String, x: float, z: float, yaw: float, scale: float) -> void:
 
 func _build_hearth(at: Vector3) -> void:
 	var hearth := Node3D.new()
+	hearth.name = "Hearth"
 	hearth.position = at
 	add_child(hearth)
 	var stone := StandardMaterial3D.new()
@@ -88,6 +89,7 @@ func _build_hearth(at: Vector3) -> void:
 	_box(hearth, Vector3(2.2, 1.6, 1.2), Vector3(0.0, 0.8, 0.0), stone)
 	_box(hearth, Vector3(1.2, 0.7, 0.5), Vector3(0.0, 0.45, 0.4), fire_mat)
 	var light := OmniLight3D.new()
+	light.name = "HearthLight"
 	light.light_color = Color(1.0, 0.62, 0.32)
 	light.light_energy = 3.8
 	light.omni_range = 10.0

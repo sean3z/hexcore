@@ -4,8 +4,8 @@ required:
   schema_version: int
   id: string
   name: string
-  path: string
 optional:
+  path: string
   scale: float
   width: float
   tint: string

@@ -1,7 +1,6 @@
 schema_version: 1
 id: orc_brute
 name: Orc Brute
-path: res://assets/kaykit/extras/characters/OrcBrute.glb
 scale: 0.58
 width: 1.15
 role: monster

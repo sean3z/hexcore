@@ -1,7 +1,6 @@
 schema_version: 1
 id: farmer_a
 name: Farmer A
-path: res://assets/kaykit/extras/characters/Farmer_A.glb
 scale: 0.88
 width: 1.0
 role: monster

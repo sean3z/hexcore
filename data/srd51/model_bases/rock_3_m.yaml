@@ -1,7 +1,6 @@
 schema_version: 1
 id: rock_3_m
 name: Rock 3 M
-path: res://assets/kaykit/forest/rock_3_m_color1.glb
 scale: 1.1
 width: 1.0
 role: prop

@@ -461,8 +461,6 @@ NpcDef load_npc_file(const std::string& path, const std::string& schema_path,
                      const std::string& creature_schema_path, const std::string& data_root) {
   yaml_io::SourceScope scope(path, {});
   NpcDef npc = load_npc_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
-  npc.portrait = resolve_asset_ref(std::filesystem::path(path).parent_path().parent_path().string(),
-                                   npc.portrait);
   if (!npc.stat_block.empty()) {
     npc.stats = load_creature_file(join_path(data_root, npc.stat_block), creature_schema_path);
     npc.has_stats = true;

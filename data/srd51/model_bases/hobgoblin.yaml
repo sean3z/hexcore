@@ -1,7 +1,6 @@
 schema_version: 1
 id: hobgoblin
 name: Hobgoblin
-path: res://assets/kaykit/adventurers/Barbarian.glb
 scale: 0.58
 width: 1.05
 role: monster

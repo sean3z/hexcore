@@ -18,6 +18,7 @@ void test_spell_vfx();
 void test_hxpak();
 void test_rules_batch();
 void test_runtime();
+void test_assets();
 
 int main() {
   const std::string root = HEXCORE_SOURCE_DIR;
@@ -55,6 +56,7 @@ int main() {
   test_hxpak();
   test_rules_batch();
   test_runtime();
+  test_assets();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";
   return g_failures == 0 ? 0 : 1;

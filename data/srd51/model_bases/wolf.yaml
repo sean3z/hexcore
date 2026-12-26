@@ -1,7 +1,6 @@
 schema_version: 1
 id: wolf
 name: Wolf
-path: res://assets/quaternius/Wolf.glb
 scale: 0.22
 width: 1.0
 role: monster

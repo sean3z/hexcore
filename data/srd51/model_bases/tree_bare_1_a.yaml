@@ -1,7 +1,6 @@
 schema_version: 1
 id: tree_bare_1_a
 name: Bare Tree 1 A
-path: res://assets/kaykit/forest/tree_bare_1_a_color1.glb
 scale: 1.0
 width: 1.0
 role: prop

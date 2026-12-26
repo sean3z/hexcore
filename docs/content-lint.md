@@ -18,7 +18,8 @@ export HEXCORE_DATA_ROOT="$PWD/data"
 ./build-core/hexcore-lint --schema-root "$HEXCORE_SCHEMA_ROOT" --data-root "$HEXCORE_DATA_ROOT" tests/fixtures/briarwatch_manor.zip
 
 Pass `--asset-root` or set `HEXCORE_ASSET_ROOT` to the consumer asset folder
-when lint should check that `res://` files exist.
+when lint should check that convention files, override paths, and explicit
+`res://` files exist. Missing assets are warnings.
 ```
 
 The tool loads the pack as a whole: items, loot tables, monsters, characters,
@@ -42,7 +43,7 @@ flag that is read but never set, do not fail the lint by themselves.
 - Unreachable dialogue nodes
 - Quests whose objective target does not exist or can never be produced
 - Flags that conditions read but no effect sets
-- Referenced assets that are missing
+- Referenced assets that are missing (warnings when an asset root is given)
 - Unknown model base ids, invalid `model_tint` values, item `model` refs,
   and fallback rows that name a missing base
 - Legendary action attacks, trap cells and DCs, lair creature ids, hidden-door

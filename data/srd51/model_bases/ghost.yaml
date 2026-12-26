@@ -1,7 +1,6 @@
 schema_version: 1
 id: ghost
 name: Ghost
-path: res://assets/quaternius/Ghost.glb
 scale: 0.58
 width: 1.0
 role: monster

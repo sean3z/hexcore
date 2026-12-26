@@ -1,7 +1,6 @@
 schema_version: 1
 id: bush_1_a_color4
 name: Bush 1 A Color 4
-path: res://assets/kaykit/extras/forest/Bush_1_A_Color4.gltf
 scale: 2.4
 width: 1.0
 role: prop

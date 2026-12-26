@@ -1,7 +1,6 @@
 schema_version: 1
 id: commoner
 name: Commoner
-path: res://assets/kaykit/adventurers/Rogue_Hooded.glb
 scale: 0.62
 width: 1.0
 role: monster

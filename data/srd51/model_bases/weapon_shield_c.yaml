@@ -1,7 +1,6 @@
 schema_version: 1
 id: weapon_shield_c
 name: Shield C
-path: res://assets/kaykit/weapons/shield_c.glb
 scale: 0.55
 width: 1.0
 role: weapon

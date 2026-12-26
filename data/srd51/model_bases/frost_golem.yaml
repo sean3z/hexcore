@@ -1,7 +1,6 @@
 schema_version: 1
 id: frost_golem
 name: Frost Golem
-path: res://assets/kaykit/extras/characters/FrostGolem.glb
 scale: 0.58
 width: 1.15
 role: monster

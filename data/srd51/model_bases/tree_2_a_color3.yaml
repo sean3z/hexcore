@@ -1,7 +1,6 @@
 schema_version: 1
 id: tree_2_a_color3
 name: Tree 2 A Color 3
-path: res://assets/kaykit/extras/forest/Tree_2_A_Color3.gltf
 scale: 0.74
 width: 1.0
 role: prop

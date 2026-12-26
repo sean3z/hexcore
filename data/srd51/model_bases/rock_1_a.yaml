@@ -1,7 +1,6 @@
 schema_version: 1
 id: rock_1_a
 name: Rock 1 A
-path: res://assets/kaykit/forest/rock_1_a_color1.glb
 scale: 1.5
 width: 1.0
 role: prop

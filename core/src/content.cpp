@@ -1329,10 +1329,7 @@ LightDef load_light_yaml(const std::string& yaml, const std::string& schema_yaml
 
 Creature load_creature_file(const std::string& path, const std::string& schema_path) {
   yaml_io::SourceScope scope(path, {});
-  Creature creature = load_creature_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
-  creature.portrait = resolve_asset_ref(std::filesystem::path(path).parent_path().parent_path().string(),
-                                        creature.portrait);
-  return creature;
+  return load_creature_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 Spell load_spell_file(const std::string& path, const std::string& schema_path) {
@@ -1342,19 +1339,12 @@ Spell load_spell_file(const std::string& path, const std::string& schema_path) {
 
 Character load_character_file(const std::string& path, const std::string& schema_path) {
   yaml_io::SourceScope scope(path, {});
-  Character character = load_character_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
-  character.portrait = resolve_asset_ref(std::filesystem::path(path).parent_path().parent_path().string(),
-                                         character.portrait);
-  return character;
+  return load_character_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 EncounterDef load_encounter_file(const std::string& path, const std::string& schema_path) {
   yaml_io::SourceScope scope(path, {});
-  EncounterDef encounter = load_encounter_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
-  const std::string pack_dir = std::filesystem::path(path).parent_path().parent_path().string();
-  encounter.immersion.ambient = resolve_asset_ref(pack_dir, encounter.immersion.ambient);
-  encounter.immersion.music = resolve_asset_ref(pack_dir, encounter.immersion.music);
-  return encounter;
+  return load_encounter_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 LightDef load_light_file(const std::string& path, const std::string& schema_path) {

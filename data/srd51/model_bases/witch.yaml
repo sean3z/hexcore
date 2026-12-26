@@ -1,7 +1,6 @@
 schema_version: 1
 id: witch
 name: Witch
-path: res://assets/kaykit/extras/characters/Witch.glb
 scale: 0.81
 width: 1.0
 role: monster

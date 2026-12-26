@@ -1,7 +1,6 @@
 schema_version: 1
 id: dungeon_stool
 name: Dungeon Stool
-path: res://assets/kaykit/extras/dungeon/stool.gltf
 scale: 1.0
 width: 1.0
 role: prop

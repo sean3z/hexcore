@@ -1,7 +1,6 @@
 schema_version: 1
 id: bugbear
 name: Bugbear
-path: res://assets/kaykit/adventurers/Barbarian.glb
 scale: 0.72
 width: 1.14
 role: monster

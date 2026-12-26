@@ -1,7 +1,6 @@
 schema_version: 1
 id: monstrosity
 name: Monstrosity
-path: res://assets/kaykit/extras/characters/Monstrosity.glb
 scale: 0.58
 width: 1.15
 role: monster

@@ -275,13 +275,7 @@ CampaignDef load_campaign_yaml(const std::string& yaml, const std::string& schem
 
 CampaignDef load_campaign_file(const std::string& path, const std::string& schema_path) {
   yaml_io::SourceScope scope(path, {});
-  CampaignDef campaign = load_campaign_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
-  const std::string pack_dir = std::filesystem::path(path).parent_path().parent_path().string();
-  for (CampaignRoom& room : campaign.rooms) {
-    room.immersion.ambient = resolve_asset_ref(pack_dir, room.immersion.ambient);
-    room.immersion.music = resolve_asset_ref(pack_dir, room.immersion.music);
-  }
-  return campaign;
+  return load_campaign_yaml(yaml_io::read_file(path), yaml_io::read_file(schema_path));
 }
 
 std::string campaign_save_to_json(const CampaignSave& save) {

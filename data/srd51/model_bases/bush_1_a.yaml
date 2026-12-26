@@ -1,7 +1,6 @@
 schema_version: 1
 id: bush_1_a
 name: Bush 1 A
-path: res://assets/kaykit/forest/bush_1_a_color1.glb
 scale: 2.4
 width: 1.0
 role: prop

@@ -46,7 +46,7 @@ mapping is documented in [audio.md](audio.md).
 
 ## Portraits
 
-Creatures, characters, and NPCs may set `portrait` to a PNG path. Dialogue
+Creatures, characters, and NPCs may set `portrait` to an asset id or a PNG path. Dialogue
 and the initiative bar show that image. A missing portrait falls back to the
 letter tile.
 

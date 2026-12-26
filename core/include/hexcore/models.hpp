@@ -57,6 +57,7 @@ const ModelBase* find_model_base(const ModelCatalog& catalog, const std::string&
 const ModelBase* resolve_available_base(const ModelCatalog& catalog, const std::string& id);
 std::string model_id_fallback(const ModelCatalog& catalog, const std::string& id);
 bool extras_model_id(const ModelBase& base);
+bool extras_model_id(const ModelCatalog& catalog, const ModelBase& base);
 bool model_asset_exists(const ModelCatalog& catalog, const std::string& ref);
 std::string fallback_model_base(const ModelCatalog& catalog, const std::string& type,
                                 const std::string& size, const std::string& subtype);

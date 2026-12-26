@@ -1,7 +1,6 @@
 schema_version: 1
 id: weapon_arrow_a
 name: Arrow A
-path: res://assets/kaykit/weapons/arrow_a.glb
 scale: 0.55
 width: 1.0
 role: weapon

@@ -19,7 +19,7 @@ id: hexcore.sounds.srd51
 cues:
   - event: attack
     files:
-      - res://assets/audio/sfx/attack_slice_01.ogg
+      - sfx_attack_slice_01
     pitch_jitter: 0.08
     volume_jitter: 0.1
     spatial: true

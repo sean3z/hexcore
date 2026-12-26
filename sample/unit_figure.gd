@@ -34,6 +34,8 @@ func setup(id: String, unit_side: String, actor: Dictionary = {}) -> void:
 	ring.position = Vector3(0.0, 0.04, 0.0)
 	ring.visible = false
 	add_child(ring)
+	_add_contact_shadow()
+	_add_rim_light()
 	var packed: PackedScene = load("res://ui/hud/nameplate.tscn")
 	nameplate = packed.instantiate()
 	add_child(nameplate)
@@ -105,6 +107,7 @@ func apply_state(actor: Dictionary, active: bool) -> void:
 	else:
 		label.text = caption if status == "" else caption + "\n" + status
 	ring.visible = active and hp > 0
+	_set_outline(ring.visible)
 	var ratio: float = clamp(float(hp) / float(max_hp), 0.0, 1.0)
 	var temp_hp := int(actor.get("temp_hp", 0))
 	if nameplate != null and nameplate.has_method("apply_vitals"):
@@ -168,6 +171,64 @@ func face_travel(dest: Vector3) -> void:
 
 func face_yaw(degrees: float) -> void:
 	rotation_degrees.y = degrees + 180.0
+
+var _breath := 0.0
+var _outline_on := false
+
+func _process(delta: float) -> void:
+	if dying or model_root == null or moving:
+		return
+	if not model_root.has_meta("base_scale_y"):
+		model_root.set_meta("base_scale_y", model_root.scale.y)
+	_breath += delta
+	var lift := 1.0 + 0.018 * sin(_breath * 2.2)
+	model_root.scale.y = lift * float(model_root.get_meta("base_scale_y"))
+
+func _add_contact_shadow() -> void:
+	var blob := MeshInstance3D.new()
+	blob.name = "ContactShadow"
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.42
+	mesh.bottom_radius = 0.42
+	mesh.height = 0.02
+	blob.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.02, 0.02, 0.02, 0.45)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	blob.material_override = mat
+	blob.position = Vector3(0.0, 0.02, 0.0)
+	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(blob)
+
+func _add_rim_light() -> void:
+	var rim := OmniLight3D.new()
+	rim.name = "RimLight"
+	rim.light_color = Color(0.72, 0.82, 1.0)
+	rim.light_energy = 0.42
+	rim.omni_range = 2.2
+	rim.shadow_enabled = false
+	rim.position = Vector3(-0.6, 1.6, -0.8)
+	add_child(rim)
+
+func _set_outline(enabled: bool) -> void:
+	if model_root == null or enabled == _outline_on:
+		return
+	_outline_on = enabled
+	var shader: Shader = load("res://shaders/unit_outline.gdshader")
+	_apply_outline(model_root, shader if enabled else null)
+
+func _apply_outline(node: Node, shader: Shader) -> void:
+	if node is MeshInstance3D:
+		var mesh := node as MeshInstance3D
+		if shader == null:
+			mesh.material_overlay = null
+		else:
+			var mat := ShaderMaterial.new()
+			mat.shader = shader
+			mesh.material_overlay = mat
+	for child in node.get_children():
+		_apply_outline(child, shader)
 
 func play_idle() -> void:
 	if rest_pose == "sit" and _play_clip(["Sit_Chair_Idle", "Sit_Chair_Pose", "Sit_Floor_Idle"], true):

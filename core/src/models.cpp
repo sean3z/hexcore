@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <filesystem>
 #include <string_view>
 
@@ -93,6 +94,11 @@ void collect_asset_roots(ModelCatalog& catalog, const fs::path& pack_dir) {
   add_asset_root(catalog, pack_dir.parent_path().parent_path().parent_path());
   add_asset_root(catalog, fs::current_path());
   add_asset_root(catalog, fs::current_path() / "sample");
+  if (const char* extras = std::getenv("HEXCORE_EXTRAS_DIR")) {
+    if (extras[0] != '\0') {
+      add_asset_root(catalog, extras);
+    }
+  }
   fs::path walk = pack_dir;
   for (int i = 0; i < 6 && !walk.empty(); ++i) {
     add_asset_root(catalog, walk);
@@ -273,6 +279,12 @@ bool model_asset_exists(const ModelCatalog& catalog, const std::string& ref) {
       candidates.push_back(fs::path(root) / rest);
     }
     candidates.push_back(fs::path(root) / "assets" / rest);
+    const auto extras_at = rest.find("/extras/");
+    if (extras_at != std::string::npos) {
+      const std::string after = rest.substr(extras_at + 8);
+      candidates.push_back(fs::path(root) / after);
+      candidates.push_back(fs::path(root) / "extras" / after);
+    }
   }
   for (const fs::path& candidate : candidates) {
     std::error_code ec;

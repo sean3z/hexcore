@@ -155,6 +155,11 @@ func _apply_quality(index: int) -> void:
 	var viewport := get_viewport()
 	viewport.msaa_3d = Viewport.MSAA_DISABLED if index == 0 else Viewport.MSAA_2X
 	_save_flag("quality", index)
+	var main := get_tree().current_scene
+	if main != null and main.get("graphics") != null and main.graphics.has_method("setup"):
+		main.graphics.setup(main)
+		if main.get("world_env") != null and main.world_env != null and main.graphics.has_method("apply_environment"):
+			main.graphics.apply_environment(main.world_env.environment)
 
 func _apply_volume(bus: String, value: float) -> void:
 	var index := AudioServer.get_bus_index(bus)

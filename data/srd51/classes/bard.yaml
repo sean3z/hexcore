@@ -76,39 +76,95 @@ starting_equipment:
       - [scholars_pack]
 spell_list:
   0:
+    - srd51.dancing_lights
+    - srd51.light
     - srd51.mage_hand
+    - srd51.mending
+    - srd51.message
     - srd51.minor_illusion
     - srd51.prestidigitation
-    - srd51.light
+    - srd51.true_strike
     - srd51.vicious_mockery
   1:
+    - srd51.animal_friendship
+    - srd51.bane
     - srd51.charm_person
+    - srd51.comprehend_languages
     - srd51.cure_wounds
     - srd51.detect_magic
-    - srd51.healing_word
-    - srd51.sleep
-    - srd51.thunderwave
-    - srd51.bane
-    - srd51.command
-    - srd51.hideous_laughter
+    - srd51.disguise_self
     - srd51.faerie_fire
+    - srd51.feather_fall
+    - srd51.healing_word
     - srd51.heroism
+    - srd51.hideous_laughter
+    - srd51.identify
+    - srd51.illusory_script
+    - srd51.longstrider
+    - srd51.silent_image
+    - srd51.sleep
+    - srd51.speak_with_animals
+    - srd51.thunderwave
+    - srd51.unseen_servant
   2:
-    - srd51.invisibility
-    - srd51.lesser_restoration
-    - srd51.shatter
-    - srd51.silence
+    - srd51.animal_messenger
+    - srd51.blindness_deafness
+    - srd51.calm_emotions
+    - srd51.detect_thoughts
+    - srd51.enhance_ability
+    - srd51.enthrall
     - srd51.heat_metal
     - srd51.hold_person
+    - srd51.invisibility
+    - srd51.knock
+    - srd51.lesser_restoration
+    - srd51.locate_animals_or_plants
+    - srd51.locate_object
+    - srd51.magic_mouth
+    - srd51.see_invisibility
+    - srd51.shatter
+    - srd51.silence
+    - srd51.suggestion
+    - srd51.zone_of_truth
   3:
+    - srd51.bestow_curse
+    - srd51.clairvoyance
     - srd51.dispel_magic
     - srd51.fear
+    - srd51.glyph_of_warding
     - srd51.hypnotic_pattern
-    - srd51.slow
+    - srd51.major_image
+    - srd51.nondetection
+    - srd51.plant_growth
+    - srd51.sending
+    - srd51.speak_with_dead
+    - srd51.speak_with_plants
+    - srd51.stinking_cloud
+    - srd51.tiny_hut
+    - srd51.tongues
   4:
+    - srd51.compulsion
+    - srd51.confusion
     - srd51.dimension_door
-    - srd51.greater_invisibility
     - srd51.freedom_of_movement
+    - srd51.greater_invisibility
+    - srd51.hallucinatory_terrain
+    - srd51.locate_creature
+    - srd51.polymorph
   5:
+    - srd51.animate_objects
+    - srd51.awaken
+    - srd51.dominate_person
+    - srd51.dream
+    - srd51.geas
+    - srd51.greater_restoration
     - srd51.hold_monster
+    - srd51.legend_lore
     - srd51.mass_cure_wounds
+    - srd51.mislead
+    - srd51.modify_memory
+    - srd51.planar_binding
+    - srd51.raise_dead
+    - srd51.scrying
+    - srd51.seeming
+    - srd51.teleportation_circle

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.knock
+name: Knock
+level: 2
+school: transmutation
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V
+duration: "Instantaneous"
+description: "A locked door or container is unlocked."
+resolution: utility
+concentration: false
+ritual: false

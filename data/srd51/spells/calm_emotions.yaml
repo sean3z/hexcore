@@ -1,0 +1,17 @@
+schema_version: 1
+id: srd51.calm_emotions
+name: Calm Emotions
+level: 2
+school: enchantment
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S
+duration: "Concentration, up to 1 minute"
+description: "Humanoids in a 20-foot sphere must succeed on a Charisma save or lose charmed and frightened conditions, or become indifferent."
+resolution: save
+save_ability: cha
+area: sphere
+concentration: true
+area_size_feet: 20
+ritual: false

@@ -1,0 +1,16 @@
+schema_version: 1
+id: srd51.color_spray
+name: Color Spray
+level: 1
+school: illusion
+casting_time: 1 action
+range: Self (15-foot cone)
+range_feet: 15
+components: V, S, M
+duration: "1 round"
+description: "Creatures in a 15-foot cone are blinded, starting with the lowest current hit points, up to 6d10 hit points."
+resolution: effect
+area: cone
+area_size_feet: 15
+concentration: false
+ritual: false

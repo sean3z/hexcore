@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.dispel_evil_and_good
+name: Dispel Evil and Good
+level: 5
+school: abjuration
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S, M
+duration: "Concentration, up to 1 minute"
+description: "Celestials, elementals, fey, fiends, and undead have disadvantage on attacks against you."
+resolution: buff
+concentration: true
+ritual: false

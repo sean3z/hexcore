@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.false_life
+name: False Life
+level: 1
+school: necromancy
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S, M
+duration: "1 hour"
+description: "You gain 1d4 + 4 temporary hit points."
+resolution: buff
+concentration: false
+ritual: false

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.blade_ward
+name: Blade Ward
+level: 0
+school: abjuration
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S
+duration: "1 round"
+description: "You extend your hand and trace a sigil of warding. Until the end of your next turn, you have resistance to bludgeoning, piercing, and slashing damage from weapon attacks."
+resolution: buff
+concentration: false
+ritual: false

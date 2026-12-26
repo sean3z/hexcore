@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.illusory_script
+name: Illusory Script
+level: 1
+school: illusion
+casting_time: 1 minute
+range: Touch
+range_feet: 5
+components: S, M
+duration: "10 days"
+description: "You write a message that only designated creatures can read."
+resolution: utility
+ritual: true
+concentration: false

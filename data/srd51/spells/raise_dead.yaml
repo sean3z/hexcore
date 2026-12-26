@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.raise_dead
+name: Raise Dead
+level: 5
+school: necromancy
+casting_time: 1 hour
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "Instantaneous"
+description: "You return a dead creature to life with 1 hit point."
+resolution: buff
+concentration: false
+ritual: false

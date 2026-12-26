@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.enthrall
+name: Enthrall
+level: 2
+school: enchantment
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S
+duration: "1 minute"
+description: "Creatures that can hear you must succeed on a Wisdom save or have disadvantage on Perception."
+resolution: save
+save_ability: wis
+concentration: false
+ritual: false

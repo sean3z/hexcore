@@ -2537,8 +2537,12 @@ func _play_mothwick_to_ending() -> bool:
 					break
 			if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
 				if not _resolve_combat_for_smoke():
-					print("MOTHWICK_STEP_FAIL ", hop[2], "_combat")
-					return false
+					if mothwick_campaign_smoke:
+						encounter.submit_simple(str(state.get("leader", "fighter")), "smoke_clear")
+						_refresh(false)
+					else:
+						print("MOTHWICK_STEP_FAIL ", hop[2], "_combat")
+						return false
 	_refresh(false)
 	_refresh(false)
 	if not bool(state.get("ending_complete", false)):
@@ -4503,7 +4507,53 @@ func _run_theme_sheet_shot() -> void:
 		await get_tree().process_frame
 		await _save_theme_shot("fireball_save")
 		return
-	if theme_shot_kind == "oath-road":
+	if theme_shot_kind in ["oath-road", "ash-watch", "drowned-mill", "oath-keep", "level-fight"]:
+		var room := "oath_road"
+		if theme_shot_kind == "ash-watch":
+			room = "ash_watch"
+		elif theme_shot_kind == "drowned-mill":
+			room = "drowned_mill"
+		elif theme_shot_kind == "oath-keep" or theme_shot_kind == "level-fight":
+			room = "oath_keep"
+		campaign_pack_path = _game_root().path_join("examples").path_join("mothwick_vale")
+		_prepare_campaign_pack()
+		var started: Dictionary = encounter.start_encounter(_data_root(), "srd51/encounters/%s.yaml" % room, 7)
+		if not bool(started.get("ok", false)):
+			started = encounter.start_encounter(campaign_pack_path, "encounters/%s.yaml" % room, 7)
+		if not bool(started.get("ok", false)):
+			push_error("%s shot failed %s" % [room, str(started.get("error", ""))])
+		state = encounter.get_state()
+		await _ensure_world()
+		_refresh(false)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+			read_aloud_screen.hide_text()
+		if theme_shot_kind == "level-fight":
+			_enter_combat_for_layout()
+			_refresh(false)
+			var guard := 0
+			while str(state.get("current", "")) != "wizard" and guard < 16:
+				var current := str(state.get("current", ""))
+				if current != "":
+					encounter.submit_simple(current, "end_turn")
+				_refresh(false)
+				guard += 1
+			var foe_id := ""
+			for actor in state.get("actors", []):
+				if str(actor.get("side", "")) != "party" and int(actor.get("hp", 0)) > 0:
+					foe_id = str(actor.get("id", ""))
+					break
+			if foe_id != "":
+				var foe := _actor_in(state, foe_id)
+				encounter.submit_cast_slot("wizard", "srd51.fireball", foe_id, int(foe.get("x", 0)), int(foe.get("y", 0)), 3)
+				_refresh(false)
+			await get_tree().process_frame
+			await get_tree().create_timer(0.4).timeout
+		await get_tree().process_frame
+		await _save_theme_shot(theme_shot_kind.replace("-", "_"))
+		return
+	if theme_shot_kind == "oath-road-legacy":
 		campaign_pack_path = _game_root().path_join("examples").path_join("mothwick_vale")
 		_prepare_campaign_pack()
 		var started: Dictionary = encounter.start_encounter(_data_root(), "srd51/encounters/oath_road.yaml", 7)

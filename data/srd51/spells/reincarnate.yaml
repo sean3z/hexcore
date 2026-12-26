@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.reincarnate
+name: Reincarnate
+level: 5
+school: transmutation
+casting_time: 1 hour
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "Instantaneous"
+description: "You touch a dead humanoid and a new body forms."
+resolution: buff
+concentration: false
+ritual: false

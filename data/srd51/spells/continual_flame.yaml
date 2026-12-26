@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.continual_flame
+name: Continual Flame
+level: 2
+school: evocation
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "Until dispelled"
+description: "A flame springs from an object and sheds light like a torch."
+resolution: utility
+concentration: false
+ritual: false

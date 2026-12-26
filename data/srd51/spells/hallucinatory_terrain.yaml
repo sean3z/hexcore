@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.hallucinatory_terrain
+name: Hallucinatory Terrain
+level: 4
+school: illusion
+casting_time: 10 minutes
+range: 300 feet
+range_feet: 300
+components: V, S, M
+duration: "24 hours"
+description: "Natural terrain in a 150-foot cube looks like other natural terrain."
+resolution: utility
+concentration: false
+ritual: false

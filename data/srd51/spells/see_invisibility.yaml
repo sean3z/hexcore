@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.see_invisibility
+name: See Invisibility
+level: 2
+school: divination
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S, M
+duration: "1 hour"
+description: "You see invisible creatures and objects."
+resolution: buff
+concentration: false
+ritual: false

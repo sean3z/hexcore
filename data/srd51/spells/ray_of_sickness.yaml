@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.ray_of_sickness
+name: Ray of Sickness
+level: 1
+school: necromancy
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S
+duration: "Instantaneous"
+description: "A ray deals 2d8 poison damage on a hit, and the target must succeed on a Constitution save or be poisoned."
+resolution: spell_attack
+damage: 2d8
+damage_type: poison
+attack_kind: ranged
+upcast_damage: 1d8
+concentration: false
+ritual: false

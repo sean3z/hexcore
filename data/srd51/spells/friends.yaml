@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.friends
+name: Friends
+level: 0
+school: enchantment
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: S, M
+duration: "Concentration, up to 1 minute"
+description: "You have advantage on Charisma checks against one creature that isn't hostile to you."
+resolution: buff
+concentration: true
+ritual: false

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.meld_into_stone
+name: Meld into Stone
+level: 2
+school: transmutation
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S
+duration: "8 hours"
+description: "You step into a stone object large enough to contain you."
+resolution: utility
+ritual: true
+concentration: false

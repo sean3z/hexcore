@@ -164,6 +164,11 @@ struct Actor {
   int last_save_total = 0;
   int last_save_dc = 0;
   bool free_movement = false;
+  bool resistance_ready = false;
+  bool chill_touch_lock = false;
+  bool mockery_disadvantage = false;
+  bool branding_smite_armed = false;
+  int acid_arrow_pending = 0;
   int magic_weapon_bonus = 0;
   std::string hexed_by;
   std::string marked_by;

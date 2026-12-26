@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.telekinesis
+name: Telekinesis
+level: 5
+school: transmutation
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S
+duration: "Concentration, up to 10 minutes"
+description: "You move a creature or object. A creature contests with a Strength check."
+resolution: utility
+concentration: true
+ritual: false

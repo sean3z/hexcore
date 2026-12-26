@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.rope_trick
+name: Rope Trick
+level: 2
+school: transmutation
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "1 hour"
+description: "A rope rises and opens an extradimensional space."
+resolution: utility
+concentration: false
+ritual: false

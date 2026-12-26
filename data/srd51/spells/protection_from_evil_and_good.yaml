@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.protection_from_evil_and_good
+name: Protection from Evil and Good
+level: 1
+school: abjuration
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "Concentration, up to 10 minutes"
+description: "Aberrations, celestials, elementals, fey, fiends, and undead have disadvantage on attacks against the target."
+resolution: buff
+concentration: true
+ritual: false

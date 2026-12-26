@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.animate_objects
+name: Animate Objects
+level: 5
+school: transmutation
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S
+duration: "Concentration, up to 1 minute"
+description: "Objects animate and fight for you."
+resolution: utility
+concentration: true
+ritual: false

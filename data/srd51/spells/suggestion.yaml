@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.suggestion
+name: Suggestion
+level: 2
+school: enchantment
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, M
+duration: "Concentration, up to 8 hours"
+description: "A creature that can hear you must succeed on a Wisdom save or follow a reasonable suggestion."
+resolution: save
+save_ability: wis
+concentration: true
+ritual: false

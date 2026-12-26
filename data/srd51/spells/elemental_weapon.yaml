@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.elemental_weapon
+name: Elemental Weapon
+level: 3
+school: transmutation
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S
+duration: "Concentration, up to 1 hour"
+description: "A nonmagical weapon becomes magical, gains +1 to attack rolls, and deals an extra 1d4 damage of a chosen type."
+resolution: buff
+concentration: true
+ritual: false

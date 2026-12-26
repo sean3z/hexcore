@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.flame_blade
+name: Flame Blade
+level: 2
+school: evocation
+casting_time: 1 bonus action
+range: Self
+range_feet: 0
+components: V, S, M
+duration: "Concentration, up to 10 minutes"
+description: "A fiery blade deals 3d6 fire damage on a hit."
+resolution: spell_attack
+damage: 3d6
+damage_type: fire
+attack_kind: melee
+upcast_damage: 1d6
+concentration: true
+ritual: false

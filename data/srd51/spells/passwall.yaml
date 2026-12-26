@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.passwall
+name: Passwall
+level: 5
+school: transmutation
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: "1 hour"
+description: "A passage appears in a wooden, plaster, or stone surface."
+resolution: utility
+concentration: false
+ritual: false

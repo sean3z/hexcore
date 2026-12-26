@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.greater_restoration
+name: Greater Restoration
+level: 5
+school: abjuration
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "Instantaneous"
+description: "You end one charm, petrification, curse, or ability reduction, or reduce exhaustion by 1."
+resolution: buff
+concentration: false
+ritual: false

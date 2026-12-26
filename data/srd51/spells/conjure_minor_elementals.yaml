@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.conjure_minor_elementals
+name: Conjure Minor Elementals
+level: 4
+school: conjuration
+casting_time: 1 minute
+range: 90 feet
+range_feet: 90
+components: V, S
+duration: "Concentration, up to 1 hour"
+description: "You summon elementals that fight for you."
+resolution: utility
+concentration: true
+ritual: false

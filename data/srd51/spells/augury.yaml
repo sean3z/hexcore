@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.augury
+name: Augury
+level: 2
+school: divination
+casting_time: 1 minute
+range: Self
+range_feet: 0
+components: V, S, M
+duration: "Instantaneous"
+description: "You receive an omen about a course of action."
+resolution: utility
+ritual: true
+concentration: false

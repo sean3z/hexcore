@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.blindness_deafness
+name: Blindness/Deafness
+level: 2
+school: necromancy
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V
+duration: "1 minute"
+description: "A creature must succeed on a Constitution save or be blinded or deafened."
+resolution: save
+save_ability: con
+concentration: false
+ritual: false

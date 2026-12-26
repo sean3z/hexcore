@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.aura_of_vitality
+name: Aura of Vitality
+level: 3
+school: evocation
+casting_time: 1 action
+range: Self (30-foot radius)
+range_feet: 30
+components: V
+duration: "Concentration, up to 1 minute"
+description: "As a bonus action you restore 2d6 hit points to one creature in the aura."
+resolution: heal
+healing: 2d6
+concentration: true
+ritual: false

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.private_sanctum
+name: Private Sanctum
+level: 4
+school: abjuration
+casting_time: 10 minutes
+range: 120 feet
+range_feet: 120
+components: V, S, M
+duration: 24 hours
+description: You make an area magically secure against sound, vision, sensors, teleportation, and planar travel.
+resolution: utility
+concentration: false
+ritual: false

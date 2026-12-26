@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.blinding_smite
+name: Blinding Smite
+level: 3
+school: evocation
+casting_time: 1 bonus action
+range: Self
+range_feet: 0
+components: V
+duration: "Concentration, up to 1 minute"
+description: "The next weapon hit deals an extra 3d8 radiant damage and the target must succeed on a Constitution save or be blinded."
+resolution: buff
+concentration: true
+ritual: false

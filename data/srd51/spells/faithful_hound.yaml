@@ -1,0 +1,16 @@
+schema_version: 1
+id: srd51.faithful_hound
+name: Faithful Hound
+level: 4
+school: conjuration
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: 8 hours
+description: You conjure a phantom watchdog that barks when a creature other than you comes within 30 feet of it, and bites a hostile creature that ends its turn within 5 feet for 4d8 piercing damage.
+damage: 4d8
+damage_type: piercing
+resolution: utility
+concentration: false
+ritual: false

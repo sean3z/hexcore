@@ -79,14 +79,44 @@ starting_equipment:
       - [longbow, arrows_20]
 spell_list:
   1:
+    - srd51.alarm
+    - srd51.animal_friendship
     - srd51.cure_wounds
-    - srd51.hunters_mark
     - srd51.detect_magic
+    - srd51.detect_poison_and_disease
     - srd51.fog_cloud
+    - srd51.goodberry
+    - srd51.hunters_mark
+    - srd51.jump
+    - srd51.longstrider
+    - srd51.speak_with_animals
   2:
+    - srd51.animal_messenger
+    - srd51.barkskin
+    - srd51.darkvision
+    - srd51.find_traps
     - srd51.lesser_restoration
+    - srd51.locate_animals_or_plants
+    - srd51.locate_object
     - srd51.pass_without_trace
+    - srd51.protection_from_poison
     - srd51.silence
-    - srd51.darkness
+    - srd51.spike_growth
+  3:
+    - srd51.conjure_animals
+    - srd51.daylight
+    - srd51.nondetection
+    - srd51.plant_growth
+    - srd51.protection_from_energy
+    - srd51.speak_with_plants
+    - srd51.water_breathing
+    - srd51.water_walk
+    - srd51.wind_wall
   4:
+    - srd51.conjure_woodland_beings
     - srd51.freedom_of_movement
+    - srd51.locate_creature
+    - srd51.stoneskin
+  5:
+    - srd51.commune_with_nature
+    - srd51.tree_stride

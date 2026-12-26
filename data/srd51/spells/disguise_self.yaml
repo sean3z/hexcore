@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.disguise_self
+name: Disguise Self
+level: 1
+school: illusion
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S
+duration: "1 hour"
+description: "You make yourself look different until the spell ends."
+resolution: utility
+concentration: false
+ritual: false

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.hallow
+name: Hallow
+level: 5
+school: evocation
+casting_time: 24 hours
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "Until dispelled"
+description: "You touch a point and infuse an area with holy or unholy power."
+resolution: utility
+concentration: false
+ritual: false

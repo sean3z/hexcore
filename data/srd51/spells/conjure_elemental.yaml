@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.conjure_elemental
+name: Conjure Elemental
+level: 5
+school: conjuration
+casting_time: 1 minute
+range: 90 feet
+range_feet: 90
+components: V, S, M
+duration: "Concentration, up to 1 hour"
+description: "You summon an elemental that fights for you."
+resolution: utility
+concentration: true
+ritual: false

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.enhance_ability
+name: Enhance Ability
+level: 2
+school: transmutation
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "Concentration, up to 1 hour"
+description: "A creature gains advantage on checks with one ability."
+resolution: buff
+concentration: true
+ritual: false

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.speak_with_animals
+name: Speak with Animals
+level: 1
+school: divination
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S
+duration: "10 minutes"
+description: "You can comprehend and verbally communicate with beasts."
+resolution: utility
+ritual: true
+concentration: false

@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.glyph_of_warding
+name: Glyph of Warding
+level: 3
+school: abjuration
+casting_time: 1 hour
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "Until dispelled"
+description: "You inscribe a glyph that harms a triggering creature for 5d8 damage."
+resolution: save
+damage: 5d8
+damage_type: fire
+save_ability: dex
+half_on_save: true
+concentration: false
+ritual: false

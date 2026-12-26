@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.blink
+name: Blink
+level: 3
+school: transmutation
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S
+duration: "1 minute"
+description: "At the end of each of your turns, roll a d20. On 11 or higher you vanish to the Ethereal Plane until your next turn."
+resolution: buff
+concentration: false
+ritual: false

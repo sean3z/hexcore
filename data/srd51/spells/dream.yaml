@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.dream
+name: Dream
+level: 5
+school: illusion
+casting_time: 1 minute
+range: Special
+range_feet: 0
+components: V, S, M
+duration: "8 hours"
+description: "You shape a creature's dreams, or send a nightmare that deals 3d6 psychic damage."
+resolution: utility
+concentration: false
+ritual: false

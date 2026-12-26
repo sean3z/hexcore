@@ -1,0 +1,20 @@
+schema_version: 1
+id: srd51.conjure_barrage
+name: Conjure Barrage
+level: 3
+school: conjuration
+casting_time: 1 action
+range: Self (60-foot cone)
+range_feet: 60
+components: V, S, M
+duration: "Instantaneous"
+description: "Creatures in a 60-foot cone take 3d8 damage on a failed Dexterity save, or half on a success."
+resolution: save
+damage: 3d8
+damage_type: piercing
+save_ability: dex
+area: cone
+half_on_save: true
+area_size_feet: 60
+concentration: false
+ritual: false

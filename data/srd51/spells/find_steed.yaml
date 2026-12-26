@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.find_steed
+name: Find Steed
+level: 2
+school: conjuration
+casting_time: 10 minutes
+range: 30 feet
+range_feet: 30
+components: V, S
+duration: "Instantaneous"
+description: "You summon a spirit that assumes a loyal steed's form."
+resolution: utility
+concentration: false
+ritual: false

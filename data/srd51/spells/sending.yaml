@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.sending
+name: Sending
+level: 3
+school: evocation
+casting_time: 1 action
+range: Unlimited
+range_feet: 0
+components: V, S, M
+duration: "1 round"
+description: "You send a short message to a familiar creature."
+resolution: utility
+concentration: false
+ritual: false

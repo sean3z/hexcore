@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.expeditious_retreat
+name: Expeditious Retreat
+level: 1
+school: transmutation
+casting_time: 1 bonus action
+range: Self
+range_feet: 0
+components: V, S
+duration: "Concentration, up to 10 minutes"
+description: "You can take the Dash action as a bonus action on each of your turns."
+resolution: buff
+concentration: true
+ritual: false

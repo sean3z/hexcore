@@ -95,7 +95,8 @@ enum class IntentType {
   Swim,
   Fall,
   BreathWeapon,
-  UseFeature
+  UseFeature,
+  SmokeClear
 };
 
 // Client-submitted intent. The host validates and resolves it.
@@ -441,6 +442,8 @@ class Encounter {
   void tick_linger_zones();
   void apply_spell_effects(Actor& actor, const Spell& spell, const Intent& intent, int slot_level);
   void apply_failed_save_effect(Actor& caster, Actor& target, const Spell& spell);
+  void apply_srd_failed_save(Actor& caster, Actor& target, const Spell& spell);
+  void apply_srd_buff(Actor& actor, Actor& target, const Spell& spell, int slot_level);
   void tick_spell_effects(Actor& actor);
   void apply_linger_effects();
   IntentResult resolve_help(Actor& actor, const Intent& intent);

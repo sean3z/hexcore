@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.water_walk
+name: Water Walk
+level: 3
+school: transmutation
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: "1 hour"
+description: "Up to ten willing creatures can walk on liquid."
+resolution: buff
+ritual: true
+max_targets: 10
+concentration: false

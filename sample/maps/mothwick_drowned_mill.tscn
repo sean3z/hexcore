@@ -1,0 +1,32 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://maps/outdoor_dress.gd" id="1"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(48.0, 0.3, 40.0)
+
+[sub_resource type="StandardMaterial3D" id="Mud"]
+albedo_color = Color(0.28, 0.32, 0.24, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="MudMesh"]
+size = Vector3(48.0, 0.08, 40.0)
+material = SubResource("Mud")
+
+[node name="MothwickDrownedMill" type="Node3D"]
+script = ExtResource("1")
+layout_id = "drowned_mill"
+
+[node name="Ground" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="GroundShape" type="CollisionShape3D" parent="Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.0000, -0.16, 12.0000)
+shape = SubResource("BoxShape3D_ground")
+
+[node name="Grass" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.0000, -0.06, 12.0000)
+mesh = SubResource("MudMesh")
+
+[node name="Props" type="Node3D" parent="."]

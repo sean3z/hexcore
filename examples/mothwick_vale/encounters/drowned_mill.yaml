@@ -1,0 +1,35 @@
+schema_version: 1
+id: mothwick.encounter.drowned_mill
+name: Drowned Mill
+map:
+  scene: res://maps/manor_chapel.tscn
+  width: 16
+  height: 12
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
+  - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}
+  - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
+lights:
+  - {id: mill-brazier, kind: brazier, x: 4, y: 8, bright_feet: 20, dim_feet: 20}
+  - {id: mill-lantern, kind: lantern, x: 9, y: 4, bright_feet: 30, dim_feet: 30}
+enemies:
+  - {file: creatures/werewolf.yaml, id: mill-wolf, x: 12, y: 6}
+triggers:
+  - {id: drowned_mill-notice, kind: notice}
+immersion:
+  ambient: res://assets/audio/ambient_crypt.ogg
+  music: res://assets/audio/music_combat.ogg
+  read_aloud: "The drowned mill smells of wet grain and hearth smoke. Something hunts between the stones."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#1a1410"
+    ambient_energy: 0.18
+    fog_enabled: true
+    fog_color: "#100c08"
+    fog_density: 0.03
+    volumetric: false
+    volumetric_density: 0.0

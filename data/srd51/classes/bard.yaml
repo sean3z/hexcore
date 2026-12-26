@@ -106,6 +106,9 @@ spell_list:
     - srd51.hypnotic_pattern
     - srd51.slow
   4:
+    - srd51.dimension_door
+    - srd51.greater_invisibility
     - srd51.freedom_of_movement
   5:
+    - srd51.hold_monster
     - srd51.mass_cure_wounds

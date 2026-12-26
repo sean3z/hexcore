@@ -94,7 +94,8 @@ enum class IntentType {
   Climb,
   Swim,
   Fall,
-  BreathWeapon
+  BreathWeapon,
+  UseFeature
 };
 
 // Client-submitted intent. The host validates and resolves it.
@@ -345,6 +346,10 @@ class Encounter {
   IntentResult resolve_set_follow(Actor& actor, const Intent& intent);
   IntentResult resolve_hide(Actor& actor, bool hide);
   IntentResult resolve_breath_weapon(Actor& actor, const Intent& intent);
+  IntentResult resolve_feature(Actor& actor, const Intent& intent);
+  int save_aura_bonus(const Actor& saver) const;
+  bool aura_blocks_condition(const Actor& target, Condition condition) const;
+  void apply_save_auras(const Actor& saver, CheckResult& save) const;
   IntentResult resolve_action_surge(Actor& actor);
   IntentResult resolve_channel_divinity(Actor& actor);
   IntentResult resolve_arcane_recovery(Actor& actor, const Intent& intent);

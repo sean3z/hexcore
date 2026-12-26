@@ -22,6 +22,10 @@ rooms:
   - {id: cistern_deep, name: Cistern Deep, encounter: srd51/encounters/cistern_deep.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
   - {id: spire_approach, name: Spire Approach, encounter: srd51/encounters/spire_approach.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
   - {id: unlit_spire, name: Unlit Spire, encounter: srd51/encounters/unlit_spire.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: oath_road, name: Oath Road, encounter: srd51/encounters/oath_road.yaml, rest: short, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: ash_watch, name: Ash Watch, encounter: srd51/encounters/ash_watch.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: drowned_mill, name: Drowned Mill, encounter: srd51/encounters/drowned_mill.yaml, rest: long, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: oath_keep, name: Oath Keep, encounter: srd51/encounters/oath_keep.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
 doors:
   - {id: pasture_to_campsite, from_room: pasture, to_room: campsite, to_entry: from_pasture, closed: false, locked: false, cells: [[7, 0], [8, 0]]}
   - {id: campsite_to_pasture, from_room: campsite, to_room: pasture, to_entry: from_camp, closed: false, locked: false, cells: [[7, 11], [8, 11]]}
@@ -52,18 +56,17 @@ doors:
   - {id: spire_to_deep, from_room: spire_approach, to_room: cistern_deep, to_entry: from_east, closed: true, locked: true, cells: [[0, 5], [0, 6]]}
   - {id: spire_approach_to_unlit_spire, from_room: spire_approach, to_room: unlit_spire, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
   - {id: unlit_spire_to_spire_approach, from_room: unlit_spire, to_room: spire_approach, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: spire_to_road, from_room: unlit_spire, to_room: oath_road, to_entry: from_west, closed: true, locked: true, cells: [[15, 5], [15, 6]]}
+  - {id: road_to_spire, from_room: oath_road, to_room: unlit_spire, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: road_to_watch, from_room: oath_road, to_room: ash_watch, to_entry: from_west, closed: true, locked: true, cells: [[15, 5], [15, 6]]}
+  - {id: watch_to_road, from_room: ash_watch, to_room: oath_road, to_entry: from_east, closed: true, locked: true, cells: [[0, 5], [0, 6]]}
+  - {id: watch_to_mill, from_room: ash_watch, to_room: drowned_mill, to_entry: from_west, closed: true, locked: true, cells: [[15, 5], [15, 6]]}
+  - {id: mill_to_watch, from_room: drowned_mill, to_room: ash_watch, to_entry: from_east, closed: true, locked: true, cells: [[0, 5], [0, 6]]}
+  - {id: mill_to_keep, from_room: drowned_mill, to_room: oath_keep, to_entry: from_west, closed: true, locked: true, cells: [[15, 5], [15, 6]]}
+  - {id: keep_to_mill, from_room: oath_keep, to_room: drowned_mill, to_entry: from_east, closed: true, locked: true, cells: [[0, 5], [0, 6]]}
 ending:
-  room: unlit_spire
-  boss: lantern-warden
-  title: The Lantern Breaks
-  epilogue: The Lantern Warden falls and the dark lantern gutters out. Mothwick sleeps without that hungry light.
+  room: oath_keep
+  boss: oath-captain
+  title: The Oath Keep Falls
+  epilogue: The Oath Captain falls and the east road is open. Mothwick keeps its hearths lit.
   victory_flag: vale_quiet
-  variants:
-    - flag: bind_lantern
-      title: The Lantern Bound
-      epilogue: The Warden falls and the party binds the lantern. Mothwick's lights return, watched and kept.
-      outcome: bound
-    - flag: break_lantern
-      title: The Lantern Breaks
-      epilogue: The Warden falls and the lantern is broken. The vale is quiet, and the spire is only stone.
-      outcome: broken

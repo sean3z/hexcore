@@ -3,6 +3,7 @@
 
 #include "hexcore/class_features.hpp"
 #include "hexcore/combat.hpp"
+#include "hexcore/damage.hpp"
 #include "hexcore/dice.hpp"
 #include "hexcore/modifier.hpp"
 
@@ -123,4 +124,20 @@ void test_class_features() {
   const int sneak = sneak_attack_bonus(rogue, dummy, rapier, true, false, sneak_dice, false);
   CHECK(sneak >= 3 && sneak <= 18);
   CHECK(rogue.sneak_attack_used);
+
+  Actor monk_ten;
+  monk_ten.features = {"evasion", "lands_stride", "purity_of_body", "ki"};
+  monk_ten.level = 10;
+  seed_class_resources(monk_ten);
+  CHECK(has_damage_type(monk_ten.defenses.immunities, DamageType::Poison));
+
+  DiceEngine feature_dice(11);
+  Encounter feature_fight(feature_dice);
+  feature_fight.load_from_data_root(data_root());
+  feature_fight.start();
+  Actor barbarian;
+  barbarian.features = {"brutal_critical", "feral_instinct"};
+  barbarian.level = 9;
+  CHECK(barbarian.has_feature("brutal_critical"));
+  CHECK(barbarian.has_feature("feral_instinct"));
 }

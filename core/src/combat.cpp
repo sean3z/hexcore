@@ -206,6 +206,8 @@ const char* intent_type_name(IntentType type) {
       return "fall";
     case IntentType::BreathWeapon:
       return "breath_weapon";
+    case IntentType::UseFeature:
+      return "use_feature";
   }
   throw Error("unknown intent type");
 }
@@ -352,6 +354,12 @@ IntentType parse_intent_type(std::string_view text) {
   }
   if (key == "breath_weapon") {
     return IntentType::BreathWeapon;
+  }
+  if (key == "use_feature" || key == "stillness_of_mind" || key == "wholeness_of_body" ||
+      key == "divine_intervention" || key == "indomitable" || key == "countercharm" ||
+      key == "dark_ones_own_luck" || key == "fiendish_resilience" || key == "font_of_magic" ||
+      key == "empowered_spell") {
+    return IntentType::UseFeature;
   }
   if (key == "stunning_strike") {
     return IntentType::StunningStrike;
@@ -1159,7 +1167,9 @@ void Encounter::start() {
     if (actor.side == Side::Neutral) {
       continue;
     }
-    combatants.push_back(Combatant{actor.id, actor.abilities.dexterity});
+    Combatant combatant{actor.id, actor.abilities.dexterity};
+    combatant.advantage = actor.has_feature("feral_instinct");
+    combatants.push_back(combatant);
   }
   const auto order = roll_initiative(dice_, combatants, bus_);
   turn_order_.clear();
@@ -1223,6 +1233,8 @@ void Encounter::begin_turn() {
   actor->attacks_remaining = attacks_per_action(*actor);
   actor->sneak_attack_used = false;
   actor->reckless = false;
+  actor->divine_strike_used = false;
+  actor->countercharm_active = false;
   actor->movement_remaining = encumbered_speed(*actor);
   actor->shield_bonus = 0;
   actor->legendary_remaining = actor->legendary_max;
@@ -1472,6 +1484,7 @@ PathQuery Encounter::path_query_for(const Actor& actor, GridPos goal) const {
   query.movement_remaining = actor.movement_remaining;
   query.speed = actor.speed;
   query.prone = has_condition(actor.conditions, Condition::Prone);
+  query.ignore_difficult = actor.has_feature("lands_stride") || actor.free_movement;
   for (const Actor& other : actors_) {
     if (other.id == actor.id || !other.alive()) {
       continue;
@@ -1717,6 +1730,8 @@ IntentResult Encounter::submit(const Intent& intent) {
       return resolve_travel(*actor, intent);
     case IntentType::BreathWeapon:
       return resolve_breath_weapon(*actor, intent);
+    case IntentType::UseFeature:
+      return resolve_feature(*actor, intent);
     case IntentType::SecondWind:
       return resolve_second_wind(*actor);
     case IntentType::ActionSurge:
@@ -2072,6 +2087,9 @@ int Encounter::roll_weapon_damage(const Actor& attacker, const WeaponAttack& att
   DiceExpr expr = parse_dice(attack.damage);
   if (critical) {
     expr.count *= 2;
+    if (attacker.has_feature("brutal_critical")) {
+      expr.count += attacker.level >= 17 ? 3 : (attacker.level >= 13 ? 2 : 1);
+    }
   }
   dice_.set_roll_label(critical ? "Critical damage" : "Damage");
   RollResult rolled = dice_.roll(expr);
@@ -2168,6 +2186,14 @@ void Encounter::apply_damage(Actor& target, int amount, DamageType type, bool cr
   }
   int applied = apply_defenses(raw, type, target.defenses);
   std::string mitigation;
+  const Actor* source = source_id.empty() ? nullptr : find_actor(source_id);
+  const bool magical_strike =
+      source != nullptr && source->has_feature("ki_empowered_strikes") &&
+      (type == DamageType::Bludgeoning || type == DamageType::Piercing || type == DamageType::Slashing);
+  if (magical_strike && applied < raw && has_damage_type(target.defenses.resistances, type) &&
+      !has_damage_type(target.defenses.immunities, type)) {
+    applied = raw;
+  }
   if (has_damage_type(target.defenses.immunities, type)) {
     mitigation = "immune";
   } else if (applied < raw && has_damage_type(target.defenses.resistances, type)) {
@@ -2191,6 +2217,11 @@ void Encounter::apply_damage(Actor& target, int amount, DamageType type, bool cr
     shock.level = target.level;
     shock.proficient = target.proficient_in_save(Ability::Constitution);
     CheckResult save = saving_throw(dice_, shock, bus_);
+    apply_save_auras(target, save);
+    target.last_save_failed = !save.success;
+    target.last_save_natural = save.natural;
+    target.last_save_total = save.total;
+    target.last_save_dc = save.dc;
     if (!save.success) {
       log_line(target.name + " fails a massive damage save");
       applied = std::max(applied, target.hp);
@@ -2455,6 +2486,11 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   dice_.set_roll_label(crit ? "Sneak Attack crit" : "Sneak Attack");
   damage += sneak_attack_bonus(attacker, target, attack, mode == RollMode::Advantage, ally_adjacent,
                                dice_, crit);
+  if (attacker.has_feature("divine_strike") && !attacker.divine_strike_used) {
+    attacker.divine_strike_used = true;
+    dice_.set_roll_label(crit ? "Divine Strike crit" : "Divine Strike");
+    damage += dice_.roll(crit ? "2d8" : "1d8").total;
+  }
   if (attacker.has_feature("divine_smite") && attack.kind != "ranged") {
     for (int slot = 1; slot < static_cast<int>(attacker.slots_remaining.size()); ++slot) {
       if (attacker.slots_remaining[static_cast<std::size_t>(slot)] > 0) {
@@ -2511,6 +2547,11 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
     fort.dc = 5 + std::max(0, damage);
     fort.level = target.level;
     CheckResult save = saving_throw(dice_, fort, bus_);
+    apply_save_auras(target, save);
+    target.last_save_failed = !save.success;
+    target.last_save_natural = save.natural;
+    target.last_save_total = save.total;
+    target.last_save_dc = save.dc;
     if (save.success) {
       remove_condition(target.conditions, Condition::Dead);
       target.hp = 1;
@@ -2527,6 +2568,11 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
     request.level = target.level;
     request.proficient = target.proficient_in_save(Ability::Constitution);
     CheckResult save = saving_throw(dice_, request, bus_);
+    apply_save_auras(target, save);
+    target.last_save_failed = !save.success;
+    target.last_save_natural = save.natural;
+    target.last_save_total = save.total;
+    target.last_save_dc = save.dc;
     if (!save.success) {
       add_condition(target.conditions, Condition::Incapacitated);
       log_line(target.name + " is stunned by Stunning Strike");
@@ -2699,6 +2745,11 @@ IntentResult Encounter::resolve_breath_weapon(Actor& actor, const Intent& intent
     request.proficient = victim.proficient_in_save(Ability::Dexterity);
     request.source_id = victim.id;
     CheckResult save = saving_throw(dice_, request, bus_);
+    apply_save_auras(victim, save);
+    victim.last_save_failed = !save.success;
+    victim.last_save_natural = save.natural;
+    victim.last_save_total = save.total;
+    victim.last_save_dc = save.dc;
     int damage = dice_.roll(std::to_string(dice_count) + "d6").total;
     if (save.success) {
       damage /= 2;
@@ -3106,6 +3157,9 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
           victim->has_trait("Fey Ancestry")) {
         request.mode = RollMode::Advantage;
       }
+      if (victim->countercharm_active) {
+        request.mode = RollMode::Advantage;
+      }
       if (victim->has_trait("Brave") && has_condition(victim->conditions, Condition::Frightened)) {
         request.mode = RollMode::Advantage;
       }
@@ -3120,6 +3174,11 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
         save.total += dice_.roll("1d4").total;
         save.success = save.total >= save.dc;
       }
+      apply_save_auras(*victim, save);
+      victim->last_save_failed = !save.success;
+      victim->last_save_natural = save.natural;
+      victim->last_save_total = save.total;
+      victim->last_save_dc = save.dc;
       if (!spell->ignore_cover && save_ability == Ability::Dexterity) {
         save.total += cover_save_bonus(
             cover_from_obstacles(map_, actor.position, victim->position));
@@ -3131,12 +3190,55 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
                std::to_string(save.dc) + (save.success ? " SUCCESS" : " FAIL"));
       dice_.tag_group(save.success ? "Save succeeded (DC " + std::to_string(save.dc) + ")"
                                    : "Save failed (DC " + std::to_string(save.dc) + ")");
+      const bool sculpted = actor.has_feature("sculpt_spells") && spell->school == "evocation" &&
+                            !hostile(actor, *victim) && victim->id != actor.id;
+      if (sculpted) {
+        save.success = true;
+      }
       int damage = 0;
-      if (!damage_notation.empty() || !spell->damage.empty()) {
+      if (!sculpted && (!damage_notation.empty() || !spell->damage.empty())) {
         dice_.set_roll_label("Damage");
-        damage = dice_.roll(damage_notation.empty() ? spell->damage : damage_notation).total;
+        RollResult rolled_damage =
+            dice_.roll(damage_notation.empty() ? spell->damage : damage_notation);
+        damage = rolled_damage.total;
+        if (actor.empowered_spell_armed && !rolled_damage.dice.empty()) {
+          const int rerolls = std::max(1, actor.abilities.modifier(Ability::Charisma));
+          std::vector<int> order(rolled_damage.dice.size());
+          for (std::size_t i = 0; i < order.size(); ++i) {
+            order[i] = static_cast<int>(i);
+          }
+          std::sort(order.begin(), order.end(), [&](int a, int b) {
+            return rolled_damage.dice[static_cast<std::size_t>(a)] <
+                   rolled_damage.dice[static_cast<std::size_t>(b)];
+          });
+          for (int i = 0; i < rerolls && i < static_cast<int>(order.size()); ++i) {
+            const int index = order[static_cast<std::size_t>(i)];
+            const int next = dice_.roll_die(rolled_damage.expr.sides);
+            damage += next - rolled_damage.dice[static_cast<std::size_t>(index)];
+          }
+          actor.empowered_spell_armed = false;
+          log_line(actor.name + " empowers the spell damage");
+        }
         if (save.success) {
-          damage = spell->half_on_save ? damage / 2 : 0;
+          if (victim->has_feature("evasion") && save_ability == Ability::Dexterity &&
+              spell->half_on_save) {
+            damage = 0;
+          } else if (spell->level == 0 && actor.has_feature("potent_cantrip") &&
+                     spell->half_on_save) {
+            damage = damage / 2;
+          } else {
+            damage = spell->half_on_save ? damage / 2 : 0;
+          }
+        } else if (victim->has_feature("evasion") && save_ability == Ability::Dexterity &&
+                   spell->half_on_save) {
+          damage = damage / 2;
+        }
+        if (actor.has_feature("empowered_evocation") && spell->school == "evocation") {
+          damage += std::max(0, actor.abilities.modifier(Ability::Intelligence));
+        }
+        if (actor.has_feature("elemental_affinity") && !actor.chosen_resistance.empty() &&
+            spell->damage_type == actor.chosen_resistance) {
+          damage += std::max(0, actor.abilities.modifier(Ability::Charisma));
         }
         if (damage > 0) {
           apply_damage(*victim, damage, parse_damage_type(spell->damage_type), false,
@@ -3167,6 +3269,9 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     }
     const int before = target->hp;
     apply_healing(*target, healing, actor.id);
+    if (actor.has_feature("blessed_healer") && target->id != actor.id && spell->level > 0) {
+      apply_healing(actor, 2 + std::max(slot_level, spell->level), actor.id);
+    }
     emit_resolve(*target, "heal", target->hp - before, "heal");
   } else if (resolution == "buff") {
     std::vector<std::string> targets = intent.bless_targets;
@@ -3873,6 +3978,181 @@ IntentResult Encounter::resolve_pickup_drop(Actor& actor, const Intent& intent) 
 
 void Encounter::apply_immersion_overlay(const ImmersionDef& overlay) {
   immersion_ = merge_immersion(immersion_, overlay);
+}
+
+int Encounter::save_aura_bonus(const Actor& saver) const {
+  int bonus = 0;
+  for (const Actor& other : actors_) {
+    if (!other.conscious() || !other.has_feature("aura_of_protection")) {
+      continue;
+    }
+    if (other.side != saver.side) {
+      continue;
+    }
+    if (grid_distance_feet(other.position, saver.position) > 10) {
+      continue;
+    }
+    bonus = std::max(bonus, std::max(1, other.abilities.modifier(Ability::Charisma)));
+  }
+  return bonus;
+}
+
+bool Encounter::aura_blocks_condition(const Actor& target, Condition condition) const {
+  for (const Actor& other : actors_) {
+    if (!other.conscious() || other.side != target.side) {
+      continue;
+    }
+    if (grid_distance_feet(other.position, target.position) > 10) {
+      continue;
+    }
+    if (condition == Condition::Frightened && other.has_feature("aura_of_courage")) {
+      return true;
+    }
+    if (condition == Condition::Charmed && other.has_feature("aura_of_devotion")) {
+      return true;
+    }
+  }
+  if (target.raging && (target.has_feature("mindless_rage") ||
+                        (target.has_feature("rage") && target.level >= 6 &&
+                         target.class_name.find("arbarian") != std::string::npos)) &&
+      (condition == Condition::Frightened || condition == Condition::Charmed)) {
+    return true;
+  }
+  return false;
+}
+
+void Encounter::apply_save_auras(const Actor& saver, CheckResult& save) const {
+  const int bonus = save_aura_bonus(saver);
+  if (bonus <= 0) {
+    return;
+  }
+  save.total += bonus;
+  save.success = save.total >= save.dc;
+}
+
+IntentResult Encounter::resolve_feature(Actor& actor, const Intent& intent) {
+  std::string feature = intent.action_id;
+  if (feature == "use_feature") {
+    feature.clear();
+  }
+  if (feature == "stillness_of_mind") {
+    if (!actor.has_feature("stillness_of_mind")) {
+      return reject("Stillness of Mind is not available");
+    }
+    if (!actor.action_available) {
+      return reject("no action remaining");
+    }
+    actor.action_available = false;
+    remove_condition(actor.conditions, Condition::Charmed);
+    remove_condition(actor.conditions, Condition::Frightened);
+    actor.charmed_by.clear();
+    actor.fear_source_id.clear();
+    log_line(actor.name + " uses Stillness of Mind");
+  } else if (feature == "wholeness_of_body") {
+    if (!actor.has_feature("wholeness_of_body") || !actor.wholeness_available) {
+      return reject("Wholeness of Body is not available");
+    }
+    if (!actor.action_available) {
+      return reject("no action remaining");
+    }
+    actor.action_available = false;
+    actor.wholeness_available = false;
+    apply_healing(actor, actor.level * 3, actor.id);
+    log_line(actor.name + " uses Wholeness of Body");
+  } else if (feature == "divine_intervention") {
+    if (!actor.has_feature("divine_intervention") || !actor.divine_intervention_available) {
+      return reject("Divine Intervention is not available");
+    }
+    if (!actor.action_available) {
+      return reject("no action remaining");
+    }
+    actor.action_available = false;
+    const int roll = dice_.roll("1d100").total;
+    if (roll <= actor.level) {
+      actor.divine_intervention_available = false;
+      for (Actor& ally : actors_) {
+        if (ally.side == actor.side && ally.conscious() &&
+            grid_distance_feet(actor.position, ally.position) <= 30) {
+          apply_healing(ally, dice_.roll("2d10").total + actor.level, actor.id);
+        }
+      }
+      log_line(actor.name + " calls on Divine Intervention and it succeeds");
+    } else {
+      log_line(actor.name + " calls on Divine Intervention and it fails");
+    }
+  } else if (feature == "indomitable") {
+    if (!actor.has_feature("indomitable") || actor.indomitable_remaining <= 0) {
+      return reject("Indomitable is not available");
+    }
+    if (!actor.last_save_failed) {
+      return reject("Indomitable needs a failed save");
+    }
+    actor.indomitable_remaining -= 1;
+    const int natural = dice_.roll("1d20").total;
+    actor.last_save_total += natural - actor.last_save_natural;
+    actor.last_save_natural = natural;
+    actor.last_save_failed = actor.last_save_total < actor.last_save_dc;
+    log_line(actor.name + " uses Indomitable and rolls " + std::to_string(actor.last_save_total) +
+             " vs DC " + std::to_string(actor.last_save_dc) +
+             (actor.last_save_failed ? " FAIL" : " SUCCESS"));
+  } else if (feature == "countercharm") {
+    if (!actor.has_feature("countercharm")) {
+      return reject("Countercharm is not available");
+    }
+    if (!actor.action_available) {
+      return reject("no action remaining");
+    }
+    actor.action_available = false;
+    for (Actor& ally : actors_) {
+      if (ally.side == actor.side && ally.conscious() &&
+          grid_distance_feet(actor.position, ally.position) <= 30) {
+        ally.countercharm_active = true;
+      }
+    }
+    log_line(actor.name + " begins a Countercharm");
+  } else if (feature == "dark_ones_own_luck") {
+    if (!actor.has_feature("dark_ones_own_luck") || !actor.dark_ones_luck_available) {
+      return reject("Dark One's Own Luck is not available");
+    }
+    actor.dark_ones_luck_available = false;
+    const int luck = dice_.roll("1d10").total;
+    if (actor.last_save_failed) {
+      actor.last_save_total += luck;
+      actor.last_save_failed = actor.last_save_total < actor.last_save_dc;
+    }
+    log_line(actor.name + " uses Dark One's Own Luck and adds " + std::to_string(luck));
+  } else if (feature == "fiendish_resilience") {
+    if (!actor.has_feature("fiendish_resilience")) {
+      return reject("Fiendish Resilience is not available");
+    }
+    actor.chosen_resistance = intent.target_id.empty() ? "fire" : intent.target_id;
+    seed_class_resources(actor);
+    log_line(actor.name + " gains Fiendish Resilience");
+  } else if (feature == "font_of_magic") {
+    const int slot = intent.slot_level > 0 ? intent.slot_level : 1;
+    const int cost = slot <= 1 ? 2 : slot == 2 ? 3 : slot == 3 ? 5 : slot == 4 ? 6 : slot == 5 ? 7 : 0;
+    if (!actor.has_feature("font_of_magic") || cost <= 0 || actor.sorcery_points < cost) {
+      return reject("Font of Magic cannot create that slot");
+    }
+    actor.sorcery_points -= cost;
+    if (static_cast<int>(actor.slots_remaining.size()) <= slot) {
+      actor.slots_remaining.resize(static_cast<std::size_t>(slot) + 1, 0);
+    }
+    actor.slots_remaining[static_cast<std::size_t>(slot)] += 1;
+    log_line(actor.name + " creates a level " + std::to_string(slot) + " spell slot");
+  } else if (feature == "empowered_spell") {
+    if (!actor.has_feature("metamagic") || actor.sorcery_points < 1) {
+      return reject("Empowered Spell is not available");
+    }
+    actor.sorcery_points -= 1;
+    actor.empowered_spell_armed = true;
+    log_line(actor.name + " readies Empowered Spell");
+  } else {
+    return reject("unknown class feature");
+  }
+  IntentResult result;
+  result.ok = true;
+  return result;
 }
 
 }  // namespace hexcore

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <string>
 
 namespace hexcore {
 namespace {
@@ -136,6 +137,11 @@ void Encounter::check_concentration_after_damage(Actor& target, int applied) {
     save.total += dice_.roll("1d4").total;
     save.success = save.total >= save.dc;
   }
+  apply_save_auras(target, save);
+  target.last_save_failed = !save.success;
+  target.last_save_natural = save.natural;
+  target.last_save_total = save.total;
+  target.last_save_dc = save.dc;
   apply_legendary_resistance(target, save);
   log_line(target.name + " CON save to keep concentration: " + std::to_string(save.total) +
            " vs DC " + std::to_string(dc) + (save.success ? " SUCCESS" : " FAIL"));
@@ -161,6 +167,11 @@ void Encounter::apply_on_hit_rider(Actor& attacker, Actor& target, const WeaponA
   request.proficient = target.proficient_in_save(ability);
   request.source_id = target.id;
   CheckResult save = saving_throw(dice_, request, bus_);
+  apply_save_auras(target, save);
+  target.last_save_failed = !save.success;
+  target.last_save_natural = save.natural;
+  target.last_save_total = save.total;
+  target.last_save_dc = save.dc;
   apply_legendary_resistance(target, save);
   log_line(target.name + " " + ability_abbrev(ability) + " save vs " + attack.name + ": " +
            std::to_string(save.total) + " vs DC " + std::to_string(save.dc) +
@@ -540,13 +551,38 @@ IntentResult Encounter::resolve_channel_divinity(Actor& actor) {
     request.proficient = other.proficient_in_save(Ability::Wisdom);
     request.source_id = other.id;
     CheckResult save = saving_throw(dice_, request, bus_);
+    apply_save_auras(other, save);
+    other.last_save_failed = !save.success;
+    other.last_save_natural = save.natural;
+    other.last_save_total = save.total;
+    other.last_save_dc = save.dc;
     apply_legendary_resistance(other, save);
     log_line(other.name + " WIS save vs Turn Undead: " + std::to_string(save.total) +
              " vs DC " + std::to_string(dc) + (save.success ? " SUCCESS" : " FAIL"));
     if (!save.success) {
+      double cr = 0.0;
+      try {
+        cr = std::stod(other.challenge);
+      } catch (...) {
+        cr = 0.0;
+      }
+      const double destroy_cr = actor.level >= 17 ? 4.0
+                                : actor.level >= 14 ? 3.0
+                                : actor.level >= 11 ? 2.0
+                                : actor.level >= 8  ? 1.0
+                                : actor.level >= 5  ? 0.5
+                                                    : -1.0;
+      if (actor.has_feature("destroy_undead") && destroy_cr >= 0.0 && cr <= destroy_cr) {
+        other.hp = 0;
+        add_condition(other.conditions, Condition::Dead);
+        log_line(other.name + " is destroyed by Destroy Undead");
+        continue;
+      }
       other.turned = true;
-      add_condition(other.conditions, Condition::Frightened);
-      other.fear_source_id = actor.id;
+      if (!aura_blocks_condition(other, Condition::Frightened)) {
+        add_condition(other.conditions, Condition::Frightened);
+        other.fear_source_id = actor.id;
+      }
       log_line(other.name + " is turned");
     }
   }
@@ -595,10 +631,19 @@ void Encounter::recharge_short_rest(Actor& actor) {
     actor.action_surge_available = true;
   }
   if (actor.has_feature("channel_divinity")) {
-    actor.channel_divinity_remaining = 1;
+    std::string klass = actor.class_name;
+    for (char& ch : klass) {
+      ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    }
+    const bool cleric = klass.find("cleric") != std::string::npos;
+    actor.channel_divinity_remaining =
+        cleric && actor.level >= 18 ? 3 : (cleric && actor.level >= 6 ? 2 : 1);
   }
   if (actor.has_feature("ki")) {
     actor.ki_remaining = actor.level;
+  }
+  if (actor.has_feature("dark_ones_own_luck")) {
+    actor.dark_ones_luck_available = true;
   }
   if (actor.has_feature("pact_magic") || actor.has_feature("font_of_inspiration")) {
     actor.slots_remaining = actor.slots_max;

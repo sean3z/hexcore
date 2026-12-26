@@ -1,0 +1,21 @@
+schema_version: 1
+id: srd51.cloudkill
+name: Cloudkill
+level: 5
+school: conjuration
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S
+duration: Concentration, up to 10 minutes
+description: You create a 20-foot-radius sphere of poisonous, yellow-green fog centered on a point you choose within range. When a creature enters the spell's area for the first time on a turn or starts its turn there, it must make a Constitution saving throw. The creature takes 5d8 poison damage on a failed save, or half as much damage on a successful one.
+damage: 5d8
+damage_type: poison
+resolution: save
+save_ability: con
+half_on_save: true
+area: sphere
+area_size_feet: 20
+concentration: true
+upcast_damage: 1d8
+ritual: false

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.wall_of_force
+name: Wall of Force
+level: 5
+school: evocation
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S, M
+duration: "Concentration, up to 10 minutes"
+description: "An invisible wall of force springs into existence."
+resolution: utility
+concentration: true
+ritual: false

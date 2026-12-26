@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.message
+name: Message
+level: 0
+school: transmutation
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S, M
+duration: "1 round"
+description: "You point at a creature and whisper a message that only it can hear."
+resolution: utility
+concentration: false
+ritual: false

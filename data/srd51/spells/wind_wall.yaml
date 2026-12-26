@@ -1,0 +1,20 @@
+schema_version: 1
+id: srd51.wind_wall
+name: Wind Wall
+level: 3
+school: evocation
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S, M
+duration: "Concentration, up to 1 minute"
+description: "A wall of wind deals 3d8 bludgeoning damage on a failed Strength save, or half on a success."
+resolution: save
+damage: 3d8
+damage_type: bludgeoning
+save_ability: str
+area: line
+half_on_save: true
+concentration: true
+area_size_feet: 50
+ritual: false

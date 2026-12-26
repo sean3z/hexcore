@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.arcane_hand
+name: Arcane Hand
+level: 5
+school: evocation
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S, M
+duration: Concentration, up to 1 minute
+description: You create a Large hand of shimmering force. As a bonus action you can move it and have it strike a creature for 4d8 force damage.
+damage: 4d8
+damage_type: force
+resolution: spell_attack
+attack_kind: melee
+concentration: true
+ritual: false
+upcast_damage: 2d8

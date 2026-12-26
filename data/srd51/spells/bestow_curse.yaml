@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.bestow_curse
+name: Bestow Curse
+level: 3
+school: necromancy
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S
+duration: "Concentration, up to 1 minute"
+description: "A creature must succeed on a Wisdom save or be cursed."
+resolution: save
+save_ability: wis
+concentration: true
+ritual: false

@@ -96,6 +96,75 @@ void Encounter::apply_failed_save_effect(Actor& caster, Actor& target, const Spe
   if (!target.repeat_save_spell.empty() || key == "bane" || key == "charm_person" || key == "command") {
     log_line(target.name + " is affected by " + spell.name);
   }
+  apply_srd_failed_save(caster, target, spell);
+}
+
+void Encounter::apply_srd_failed_save(Actor& caster, Actor& target, const Spell& spell) {
+  const std::string key = spell_key(spell);
+  auto impose = [&](Condition condition) {
+    if (aura_blocks_condition(target, condition) || has_condition(target.condition_immunities, condition)) {
+      return;
+    }
+    add_condition(target.conditions, condition);
+    target.repeat_save_spell = spell.id;
+    target.repeat_save_source = caster.id;
+    log_line(target.name + " is affected by " + spell.name);
+  };
+  if (key == "animal_friendship" || key == "suggestion" || key == "dominate_beast" || key == "dominate_person" ||
+      key == "geas" || key == "planar_binding") {
+    if (!aura_blocks_condition(target, Condition::Charmed)) {
+      add_condition(target.conditions, Condition::Charmed);
+      target.charmed_by = caster.id;
+      log_line(target.name + " is charmed by " + spell.name);
+    }
+  } else if (key == "entangle") {
+    impose(Condition::Restrained);
+  } else if (key == "blindness_deafness" || key == "color_spray") {
+    impose(Condition::Blinded);
+  } else if (key == "calm_emotions") {
+    remove_condition(target.conditions, Condition::Charmed);
+    remove_condition(target.conditions, Condition::Frightened);
+    log_line(target.name + " is calmed");
+  } else if (key == "enlarge_reduce") {
+    log_line(target.name + " changes size");
+  } else if (key == "enthrall") {
+    log_line(target.name + " is enthralled");
+  } else if (key == "gust_of_wind") {
+    log_line(target.name + " is pushed by the wind");
+  } else if (key == "levitate") {
+    target.flying = true;
+    log_line(target.name + " levitates");
+  } else if (key == "ray_of_enfeeblement") {
+    target.slowed = true;
+    log_line(target.name + " is enfeebled");
+  } else if (key == "zone_of_truth") {
+    log_line(target.name + " cannot speak a deliberate lie");
+  } else if (key == "bestow_curse") {
+    impose(Condition::Poisoned);
+  } else if (key == "sleet_storm") {
+    impose(Condition::Prone);
+  } else if (key == "stinking_cloud") {
+    target.action_available = false;
+    log_line(target.name + " spends the turn retching");
+  } else if (key == "compulsion") {
+    log_line(target.name + " is compelled to move");
+  } else if (key == "confusion") {
+    impose(Condition::Incapacitated);
+  } else if (key == "phantasmal_killer") {
+    impose(Condition::Frightened);
+    target.fear_source_id = caster.id;
+  } else if (key == "polymorph") {
+    log_line(target.name + " is polymorphed");
+  } else if (key == "modify_memory" || key == "scrying") {
+    log_line(target.name + " fails the save against " + spell.name);
+  } else if (key == "contagion") {
+    impose(Condition::Poisoned);
+  } else if (key == "black_tentacles") {
+    impose(Condition::Restrained);
+  } else if (key == "resilient_sphere") {
+    impose(Condition::Incapacitated);
+    impose(Condition::Restrained);
+  }
 }
 
 void Encounter::apply_spell_effects(Actor& actor, const Spell& spell, const Intent& intent, int slot_level) {
@@ -231,7 +300,73 @@ void Encounter::apply_spell_effects(Actor& actor, const Spell& spell, const Inte
   } else if (spell.resolution == "buff" || spell.resolution == "utility" || key == "druidcraft" ||
              key == "prestidigitation" || key == "thaumaturgy" || key == "mage_hand" ||
              key == "minor_illusion" || key == "identify" || key == "light") {
-    log_line(actor.name + " casts " + spell.name);
+    apply_srd_buff(actor, *target, spell, slot_level);
+  }
+}
+
+void Encounter::apply_srd_buff(Actor& actor, Actor& target, const Spell& spell, int slot_level) {
+  const std::string key = spell_key(spell);
+  if (key == "false_life") {
+    target.temp_hp = std::max(target.temp_hp, dice_.roll("1d4").total + 4 + 5 * std::max(0, slot_level - 1));
+    log_line(target.name + " gains temporary hit points");
+  } else if (key == "longstrider") {
+    target.speed += 10;
+    log_line(target.name + " gains 10 feet of speed");
+  } else if (key == "barkskin") {
+    target.armor_class = std::max(target.armor_class, 16);
+    log_line(target.name + "'s AC cannot be less than 16");
+  } else if (key == "darkvision") {
+    target.darkvision_feet = std::max(target.darkvision_feet, 60);
+    log_line(target.name + " gains darkvision");
+  } else if (key == "protection_from_poison") {
+    remove_condition(target.conditions, Condition::Poisoned);
+    if (!has_damage_type(target.defenses.resistances, DamageType::Poison)) {
+      target.defenses.resistances.push_back(DamageType::Poison);
+    }
+    log_line(target.name + " is protected from poison");
+  } else if (key == "see_invisibility" || key == "enhance_ability" || key == "spider_climb" || key == "jump" ||
+             key == "expeditious_retreat" || key == "true_strike" || key == "alter_self" ||
+             key == "gaseous_form" || key == "tongues" || key == "water_breathing" || key == "water_walk" ||
+             key == "nondetection" || key == "death_ward" || key == "protection_from_evil_and_good" ||
+             key == "dispel_evil_and_good" || key == "antilife_shell" || key == "blink" || key == "mislead" ||
+             key == "seeming" || key == "warding_bond") {
+    if (key == "mislead") {
+      add_condition(target.conditions, Condition::Invisible);
+    }
+    if (key == "gaseous_form") {
+      target.flying = true;
+    }
+    log_line(target.name + " gains " + spell.name);
+  } else if (key == "greater_restoration") {
+    remove_condition(target.conditions, Condition::Charmed);
+    remove_condition(target.conditions, Condition::Petrified);
+    remove_condition(target.conditions, Condition::Poisoned);
+    target.exhaustion = std::max(0, target.exhaustion - 1);
+    log_line(target.name + " receives Greater Restoration");
+  } else if (key == "raise_dead" || key == "reincarnate") {
+    if (has_condition(target.conditions, Condition::Dead) || target.hp <= 0) {
+      remove_condition(target.conditions, Condition::Dead);
+      remove_condition(target.conditions, Condition::Unconscious);
+      target.hp = 1;
+      log_line(target.name + " returns to life");
+    } else {
+      log_line(spell.name + " needs a dead creature");
+    }
+  } else if (key == "goodberry") {
+    apply_healing(target, 1, actor.id);
+  } else if (key == "resistance") {
+    target.resistance_ready = true;
+    log_line(target.name + " can add 1d4 to one saving throw");
+  } else if (key == "branding_smite") {
+    actor.branding_smite_armed = true;
+    log_line(actor.name + " readies Branding Smite");
+  } else if (key == "find_traps") {
+    log_line(actor.name + " senses whether a trap is within 120 feet");
+  } else if (key == "tiny_hut" || key == "private_sanctum" || key == "faithful_hound" || key == "secret_chest" ||
+             key == "arcanists_magic_aura" || key == "telepathic_bond") {
+    log_line(actor.name + " casts " + spell.name + " and the ward or link takes effect");
+  } else {
+    log_line(actor.name + " casts " + spell.name + " and it takes effect");
   }
 }
 

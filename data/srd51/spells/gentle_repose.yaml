@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.gentle_repose
+name: Gentle Repose
+level: 2
+school: necromancy
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "10 days"
+description: "A corpse is protected from decay and undeath."
+resolution: utility
+ritual: true
+concentration: false

@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.polymorph
+name: Polymorph
+level: 4
+school: transmutation
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S, M
+duration: "Concentration, up to 1 hour"
+description: "A creature must succeed on a Wisdom save or transform into a beast."
+resolution: save
+save_ability: wis
+concentration: true
+ritual: false

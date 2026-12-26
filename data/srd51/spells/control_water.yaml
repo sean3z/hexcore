@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.control_water
+name: Control Water
+level: 4
+school: transmutation
+casting_time: 1 action
+range: 300 feet
+range_feet: 300
+components: V, S, M
+duration: "Concentration, up to 10 minutes"
+description: "You control water in a 100-foot cube: flood, part, redirect, or whirlpool."
+resolution: utility
+concentration: true
+ritual: false

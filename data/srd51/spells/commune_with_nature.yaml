@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.commune_with_nature
+name: Commune with Nature
+level: 5
+school: divination
+casting_time: 1 minute
+range: Self
+range_feet: 0
+components: V, S
+duration: "Instantaneous"
+description: "You learn about the surrounding terrain."
+resolution: utility
+ritual: true
+concentration: false

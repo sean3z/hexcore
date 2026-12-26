@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.detect_poison_and_disease
+name: Detect Poison and Disease
+level: 1
+school: divination
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S, M
+duration: "Concentration, up to 10 minutes"
+description: "You sense poisons and diseases within 30 feet."
+resolution: utility
+concentration: true
+ritual: true

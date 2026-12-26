@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.spike_growth
+name: Spike Growth
+level: 2
+school: transmutation
+casting_time: 1 action
+range: 150 feet
+range_feet: 150
+components: V, S, M
+duration: "Concentration, up to 10 minutes"
+description: "The ground in a 20-foot radius becomes difficult and deals 2d4 piercing damage per 5 feet traveled."
+resolution: effect
+damage: 2d4
+damage_type: piercing
+area: sphere
+concentration: true
+area_size_feet: 20
+ritual: false

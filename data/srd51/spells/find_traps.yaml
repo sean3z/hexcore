@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.find_traps
+name: Find Traps
+level: 2
+school: divination
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S
+duration: Instantaneous
+description: You sense the presence of any trap within range that is within line of sight. The spell reveals that a trap is present but not its location or nature.
+resolution: utility
+concentration: false
+ritual: false

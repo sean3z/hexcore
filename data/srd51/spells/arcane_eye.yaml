@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.arcane_eye
+name: Arcane Eye
+level: 4
+school: divination
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: "Concentration, up to 1 hour"
+description: "An invisible eye sees for you within 30 feet."
+resolution: utility
+concentration: true
+ritual: false

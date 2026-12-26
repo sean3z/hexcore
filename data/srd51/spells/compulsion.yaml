@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.compulsion
+name: Compulsion
+level: 4
+school: enchantment
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S
+duration: "Concentration, up to 1 minute"
+description: "Creatures that can hear you must succeed on a Wisdom save or move in a direction you choose."
+resolution: save
+save_ability: wis
+concentration: true
+ritual: false

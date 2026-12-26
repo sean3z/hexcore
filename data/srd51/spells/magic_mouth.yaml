@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.magic_mouth
+name: Magic Mouth
+level: 2
+school: illusion
+casting_time: 1 minute
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: "Until dispelled"
+description: "An object speaks a message when a trigger occurs."
+resolution: utility
+ritual: true
+concentration: false

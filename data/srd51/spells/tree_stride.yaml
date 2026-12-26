@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.tree_stride
+name: Tree Stride
+level: 5
+school: conjuration
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S
+duration: "Concentration, up to 1 minute"
+description: "You step into one tree and emerge from another."
+resolution: utility
+concentration: true
+ritual: false

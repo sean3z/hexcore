@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.goodberry
+name: Goodberry
+level: 1
+school: transmutation
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "Instantaneous"
+description: "Ten berries appear. Eating one restores 1 hit point."
+resolution: heal
+healing: 1
+concentration: false
+ritual: false

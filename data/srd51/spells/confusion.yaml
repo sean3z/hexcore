@@ -1,0 +1,17 @@
+schema_version: 1
+id: srd51.confusion
+name: Confusion
+level: 4
+school: enchantment
+casting_time: 1 action
+range: 90 feet
+range_feet: 90
+components: V, S, M
+duration: "Concentration, up to 1 minute"
+description: "Creatures in a 10-foot sphere must succeed on a Wisdom save or become confused."
+resolution: save
+save_ability: wis
+area: sphere
+concentration: true
+area_size_feet: 10
+ritual: false

@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.dominate_person
+name: Dominate Person
+level: 5
+school: enchantment
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S
+duration: "Concentration, up to 1 minute"
+description: "A humanoid must succeed on a Wisdom save or be charmed and follow your commands."
+resolution: save
+save_ability: wis
+concentration: true
+ritual: false

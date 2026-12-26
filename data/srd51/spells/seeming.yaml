@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.seeming
+name: Seeming
+level: 5
+school: illusion
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S
+duration: "8 hours"
+description: "You change the appearance of any number of creatures you can see."
+resolution: buff
+concentration: false
+ritual: false

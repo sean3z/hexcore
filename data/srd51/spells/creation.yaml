@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.creation
+name: Creation
+level: 5
+school: illusion
+casting_time: 1 minute
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: "Special"
+description: "You pull wisps of shadow to create a nonliving object."
+resolution: utility
+concentration: false
+ritual: false

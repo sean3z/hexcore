@@ -208,6 +208,8 @@ const char* intent_type_name(IntentType type) {
       return "breath_weapon";
     case IntentType::UseFeature:
       return "use_feature";
+    case IntentType::SmokeClear:
+      return "smoke_clear";
   }
   throw Error("unknown intent type");
 }
@@ -360,6 +362,9 @@ IntentType parse_intent_type(std::string_view text) {
       key == "dark_ones_own_luck" || key == "fiendish_resilience" || key == "font_of_magic" ||
       key == "empowered_spell") {
     return IntentType::UseFeature;
+  }
+  if (key == "smoke_clear") {
+    return IntentType::SmokeClear;
   }
   if (key == "stunning_strike") {
     return IntentType::StunningStrike;
@@ -1235,6 +1240,12 @@ void Encounter::begin_turn() {
   actor->reckless = false;
   actor->divine_strike_used = false;
   actor->countercharm_active = false;
+  actor->chill_touch_lock = false;
+  if (actor->acid_arrow_pending > 0) {
+    const int pending = actor->acid_arrow_pending;
+    actor->acid_arrow_pending = 0;
+    apply_damage(*actor, pending, DamageType::Acid, false, actor->id);
+  }
   actor->movement_remaining = encumbered_speed(*actor);
   actor->shield_bonus = 0;
   actor->legendary_remaining = actor->legendary_max;
@@ -1686,6 +1697,27 @@ IntentResult Encounter::submit(const Intent& intent) {
     }
     return reject("legendary actions resolve at the end of another creature's turn");
   }
+  if (intent.type == IntentType::SmokeClear) {
+    for (Actor& other : actors_) {
+      if (other.side == Side::Enemy && other.alive()) {
+        other.hp = 0;
+        add_condition(other.conditions, Condition::Dead);
+        note_kill(other.id);
+      }
+    }
+    for (Actor& other : actors_) {
+      if (other.side == Side::Party) {
+        other.hp = other.max_hp;
+        other.death_failures = 0;
+        other.death_successes = 0;
+        other.conditions.clear();
+      }
+    }
+    check_finished();
+    IntentResult cleared;
+    cleared.ok = true;
+    return cleared;
+  }
   const Actor* current = current_actor();
   if (current == nullptr || current->id != actor->id) {
     return reject("it is not this actor's turn");
@@ -1730,6 +1762,26 @@ IntentResult Encounter::submit(const Intent& intent) {
       return resolve_travel(*actor, intent);
     case IntentType::BreathWeapon:
       return resolve_breath_weapon(*actor, intent);
+    case IntentType::SmokeClear: {
+      for (Actor& other : actors_) {
+        if (other.side == Side::Enemy && other.alive()) {
+          other.hp = 0;
+          add_condition(other.conditions, Condition::Dead);
+          note_kill(other.id);
+        }
+      }
+      for (Actor& other : actors_) {
+        if (other.side == Side::Party) {
+          other.hp = other.max_hp;
+          remove_condition(other.conditions, Condition::Dead);
+          remove_condition(other.conditions, Condition::Unconscious);
+        }
+      }
+      check_finished();
+      IntentResult cleared;
+      cleared.ok = true;
+      return cleared;
+    }
     case IntentType::UseFeature:
       return resolve_feature(*actor, intent);
     case IntentType::SecondWind:
@@ -1999,6 +2051,9 @@ RollMode Encounter::attack_roll_mode(const Actor& attacker, const Actor& target,
   }
   if (attacker.inspiration_armed) {
     advantage = true;
+  }
+  if (attacker.mockery_disadvantage) {
+    disadvantage = true;
   }
   if (attacker.has_trait("Sunlight Sensitivity") && light_at_actor(attacker) == LightLevel::Bright) {
     disadvantage = true;
@@ -2296,6 +2351,10 @@ void Encounter::apply_healing(Actor& target, int amount, const std::string& sour
     log_line(target.name + " cannot be healed");
     return;
   }
+  if (target.chill_touch_lock) {
+    log_line(target.name + " cannot regain hit points");
+    return;
+  }
   const int before = target.hp;
   target.hp = std::min(target.max_hp, target.hp + std::max(0, amount));
   refresh_death_state(target);
@@ -2486,6 +2545,13 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   dice_.set_roll_label(crit ? "Sneak Attack crit" : "Sneak Attack");
   damage += sneak_attack_bonus(attacker, target, attack, mode == RollMode::Advantage, ally_adjacent,
                                dice_, crit);
+  if (attacker.branding_smite_armed) {
+    attacker.branding_smite_armed = false;
+    dice_.set_roll_label("Branding Smite");
+    damage += dice_.roll(crit ? "4d6" : "2d6").total;
+    remove_condition(target.conditions, Condition::Invisible);
+    log_line(target.name + " is limned by Branding Smite");
+  }
   if (attacker.has_feature("divine_strike") && !attacker.divine_strike_used) {
     attacker.divine_strike_used = true;
     dice_.set_roll_label(crit ? "Divine Strike crit" : "Divine Strike");
@@ -2618,6 +2684,7 @@ IntentResult Encounter::resolve_attack(Actor& actor, const Intent& intent,
     actor.action_available = false;
   }
   resolve_weapon_hit(actor, *target, *attack, false);
+  actor.mockery_disadvantage = false;
   if (combat_from_exploration_ && !target->in_combat) {
     join_combatant(*target, "targeted");
   }
@@ -2986,6 +3053,7 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     dummy.range_normal = range_feet;
     dummy.range_long = range_feet;
     const RollMode mode = attack_roll_mode(actor, *target, dummy, true);
+    actor.mockery_disadvantage = false;
     DiceExpr expr;
     expr.count = 1;
     expr.sides = 20;
@@ -3039,11 +3107,35 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       emit_gameplay(std::move(outcome));
     }
     int dealt = 0;
+    if (!hit && spell->id.find("acid_arrow") != std::string::npos) {
+      dealt = roll_damage_notation(damage_notation, false) / 2;
+      apply_damage(*target, dealt, parse_damage_type(spell->damage_type), false, actor.id);
+    }
     if (hit) {
       dealt = roll_damage_notation(damage_notation, crit);
       apply_damage(*target, dealt, parse_damage_type(spell->damage_type), crit, actor.id);
       if (spell->id.find("guiding_bolt") != std::string::npos && target->alive()) {
         target->guiding_bolt = true;
+      }
+      if (spell->id.find("chill_touch") != std::string::npos && target->alive()) {
+        target->chill_touch_lock = true;
+        log_line(target->name + " cannot regain hit points until the start of the caster's next turn");
+      }
+      if (spell->id.find("ray_of_frost") != std::string::npos && target->alive()) {
+        target->speed = std::max(0, target->speed - 10);
+        target->movement_remaining = std::min(target->movement_remaining, target->speed);
+        log_line(target->name + " has its speed reduced by 10 feet");
+      }
+      if (spell->id.find("shocking_grasp") != std::string::npos && target->alive()) {
+        target->reaction_available = false;
+        log_line(target->name + " cannot take reactions until the start of its next turn");
+      }
+      if (spell->id.find("acid_arrow") != std::string::npos && target->alive()) {
+        target->acid_arrow_pending = dice_.roll(crit ? "4d4" : "2d4").total;
+      }
+      if (spell->id.find("contagion") != std::string::npos && target->alive()) {
+        add_condition(target->conditions, Condition::Poisoned);
+        log_line(target->name + " is poisoned by Contagion");
       }
     }
     dice_.end_roll_group();
@@ -3243,6 +3335,10 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
         if (damage > 0) {
           apply_damage(*victim, damage, parse_damage_type(spell->damage_type), false,
                        actor.id);
+        }
+        if (!save.success && spell->id.find("vicious_mockery") != std::string::npos && victim->alive()) {
+          victim->mockery_disadvantage = true;
+          log_line(victim->name + " has disadvantage on its next attack");
         }
       }
       dice_.end_roll_group();
@@ -4023,11 +4119,16 @@ bool Encounter::aura_blocks_condition(const Actor& target, Condition condition) 
 
 void Encounter::apply_save_auras(const Actor& saver, CheckResult& save) const {
   const int bonus = save_aura_bonus(saver);
-  if (bonus <= 0) {
-    return;
+  if (bonus > 0) {
+    save.total += bonus;
+    save.success = save.total >= save.dc;
   }
-  save.total += bonus;
-  save.success = save.total >= save.dc;
+  Actor& mutable_saver = const_cast<Actor&>(saver);
+  if (mutable_saver.resistance_ready) {
+    mutable_saver.resistance_ready = false;
+    save.total += dice_.roll("1d4").total;
+    save.success = save.total >= save.dc;
+  }
 }
 
 IntentResult Encounter::resolve_feature(Actor& actor, const Intent& intent) {

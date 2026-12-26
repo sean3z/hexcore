@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.fabricate
+name: Fabricate
+level: 4
+school: transmutation
+casting_time: 10 minutes
+range: 120 feet
+range_feet: 120
+components: V, S
+duration: "Instantaneous"
+description: "You convert raw materials into a finished object."
+resolution: utility
+concentration: false
+ritual: false

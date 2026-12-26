@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.legend_lore
+name: Legend Lore
+level: 5
+school: divination
+casting_time: 10 minutes
+range: Self
+range_feet: 0
+components: V, S, M
+duration: "Instantaneous"
+description: "You learn lore about a person, place, or object."
+resolution: utility
+concentration: false
+ritual: false

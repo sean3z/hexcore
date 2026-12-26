@@ -15,7 +15,7 @@ stages:
       - {type: set_flag, key: oath_road_cleared, value: "true"}
       - {type: open_door, key: road_to_watch}
       - {type: open_door, key: watch_to_road}
-      - {type: award_xp, amount: 14000, each: true}
+      - {type: award_xp, amount: 12000, each: true}
   - id: watch
     description: Break the ash watch.
     objectives:
@@ -24,7 +24,7 @@ stages:
       - {type: set_flag, key: ash_watch_cleared, value: "true"}
       - {type: open_door, key: watch_to_mill}
       - {type: open_door, key: mill_to_watch}
-      - {type: award_xp, amount: 15000, each: true}
+      - {type: award_xp, amount: 13000, each: true}
   - id: mill
     description: Drive the drowned mill hunter out.
     objectives:
@@ -39,4 +39,4 @@ stages:
     objectives:
       - {id: kill_captain, kind: kill, target: oath-captain, text: Defeat the oath captain}
     effects:
-      - {type: award_xp, amount: 16000, each: true}
+      - {type: award_xp, amount: 15500, each: true}

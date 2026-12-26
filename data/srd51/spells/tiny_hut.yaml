@@ -1,0 +1,16 @@
+schema_version: 1
+id: srd51.tiny_hut
+name: Tiny Hut
+level: 3
+school: evocation
+casting_time: 1 minute
+range: Self (10-foot-radius hemisphere)
+range_feet: 10
+components: V, S, M
+duration: 8 hours
+description: A 10-foot-radius immobile dome of force springs into existence around and above you. Creatures and objects within the dome when you cast the spell can move through it freely. All other creatures and objects are barred from passing through it.
+resolution: utility
+concentration: false
+ritual: true
+area: sphere
+area_size_feet: 10

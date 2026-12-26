@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.animal_messenger
+name: Animal Messenger
+level: 2
+school: enchantment
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: "24 hours"
+description: "A Tiny beast carries a message to a destination."
+resolution: utility
+ritual: true
+concentration: false

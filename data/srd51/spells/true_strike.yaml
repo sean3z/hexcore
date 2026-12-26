@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.true_strike
+name: True Strike
+level: 0
+school: divination
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: S
+duration: "Concentration, up to 1 round"
+description: "You point at a target in range. On your next turn, you have advantage on your first attack roll against it."
+resolution: buff
+concentration: true
+ritual: false

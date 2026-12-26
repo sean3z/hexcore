@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.planar_binding
+name: Planar Binding
+level: 5
+school: abjuration
+casting_time: 1 hour
+range: 60 feet
+range_feet: 60
+components: V, S, M
+duration: "24 hours"
+description: "A celestial, elemental, fey, or fiend must succeed on a Charisma save or be bound to serve you."
+resolution: save
+save_ability: cha
+concentration: false
+ritual: false

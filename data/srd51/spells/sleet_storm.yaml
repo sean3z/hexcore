@@ -1,0 +1,17 @@
+schema_version: 1
+id: srd51.sleet_storm
+name: Sleet Storm
+level: 3
+school: conjuration
+casting_time: 1 action
+range: 150 feet
+range_feet: 150
+components: V, S, M
+duration: "Concentration, up to 1 minute"
+description: "A 40-foot cylinder of sleet makes the ground difficult. A creature that starts its turn there must succeed on a Dexterity save or fall prone."
+resolution: save
+save_ability: dex
+area: sphere
+concentration: true
+area_size_feet: 40
+ritual: false

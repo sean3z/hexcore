@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.scrying
+name: Scrying
+level: 5
+school: divination
+casting_time: 10 minutes
+range: Self
+range_feet: 0
+components: V, S, M
+duration: "Concentration, up to 10 minutes"
+description: "You see and hear a creature. It can resist with a Wisdom save."
+resolution: save
+save_ability: wis
+concentration: true
+ritual: false

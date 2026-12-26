@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.darkvision
+name: Darkvision
+level: 2
+school: transmutation
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "8 hours"
+description: "A willing creature gains darkvision out to 60 feet."
+resolution: buff
+concentration: false
+ritual: false

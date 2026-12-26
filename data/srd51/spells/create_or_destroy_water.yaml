@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.create_or_destroy_water
+name: Create or Destroy Water
+level: 1
+school: transmutation
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: "Instantaneous"
+description: "You create or destroy up to 10 gallons of water."
+resolution: utility
+concentration: false
+ritual: false

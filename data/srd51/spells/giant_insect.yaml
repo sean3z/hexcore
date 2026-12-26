@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.giant_insect
+name: Giant Insect
+level: 4
+school: transmutation
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S
+duration: "Concentration, up to 10 minutes"
+description: "You turn insects into giant forms that obey you."
+resolution: utility
+concentration: true
+ritual: false

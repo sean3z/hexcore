@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.ray_of_enfeeblement
+name: Ray of Enfeeblement
+level: 2
+school: necromancy
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S
+duration: "Concentration, up to 1 minute"
+description: "A black beam deals no damage here; on a failed Constitution save the target deals half damage with Strength weapon attacks. This casting uses a Constitution save."
+resolution: save
+save_ability: con
+concentration: true
+ritual: false

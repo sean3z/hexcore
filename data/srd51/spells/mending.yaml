@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.mending
+name: Mending
+level: 0
+school: transmutation
+casting_time: 1 minute
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "Instantaneous"
+description: "You repair a single break or tear in an object you touch."
+resolution: utility
+concentration: false
+ritual: false

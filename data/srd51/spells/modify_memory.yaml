@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.modify_memory
+name: Modify Memory
+level: 5
+school: enchantment
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S
+duration: "Concentration, up to 1 minute"
+description: "A creature must succeed on a Wisdom save or have a memory altered."
+resolution: save
+save_ability: wis
+concentration: true
+ritual: false

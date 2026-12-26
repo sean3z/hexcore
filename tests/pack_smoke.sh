@@ -9,7 +9,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 echo "== pack discovery and picker =="
 PICKER_LOG="$TMP/picker.log"
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --picker-smoke >"$PICKER_LOG" 2>&1
+"$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --picker-smoke >"$PICKER_LOG" 2>&1
 cat "$PICKER_LOG"
 grep -q "PACK_PICKER_SMOKE_OK" "$PICKER_LOG"
 
@@ -26,7 +26,7 @@ print(dst)
 PY
 "$LINT_BIN" "$TMP/briarwatch_manor.zip"
 ZIP_LOG="$TMP/zip.log"
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$TMP/briarwatch_manor.zip" --demo-party --manor-smoke >"$ZIP_LOG" 2>&1 || true
+"$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --campaign "$TMP/briarwatch_manor.zip" --demo-party --manor-smoke >"$ZIP_LOG" 2>&1 || true
 # manor-smoke may need a windowed path; accept HEXCORE_SAMPLE_READY or MANOR_SMOKE_OK
 if ! grep -Eq "HEXCORE_SAMPLE_READY|MANOR_SMOKE_OK|MANOR_CAMPAIGN_SMOKE_OK" "$ZIP_LOG"; then
   cat "$ZIP_LOG"
@@ -53,7 +53,7 @@ if [[ "$BROKEN_STATUS" -eq 0 ]]; then
 fi
 BROKEN_LOG="$TMP/broken.log"
 set +e
-timeout 20 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$TMP/broken" --demo-party >"$BROKEN_LOG" 2>&1
+timeout 20 "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --campaign "$TMP/broken" --demo-party >"$BROKEN_LOG" 2>&1
 BROKEN_GAME=$?
 set -e
 cat "$BROKEN_LOG"
@@ -68,7 +68,7 @@ reject_pack() {
   local label="$2"
   local log="$TMP/${label}.log"
   set +e
-  timeout 20 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$pack" --demo-party >"$log" 2>&1
+  timeout 20 "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --campaign "$pack" --demo-party >"$log" 2>&1
   local status=$?
   set -e
   cat "$log"
@@ -114,7 +114,7 @@ Path("$OVERRIDE/creatures/goblin.yaml").write_text(goblin)
 PY
 "$LINT_BIN" "$OVERRIDE"
 OVERRIDE_LOG="$TMP/override.log"
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$OVERRIDE" --demo-party --manor-smoke >"$OVERRIDE_LOG" 2>&1
+"$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --campaign "$OVERRIDE" --demo-party --manor-smoke >"$OVERRIDE_LOG" 2>&1
 grep -Eq "HEXCORE_SAMPLE_READY|MANOR_SMOKE_OK" "$OVERRIDE_LOG"
 MERGED="/tmp/hexcore-pack-cache/mount/override_pack/data/srd51/creatures/goblin.yaml"
 grep -q "hit_points: 9" "$MERGED"
@@ -131,7 +131,7 @@ config_version=5
 [application]
 config/name="pckprobe"
 EOF
-cp "$ROOT/sample/export_presets.cfg" "$PCK_PROJ/export_presets.cfg"
+cp "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}/export_presets.cfg" "$PCK_PROJ/export_presets.cfg"
 echo 'extends Node' >"$PCK_PROJ/campaign_script.gd"
 "$GODOT_BIN" --headless --path "$PCK_PROJ" --export-pack "Linux" "$TMP/screens.pck"
 SCRIPT_PACK="$TMP/script_pack"
@@ -139,7 +139,7 @@ cp -a "$ROOT/tests/fixtures/briarwatch_manor" "$SCRIPT_PACK"
 cp "$TMP/screens.pck" "$SCRIPT_PACK/screens.pck"
 SCRIPT_LOG="$TMP/script.log"
 set +e
-timeout 20 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$SCRIPT_PACK" --demo-party >"$SCRIPT_LOG" 2>&1
+timeout 20 "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --campaign "$SCRIPT_PACK" --demo-party >"$SCRIPT_LOG" 2>&1
 SCRIPT_STATUS=$?
 set -e
 cat "$SCRIPT_LOG"
@@ -157,7 +157,7 @@ config_version=5
 [application]
 config/name="empty"
 EOF
-cp "$ROOT/sample/export_presets.cfg" "$EMPTY_PROJ/export_presets.cfg"
+cp "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}/export_presets.cfg" "$EMPTY_PROJ/export_presets.cfg"
 set +e
 "$GODOT_BIN" --headless --path "$EMPTY_PROJ" --export-pack "Linux" "$TMP/empty-screens.pck" >"$TMP/empty-export.log" 2>&1
 set -e
@@ -184,7 +184,7 @@ fi
 echo "$EMPTY_LINT" | grep -q "directory offset"
 EMPTY_LOG="$TMP/empty-pck.log"
 set +e
-timeout 20 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$EMPTY_PACK" --allow-pack-scripts --demo-party >"$EMPTY_LOG" 2>&1
+timeout 20 "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --campaign "$EMPTY_PACK" --allow-pack-scripts --demo-party >"$EMPTY_LOG" 2>&1
 EMPTY_STATUS=$?
 set -e
 cat "$EMPTY_LOG"
@@ -197,7 +197,7 @@ grep -q "directory offset" "$EMPTY_LOG"
 
 echo "== corrupt glb =="
 CORRUPT_LOG="$TMP/corrupt_glb.log"
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --corrupt-glb-smoke >"$CORRUPT_LOG" 2>&1
+"$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --corrupt-glb-smoke >"$CORRUPT_LOG" 2>&1
 cat "$CORRUPT_LOG"
 grep -q "CORRUPT_GLB_SMOKE_OK" "$CORRUPT_LOG"
 
@@ -207,7 +207,7 @@ cp -a "$ROOT/tests/fixtures/briarwatch_manor" "$CORRUPT_PACK"
 printf 'not a glb' >"$CORRUPT_PACK/models/briar_steward.glb"
 CORRUPT_STEWARD_LOG="$TMP/corrupt_steward.log"
 set +e
-timeout 20 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$CORRUPT_PACK" --glb-smoke --demo-party >"$CORRUPT_STEWARD_LOG" 2>&1
+timeout 20 "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --campaign "$CORRUPT_PACK" --glb-smoke --demo-party >"$CORRUPT_STEWARD_LOG" 2>&1
 CORRUPT_STEWARD_STATUS=$?
 set -e
 cat "$CORRUPT_STEWARD_LOG"
@@ -218,7 +218,7 @@ fi
 
 echo "== runtime glb =="
 GLB_LOG="$TMP/glb.log"
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --glb-smoke --demo-party >"$GLB_LOG" 2>&1
+"$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --glb-smoke --demo-party >"$GLB_LOG" 2>&1
 cat "$GLB_LOG"
 grep -q "RUNTIME_GLB_SMOKE_OK" "$GLB_LOG"
 

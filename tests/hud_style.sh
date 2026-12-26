@@ -13,7 +13,7 @@ while IFS= read -r file; do
     echo "HUD script still uses Color(str(...)): $file" >&2
     fail=1
   fi
-done < <(find "$ROOT/sample" -type f \( -name 'main.gd' -o -name 'unit_figure.gd' -o -path '*/ui/hud/*.gd' -o -name 'yaml_config.gd' \) | sort)
+done < <(find "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -type f \( -name 'main.gd' -o -name 'unit_figure.gd' -o -path '*/ui/hud/*.gd' -o -name 'yaml_config.gd' \) | sort)
 
 if [[ "$fail" -ne 0 ]]; then
   echo "hud style check failed" >&2

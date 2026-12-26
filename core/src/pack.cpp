@@ -370,11 +370,38 @@ fs::path stage_pack_theme(const fs::path& pack_root, const fs::path& play, const
 
 }  // namespace
 
-std::string resolve_game_root(const std::string& hint) {
-  if (hint.empty()) {
-    return find_game_root_from(fs::current_path()).string();
+std::string configured_schema_root() {
+  if (const char* value = std::getenv("HEXCORE_SCHEMA_ROOT")) {
+    if (value[0] != '\0') {
+      return value;
+    }
   }
-  return find_game_root_from(hint).string();
+  return {};
+}
+
+std::string configured_data_root() {
+  if (const char* value = std::getenv("HEXCORE_DATA_ROOT")) {
+    if (value[0] != '\0') {
+      return value;
+    }
+  }
+  return {};
+}
+
+std::string configured_game_root(const std::string& hint) {
+  if (const char* value = std::getenv("HEXCORE_GAME_ROOT")) {
+    if (value[0] != '\0') {
+      return fs::absolute(value).string();
+    }
+  }
+  if (!hint.empty()) {
+    return fs::absolute(hint).string();
+  }
+  return fs::current_path().string();
+}
+
+std::string resolve_game_root(const std::string& hint) {
+  return configured_game_root(hint);
 }
 
 std::vector<std::string> default_campaign_search_dirs(const std::string& game_root,
@@ -395,12 +422,10 @@ std::vector<std::string> default_campaign_search_dirs(const std::string& game_ro
   if (!executable_dir.empty()) {
     add(fs::path(executable_dir) / "campaigns");
   }
-  const fs::path root = resolve_game_root(game_root);
-  add(root / "campaigns");
-  add(root / "packs");
+  const fs::path root = configured_game_root(game_root);
   add(root / "campaign");
+  add(root / "packs");
   add(root / "tests" / "fixtures");
-  add(root / "examples");
   return dirs;
 }
 
@@ -522,31 +547,20 @@ void extract_zip_pack(const std::string& zip_path, const std::string& dest_dir) 
 }
 
 MountedPack mount_campaign_pack(const std::string& game_root, const std::string& pack_path,
-                                const std::string& cache_dir) {
+                                const std::string& cache_dir, const std::string& schema_root,
+                                const std::string& data_root) {
   MountedPack mount;
-  mount.game_root = resolve_game_root(game_root);
+  mount.game_root = configured_game_root(game_root);
   fs::path root = mount.game_root;
-  if (!fs::exists(root / "schemas" / "v1" / "campaign.schema.yaml")) {
-    fs::path walk = fs::absolute(game_root);
-    while (walk.has_parent_path() && walk != walk.parent_path()) {
-      if (fs::exists(walk / "schemas" / "v1" / "campaign.schema.yaml") &&
-          fs::exists(walk / "data" / "srd51")) {
-        root = walk;
-        mount.game_root = root.string();
-        break;
-      }
-      walk = walk.parent_path();
-    }
+  const std::string schema_text = !schema_root.empty() ? schema_root : configured_schema_root();
+  const std::string data_text = !data_root.empty() ? data_root : configured_data_root();
+  if (schema_text.empty() || data_text.empty()) {
+    throw Error("mount requires HEXCORE_SCHEMA_ROOT and HEXCORE_DATA_ROOT, or explicit schema and data roots");
   }
-  if (!fs::exists(root / "schemas" / "v1" / "campaign.schema.yaml")) {
-    const fs::path cwd = fs::current_path();
-    if (fs::exists(cwd / "schemas" / "v1" / "campaign.schema.yaml")) {
-      root = cwd;
-      mount.game_root = root.string();
-    } else if (fs::exists(cwd.parent_path() / "schemas" / "v1" / "campaign.schema.yaml")) {
-      root = cwd.parent_path();
-      mount.game_root = root.string();
-    }
+  const fs::path schema_dir = fs::absolute(schema_text);
+  const fs::path data_dir = fs::absolute(data_text);
+  if (!fs::exists(schema_dir / "campaign.schema.yaml")) {
+    throw Error("schema root is missing campaign.schema.yaml: " + schema_dir.string());
   }
   const fs::path cache = cache_dir.empty() ? default_cache_dir(root) : fs::path(cache_dir);
   fs::create_directories(cache);
@@ -574,8 +588,11 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
   std::error_code remove_ec;
   fs::remove_all(play, remove_ec);
   fs::create_directories(play / "data" / "srd51");
-  fs::path srd_root = root / "data" / "srd51";
-  bool base_modded = !fs::exists(root / "data" / "srd51");
+  fs::path srd_root = data_dir / "srd51";
+  if (!fs::exists(srd_root) && fs::exists(data_dir) && data_dir.filename() == "srd51") {
+    srd_root = data_dir;
+  }
+  bool base_modded = !fs::exists(srd_root);
   if (!fs::exists(srd_root) && fs::exists(root / "packs" / "srd51.hxpak")) {
     const fs::path srd_dest = cache / "hxpak" / "srd51";
     const HxpakStatus srd_status = extract_hxpak((root / "packs" / "srd51.hxpak").string(), srd_dest.string());
@@ -606,7 +623,7 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
                   fs::copy_options::overwrite_existing);
   }
   if (fs::exists(fs::path(mount.pack_root) / "sounds.yaml")) {
-    const fs::path schema = root / "schemas" / "v1" / "sounds.schema.yaml";
+    const fs::path schema = schema_dir / "sounds.schema.yaml";
     SoundMap merged = load_sound_map_file((play / "data" / "srd51" / "sounds.yaml").string(),
                                           schema.string());
     merged = merge_sound_maps(
@@ -625,13 +642,15 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
   if (fs::exists(root / "maps")) {
     copy_tree(root / "maps", play / "maps");
   }
-  link_or_copy(root / "schemas", play / "schemas");
-  if (!fs::exists(play / "schemas" / "v1" / "campaign.schema.yaml")) {
-    throw Error("mounted pack is missing schemas from " + (root / "schemas").string());
+  fs::create_directories(play / "schemas" / "v1");
+  for (const auto& entry : fs::directory_iterator(schema_dir)) {
+    if (entry.is_regular_file()) {
+      fs::copy_file(entry.path(), play / "schemas" / "v1" / entry.path().filename(),
+                    fs::copy_options::overwrite_existing);
+    }
   }
-  link_or_copy(root / "examples", play / "examples");
-  if (fs::exists(root / "assets")) {
-    link_or_copy(root / "assets", play / "assets");
+  if (!fs::exists(play / "schemas" / "v1" / "campaign.schema.yaml")) {
+    throw Error("mounted pack is missing schemas from " + schema_dir.string());
   }
   if (const char* asset_root = std::getenv("HEXCORE_ASSET_ROOT")) {
     if (asset_root[0] != '\0' && fs::exists(asset_root)) {
@@ -780,8 +799,10 @@ DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string
       }
     }
     if (options.asset_root.empty()) {
-      options.asset_root = mount.game_root;
+      options.check_assets = false;
     }
+    options.schema_root = configured_schema_root();
+    options.data_root = configured_data_root();
     auto result = lint_path(mount.data_root, options);
     if (!result) {
       bag.error(pack_path, 1, 1, result.error());

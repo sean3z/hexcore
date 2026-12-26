@@ -1,7 +1,0 @@
-schema_version: 1
-id: mothwick.loot.satchel
-fixed:
-  - item: lost_satchel
-    quantity: 1
-gold:
-  gp: 4

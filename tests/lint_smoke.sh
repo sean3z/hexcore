@@ -23,10 +23,10 @@ PY
 
 # Point the sample at the broken pack by swapping data via a copied project tree.
 mkdir -p "$TMP/sample"
-cp -a "$ROOT/sample/." "$TMP/sample/"
+cp -a "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}/." "$TMP/sample/"
 # sample looks at ../data
 set +e
-timeout 20 "$GODOT_BIN" --headless --path "$TMP/sample" -- --demo-party >"$LOG" 2>&1
+timeout 20 "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --demo-party >"$LOG" 2>&1
 status=$?
 set -e
 cat "$LOG"

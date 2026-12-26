@@ -37,12 +37,13 @@ EOF
 
 printf 'RSRC\0\0\0\0binary' > "$TMP/binary.scn"
 
-"$BIN" validate-scene "$TMP/ok.tscn" --pack "$TMP" --shipped "$ROOT/sample"
-if "$BIN" validate-scene "$TMP/script.tscn" --pack "$TMP" --shipped "$ROOT/sample"; then
+mkdir -p "$TMP/shipped/assets/kaykit/dungeon"
+"$BIN" validate-scene "$TMP/ok.tscn" --pack "$TMP" --shipped "$TMP/shipped"
+if "$BIN" validate-scene "$TMP/script.tscn" --pack "$TMP" --shipped "$TMP/shipped"; then
   echo "MAP_SCENE_SECURITY_FAIL: GDScript scene was accepted" >&2
   exit 1
 fi
-if "$BIN" validate-scene "$TMP/binary.scn" --pack "$TMP" --shipped "$ROOT/sample"; then
+if "$BIN" validate-scene "$TMP/binary.scn" --pack "$TMP" --shipped "$TMP/shipped"; then
   echo "MAP_SCENE_SECURITY_FAIL: binary scene was accepted" >&2
   exit 1
 fi

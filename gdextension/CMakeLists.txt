@@ -2,6 +2,8 @@ find_package(Python3 3.4 REQUIRED)
 find_program(GIT git REQUIRED)
 
 set(GODOTCPP_TARGET "template_debug" CACHE STRING "godot-cpp target")
+set(HEXCORE_GDEXTENSION_OUTPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/bin" CACHE PATH
+    "Directory that receives the built Hexcore GDExtension library")
 
 FetchContent_Declare(godot-cpp
   GIT_REPOSITORY https://github.com/godotengine/godot-cpp.git
@@ -61,8 +63,8 @@ endif()
 set_target_properties(hexcore_gdextension PROPERTIES
   PREFIX "lib"
   OUTPUT_NAME "hexcore${GODOTCPP_SUFFIX}"
-  LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin"
-  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin"
+  LIBRARY_OUTPUT_DIRECTORY "${HEXCORE_GDEXTENSION_OUTPUT_DIR}"
+  RUNTIME_OUTPUT_DIRECTORY "${HEXCORE_GDEXTENSION_OUTPUT_DIR}"
 )
 
 if(MSVC)
@@ -73,23 +75,10 @@ else()
   set_source_files_properties(src/hexcore_encounter.cpp src/hexcore_session.cpp src/hexcore_creator.cpp src/hexcore_dice.cpp src/hexcore_pack.cpp PROPERTIES COMPILE_FLAGS "-fexceptions")
 endif()
 
-add_custom_command(TARGET hexcore_gdextension POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_SOURCE_DIR}/sample/bin"
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different
-          "$<TARGET_FILE:hexcore_gdextension>"
-          "${CMAKE_SOURCE_DIR}/sample/bin/$<TARGET_FILE_NAME:hexcore_gdextension>"
-)
-
 if(WIN32 OR MINGW OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
   add_custom_command(TARGET hexcore_gdextension POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:hexcore_gdextension>"
-            "${CMAKE_SOURCE_DIR}/gdextension/bin/libhexcore.windows.template_release.x86_64.dll"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "$<TARGET_FILE:hexcore_gdextension>"
-            "${CMAKE_SOURCE_DIR}/sample/bin/libhexcore.windows.template_release.x86_64.dll"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "$<TARGET_FILE:hexcore_gdextension>"
-            "${CMAKE_SOURCE_DIR}/sample/bin/libhexcore.windows.template_debug.x86_64.dll"
+            "${HEXCORE_GDEXTENSION_OUTPUT_DIR}/libhexcore.windows.template_release.x86_64.dll"
   )
 endif()

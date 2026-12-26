@@ -1,0 +1,13 @@
+schema_version: 1
+id: inn_upstairs
+name: Inn Upstairs
+start_room: upstairs
+rooms:
+  - id: upstairs
+    name: Upstairs
+    encounter: srd51/encounters/mothwick_inn_upstairs.yaml
+    entries:
+      - id: start
+        x: 8
+        y: 10
+doors: []

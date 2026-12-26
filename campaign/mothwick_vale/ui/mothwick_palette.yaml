@@ -1,7 +1,0 @@
-# Mothwick overlay on the base HUD palette. Only accents change.
-party_fallback: "#6f8f4e"
-enemy_fallback: "#b56a3a"
-initiative_party: "#6f8f4e"
-initiative_enemy: "#b56a3a"
-ring: "#d7c27a"
-hp_fill: "#7dae62"

@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <unordered_map>
@@ -140,23 +141,23 @@ PackLayout resolve_layout(const fs::path& input) {
   if (layout.repo_root.empty()) {
     layout.repo_root = find_repo(layout.pack_root);
   }
-  layout.schema_root = layout.repo_root / "schemas" / "v1";
-  if (!fs::exists(layout.schema_root) && fs::exists(layout.input / "schemas" / "v1")) {
+  if (const char* schema_root = std::getenv("HEXCORE_SCHEMA_ROOT")) {
+    if (schema_root[0] != '\0') {
+      layout.schema_root = schema_root;
+    }
+  }
+  if (layout.schema_root.empty()) {
     layout.schema_root = layout.input / "schemas" / "v1";
   }
-  if (!fs::exists(layout.schema_root) && fs::exists(layout.pack_root.parent_path() / "schemas" / "v1")) {
-    layout.schema_root = layout.pack_root.parent_path() / "schemas" / "v1";
+  if (const char* data_root = std::getenv("HEXCORE_DATA_ROOT")) {
+    if (data_root[0] != '\0') {
+      layout.data_root = data_root;
+    }
   }
   if (const char* asset_root = std::getenv("HEXCORE_ASSET_ROOT")) {
     if (asset_root[0] != '\0') {
       layout.asset_root = asset_root;
     }
-  }
-  if (layout.asset_root.empty() && fs::exists(layout.repo_root / "assets")) {
-    layout.asset_root = layout.repo_root / "assets";
-  }
-  if (layout.asset_root.empty()) {
-    layout.asset_root = layout.repo_root;
   }
   return layout;
 }
@@ -173,26 +174,22 @@ bool asset_exists(const PackLayout& layout, const std::string& ref) {
   if (ref.empty()) {
     return true;
   }
+  if (layout.asset_root.empty()) {
+    return true;
+  }
   std::vector<fs::path> candidates;
   if (ref.rfind("res://", 0) == 0) {
     const std::string rest = ref.substr(6);
     candidates.push_back(layout.asset_root / rest);
-    candidates.push_back(layout.repo_root / rest);
-    candidates.push_back(layout.repo_root / "assets" / rest);
     if (rest.rfind("assets/", 0) == 0) {
-      candidates.push_back(layout.repo_root / rest);
-      candidates.push_back(layout.asset_root / rest);
+      candidates.push_back(layout.asset_root / rest.substr(7));
     }
     if (rest.rfind("maps/", 0) == 0) {
-      candidates.push_back(layout.asset_root / rest);
-      candidates.push_back(layout.repo_root / rest);
-      candidates.push_back(layout.repo_root / "maps" / rest.substr(5));
+      candidates.push_back(layout.asset_root / "maps" / rest.substr(5));
     }
   } else {
-    candidates.push_back(layout.pack_root / ref);
-    candidates.push_back(layout.data_root / ref);
-    candidates.push_back(layout.repo_root / ref);
     candidates.push_back(layout.asset_root / ref);
+    candidates.push_back(layout.pack_root / ref);
   }
   for (const fs::path& candidate : candidates) {
     if (fs::exists(candidate)) {
@@ -1317,6 +1314,12 @@ DiagnosticBag lint_layout(const PackLayout& layout, const LintOptions& options) 
   }
   LoadedPack pack;
   pack.layout = layout;
+  if (!options.schema_root.empty()) {
+    pack.layout.schema_root = options.schema_root;
+  }
+  if (!options.data_root.empty()) {
+    pack.layout.data_root = options.data_root;
+  }
   if (!options.asset_root.empty()) {
     pack.layout.asset_root = options.asset_root;
   }
@@ -1357,7 +1360,33 @@ std::expected<DiagnosticBag, std::string> lint_path(const std::string& path, con
     DiagnosticBag bag = lint_campaign_pack(resolve_game_root(path), path);
     return bag;
   }
-  return lint_layout(resolve_layout(path), options);
+  LintOptions resolved = options;
+  if (resolved.schema_root.empty()) {
+    if (const char* schema_root = std::getenv("HEXCORE_SCHEMA_ROOT")) {
+      resolved.schema_root = schema_root;
+    }
+  }
+  if (resolved.data_root.empty()) {
+    if (const char* data_root = std::getenv("HEXCORE_DATA_ROOT")) {
+      resolved.data_root = data_root;
+    }
+  }
+  if (resolved.asset_root.empty()) {
+    if (const char* asset_root = std::getenv("HEXCORE_ASSET_ROOT")) {
+      resolved.asset_root = asset_root;
+    }
+  }
+  if (resolved.asset_root.empty()) {
+    resolved.check_assets = false;
+  }
+  PackLayout layout = resolve_layout(path);
+  if (!resolved.schema_root.empty()) {
+    layout.schema_root = resolved.schema_root;
+  }
+  if (!resolved.data_root.empty()) {
+    layout.data_root = resolved.data_root;
+  }
+  return lint_layout(layout, resolved);
 }
 
 DiagnosticBag validate_campaign_pack(const std::string& data_root,

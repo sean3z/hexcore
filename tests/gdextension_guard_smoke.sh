@@ -6,7 +6,7 @@ GODOT_BIN="${GODOT_BIN:-godot}"
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --gdextension-guard-smoke >"$LOG" 2>&1
+"$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --gdextension-guard-smoke >"$LOG" 2>&1
 status=$?
 cat "$LOG"
 if [[ "$status" -ne 0 ]]; then

@@ -8,7 +8,7 @@ run_size() {
   local size="$1"
   local log
   log="$(mktemp)"
-  "$GODOT_BIN" --headless --path "$ROOT/sample" -- --hud-layout-smoke --hud-size="$size" --demo-party >"$log" 2>&1
+  "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --hud-layout-smoke --hud-size="$size" --demo-party >"$log" 2>&1
   cat "$log"
   if ! grep -q "HEXCORE_HUD_LAYOUT_OK" "$log" || ! grep -q "HEXCORE_HOTBAR_FIT_OK demo" "$log" || ! grep -q "HEXCORE_HOTBAR_FIT_OK level5" "$log"; then
     echo "hud layout smoke failed at $size" >&2

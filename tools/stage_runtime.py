@@ -235,6 +235,7 @@ def _alias_dungeon_prop(files: list[Path], dest: Path, needle: str, alias: str) 
 
 def _pack_tool(repo: Path) -> Path | None:
     candidates = [
+        Path(os.environ["HEXCORE_BUILD_DIR"]) / "hexcore-pack" if os.environ.get("HEXCORE_BUILD_DIR") else repo / "build" / "hexcore-pack",
         repo / "build" / "hexcore-pack",
         repo / "build-linux" / "hexcore-pack",
         repo / "build" / "hexcore-pack.exe",
@@ -245,7 +246,7 @@ def _pack_tool(repo: Path) -> Path | None:
     return None
 
 
-def build_player_packs(repo: Path, dest: Path) -> None:
+def build_player_packs(repo: Path, dest: Path, campaign_root: Path | None = None) -> None:
     tool = _pack_tool(repo)
     if tool is None:
         raise SystemExit("hexcore-pack is required to stage player packs")
@@ -253,17 +254,24 @@ def build_player_packs(repo: Path, dest: Path) -> None:
     if not lint.is_file():
         lint = tool.with_name("hexcore-lint.exe")
     subprocess_build = __import__("subprocess")
-    for source in (
+    sources_to_lint = [
         repo / "data" / "srd51",
         repo / "tests" / "fixtures" / "briarwatch_manor",
         repo / "tests" / "fixtures" / "goblin_den",
-        repo / "campaign" / "mothwick_vale",
-    ):
+    ]
+    if campaign_root is not None and (campaign_root / "mothwick_vale").is_dir():
+        sources_to_lint.append(campaign_root / "mothwick_vale")
+    elif campaign_root is not None and (campaign_root / "pack.yaml").is_file():
+        sources_to_lint.append(campaign_root)
+    for source in sources_to_lint:
         lint_env = os.environ.copy()
-        asset_root = repo / "sample"
-        if asset_root.is_dir() and not lint_env.get("HEXCORE_ASSET_ROOT"):
-            lint_env["HEXCORE_ASSET_ROOT"] = str(asset_root)
-        checked = subprocess_build.run([str(lint), str(source)], check=False, env=lint_env)
+        lint_env.setdefault("HEXCORE_SCHEMA_ROOT", str(repo / "schemas" / "v1"))
+        lint_env.setdefault("HEXCORE_DATA_ROOT", str(repo / "data"))
+        checked = subprocess_build.run(
+            [str(lint), "--schema-root", lint_env["HEXCORE_SCHEMA_ROOT"], "--data-root", lint_env["HEXCORE_DATA_ROOT"], str(source)],
+            check=False,
+            env=lint_env,
+        )
         if checked.returncode != 0:
             raise SystemExit(f"lint failed for {source}")
     packs = dest / "packs"
@@ -278,8 +286,11 @@ def build_player_packs(repo: Path, dest: Path) -> None:
     shutil.copy2(repo / "examples" / "rules.yaml", srd_stage / "rules.yaml")
     sources = {
         "srd51": srd_stage,
-        "mothwick_vale": repo / "campaign" / "mothwick_vale",
     }
+    if campaign_root is not None:
+        pack_dir = campaign_root / "mothwick_vale" if (campaign_root / "mothwick_vale" / "pack.yaml").is_file() else campaign_root
+        if (pack_dir / "pack.yaml").is_file():
+            sources[pack_dir.name] = pack_dir
     key = os.environ.get("HEXCORE_SIGNING_KEY", "").strip()
     for pack_id, source in sources.items():
         output = packs / f"{pack_id}.hxpak"
@@ -297,17 +308,27 @@ def build_player_packs(repo: Path, dest: Path) -> None:
     shutil.rmtree(stage_root)
 
 
-def stage(repo: Path, dest: Path, extras_dir: Path | None = None) -> None:
+def stage(repo: Path, dest: Path, extras_dir: Path | None = None, game_root: Path | None = None,
+          campaign_root: Path | None = None, asset_root: Path | None = None) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     copy_tree(repo / "schemas", dest / "schemas")
-    build_player_packs(repo, dest)
-    copy_tree(repo / "assets", dest / "assets")
+    build_player_packs(repo, dest, campaign_root)
+    assets = asset_root if asset_root is not None else (game_root / "assets" if game_root is not None else None)
+    if assets is not None and assets.is_dir():
+        copy_tree(assets, dest / "assets")
     leftover_extras = dest / "assets" / "kaykit" / "extras"
     if leftover_extras.exists() and extras_dir is None:
         shutil.rmtree(leftover_extras)
-    copy_tree(repo / "sample" / "maps", dest / "maps")
+    maps = None
+    if game_root is not None and (game_root / "maps").is_dir():
+        maps = game_root / "maps"
+    elif asset_root is not None and (asset_root / "maps").is_dir():
+        maps = asset_root / "maps"
+    if maps is not None:
+        copy_tree(maps, dest / "maps")
     copy_tree(repo / "docs", dest / "docs")
     credits = dest / "assets"
+    credits.mkdir(parents=True, exist_ok=True)
     for name in LICENSE_FILES:
         src = repo / name
         if src.exists():
@@ -323,12 +344,22 @@ def stage(repo: Path, dest: Path, extras_dir: Path | None = None) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--repo", required=True)
+    parser.add_argument("--repo", default=os.environ.get("HEXCORE_ROOT", ""))
+    parser.add_argument("--hexcore-root", default="")
+    parser.add_argument("--game-root", default=os.environ.get("HEXCORE_GAME_ROOT", ""))
+    parser.add_argument("--campaign-root", default=os.environ.get("HEXCORE_CAMPAIGN_ROOT", ""))
+    parser.add_argument("--asset-root", default=os.environ.get("HEXCORE_ASSET_ROOT", ""))
     parser.add_argument("--dest", required=True)
     parser.add_argument("--extras", default="")
     args = parser.parse_args()
+    repo = Path(args.hexcore_root or args.repo)
+    if not repo:
+        raise SystemExit("pass --hexcore-root or set HEXCORE_ROOT")
     extras = Path(args.extras) if args.extras else extras_dir_from_env()
-    stage(Path(args.repo), Path(args.dest), extras)
+    game_root = Path(args.game_root) if args.game_root else None
+    campaign_root = Path(args.campaign_root) if args.campaign_root else None
+    asset_root = Path(args.asset_root) if args.asset_root else None
+    stage(repo, Path(args.dest), extras, game_root, campaign_root, asset_root)
 
 
 if __name__ == "__main__":

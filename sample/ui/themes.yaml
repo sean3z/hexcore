@@ -1,5 +1,0 @@
-# Shipped Theme ids. A pack.yaml theme field may name one of these ids
-# or a pack-relative .tres path. An omitted theme uses default.
-default: gothic
-gothic: res://ui/hexcore_theme.tres
-parchment: res://ui/parchment_theme.tres

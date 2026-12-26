@@ -19,7 +19,7 @@ void test_doors() {
 
   const std::string root = HEXCORE_SOURCE_DIR;
   const EncounterDef upstairs = load_encounter_file(
-      root + "/campaign/mothwick_vale/encounters/mothwick_inn_upstairs.yaml",
+      root + "/tests/fixtures/inn_upstairs/encounters/mothwick_inn_upstairs.yaml",
       root + "/schemas/v1/encounter.schema.yaml");
   CHECK_EQ(upstairs.doors.size(), 4u);
   CHECK(upstairs.doors[2].closed);
@@ -28,7 +28,8 @@ void test_doors() {
   CHECK_EQ(upstairs.doors[2].on_open[0].type, "start_dialogue");
   CHECK_EQ(upstairs.doors[2].on_open[0].key, "ulric");
 
-  set_active_campaign_pack(root + "/campaign/mothwick_vale");
+  set_active_campaign_pack(root + "/tests/fixtures/inn_upstairs");
+  mount_campaign_pack(root, root + "/tests/fixtures/inn_upstairs");
   DiceEngine dice(11);
   Encounter encounter(dice);
   encounter.load_from_data_root(root + "/data",

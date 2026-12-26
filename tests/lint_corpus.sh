@@ -2,6 +2,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export HEXCORE_SCHEMA_ROOT="${HEXCORE_SCHEMA_ROOT:-$ROOT/schemas/v1}"
+export HEXCORE_DATA_ROOT="${HEXCORE_DATA_ROOT:-$ROOT/data}"
 LINT_BIN="${LINT_BIN:-$ROOT/build-core/hexcore-lint}"
 if [[ ! -x "$LINT_BIN" ]]; then
   LINT_BIN="$ROOT/build/hexcore-lint"
@@ -28,13 +30,6 @@ if ! grep -q "0 errors" <<<"$DEN"; then
   echo "goblin den pack is not lint-clean" >&2
   exit 1
 fi
-echo "== example Mothwick Vale pack =="
-VALE="$("$LINT_BIN" "$ROOT/campaign/mothwick_vale")"
-echo "$VALE"
-if ! grep -q "0 errors" <<<"$VALE"; then
-  echo "mothwick vale pack is not lint-clean" >&2
-  exit 1
-fi
 
 fail=0
 for case_dir in "$ROOT/tests/lint_corpus"/*; do
@@ -49,8 +44,10 @@ for case_dir in "$ROOT/tests/lint_corpus"/*; do
   cp -a "$ROOT/tests/fixtures/briarwatch_manor/." "$tmp/data/srd51/"
   rm -f "$tmp/data/srd51/pack.yaml"
   ln -s "$ROOT/schemas" "$tmp/schemas"
-  ln -s "$ROOT/sample" "$tmp/sample"
-  ln -s "$ROOT/assets" "$tmp/assets"
+  mkdir -p "$tmp/asset-root"
+  export HEXCORE_SCHEMA_ROOT="$ROOT/schemas/v1"
+  export HEXCORE_DATA_ROOT="$tmp/data"
+  export HEXCORE_ASSET_ROOT="$tmp/asset-root"
   if [[ -d "$case_dir/overlay" ]]; then
     cp -a "$case_dir/overlay/." "$tmp/data/srd51/"
   fi

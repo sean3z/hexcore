@@ -51,8 +51,11 @@ struct ResolvedTheme {
   std::string error;
 };
 
-// Game root holds data/srd51, schemas/v1, and examples/rules.yaml.
+// Consumer game root. Schema and SRD data roots are passed separately.
 std::string resolve_game_root(const std::string& hint);
+std::string configured_schema_root();
+std::string configured_data_root();
+std::string configured_game_root(const std::string& hint = {});
 
 std::vector<std::string> default_campaign_search_dirs(const std::string& game_root,
                                                       const std::string& executable_dir = {});
@@ -67,7 +70,9 @@ void extract_zip_pack(const std::string& zip_path, const std::string& dest_dir);
 // Merge base SRD 5.1 with a campaign pack. Pack entries add or replace by id.
 // Writes a playable data root under cache_dir and returns the mount.
 MountedPack mount_campaign_pack(const std::string& game_root, const std::string& pack_path,
-                                const std::string& cache_dir = {});
+                                const std::string& cache_dir = {},
+                                const std::string& schema_root = {},
+                                const std::string& data_root = {});
 
 // Remount the pack selected with set_active_campaign_pack. Does not choose a pack.
 MountedPack ensure_default_mount(const std::string& game_root_or_data_root,

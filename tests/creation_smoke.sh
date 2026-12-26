@@ -6,7 +6,7 @@ GODOT_BIN="${GODOT_BIN:-godot}"
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --creation-smoke >"$LOG" 2>&1
+"$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --creation-smoke >"$LOG" 2>&1
 cat "$LOG"
 if grep -q "Invalid color" "$LOG"; then
   echo "creation smoke failed: invalid color in log" >&2

@@ -8,7 +8,7 @@ LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 
 set +e
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$PACK" --demo-party --goblin-den-smoke >"$LOG" 2>&1
+"$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --campaign "$PACK" --demo-party --goblin-den-smoke >"$LOG" 2>&1
 status=$?
 set -e
 cat "$LOG"

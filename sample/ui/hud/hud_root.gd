@@ -92,7 +92,7 @@ func _layout_hud() -> void:
 	var log_w := clampf(view.x * 0.22, LOG_MIN, LOG_MAX)
 	if narrow:
 		log_w = clampf(view.x * 0.24, 240.0, 320.0)
-	_place_status()
+	_place_status(party_w)
 	_place_party(party_w, short)
 	_place_initiative(party_w, log_w)
 	_place_log(log_w, short, narrow)
@@ -104,15 +104,18 @@ func _layout_hud() -> void:
 		var select := slots.get("party_select") as Control
 		select.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-func _place_status() -> void:
+func _place_status(party_w: float) -> void:
 	var status := slots.get("status") as Control
 	if status == null:
 		return
+	if status.has_method("fit_to_width"):
+		status.fit_to_width(party_w)
+	var height := maxf(status.get_combined_minimum_size().y, 48.0)
 	status.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	status.offset_left = SAFE
 	status.offset_top = 12.0
-	status.offset_right = SAFE + 220.0
-	status.offset_bottom = 56.0
+	status.offset_right = SAFE + party_w
+	status.offset_bottom = 12.0 + height
 	status.grow_horizontal = Control.GROW_DIRECTION_END
 	status.grow_vertical = Control.GROW_DIRECTION_END
 
@@ -120,13 +123,17 @@ func _place_party(party_w: float, short: bool) -> void:
 	var party := slots.get("party_bar") as Control
 	if party == null:
 		return
+	var status := slots.get("status") as Control
+	var top := 72.0
+	if status != null:
+		top = status.offset_bottom + 12.0
 	party.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	party.anchor_left = 0.0
 	party.anchor_right = 0.0
 	party.anchor_top = 0.0
 	party.anchor_bottom = 1.0
 	party.offset_left = SAFE
-	party.offset_top = 68.0 if not short else 56.0
+	party.offset_top = top
 	party.offset_right = SAFE + party_w
 	party.offset_bottom = -188.0 if not short else -164.0
 	party.grow_horizontal = Control.GROW_DIRECTION_END
@@ -165,7 +172,11 @@ func _place_log(log_w: float, short: bool, narrow: bool) -> void:
 	log_panel.anchor_bottom = 1.0
 	log_panel.offset_left = -(SAFE + log_w)
 	log_panel.offset_right = -SAFE
-	log_panel.offset_top = 272.0 if not short else 244.0
+	var ribbon := 196.0 if not short else 176.0
+	var bar := slots.get("initiative") as Control
+	if bar != null:
+		ribbon = bar.offset_bottom
+	log_panel.offset_top = ribbon + 12.0 + 84.0 + 16.0
 	log_panel.offset_bottom = -188.0 if not short else -164.0
 	log_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	log_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -214,10 +225,10 @@ func _place_turn_banner() -> void:
 	banner.anchor_right = 0.5
 	banner.anchor_top = 0.0
 	banner.anchor_bottom = 0.0
-	banner.offset_left = -280.0
-	banner.offset_right = 280.0
+	banner.offset_left = -340.0
+	banner.offset_right = 340.0
 	banner.offset_top = top
-	banner.offset_bottom = top + 52.0
+	banner.offset_bottom = top + 84.0
 
 func _place_center_panel(node: Variant, max_w: float, max_h: float) -> void:
 	if not (node is Control):

@@ -22,6 +22,7 @@ class HexcoreArea : public Node3D {
   Vector3 get_bounds_min() const;
   void set_bounds_max(const Vector3& value);
   Vector3 get_bounds_max() const;
+  void register_area();
   void register_with_areas();
 
  private:
@@ -141,6 +142,8 @@ class HexcoreCombatGrid : public Node3D {
   Vector3 get_bounds_min() const;
   void set_bounds_max(const Vector3& value);
   Vector3 get_bounds_max() const;
+  void derive_grid();
+  void derive_grid_from_navmesh(const PackedVector3Array& samples);
   void derive_from_bounds();
   void derive_from_navmesh(const PackedVector3Array& samples);
   int get_width() const;

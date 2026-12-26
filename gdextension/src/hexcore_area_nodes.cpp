@@ -30,6 +30,7 @@ void HexcoreArea::_bind_methods() {
   ClassDB::bind_method(D_METHOD("get_bounds_min"), &HexcoreArea::get_bounds_min);
   ClassDB::bind_method(D_METHOD("set_bounds_max", "value"), &HexcoreArea::set_bounds_max);
   ClassDB::bind_method(D_METHOD("get_bounds_max"), &HexcoreArea::get_bounds_max);
+  ClassDB::bind_method(D_METHOD("register_area"), &HexcoreArea::register_area);
   ClassDB::bind_method(D_METHOD("register_with_areas"), &HexcoreArea::register_with_areas);
   ADD_PROPERTY(PropertyInfo(Variant::STRING, "area_id"), "set_area_id", "get_area_id");
   ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "bounds_min"), "set_bounds_min", "get_bounds_min");
@@ -38,7 +39,7 @@ void HexcoreArea::_bind_methods() {
 
 void HexcoreArea::_notification(int what) {
   if (what == NOTIFICATION_READY) {
-    register_with_areas();
+    register_area();
   } else if (what == NOTIFICATION_EXIT_TREE && !area_id_.is_empty()) {
     hexcore::live_areas().unregister_node(utf8(area_id_));
   }
@@ -51,7 +52,9 @@ Vector3 HexcoreArea::get_bounds_min() const { return bounds_min_; }
 void HexcoreArea::set_bounds_max(const Vector3& value) { bounds_max_ = value; }
 Vector3 HexcoreArea::get_bounds_max() const { return bounds_max_; }
 
-void HexcoreArea::register_with_areas() {
+void HexcoreArea::register_with_areas() { register_area(); }
+
+void HexcoreArea::register_area() {
   if (area_id_.is_empty()) {
     area_id_ = get_name();
   }
@@ -237,6 +240,9 @@ void HexcoreCombatGrid::_bind_methods() {
   ClassDB::bind_method(D_METHOD("get_bounds_min"), &HexcoreCombatGrid::get_bounds_min);
   ClassDB::bind_method(D_METHOD("set_bounds_max", "value"), &HexcoreCombatGrid::set_bounds_max);
   ClassDB::bind_method(D_METHOD("get_bounds_max"), &HexcoreCombatGrid::get_bounds_max);
+  ClassDB::bind_method(D_METHOD("derive_grid"), &HexcoreCombatGrid::derive_grid);
+  ClassDB::bind_method(D_METHOD("derive_grid_from_navmesh", "samples"),
+                       &HexcoreCombatGrid::derive_grid_from_navmesh);
   ClassDB::bind_method(D_METHOD("derive_from_bounds"), &HexcoreCombatGrid::derive_from_bounds);
   ClassDB::bind_method(D_METHOD("derive_from_navmesh", "samples"), &HexcoreCombatGrid::derive_from_navmesh);
   ClassDB::bind_method(D_METHOD("get_width"), &HexcoreCombatGrid::get_width);
@@ -251,7 +257,9 @@ Vector3 HexcoreCombatGrid::get_bounds_min() const { return bounds_min_; }
 void HexcoreCombatGrid::set_bounds_max(const Vector3& value) { bounds_max_ = value; }
 Vector3 HexcoreCombatGrid::get_bounds_max() const { return bounds_max_; }
 
-void HexcoreCombatGrid::derive_from_bounds() {
+void HexcoreCombatGrid::derive_from_bounds() { derive_grid(); }
+
+void HexcoreCombatGrid::derive_grid() {
   const hexcore::GridMap grid =
       hexcore::derive_combat_grid(bounds_min_.x, bounds_min_.z, bounds_max_.x, bounds_max_.z);
   width_ = grid.width;
@@ -262,6 +270,10 @@ void HexcoreCombatGrid::derive_from_bounds() {
 }
 
 void HexcoreCombatGrid::derive_from_navmesh(const PackedVector3Array& samples) {
+  derive_grid_from_navmesh(samples);
+}
+
+void HexcoreCombatGrid::derive_grid_from_navmesh(const PackedVector3Array& samples) {
   std::vector<std::pair<float, float>> walkable;
   for (int i = 0; i < samples.size(); ++i) {
     walkable.push_back({samples[i].x, samples[i].z});

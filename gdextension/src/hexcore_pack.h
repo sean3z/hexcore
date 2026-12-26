@@ -31,11 +31,11 @@ class HexcorePack : public RefCounted {
   String play_data_root(const String& data_root) const;
   String game_version() const;
   int protocol_version() const;
-  String resolve_model(const String& model_path) const;
+  String resolve_model(const String& model_id) const;
   bool pck_contains_scripts(const String& pck_path) const;
   String validate_pck(const String& pck_path) const;
   String validate_map_scene(const String& scene_path, const String& pack_root,
-                            const String& shipped_root) const;
+                            const String& asset_root) const;
   bool load_sound_map(const String& data_root);
   Dictionary resolve_sound(const Dictionary& event) const;
   String pack_handshake_error(const Array& client_packs) const;

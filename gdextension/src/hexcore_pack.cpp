@@ -72,10 +72,10 @@ void HexcorePack::_bind_methods() {
   ClassDB::bind_method(D_METHOD("play_data_root", "data_root"), &HexcorePack::play_data_root);
   ClassDB::bind_method(D_METHOD("game_version"), &HexcorePack::game_version);
   ClassDB::bind_method(D_METHOD("protocol_version"), &HexcorePack::protocol_version);
-  ClassDB::bind_method(D_METHOD("resolve_model", "model_path"), &HexcorePack::resolve_model);
+  ClassDB::bind_method(D_METHOD("resolve_model", "model_id"), &HexcorePack::resolve_model);
   ClassDB::bind_method(D_METHOD("pck_contains_scripts", "pck_path"), &HexcorePack::pck_contains_scripts);
   ClassDB::bind_method(D_METHOD("validate_pck", "pck_path"), &HexcorePack::validate_pck);
-  ClassDB::bind_method(D_METHOD("validate_map_scene", "scene_path", "pack_root", "shipped_root"),
+  ClassDB::bind_method(D_METHOD("validate_map_scene", "scene_path", "pack_root", "asset_root"),
                        &HexcorePack::validate_map_scene);
   ClassDB::bind_method(D_METHOD("load_sound_map", "data_root"), &HexcorePack::load_sound_map);
   ClassDB::bind_method(D_METHOD("resolve_sound", "event"), &HexcorePack::resolve_sound);
@@ -166,10 +166,10 @@ String HexcorePack::game_version() const { return String(hexcore::kGameVersion);
 
 int HexcorePack::protocol_version() const { return hexcore::kProtocolVersion; }
 
-String HexcorePack::resolve_model(const String& model_path) const {
-  const std::string path = utf8(model_path);
+String HexcorePack::resolve_model(const String& model_id) const {
+  const std::string path = utf8(model_id);
   if (path.empty() || path.rfind("res://", 0) == 0 || path.rfind("user://", 0) == 0) {
-    return model_path;
+    return model_id;
   }
   if (hexcore::looks_like_asset_id(path)) {
     const hexcore::ResolvedAsset resolved = hexcore::resolve_model_asset(path);
@@ -181,7 +181,7 @@ String HexcorePack::resolve_model(const String& model_path) const {
   const hexcore::MountedPack mount = hexcore::active_mount();
   const std::filesystem::path raw(path);
   if (raw.is_absolute() && std::filesystem::exists(raw)) {
-    return model_path;
+    return model_id;
   }
   if (!mount.pack_root.empty()) {
     const std::filesystem::path candidate = std::filesystem::path(mount.pack_root) / path;
@@ -195,7 +195,7 @@ String HexcorePack::resolve_model(const String& model_path) const {
       return String(candidate.string().c_str());
     }
   }
-  return model_path;
+  return model_id;
 }
 
 bool HexcorePack::pck_contains_scripts(const String& pck_path) const {
@@ -207,8 +207,8 @@ String HexcorePack::validate_pck(const String& pck_path) const {
 }
 
 String HexcorePack::validate_map_scene(const String& scene_path, const String& pack_root,
-                                       const String& shipped_root) const {
-  return String(hexcore::validate_map_scene(utf8(scene_path), utf8(pack_root), utf8(shipped_root))
+                                       const String& asset_root) const {
+  return String(hexcore::validate_map_scene(utf8(scene_path), utf8(pack_root), utf8(asset_root))
                     .c_str());
 }
 

@@ -1,15 +1,14 @@
 # Audio
 
-Hexcore keeps rules and gameplay event emission in the C++ core. The Godot
-sample plays ambient loops, music, and sound effects. Headless runs skip
-playback so `--headless` smokes stay silent and deterministic.
+Hexcore keeps rules and gameplay event emission in the C++ core. The
+consumer plays ambient loops, music, and sound effects.
 
 Room `ambient` and `music` tracks are documented in [immersion.md](immersion.md).
 This page covers the sound-effect map.
 
 ## Sound map
 
-The shipped map is [`data/srd51/sounds.yaml`](../data/srd51/sounds.yaml).
+The SRD map is [`data/srd51/sounds.yaml`](../data/srd51/sounds.yaml).
 Each cue names an event, one or more `.ogg` or `.wav` files, and optional
 filters:
 
@@ -38,7 +37,7 @@ cues:
 ```
 
 Resolution picks the most specific matching cue: event, then weapon, damage
-type, and spell school. The sample chooses one file at random and applies
+type, and spell school. A consumer chooses one file at random and applies
 pitch and volume jitter. World events play on `AudioStreamPlayer3D`. UI,
 dice, gold, rest, dialogue, and level-up cues play without a world position.
 
@@ -48,9 +47,9 @@ gold, level-up, rest, dialogue open, and UI. `door_open` and `door_close`
 are mapped now. Room travel emits `door_open`. Opening a guest-room door
 emits `door_open`, and closing that door emits `door_close`.
 
-Press F8 in play for master, ambient, music, and SFX sliders. The sample
-stores those values in `user://hexcore_audio.cfg`. Slider styling comes from
-the active Theme.
+A consumer may expose master, ambient, music, and SFX sliders and store
+those values in `user://hexcore_audio.cfg`. Slider styling comes from the
+consumer Theme.
 
 ## Pack overrides
 

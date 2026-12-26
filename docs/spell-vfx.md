@@ -1,8 +1,7 @@
 # Spell visual effects
 
-Hexcore keeps spell rules and event emission in the C++ core. The Godot sample
-plays low-poly effects from those events. Headless runs skip particles, shake,
-and playback so smokes stay silent and deterministic.
+Hexcore keeps spell rules and event emission in the C++ core. The consumer
+plays effects from those events.
 
 ## Core events
 

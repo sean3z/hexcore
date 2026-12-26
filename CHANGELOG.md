@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Hexcore is a framework repository. The playable game lives in the consumer.
+- Assets resolve by id through `Hexcore.assets`. Hexcore ships no game art.
+- Plain YAML content loads from `res://data` with no `.hxpak` required.
+- Native area nodes and in-place combat bubbles.
+- Starter template and `docs/getting-started.md` / `docs/api.md`.
+- SDK-only release zips for Linux x86_64 and Windows x86_64.
+- Leftover all-in-one game tests, player docs, and sample export paths removed.
+- 0.x API names cleaned up, with deprecated aliases listed in `docs/api.md`.
+
 ## v0.1.3
 
 - Windows playability, cheaper 3D, and a scaling HUD (#33)

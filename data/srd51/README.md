@@ -1,7 +1,7 @@
-# SRD 5.1 sample pack
+# SRD 5.1 content
 
-This directory holds SRD 5.1 content used by the loader tests and the
-sample: creatures from CR 1/8 to 4, spells through 3rd level, all 12 class
+This directory holds SRD 5.1 content used by the loader tests and consumers:
+creatures from CR 1/8 to 4, spells through 3rd level, all 12 class
 tables through level 20, races, backgrounds, lights, three level-3 player
 characters, a skirmish encounter, and a darker exploration ambush.
 Briarwatch Manor lives in `tests/fixtures/briarwatch_manor` and Goblin Den lives

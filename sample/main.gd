@@ -229,11 +229,18 @@ func _unhandled_input(event: InputEvent) -> void:
 func _update_hover() -> void:
 	var hit := _raycast()
 	if hit.is_empty():
+		if hover_cell != Vector2i(-1, -1) and has_method("_refresh_nameplate_visibility"):
+			hover_cell = Vector2i(-1, -1)
+			_refresh_nameplate_visibility()
 		hover_cell = Vector2i(-1, -1)
 		hover_label.visible = false
 		_update_overlays()
 		return
-	hover_cell = hit.get("cell", Vector2i(-1, -1))
+	var next_hover: Vector2i = hit.get("cell", Vector2i(-1, -1))
+	if next_hover != hover_cell and has_method("_refresh_nameplate_visibility"):
+		hover_cell = next_hover
+		_refresh_nameplate_visibility()
+	hover_cell = next_hover
 	var key := "%s:%s:%s:%s" % [mode, selected_attack, selected_spell, hover_cell]
 	if key != last_overlay_key:
 		last_overlay_key = key

@@ -1,9 +1,9 @@
 extends Node3D
 
-const BAR_WIDTH_PX := 72.0
-const BAR_HEIGHT_PX := 5.0
-const TEX_W := 144
-const TEX_H := 10
+const BAR_WIDTH_PX := 56.0
+const BAR_HEIGHT_PX := 4.0
+const TEX_W := 112
+const TEX_H := 8
 const OVERLAY_PRIORITY := 16
 const NAME_FONT_SIZE := 17
 const HP_FONT_SIZE := 13
@@ -218,7 +218,8 @@ func apply_vitals(hp: int, max_hp: int, temp_hp: int = 0) -> void:
 	last_temp_hp = next_temp
 	_ensure_hp_text()
 	if hp_text != null:
-		hp_text.text = "%d/%d" % [last_hp, last_max_hp]
+		hp_text.text = ""
+		hp_text.visible = false
 	_paint_bar()
 
 func set_footprint(width: float) -> void:

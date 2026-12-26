@@ -10628,7 +10628,16 @@ func _spawn_roll_popups(entries: Array) -> void:
 			kept.append(chunk)
 	if not initiative_totals.is_empty() and turn_bar != null and turn_bar.has_method("show_initiative_badges"):
 		turn_bar.show_initiative_badges(initiative_totals)
+	var area_saves := 0
 	for chunk in kept:
+		var save_popup := false
+		for entry in chunk:
+			if str(entry.get("label", "")).to_lower().contains("save"):
+				save_popup = true
+		if save_popup:
+			area_saves += 1
+			if area_saves > 2:
+				continue
 		var popup := PanelContainer.new()
 		popup.set_script(roll_popup_script)
 		if hud_root is Control and (hud_root as Control).theme != null:

@@ -43,9 +43,11 @@ func _ready() -> void:
 	for entry in props:
 		_place(str(entry.get("path", "")), float(entry.get("x", 0.0)), float(entry.get("z", 0.0)), float(entry.get("yaw", 0.0)), float(entry.get("scale", 1.0)))
 	if layout_id == "oath_keep":
-		_build_hearth(Vector3(6.0, 0.0, 18.0))
+		_place(DUNGEON + "chest.glb", 6.0, 18.0, 20.0, 1.1)
+		_place(HALLOWEEN + "lantern_standing.glb", 7.4, 17.2, 0.0, 1.2)
 	elif layout_id == "ash_watch":
-		_build_hearth(Vector3(26.0, 0.0, 18.0))
+		_place(DUNGEON + "chest.glb", 26.0, 18.0, -15.0, 1.1)
+		_place(HALLOWEEN + "candle_triple.glb", 24.6, 17.4, 0.0, 1.2)
 
 func _build_room() -> void:
 	var floor_path := DUNGEON + "floor_wood_large.gltf.glb"

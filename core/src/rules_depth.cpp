@@ -183,10 +183,6 @@ void Encounter::apply_on_hit_rider(Actor& attacker, Actor& target, const WeaponA
       log_line(target.name + " is " + condition_name(condition));
     }
   }
-  if (attacker.hexed_by == attacker.id || target.hexed_by == attacker.id) {
-    dice_.set_roll_label("Hex");
-    apply_damage(target, dice_.roll("1d6").total, DamageType::Necrotic, false, attacker.id);
-  }
   if (target.marked_by == attacker.id) {
     dice_.set_roll_label("Hunter's Mark");
     apply_damage(target, dice_.roll("1d6").total, DamageType::Force, false, attacker.id);

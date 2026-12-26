@@ -37,6 +37,16 @@ CheckResult resolve_d20(DiceEngine& dice, const CheckRequest& request, EventType
     result.total = event.value;
   }
 
+  dice.revise_last(result.ability_mod + result.proficiency + result.extra, result.total);
+  if (RollLogEntry* entry = dice.last_entry()) {
+    if (entry->actor_id.empty()) {
+      entry->actor_id = request.source_id;
+    }
+    if (entry->label.empty()) {
+      entry->label = type == EventType::SavingThrow ? "Save" : "Check";
+    }
+  }
+
   // 2014 ability checks and saving throws succeed when the total meets the DC.
   // Natural 20 and natural 1 are not automatic success or failure here.
   result.success = result.total >= result.dc;

@@ -25,10 +25,23 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="LogTitle" type="Label" parent="Box"]
+[node name="Header" type="HBoxContainer" parent="Box"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LogTitle" type="Label" parent="Box/Header"]
 theme_type_variation = &"ModeLabel"
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Combat log"
+
+[node name="LogToggle" type="Button" parent="Box/Header"]
+unique_name_in_owner = true
+theme_type_variation = &"LogToggle"
+layout_mode = 2
+custom_minimum_size = Vector2(32, 28)
+tooltip_text = "Expand combat log"
+text = "▴"
 
 [node name="LogScroll" type="ScrollContainer" parent="Box"]
 unique_name_in_owner = true

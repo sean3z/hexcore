@@ -148,6 +148,8 @@ void DiceEngine::reseed(std::uint64_t seed) {
   seed_ = seed;
   rng_.seed(seed);
   log_.clear();
+  next_group_ = 1;
+  end_roll_group();
 }
 
 std::uint64_t DiceEngine::next_u64() { return rng_(); }
@@ -170,7 +172,11 @@ int DiceEngine::roll_die(int sides) {
   DiceExpr expr;
   expr.count = 1;
   expr.sides = sides;
-  return roll(expr).total;
+  const int face = roll(expr).total;
+  if (RollLogEntry* entry = last_entry()) {
+    entry->label = entry->label.empty() ? "Die" : entry->label;
+  }
+  return face;
 }
 
 RollResult DiceEngine::roll(std::string_view notation) {
@@ -238,8 +244,102 @@ RollResult DiceEngine::roll(const DiceExpr& expr) {
   entry.dropped = result.dropped;
   entry.modifier = expr.modifier;
   entry.total = result.total;
+  entry.sides = expr.sides;
   log_.push_back(std::move(entry));
+  stamp_last();
   return result;
+}
+
+void DiceEngine::stamp_last() {
+  if (log_.empty()) {
+    return;
+  }
+  RollLogEntry& entry = log_.back();
+  entry.group = open_group_;
+  entry.actor_id = open_actor_;
+  entry.label = open_label_;
+}
+
+void DiceEngine::begin_roll_group(std::string actor_id) {
+  open_group_ = next_group_++;
+  open_actor_ = std::move(actor_id);
+  open_label_.clear();
+}
+
+void DiceEngine::set_roll_label(std::string label) { open_label_ = std::move(label); }
+
+void DiceEngine::end_roll_group() {
+  open_group_ = 0;
+  open_actor_.clear();
+  open_label_.clear();
+}
+
+RollLogEntry* DiceEngine::last_entry() {
+  if (log_.empty()) {
+    return nullptr;
+  }
+  return &log_.back();
+}
+
+void DiceEngine::tag_last(std::string outcome, std::string damage_type, std::string mitigation) {
+  RollLogEntry* entry = last_entry();
+  if (entry == nullptr) {
+    return;
+  }
+  if (!outcome.empty()) {
+    entry->outcome = std::move(outcome);
+  }
+  if (!damage_type.empty()) {
+    entry->damage_type = std::move(damage_type);
+  }
+  if (!mitigation.empty()) {
+    entry->mitigation = std::move(mitigation);
+  }
+}
+
+void DiceEngine::tag_group(std::string outcome, std::string damage_type, std::string mitigation) {
+  if (log_.empty()) {
+    return;
+  }
+  const std::uint64_t group = log_.back().group;
+  if (group == 0) {
+    tag_last(std::move(outcome), std::move(damage_type), std::move(mitigation));
+    return;
+  }
+  for (RollLogEntry& entry : log_) {
+    if (entry.group != group) {
+      continue;
+    }
+    if (!outcome.empty() && entry.outcome.empty()) {
+      entry.outcome = outcome;
+    }
+    if (!damage_type.empty() && entry.damage_type.empty()) {
+      entry.damage_type = damage_type;
+    }
+    if (!mitigation.empty()) {
+      entry.mitigation = mitigation;
+    }
+  }
+}
+
+void DiceEngine::isolate_from(std::size_t index, std::string label, std::string actor_id) {
+  for (std::size_t i = index; i < log_.size(); ++i) {
+    log_[i].group = 0;
+    log_[i].label = label;
+    log_[i].actor_id = actor_id;
+    log_[i].outcome.clear();
+    log_[i].damage_type.clear();
+    log_[i].mitigation.clear();
+  }
+}
+
+void DiceEngine::revise_last(int modifier, int total) {
+  RollLogEntry* entry = last_entry();
+  if (entry == nullptr) {
+    return;
+  }
+  entry->modifier = modifier;
+  entry->total = total;
 }
 
 }  // namespace hexcore

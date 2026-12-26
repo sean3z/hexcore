@@ -148,6 +148,7 @@ struct Actor {
   bool sanctuary = false;
   bool slowed = false;
   bool guided = false;
+  bool guiding_bolt = false;
   bool heroism = false;
   int magic_weapon_bonus = 0;
   std::string hexed_by;

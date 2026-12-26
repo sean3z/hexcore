@@ -91,6 +91,8 @@ var pending_party_choice := false
 var last_mode := ""
 var last_order: Array = []
 var last_dice_count := 0
+var roll_popup_script = preload("res://ui/hud/roll_popup.gd")
+var active_roll_popups: Array = []
 var last_reaction_key := ""
 var combat_xp_awarded := false
 var creator
@@ -4445,6 +4447,10 @@ func _run_theme_sheet_shot() -> void:
 			await log_panel.scroll_to_end()
 		await _save_theme_shot("hud_combat")
 		return
+	if theme_shot_kind == "dice-attack" or theme_shot_kind == "dice-advantage" or theme_shot_kind == "log-expanded":
+		shot_hold = true
+		await _run_dice_popup_shot(theme_shot_kind)
+		return
 	if theme_shot_kind == "explore":
 		await _save_theme_shot("hud_explore")
 		return
@@ -7468,6 +7474,127 @@ func _panel_inside_viewport(panel: Control, view: Rect2) -> bool:
 
 
 
+func _run_dice_popup_shot(kind: String) -> void:
+	_enter_combat_for_layout()
+	_refresh(false)
+	active_roll_popups.clear()
+	if float_layer != null:
+		for child in float_layer.get_children():
+			if child is PanelContainer and child.get_script() == roll_popup_script:
+				child.queue_free()
+	if kind == "log-expanded":
+		var log_actor := str(state.get("current", state.get("leader", "fighter")))
+		var log_target := ""
+		for actor in state.get("actors", []):
+			if str(actor.get("side", "")) != "party" and int(actor.get("hp", 0)) > 0:
+				log_target = str(actor.get("id", ""))
+				break
+		if log_target != "" and encounter != null:
+			var log_foe := _actor_in(state, log_target)
+			encounter.submit_cast_slot(log_actor, "srd51.guiding_bolt", log_target, int(log_foe.get("x", 0)), int(log_foe.get("y", 0)), 1)
+			_refresh(false)
+		_clear_roll_popups()
+		if log_panel != null and log_panel.has_method("_toggle_collapsed"):
+			if bool(log_panel.get("collapsed")):
+				log_panel._toggle_collapsed()
+		_refresh(false)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await _save_theme_shot("combat_log_expanded")
+		return
+	var current := str(state.get("current", state.get("leader", "fighter")))
+	var target_id := ""
+	var best_hp := -1
+	for actor in state.get("actors", []):
+		if str(actor.get("side", "")) != "party" and int(actor.get("hp", 0)) > 0:
+			if kind == "dice-advantage":
+				if int(actor.get("hp", 0)) > best_hp:
+					best_hp = int(actor.get("hp", 0))
+					target_id = str(actor.get("id", ""))
+			elif target_id == "":
+				target_id = str(actor.get("id", ""))
+	if target_id != "" and encounter != null:
+		var target := _actor_in(state, target_id)
+		var aim_x := int(target.get("x", 0))
+		var aim_y := int(target.get("y", 0))
+		if kind == "dice-advantage":
+			encounter.submit_cast_slot(current, "srd51.guiding_bolt", target_id, aim_x, aim_y, 1)
+			_refresh(false)
+			_clear_roll_popups()
+			var guard := 0
+			while guard < 16:
+				_refresh(false)
+				if bool(state.get("pending_reaction", {}).get("active", false)):
+					var pending: Dictionary = state.get("pending_reaction", {})
+					encounter.submit_reaction(str(pending.get("reactor", "")), false)
+					guard += 1
+					continue
+				if str(state.get("current_side", "")) != "party":
+					encounter.run_ai()
+					guard += 1
+					continue
+				var actor_id := str(state.get("current", ""))
+				var foe := _actor_in(state, target_id)
+				if foe.is_empty() or int(foe.get("hp", 0)) <= 0:
+					break
+				var before := _dice_log().size()
+				_close_for_dice_shot(actor_id, target_id)
+				var attacked: Dictionary = encounter.submit_attack(actor_id, target_id, "")
+				_refresh(false)
+				var saw_advantage := false
+				if _dice_log().size() > before:
+					for entry in _dice_log():
+						if str(entry.get("mode", "")) == "advantage":
+							saw_advantage = true
+				if saw_advantage or not bool(attacked.get("ok", false)):
+					if saw_advantage:
+						break
+					encounter.submit_simple(actor_id, "end_turn")
+				guard += 1
+		else:
+			var guard := 0
+			while guard < 6:
+				var before := _dice_log().size()
+				var cast: Dictionary = encounter.submit_cast_slot(current, "srd51.guiding_bolt", target_id, aim_x, aim_y, 1)
+				_refresh(false)
+				if _dice_log().size() > before:
+					var hit := false
+					for entry in _dice_log():
+						var outcome := str(entry.get("outcome", ""))
+						if outcome.begins_with("Hit") or outcome.begins_with("Critical"):
+							hit = true
+					if hit or not bool(cast.get("ok", false)):
+						break
+				if str(state.get("current_side", "")) != "party":
+					break
+				guard += 1
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _save_theme_shot("dice_popup")
+
+func _close_for_dice_shot(actor_id: String, target_id: String) -> void:
+	if encounter == null:
+		return
+	var steps := 0
+	while steps < 10:
+		var actor := _actor_in(state, actor_id)
+		var target := _actor_in(state, target_id)
+		if actor.is_empty() or target.is_empty():
+			return
+		var ax := int(actor.get("x", 0))
+		var ay := int(actor.get("y", 0))
+		var tx := int(target.get("x", 0))
+		var ty := int(target.get("y", 0))
+		if maxi(absi(ax - tx), absi(ay - ty)) <= 1:
+			return
+		var step_x := ax + (1 if tx > ax else (-1 if tx < ax else 0))
+		var step_y := ay + (1 if ty > ay else (-1 if ty < ay else 0))
+		var moved: Dictionary = encounter.submit_move(actor_id, step_x, step_y)
+		_refresh(false)
+		if not bool(moved.get("ok", false)):
+			return
+		steps += 1
+
 func _enter_combat_for_layout() -> bool:
 	if encounter == null:
 		return false
@@ -7829,9 +7956,12 @@ func _rebuild_log() -> void:
 		log_panel.set_logs(_combat_log(), _dice_log())
 	var dice := _dice_log()
 	if dice.size() > last_dice_count:
+		var fresh: Array = []
 		for i in range(last_dice_count, dice.size()):
 			roll_logged.emit(dice[i])
+			fresh.append(dice[i])
 		last_dice_count = dice.size()
+		_spawn_roll_popups(fresh)
 	_scroll_logs_to_end()
 
 
@@ -10324,6 +10454,72 @@ func _captions_enabled() -> bool:
 	if cfg.load("user://hexcore_settings.cfg") != OK:
 		return false
 	return bool(cfg.get_value("settings", "captions", false))
+
+func _roll_popups_enabled() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://hexcore_settings.cfg") != OK:
+		return true
+	return bool(cfg.get_value("settings", "roll_popups", true))
+
+func _clear_roll_popups() -> void:
+	active_roll_popups.clear()
+	if float_layer == null:
+		return
+	for child in float_layer.get_children():
+		if child is PanelContainer and child.get_script() == roll_popup_script:
+			child.queue_free()
+
+func _spawn_roll_popups(entries: Array) -> void:
+	if headless or not _roll_popups_enabled() or entries.is_empty():
+		return
+	var host: Node = float_layer if float_layer != null else self
+	var groups: Array = []
+	var index := 0
+	while index < entries.size():
+		var entry: Dictionary = entries[index]
+		var group := int(entry.get("group", 0))
+		var chunk: Array = [entry]
+		index += 1
+		if group > 0:
+			while index < entries.size() and int(entries[index].get("group", 0)) == group:
+				chunk.append(entries[index])
+				index += 1
+		groups.append(chunk)
+	var stack := 0
+	for popup in active_roll_popups:
+		if is_instance_valid(popup):
+			stack += 1
+	active_roll_popups = active_roll_popups.filter(func(node): return is_instance_valid(node))
+	for chunk in groups:
+		var popup := PanelContainer.new()
+		popup.set_script(roll_popup_script)
+		if hud_root is Control and (hud_root as Control).theme != null:
+			popup.theme = (hud_root as Control).theme
+		host.add_child(popup)
+		var anchor := _roll_popup_anchor(chunk)
+		popup.present(chunk, anchor, stack)
+		active_roll_popups.append(popup)
+		stack += 1
+
+func _roll_popup_anchor(entries: Array) -> Vector2:
+	var camera := _active_camera()
+	var view := get_viewport().get_visible_rect().size
+	if camera == null:
+		return Vector2(view.x * 0.5, view.y * 0.35)
+	var actor_id := ""
+	for entry in entries:
+		actor_id = str(entry.get("actor_id", ""))
+		if actor_id != "":
+			break
+	if actor_id == "":
+		actor_id = str(state.get("current", state.get("leader", "")))
+	if units.has(actor_id) and units[actor_id] is Node3D:
+		var unit := units[actor_id] as Node3D
+		var world := unit.global_position + Vector3(0.0, 1.7, 0.0)
+		if unit.has_method("label_anchor"):
+			world = unit.label_anchor()
+		return camera.unproject_position(world)
+	return Vector2(view.x * 0.5, view.y * 0.35)
 
 
 

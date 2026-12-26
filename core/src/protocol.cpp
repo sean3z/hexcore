@@ -394,6 +394,19 @@ void write_view(Writer& out, const ViewState& view) {
     for (int face : roll.faces) {
       out.i32(face);
     }
+    out.u16(static_cast<std::uint16_t>(roll.dropped.size()));
+    for (int face : roll.dropped) {
+      out.i32(face);
+    }
+    out.i32(roll.modifier);
+    out.i32(roll.sides);
+    out.u64(roll.group);
+    out.str(roll.mode);
+    out.str(roll.actor_id);
+    out.str(roll.label);
+    out.str(roll.outcome);
+    out.str(roll.damage_type);
+    out.str(roll.mitigation);
   }
   out.u16(static_cast<std::uint16_t>(view.gameplay_events.size()));
   for (const ViewGameplayEvent& event : view.gameplay_events) {
@@ -671,6 +684,19 @@ ViewState read_view(Reader& in) {
     for (std::uint16_t f = 0; f < faces; ++f) {
       roll.faces.push_back(in.i32());
     }
+    const std::uint16_t dropped = in.u16();
+    for (std::uint16_t f = 0; f < dropped; ++f) {
+      roll.dropped.push_back(in.i32());
+    }
+    roll.modifier = in.i32();
+    roll.sides = in.i32();
+    roll.group = in.u64();
+    roll.mode = in.str();
+    roll.actor_id = in.str();
+    roll.label = in.str();
+    roll.outcome = in.str();
+    roll.damage_type = in.str();
+    roll.mitigation = in.str();
     view.dice.push_back(std::move(roll));
   }
   const std::uint16_t gameplay_events = in.u16();

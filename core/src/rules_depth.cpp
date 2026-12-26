@@ -128,14 +128,20 @@ void Encounter::check_concentration_after_damage(Actor& target, int applied) {
   request.level = target.level;
   request.proficient = target.proficient_in_save(Ability::Constitution);
   request.source_id = target.id;
+  dice_.begin_roll_group(target.id);
+  dice_.set_roll_label("Save");
   CheckResult save = saving_throw(dice_, request, bus_);
   if (!target.blessed_by.empty()) {
+    dice_.set_roll_label("Bless");
     save.total += dice_.roll("1d4").total;
     save.success = save.total >= save.dc;
   }
   apply_legendary_resistance(target, save);
   log_line(target.name + " CON save to keep concentration: " + std::to_string(save.total) +
            " vs DC " + std::to_string(dc) + (save.success ? " SUCCESS" : " FAIL"));
+  dice_.tag_group(save.success ? "Save succeeded (DC " + std::to_string(dc) + ")"
+                               : "Save failed (DC " + std::to_string(dc) + ")");
+  dice_.end_roll_group();
   if (!save.success) {
     end_concentration(target, "failed save");
   }
@@ -146,6 +152,7 @@ void Encounter::apply_on_hit_rider(Actor& attacker, Actor& target, const WeaponA
     return;
   }
   const Ability ability = parse_ability(attack.on_hit_save);
+  dice_.set_roll_label("Save");
   CheckRequest request;
   request.scores = target.abilities;
   request.ability = ability;
@@ -166,12 +173,15 @@ void Encounter::apply_on_hit_rider(Actor& attacker, Actor& target, const WeaponA
     }
   }
   if (attacker.hexed_by == attacker.id || target.hexed_by == attacker.id) {
+    dice_.set_roll_label("Hex");
     apply_damage(target, dice_.roll("1d6").total, DamageType::Necrotic, false, attacker.id);
   }
   if (target.marked_by == attacker.id) {
+    dice_.set_roll_label("Hunter's Mark");
     apply_damage(target, dice_.roll("1d6").total, DamageType::Force, false, attacker.id);
   }
   if (attacker.divine_favor) {
+    dice_.set_roll_label("Divine Favor");
     apply_damage(target, dice_.roll("1d4").total, DamageType::Radiant, false, attacker.id);
   }
   (void)attacker;
@@ -338,9 +348,12 @@ void Encounter::finish_pending_hit(bool shielded) {
   if (!hit) {
     return;
   }
+  dice_.begin_roll_group(attacker->id);
   const int damage = roll_damage_notation(paused_hit_.attack.damage, paused_hit_.crit);
   apply_damage(*target, damage, paused_hit_.attack.damage_type, paused_hit_.crit, attacker->id);
+  dice_.tag_group(paused_hit_.crit ? "Critical!" : "Hit vs AC " + std::to_string(ac));
   apply_on_hit_rider(*attacker, *target, paused_hit_.attack);
+  dice_.end_roll_group();
 }
 
 void Encounter::continue_paused_move() {

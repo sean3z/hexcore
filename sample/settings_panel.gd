@@ -28,7 +28,7 @@ func _ready() -> void:
 	offset_left = -320
 	offset_top = -340
 	offset_right = 320
-	offset_bottom = 340
+	offset_bottom = 370
 	z_index = 20
 	var box := VBoxContainer.new()
 	add_child(box)
@@ -46,6 +46,7 @@ func _ready() -> void:
 	_add_volume_row(box, "UI")
 	_add_palette_row(box)
 	_add_caption_row(box)
+	_add_roll_popup_row(box)
 	for action in ACTIONS:
 		var button := Button.new()
 		button.text = _rebind_label(action)
@@ -119,6 +120,14 @@ func _add_caption_row(box: VBoxContainer) -> void:
 	toggle.name = "Captions"
 	toggle.text = tr("Captions for audio cues")
 	toggle.toggled.connect(func(on: bool): _save_flag("captions", on))
+	box.add_child(toggle)
+
+func _add_roll_popup_row(box: VBoxContainer) -> void:
+	var toggle := CheckButton.new()
+	toggle.name = "RollPopups"
+	toggle.text = tr("Show roll popups")
+	toggle.button_pressed = true
+	toggle.toggled.connect(func(on: bool): _save_flag("roll_popups", on))
 	box.add_child(toggle)
 
 func _apply_window(index: int) -> void:
@@ -227,3 +236,9 @@ func _load() -> void:
 			_apply_volume(bus, float(cfg.get_value("settings", "vol_" + bus)))
 	if cfg.has_section_key("settings", "colorblind"):
 		_apply_palette(bool(cfg.get_value("settings", "colorblind")))
+	var roll_toggle := find_child("RollPopups", true, false) as CheckButton
+	if roll_toggle != null:
+		roll_toggle.button_pressed = bool(cfg.get_value("settings", "roll_popups", true))
+	var caption_toggle := find_child("Captions", true, false) as CheckButton
+	if caption_toggle != null and cfg.has_section_key("settings", "captions"):
+		caption_toggle.button_pressed = bool(cfg.get_value("settings", "captions", false))

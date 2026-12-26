@@ -744,11 +744,25 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
     row["sequence"] = static_cast<int64_t>(roll.sequence);
     row["notation"] = String(roll.notation.c_str());
     row["total"] = roll.total;
+    row["modifier"] = roll.modifier;
+    row["sides"] = roll.sides;
+    row["group"] = static_cast<int64_t>(roll.group);
+    row["mode"] = String(roll.mode.c_str());
+    row["actor_id"] = String(roll.actor_id.c_str());
+    row["label"] = String(roll.label.c_str());
+    row["outcome"] = String(roll.outcome.c_str());
+    row["damage_type"] = String(roll.damage_type.c_str());
+    row["mitigation"] = String(roll.mitigation.c_str());
     Array faces;
     for (int face : roll.faces) {
       faces.push_back(face);
     }
     row["dice"] = faces;
+    Array dropped;
+    for (int face : roll.dropped) {
+      dropped.push_back(face);
+    }
+    row["dropped"] = dropped;
     dice.push_back(row);
   }
   state["dice"] = dice;

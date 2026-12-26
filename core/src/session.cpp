@@ -476,6 +476,18 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
     roll.notation = entry.notation;
     roll.total = entry.total;
     roll.faces = entry.dice;
+    roll.dropped = entry.dropped;
+    roll.modifier = entry.modifier;
+    roll.sides = entry.sides;
+    roll.group = entry.group;
+    roll.mode = entry.mode == RollMode::Advantage
+                    ? "advantage"
+                    : (entry.mode == RollMode::Disadvantage ? "disadvantage" : "normal");
+    roll.actor_id = entry.actor_id;
+    roll.label = entry.label;
+    roll.outcome = entry.outcome;
+    roll.damage_type = entry.damage_type;
+    roll.mitigation = entry.mitigation;
     view.dice.push_back(std::move(roll));
   }
   for (const GameplayEvent& event : encounter_->gameplay_events()) {

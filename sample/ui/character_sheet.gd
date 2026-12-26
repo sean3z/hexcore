@@ -38,6 +38,7 @@ func _ready() -> void:
 	tween.tween_property(self, "modulate:a", 1.0, 0.16)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_fit_to_viewport()
+	call_deferred("_fit_to_viewport")
 	var viewport := get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(_fit_to_viewport):
 		viewport.size_changed.connect(_fit_to_viewport)
@@ -60,20 +61,37 @@ func _ready() -> void:
 	root.add_child(tabs)
 	_build_tabs()
 
+func _hotbar_top() -> float:
+	var view_h := get_viewport_rect().size.y
+	var hud := get_tree().root.find_child("HudRoot", true, false)
+	if hud != null and hud.has_method("slot"):
+		var hotbar: Variant = hud.slot("hotbar")
+		if hotbar is Control and (hotbar as Control).visible:
+			var top := (hotbar as Control).get_global_rect().position.y
+			if top > 80.0:
+				return top
+	return view_h - 16.0
+
 func _fit_to_viewport() -> void:
 	var view := get_viewport_rect().size
+	var top := 16.0
+	var bottom := _hotbar_top() - 12.0
 	var width := minf(1000.0, maxf(view.x - 48.0, 320.0))
-	var height := minf(760.0, maxf(view.y - 48.0, 280.0))
-	set_anchors_preset(Control.PRESET_CENTER)
+	var height := minf(760.0, maxf(bottom - top, 240.0))
+	set_anchors_preset(Control.PRESET_CENTER_TOP)
 	anchor_left = 0.5
 	anchor_right = 0.5
-	anchor_top = 0.5
-	anchor_bottom = 0.5
+	anchor_top = 0.0
+	anchor_bottom = 0.0
 	offset_left = -width * 0.5
 	offset_right = width * 0.5
-	offset_top = -height * 0.5
-	offset_bottom = height * 0.5
-	custom_minimum_size = Vector2(minf(width, 640.0), minf(height, 420.0))
+	offset_top = top
+	offset_bottom = top + height
+	custom_minimum_size = Vector2(minf(width, 640.0), minf(height, 280.0))
+	if tabs != null:
+		for child in tabs.get_children():
+			if child is ScrollContainer:
+				(child as ScrollContainer).custom_minimum_size = Vector2(240, 120)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
@@ -114,7 +132,8 @@ func _build_tabs() -> void:
 		scroll.name = title
 		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		scroll.custom_minimum_size = Vector2(280, 180)
+		scroll.custom_minimum_size = Vector2(240, 120)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var box := VBoxContainer.new()

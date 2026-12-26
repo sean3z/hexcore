@@ -70,7 +70,7 @@ var turn_bar: Node
 var party_bar: Node
 var hotbar_panel: Node
 var log_panel: Node
-var turn_banner: Label
+var turn_banner: Control
 var last_banner_turn := ""
 var hud_root: Node
 var hud: CanvasLayer
@@ -9517,10 +9517,13 @@ func _place_turn_banner() -> void:
 	if hud_root != null and hud_root.has_method("ribbon_bottom"):
 		top = float(hud_root.ribbon_bottom()) + 12.0
 	turn_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	turn_banner.offset_left = -280
-	turn_banner.offset_right = 280
+	turn_banner.offset_left = -340
+	turn_banner.offset_right = 340
 	turn_banner.offset_top = top
-	turn_banner.offset_bottom = top + 52.0
+	turn_banner.offset_bottom = top + 84.0
+	var banner_text := turn_banner.get_node_or_null("BannerText") as Label
+	if banner_text != null:
+		banner_text.text = turn_banner.get_meta("banner_text", banner_text.text)
 
 func _maybe_turn_banner() -> void:
 	if str(state.get("mode", "")) != "combat":
@@ -9535,17 +9538,30 @@ func _maybe_turn_banner() -> void:
 	if hud == null:
 		return
 	if turn_banner == null:
-		turn_banner = Label.new()
+		turn_banner = PanelContainer.new()
 		turn_banner.name = "TurnBanner"
-		turn_banner.theme_type_variation = &"TitleLabel"
-		turn_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		turn_banner.theme_type_variation = &"TurnBanner"
 		turn_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-		turn_banner.offset_left = -280
-		turn_banner.offset_right = 280
+		turn_banner.offset_left = -340
+		turn_banner.offset_right = 340
 		turn_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if hud_root is Control and (hud_root as Control).theme != null:
+			turn_banner.theme = (hud_root as Control).theme
+		var banner_text := Label.new()
+		banner_text.name = "BannerText"
+		banner_text.theme_type_variation = &"BannerLabel"
+		banner_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		banner_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		banner_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		banner_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		turn_banner.add_child(banner_text)
 		hud.add_child(turn_banner)
+	var shown := _actor_display_name(current)
+	turn_banner.set_meta("banner_text", shown)
+	var label := turn_banner.get_node_or_null("BannerText") as Label
+	if label != null:
+		label.text = shown
 	_place_turn_banner()
-	turn_banner.text = _actor_display_name(current)
 	turn_banner.visible = true
 	turn_banner.modulate.a = 0.0
 	var tween := create_tween()

@@ -1,0 +1,27 @@
+schema_version: 1
+id: mothwick
+name: Mothwick
+kind: village
+x: -11.0
+z: 8.0
+yaw: -18
+props:
+  - {id: well, model: building_well_blue, role: well, x: 0.0, z: 0.4, yaw: 12}
+  - {id: inn, model: building_tavern_red, role: inn, x: 0.2, z: 4.6, yaw: 180}
+  - {id: chapel, model: building_church_blue, role: chapel, x: -4.4, z: 4.2, yaw: 160}
+  - {id: market, model: building_market_yellow, role: market, x: 4.2, z: 3.8, yaw: 200}
+  - {id: house_road_w, model: building_home_a_red, role: house_1, x: -6.6, z: 2.0, yaw: 180}
+  - {id: house_road_m, model: building_home_b_yellow, role: house_2, x: -3.2, z: 2.1, yaw: 180}
+  - {id: house_road_e, model: building_home_a_red, role: house_1, x: 3.4, z: 2.0, yaw: 180}
+  - {id: house_south_w, model: building_home_b_yellow, role: house_2, x: -4.8, z: -2.6, yaw: 0}
+  - {id: house_south_m, model: building_home_a_red, role: house_1, x: -0.6, z: -2.8, yaw: 8}
+  - {id: house_south_e, model: building_home_b_yellow, role: house_2, x: 3.8, z: -2.5, yaw: -6}
+  - {id: fence_south_w, model: fence_wood_straight, role: fence, x: -4.8, z: -4.4, yaw: 0}
+  - {id: fence_south_m, model: fence_wood_straight, role: fence, x: -0.6, z: -4.6, yaw: 4}
+  - {id: fence_south_e, model: fence_wood_straight_gate, role: fence, x: 3.8, z: -4.3, yaw: -4}
+  - {id: garden_barrel, model: barrel, role: prop, x: -5.6, z: -3.6, yaw: 20}
+  - {id: garden_crate, model: crate_a_small, role: prop, x: 4.6, z: -3.5, yaw: -15}
+  - {id: cart_sack, model: sack, role: prop, x: 5.4, z: 2.8, yaw: 30}
+  - {id: farm_west, model: building_home_a_red, role: house_1, x: -9.4, z: 1.2, yaw: 110}
+  - {id: farm_fence, model: fence_wood_straight, role: fence, x: -10.6, z: -0.6, yaw: 100}
+  - {id: farm_crate, model: crate_a_big, role: prop, x: -8.6, z: 0.2, yaw: 40}

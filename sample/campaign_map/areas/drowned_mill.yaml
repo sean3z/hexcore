@@ -1,0 +1,15 @@
+schema_version: 1
+id: drowned_mill
+name: Drowned Mill
+kind: mill
+x: -1.8
+z: -3.2
+yaw: 28
+props:
+  - {id: mill, model: building_blacksmith_green, role: mill, x: 0.6, z: 1.4, yaw: 200}
+  - {id: mill_wheel_post, model: barrel, role: prop, x: 1.8, z: 0.2, yaw: 0}
+  - {id: cottage_a, model: building_home_a_red, role: house_1, x: -3.2, z: 2.2, yaw: 150}
+  - {id: cottage_b, model: building_home_b_yellow, role: house_2, x: -2.6, z: -1.8, yaw: 20}
+  - {id: bridge, model: fence_wood_straight, role: bridge, x: 0.2, z: -0.2, yaw: 118}
+  - {id: millrace_crate, model: crate_a_small, role: prop, x: 2.2, z: 1.8, yaw: 10}
+  - {id: bank_sack, model: sack, role: prop, x: -1.4, z: 0.8, yaw: -20}

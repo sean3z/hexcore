@@ -1,0 +1,12 @@
+schema_version: 1
+kind: campaign_map_area
+required:
+  schema_version: int
+  id: string
+  name: string
+  kind: string
+  x: float
+  z: float
+  props: seq
+optional:
+  yaw: float

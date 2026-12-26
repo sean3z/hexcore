@@ -3,25 +3,24 @@ extends Node3D
 const MEDIEVAL := "res://assets/kaykit/medieval/"
 const DUNGEON := "res://assets/kaykit/dungeon/"
 const FOREST := "res://assets/kaykit/forest/"
+const MAP_DIR := "res://campaign_map/"
 
-var landmarks := [
-	{"id": "village", "label": "Mothwick", "pos": Vector3(-10.0, 0.0, 6.0)},
-	{"id": "mill", "label": "Drowned Mill", "pos": Vector3(-2.0, 0.0, -4.0)},
-	{"id": "watch", "label": "Ash Watch", "pos": Vector3(6.0, 0.0, 2.0)},
-	{"id": "keep", "label": "Oath Keep", "pos": Vector3(12.0, 0.0, -6.0)},
-]
-
+var landmarks: Array = []
 var _cloud_drift := 0.0
 var _label_layer: CanvasLayer
 var _label_nodes: Array = []
-var _cached_house_height := 0.0
-const HOUSE_SCALE := 2.2
+var _character_height := 2.47
+var _layout: Dictionary = {}
 
 func _ready() -> void:
+	_layout = _load_map()
+	_character_height = _measure_character_height(str(_layout.get("character_model", "res://assets/kaykit/adventurers/Knight.glb")))
 	_build_terrain()
-	_build_water()
+	_build_river()
+	_build_fields()
 	_build_roads()
-	_place_landmarks()
+	_place_areas()
+	_place_party()
 	_place_trees()
 	_build_theme_labels()
 
@@ -33,35 +32,69 @@ func _process(delta: float) -> void:
 	_place_theme_labels()
 
 func height_at(x: float, z: float) -> float:
-	var hills := 2.15 * sin(x * 0.16) + 1.35 * cos(z * 0.13)
-	var ridge := 0.72 * sin((x + z) * 0.09)
-	var valley := -0.55 * cos((x - z) * 0.18)
-	return hills + ridge + valley
+	var hills := 1.55 * sin(x * 0.14) + 1.05 * cos(z * 0.12)
+	var ridge := 0.55 * sin((x + z) * 0.08)
+	var valley := -0.40 * cos((x - z) * 0.16)
+	var height := hills + ridge + valley
+	height += _hill_bump(x, z, 6.2, 2.4, 4.2)
+	height += _hill_bump(x, z, 12.6, -4.6, 5.0)
+	height -= _river_cut(x, z)
+	return height
+
+func _hill_bump(x: float, z: float, cx: float, cz: float, radius: float) -> float:
+	var dist := Vector2(x - cx, z - cz).length()
+	if dist >= radius:
+		return 0.0
+	var t := 1.0 - dist / radius
+	return 1.8 * t * t
+
+func _river_cut(x: float, z: float) -> float:
+	var river: Dictionary = _layout.get("river", {})
+	var points: Array = river.get("points", [])
+	if points.size() < 2:
+		return 0.0
+	var width := float(river.get("width", 2.2))
+	var best := 999.0
+	for i in range(points.size() - 1):
+		best = minf(best, _dist_to_segment(Vector2(x, z), _point2(points[i]), _point2(points[i + 1])))
+	if best >= width:
+		return 0.0
+	var t := 1.0 - best / width
+	return 0.85 * t * t
+
+func _dist_to_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var denom := ab.length_squared()
+	if denom <= 0.0001:
+		return p.distance_to(a)
+	var t := clampf((p - a).dot(ab) / denom, 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+func _point2(value: Variant) -> Vector2:
+	if typeof(value) == TYPE_DICTIONARY:
+		return Vector2(float(value.get("x", 0.0)), float(value.get("z", 0.0)))
+	return Vector2.ZERO
 
 func _build_terrain() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var verts: Array[Vector3] = []
-	var cols := 49
-	var rows := 37
+	var cols := 57
+	var rows := 45
 	for z in rows:
 		for x in cols:
-			var wx := float(x) - 24.0
-			var wz := float(z) - 18.0
+			var wx := float(x) - 28.0
+			var wz := float(z) - 22.0
 			verts.append(Vector3(wx, height_at(wx, wz), wz))
 	for z in rows - 1:
 		for x in cols - 1:
 			var i := z * cols + x
-			var a := verts[i]
-			var b := verts[i + 1]
-			var c := verts[i + cols]
-			var d := verts[i + cols + 1]
-			_add_terrain_vertex(st, a)
-			_add_terrain_vertex(st, c)
-			_add_terrain_vertex(st, b)
-			_add_terrain_vertex(st, b)
-			_add_terrain_vertex(st, c)
-			_add_terrain_vertex(st, d)
+			_add_terrain_vertex(st, verts[i])
+			_add_terrain_vertex(st, verts[i + cols])
+			_add_terrain_vertex(st, verts[i + 1])
+			_add_terrain_vertex(st, verts[i + 1])
+			_add_terrain_vertex(st, verts[i + cols])
+			_add_terrain_vertex(st, verts[i + cols + 1])
 	st.generate_normals()
 	var built := st.commit()
 	var mat := ShaderMaterial.new()
@@ -74,129 +107,170 @@ func _build_terrain() -> void:
 	add_child(ground)
 
 func _add_terrain_vertex(st: SurfaceTool, point: Vector3) -> void:
-	var grass := Color(0.30, 0.50, 0.22)
-	var dirt := Color(0.46, 0.36, 0.20)
-	var high := Color(0.38, 0.54, 0.26)
-	var t := clampf((point.y + 1.2) / 4.4, 0.0, 1.0)
-	var color := grass.lerp(high, t)
-	if point.y < -0.35:
-		color = color.lerp(dirt, 0.45)
-	st.set_color(color)
 	st.set_uv(Vector2(point.x * 0.08, point.z * 0.08))
 	st.add_vertex(point)
 
-func _build_water() -> void:
+func _build_river() -> void:
+	var river: Dictionary = _layout.get("river", {})
+	var points: Array = river.get("points", [])
+	var width := float(river.get("width", 2.2))
+	for i in range(points.size() - 1):
+		var a := _point2(points[i])
+		var b := _point2(points[i + 1])
+		_water_segment(a, b, width)
+
+func _water_segment(a: Vector2, b: Vector2, width: float) -> void:
+	var delta := b - a
+	var length := delta.length()
+	if length < 0.05:
+		return
 	var water := MeshInstance3D.new()
-	water.name = "MillPond"
-	var mesh := PlaneMesh.new()
-	mesh.size = Vector2(7.5, 4.2)
-	water.mesh = mesh
+	var box := BoxMesh.new()
+	box.size = Vector3(width * 1.15, 0.10, length + 0.2)
+	water.mesh = box
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.18, 0.34, 0.42, 0.82)
+	mat.albedo_color = Color(0.20, 0.34, 0.40, 0.88)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.18
-	mat.metallic = 0.08
+	mat.roughness = 0.16
 	water.material_override = mat
-	var pond := Vector3(-3.4, 0.0, -6.2)
-	pond.y = height_at(pond.x, pond.z) - 0.18
-	water.position = pond
+	var mid := (a + b) * 0.5
+	water.position = Vector3(mid.x, height_at(mid.x, mid.y) + 0.04, mid.y)
+	water.rotation.y = atan2(delta.x, delta.y)
 	add_child(water)
 
-func _build_roads() -> void:
-	var points := [
-		Vector3(-10.0, 0.0, 6.0),
-		Vector3(-2.0, 0.0, -4.0),
-		Vector3(6.0, 0.0, 2.0),
-		Vector3(12.0, 0.0, -6.0),
-	]
-	for i in points.size() - 1:
-		_road_segment(points[i], points[i + 1])
+func _build_fields() -> void:
+	for field in _layout.get("fields", []):
+		var patch := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(float(field.get("w", 2.4)), 0.05, float(field.get("d", 1.6)))
+		patch.mesh = box
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.42, 0.40, 0.24)
+		mat.roughness = 0.95
+		patch.material_override = mat
+		var x := float(field.get("x", 0.0))
+		var z := float(field.get("z", 0.0))
+		patch.position = Vector3(x, height_at(x, z) + 0.04, z)
+		patch.rotation_degrees.y = float(field.get("yaw", 0.0))
+		add_child(patch)
 
-func _road_segment(a: Vector3, b: Vector3) -> void:
-	var steps := 10
+func _build_roads() -> void:
+	for road in _layout.get("roads", []):
+		var points: Array = road.get("points", [])
+		for i in range(points.size() - 1):
+			_road_segment(_point2(points[i]), _point2(points[i + 1]))
+
+func _road_segment(a: Vector2, b: Vector2) -> void:
+	var steps := 8
 	for i in steps:
 		var t0 := float(i) / float(steps)
 		var t1 := float(i + 1) / float(steps)
 		var p0 := a.lerp(b, t0)
 		var p1 := a.lerp(b, t1)
-		p0.y = height_at(p0.x, p0.z) + 0.05
-		p1.y = height_at(p1.x, p1.z) + 0.05
-		var delta := p1 - p0
+		var y0 := height_at(p0.x, p0.y) + 0.05
+		var y1 := height_at(p1.x, p1.y) + 0.05
+		var delta := Vector3(p1.x - p0.x, y1 - y0, p1.y - p0.y)
 		var length := Vector2(delta.x, delta.z).length()
 		if length < 0.05:
 			continue
 		var road := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		box.size = Vector3(1.15, 0.07, length + 0.08)
+		box.size = Vector3(1.35, 0.06, length + 0.08)
 		road.mesh = box
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.52, 0.38, 0.20)
+		mat.albedo_color = Color(0.38, 0.32, 0.24)
 		mat.roughness = 0.96
 		road.material_override = mat
-		road.position = (p0 + p1) * 0.5
+		road.position = Vector3((p0.x + p1.x) * 0.5, (y0 + y1) * 0.5, (p0.y + p1.y) * 0.5)
 		road.rotation.y = atan2(delta.x, delta.z)
 		road.rotation.x = -atan2(delta.y, length)
 		add_child(road)
 
-func _place_landmarks() -> void:
-	_place_village(Vector3(-10.0, 0.0, 6.0))
-	_place_mill(Vector3(-2.0, 0.0, -4.0))
-	_place_watchtower(Vector3(6.0, 0.0, 2.0))
-	_place_keep(Vector3(12.0, 0.0, -6.0))
+func _place_areas() -> void:
+	landmarks.clear()
+	for area in _layout.get("loaded_areas", []):
+		var origin := Vector3(float(area.get("x", 0.0)), 0.0, float(area.get("z", 0.0)))
+		var yaw := float(area.get("yaw", 0.0))
+		landmarks.append({"id": str(area.get("id", "")), "label": str(area.get("name", "")), "pos": origin})
+		for prop in area.get("props", []):
+			_place_prop(origin, yaw, prop)
 
-func _place_village(origin: Vector3) -> void:
-	_seat_model(MEDIEVAL + "building_home_a_red.glb", origin + Vector3(-2.2, 0.0, 0.4), HOUSE_SCALE, 20.0)
-	_seat_model(MEDIEVAL + "building_home_b_yellow.glb", origin + Vector3(2.4, 0.0, -0.8), HOUSE_SCALE, -25.0)
-	_seat_model(MEDIEVAL + "building_tavern_red.glb", origin + Vector3(0.2, 0.0, 2.6), HOUSE_SCALE, 180.0)
-	_seat_model(MEDIEVAL + "building_well_blue.glb", origin + Vector3(0.1, 0.0, 0.2), 1.6, 10.0)
+func _place_prop(origin: Vector3, area_yaw: float, prop: Dictionary) -> void:
+	var local := Vector3(float(prop.get("x", 0.0)) * 2.5, 0.0, float(prop.get("z", 0.0)) * 2.5)
+	var rotated := local.rotated(Vector3.UP, deg_to_rad(area_yaw))
+	var world := origin + rotated
+	var path := _model_path(str(prop.get("model", "")))
+	var role := str(prop.get("role", "prop"))
+	var yaw := area_yaw + float(prop.get("yaw", 0.0))
+	var node := _seat_model(path, world, 1.0, yaw)
+	if node == null:
+		return
+	node.name = str(prop.get("id", "Prop"))
+	var native := _node_height(node)
+	var scale := _scale_for_role(role, native)
+	node.scale = Vector3.ONE * scale
+	_ground_node(node, world)
 
-func _place_mill(origin: Vector3) -> void:
-	_seat_model(MEDIEVAL + "building_blacksmith_green.glb", origin + Vector3(0.4, 0.0, 0.3), HOUSE_SCALE, 200.0)
-	_seat_model(MEDIEVAL + "building_home_b_yellow.glb", origin + Vector3(-2.4, 0.0, 1.0), HOUSE_SCALE, 160.0)
-	_seat_model(MEDIEVAL + "barrel.glb", origin + Vector3(1.6, 0.0, -0.6), 1.4, 0.0)
-	_add_mill_wheel(origin + Vector3(1.5, 0.0, -1.4))
+func _place_party() -> void:
+	var party: Dictionary = _layout.get("party", {})
+	if party.is_empty():
+		return
+	var path := str(party.get("model", _layout.get("character_model", "")))
+	var world := Vector3(float(party.get("x", 0.0)), 0.0, float(party.get("z", 0.0)))
+	var node := _seat_model(path, world, 1.0, float(party.get("yaw", 0.0)))
+	if node != null:
+		node.name = "PartyToken"
+		_ground_node(node, world)
 
-func _place_watchtower(origin: Vector3) -> void:
-	var tower := Node3D.new()
-	tower.name = "Watchtower"
-	tower.position = Vector3(origin.x, height_at(origin.x, origin.z), origin.z)
-	add_child(tower)
-	_seat_local(tower, DUNGEON + "pillar.gltf.glb", Vector3.ZERO, 1.0, 0.0)
-	_seat_local(tower, DUNGEON + "pillar.gltf.glb", Vector3(0.0, 1.0, 0.0), 1.0, 12.0)
-	_seat_local(tower, DUNGEON + "banner_brown.gltf.glb", Vector3(0.35, 1.2, 0.0), 1.0, 90.0)
-	_seat_local(tower, DUNGEON + "torch_lit.gltf.glb", Vector3(-0.45, 0.0, 0.35), 1.0, 0.0)
-	_fit_group_height(tower, _house_height() * 1.15)
+func _scale_for_role(role: String, native_height: float) -> float:
+	if native_height <= 0.05:
+		return 1.0
+	var target := _character_height
+	match role:
+		"house_2", "inn", "chapel":
+			target = _character_height * 3.0
+		"house_1", "mill", "market":
+			target = _character_height * 1.2 / 0.46
+		"well":
+			target = _character_height * 1.35
+		"tower":
+			target = _character_height * 2.7
+		"wall", "gate":
+			target = _character_height * 1.85
+		"fence", "bridge":
+			target = _character_height * 0.72
+		"party":
+			target = _character_height
+		_:
+			target = _character_height * 0.38
+	return target / native_height
 
-func _place_keep(origin: Vector3) -> void:
-	_seat_model(MEDIEVAL + "building_church_blue.glb", origin, HOUSE_SCALE, -15.0)
-	_seat_model(MEDIEVAL + "fence_wood_straight.glb", origin + Vector3(-2.2, 0.0, 1.8), HOUSE_SCALE, 20.0)
-	_seat_model(MEDIEVAL + "fence_wood_straight.glb", origin + Vector3(2.1, 0.0, 1.6), HOUSE_SCALE, -18.0)
-	_seat_model(MEDIEVAL + "building_home_a_red.glb", origin + Vector3(-2.4, 0.0, -1.8), HOUSE_SCALE, 40.0)
+func _measure_character_height(path: String) -> float:
+	var node := _seat_model(path, Vector3(0.0, -50.0, 0.0), 1.0, 0.0, false)
+	if node == null:
+		return 2.47
+	_ground_node(node, Vector3(0.0, -50.0, 0.0))
+	var height := _node_height(node)
+	node.queue_free()
+	return maxf(height, 1.5)
 
-func _add_mill_wheel(origin: Vector3) -> void:
-	var wheel := MeshInstance3D.new()
-	wheel.name = "MillWheel"
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.95
-	mesh.bottom_radius = 0.95
-	mesh.height = 0.22
-	mesh.radial_segments = 12
-	wheel.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.38, 0.26, 0.14)
-	mat.roughness = 0.88
-	wheel.material_override = mat
-	var pos := origin
-	pos.y = height_at(pos.x, pos.z) + 1.15
-	wheel.position = pos
-	wheel.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	add_child(wheel)
+func _model_path(model: String) -> String:
+	if model.begins_with("res://"):
+		return model
+	var medieval := {
+		"building_home_a_red": true, "building_home_b_yellow": true, "building_tavern_red": true,
+		"building_church_blue": true, "building_blacksmith_green": true, "building_market_yellow": true,
+		"building_well_blue": true, "fence_wood_straight": true, "fence_wood_straight_gate": true,
+		"barrel": true, "crate_a_small": true, "crate_a_big": true, "sack": true, "tent": true,
+	}
+	if medieval.has(model):
+		return MEDIEVAL + model + ".glb"
+	if model == "wall_doorway" or model == "chest":
+		return DUNGEON + model + ".glb"
+	return DUNGEON + model + ".gltf.glb"
 
 func _seat_model(path: String, pos: Vector3, scale: float, yaw: float, snap_ground: bool = true) -> Node3D:
-	return _seat_model_on(self, path, pos, scale, yaw, snap_ground)
-
-func _seat_model_on(parent: Node3D, path: String, pos: Vector3, scale: float, yaw: float, snap_ground: bool = true) -> Node3D:
-	if not ResourceLoader.exists(path):
+	if path == "" or not ResourceLoader.exists(path):
 		return null
 	var packed: PackedScene = load(path)
 	if packed == null:
@@ -204,37 +278,22 @@ func _seat_model_on(parent: Node3D, path: String, pos: Vector3, scale: float, ya
 	var node: Node3D = packed.instantiate()
 	if snap_ground:
 		pos.y = height_at(pos.x, pos.z)
-	else:
-		pos.y += height_at(pos.x, pos.z)
 	node.position = pos
 	node.rotation_degrees.y = yaw
 	node.scale = Vector3.ONE * scale
-	parent.add_child(node)
+	add_child(node)
 	return node
 
-func _seat_local(parent: Node3D, path: String, pos: Vector3, scale: float, yaw: float) -> Node3D:
-	if not ResourceLoader.exists(path):
-		return null
-	var packed: PackedScene = load(path)
-	if packed == null:
-		return null
-	var node: Node3D = packed.instantiate()
-	node.position = pos
-	node.rotation_degrees.y = yaw
-	node.scale = Vector3.ONE * scale
-	parent.add_child(node)
-	return node
-
-func _house_height() -> float:
-	if _cached_house_height > 0.05:
-		return _cached_house_height
-	var sample := _seat_model(MEDIEVAL + "building_home_a_red.glb", Vector3(0.0, -40.0, 0.0), HOUSE_SCALE, 0.0, false)
-	if sample == null:
-		_cached_house_height = 2.4
-		return _cached_house_height
-	_cached_house_height = maxf(_node_height(sample), 1.6)
-	sample.queue_free()
-	return _cached_house_height
+func _ground_node(node: Node3D, world: Vector3) -> void:
+	var boxes: Array[AABB] = []
+	_collect_aabb(node, boxes)
+	if boxes.is_empty():
+		return
+	var merged := boxes[0]
+	for i in range(1, boxes.size()):
+		merged = merged.merge(boxes[i])
+	var ground_y := world.y if world.y <= -40.0 else height_at(world.x, world.z)
+	node.position.y += ground_y - merged.position.y
 
 func _node_height(node: Node3D) -> float:
 	var boxes: Array[AABB] = []
@@ -253,12 +312,6 @@ func _collect_aabb(node: Node, boxes: Array[AABB]) -> void:
 			boxes.append(mesh.global_transform * mesh.get_aabb())
 	for child in node.get_children():
 		_collect_aabb(child, boxes)
-
-func _fit_group_height(group: Node3D, target_height: float) -> void:
-	var height := _node_height(group)
-	if height <= 0.05 or target_height <= 0.05:
-		return
-	group.scale = Vector3.ONE * (target_height / height)
 
 func _build_theme_labels() -> void:
 	_label_layer = CanvasLayer.new()
@@ -294,7 +347,7 @@ func _place_theme_labels() -> void:
 	for item in _label_nodes:
 		var panel: PanelContainer = item.get("panel")
 		var world: Vector3 = item.get("world")
-		world.y = height_at(world.x, world.z) + _house_height() + 0.55
+		world.y = height_at(world.x, world.z) + _character_height * 3.4
 		if camera.is_position_behind(world):
 			panel.visible = false
 			continue
@@ -316,12 +369,7 @@ func _place_trees() -> void:
 		FOREST + "tree_3_a_color1.glb",
 		FOREST + "tree_4_a_color1.glb",
 	]
-	var spots := [
-		Vector3(-16, 0, -8), Vector3(-14, 0, 10), Vector3(-7, 0, 11),
-		Vector3(1, 0, 10), Vector3(15, 0, 5), Vector3(16, 0, -9),
-		Vector3(8, 0, -11), Vector3(-18, 0, 2), Vector3(3, 0, -12),
-		Vector3(-5, 0, -10), Vector3(18, 0, 1), Vector3(-12, 0, -2),
-	]
+	var spots: Array = _layout.get("trees", [])
 	for i in spots.size():
 		var path: String = paths[i % paths.size()]
 		if not ResourceLoader.exists(path):
@@ -330,9 +378,150 @@ func _place_trees() -> void:
 		if packed == null:
 			continue
 		var node: Node3D = packed.instantiate()
-		var spot: Vector3 = spots[i]
-		spot.y = height_at(spot.x, spot.z)
-		node.position = spot
+		var spot := _point2(spots[i])
+		node.position = Vector3(spot.x, height_at(spot.x, spot.y), spot.y)
 		node.rotation_degrees.y = float((i * 41) % 360)
-		node.scale = Vector3.ONE * (0.85 + float(i % 3) * 0.08)
+		node.scale = Vector3.ONE * (1.15 + float(i % 3) * 0.08)
 		add_child(node)
+
+func party_anchor() -> Vector3:
+	var party: Dictionary = _layout.get("party", {})
+	var x := float(party.get("x", -13.6))
+	var z := float(party.get("z", 9.4))
+	return Vector3(x, height_at(x, z), z)
+
+func _load_map() -> Dictionary:
+	var root := _parse_yaml_file(MAP_DIR + "map.yaml")
+	var areas: Array = []
+	for file_name in root.get("areas", []):
+		areas.append(_parse_yaml_file(MAP_DIR + str(file_name)))
+	root["loaded_areas"] = areas
+	return root
+
+func _parse_yaml_file(path: String) -> Dictionary:
+	var resolved := path
+	if not FileAccess.file_exists(resolved):
+		resolved = ProjectSettings.globalize_path(path)
+	if not FileAccess.file_exists(resolved):
+		return {}
+	return _parse_yaml(FileAccess.get_file_as_string(resolved))
+
+func _parse_yaml(text: String) -> Dictionary:
+	var lines: Array[String] = []
+	for raw in text.split("\n"):
+		var stripped := raw
+		var hash := stripped.find("#")
+		if hash >= 0:
+			stripped = stripped.substr(0, hash)
+		if stripped.strip_edges() == "":
+			continue
+		lines.append(stripped.rstrip("\r"))
+	var parsed: Variant = _parse_block(lines, 0, 0)[0]
+	if typeof(parsed) == TYPE_DICTIONARY:
+		return parsed
+	return {}
+
+func _indent_of(line: String) -> int:
+	var n := 0
+	while n < line.length() and line[n] == " ":
+		n += 1
+	return n
+
+func _parse_block(lines: Array[String], index: int, indent: int) -> Array:
+	if index >= lines.size():
+		return [{}, index]
+	var line := lines[index]
+	var trimmed := line.strip_edges()
+	if trimmed.begins_with("- "):
+		return _parse_list(lines, index, indent)
+	return _parse_map(lines, index, indent)
+
+func _parse_map(lines: Array[String], index: int, indent: int) -> Array:
+	var out := {}
+	while index < lines.size():
+		var line := lines[index]
+		var current := _indent_of(line)
+		if current < indent:
+			break
+		if current > indent:
+			break
+		var trimmed := line.strip_edges()
+		if trimmed.begins_with("- "):
+			break
+		var colon := trimmed.find(":")
+		if colon < 0:
+			index += 1
+			continue
+		var key := trimmed.substr(0, colon).strip_edges()
+		var rest := trimmed.substr(colon + 1).strip_edges()
+		index += 1
+		if rest != "":
+			out[key] = _parse_scalar(rest)
+			continue
+		if index < lines.size() and _indent_of(lines[index]) > current:
+			var nested: Array = _parse_block(lines, index, _indent_of(lines[index]))
+			out[key] = nested[0]
+			index = int(nested[1])
+		else:
+			out[key] = {}
+	return [out, index]
+
+func _parse_list(lines: Array[String], index: int, indent: int) -> Array:
+	var out: Array = []
+	while index < lines.size():
+		var line := lines[index]
+		var current := _indent_of(line)
+		if current < indent:
+			break
+		var trimmed := line.strip_edges()
+		if not trimmed.begins_with("- "):
+			break
+		var rest := trimmed.substr(2).strip_edges()
+		index += 1
+		if rest.begins_with("{") and rest.ends_with("}"):
+			out.append(_parse_inline_map(rest))
+			continue
+		if rest.contains(":") and not rest.begins_with("{"):
+			var item := {}
+			var colon := rest.find(":")
+			item[rest.substr(0, colon).strip_edges()] = _parse_scalar(rest.substr(colon + 1).strip_edges())
+			if index < lines.size() and _indent_of(lines[index]) > current:
+				var nested: Array = _parse_map(lines, index, _indent_of(lines[index]))
+				for key in nested[0].keys():
+					item[key] = nested[0][key]
+				index = int(nested[1])
+			out.append(item)
+			continue
+		if rest != "":
+			out.append(_parse_scalar(rest))
+			continue
+		if index < lines.size() and _indent_of(lines[index]) > current:
+			var nested_block: Array = _parse_block(lines, index, _indent_of(lines[index]))
+			out.append(nested_block[0])
+			index = int(nested_block[1])
+	return [out, index]
+
+func _parse_inline_map(text: String) -> Dictionary:
+	var inner := text.substr(1, text.length() - 2)
+	var out := {}
+	for part in inner.split(","):
+		var piece := part.strip_edges()
+		var colon := piece.find(":")
+		if colon < 0:
+			continue
+		out[piece.substr(0, colon).strip_edges()] = _parse_scalar(piece.substr(colon + 1).strip_edges())
+	return out
+
+func _parse_scalar(text: String) -> Variant:
+	var value := text.strip_edges()
+	if value.begins_with("\"") and value.ends_with("\"") and value.length() >= 2:
+		return value.substr(1, value.length() - 2)
+	if value == "true":
+		return true
+	if value == "false":
+		return false
+	if value.is_valid_int():
+		return int(value)
+	if value.is_valid_float():
+		return float(value)
+	return value

@@ -2,6 +2,7 @@
 #include "hexcore/lint.hpp"
 
 #include "hexcore/campaign.hpp"
+#include "hexcore/campaign_map.hpp"
 #include "hexcore/content.hpp"
 #include "hexcore/creation.hpp"
 #include "hexcore/error.hpp"
@@ -1314,6 +1315,17 @@ DiagnosticBag lint_layout(const PackLayout& layout, const LintOptions& options) 
   }
   load_pack(pack, bag);
   validate_cross_refs(pack, bag, options);
+  const fs::path map_dir = layout.repo_root / "sample" / "campaign_map";
+  if (fs::exists(map_dir / "map.yaml")) {
+    DiagnosticBag map_bag = lint_campaign_map_dir(map_dir.string(), layout.schema_root.string());
+    for (const Diagnostic& item : map_bag.items()) {
+      if (item.severity == Severity::Error) {
+        bag.error(item.file, item.line, item.col, item.message, item.key_path);
+      } else {
+        bag.warning(item.file, item.line, item.col, item.message, item.key_path);
+      }
+    }
+  }
   DiagnosticBag rewritten;
   for (const Diagnostic& item : bag.items()) {
     Diagnostic copy = item;

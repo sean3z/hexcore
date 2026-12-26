@@ -1,0 +1,17 @@
+schema_version: 1
+id: ash_watch
+name: Ash Watch
+kind: watch
+x: 6.2
+z: 2.4
+yaw: -12
+props:
+  - {id: tower_base, model: pillar, role: tower, x: 0.0, z: 0.0, yaw: 0}
+  - {id: tower_banner, model: banner_brown, role: prop, x: 0.9, z: 0.1, yaw: 90}
+  - {id: barracks, model: building_home_b_yellow, role: house_2, x: -2.8, z: -1.6, yaw: 40}
+  - {id: palisade_n, model: fence_wood_straight, role: fence, x: 0.0, z: 2.6, yaw: 0}
+  - {id: palisade_s, model: fence_wood_straight, role: fence, x: 0.1, z: -2.7, yaw: 0}
+  - {id: palisade_e, model: fence_wood_straight, role: fence, x: 2.6, z: 0.0, yaw: 90}
+  - {id: palisade_w, model: fence_wood_straight_gate, role: gate, x: -2.5, z: 0.2, yaw: 90}
+  - {id: watch_torch, model: torch_lit, role: prop, x: 1.1, z: 0.8, yaw: 0}
+  - {id: watch_crate, model: crate_a_big, role: prop, x: -1.6, z: -2.2, yaw: 25}

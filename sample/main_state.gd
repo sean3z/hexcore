@@ -4455,14 +4455,26 @@ func _run_campaign_map_shot() -> void:
 	var hud_layer := get_node_or_null("HudLayer")
 	if hud_layer != null:
 		hud_layer.visible = false
+	if theme_shot_kind == "campaign-map-scale":
+		var labels := map.get_node_or_null("CampaignMapLabels")
+		if labels != null:
+			labels.visible = false
 	if camera_rig != null:
 		camera_rig.visible = false
 	var camera := Camera3D.new()
 	camera.name = "CampaignMapCamera"
 	camera.fov = 46.0
 	add_child(camera)
-	camera.position = Vector3(-1.6, 13.2, 21.0)
-	camera.look_at(Vector3(0.4, 1.3, 0.0), Vector3.UP)
+	if theme_shot_kind == "campaign-map-scale":
+		var anchor := Vector3(-13.6, 1.2, 9.4)
+		if map.has_method("party_anchor"):
+			anchor = map.party_anchor()
+		camera.fov = 38.0
+		camera.position = anchor + Vector3(7.2, 3.8, 6.4)
+		camera.look_at(anchor + Vector3(1.6, 1.5, -1.8), Vector3.UP)
+	else:
+		camera.position = Vector3(-2.0, 26.0, 36.0)
+		camera.look_at(Vector3(-0.4, 1.8, 1.0), Vector3.UP)
 	camera.current = true
 	var sun := DirectionalLight3D.new()
 	sun.name = "CampaignMapSun"
@@ -4498,11 +4510,11 @@ func _run_campaign_map_shot() -> void:
 	var clouds := get_node_or_null("CloudShadows")
 	if clouds != null:
 		clouds.visible = false
-	await _save_theme_shot("campaign_map")
+	await _save_theme_shot("campaign_map_scale" if theme_shot_kind == "campaign-map-scale" else "campaign_map")
 
 func _run_theme_sheet_shot() -> void:
 	_hide_loading()
-	if theme_shot_kind == "campaign-map":
+	if theme_shot_kind == "campaign-map" or theme_shot_kind == "campaign-map-scale":
 		await _run_campaign_map_shot()
 		return
 	if theme_shot_kind == "title":

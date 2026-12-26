@@ -1,0 +1,20 @@
+schema_version: 1
+id: oath_keep
+name: Oath Keep
+kind: keep
+x: 12.6
+z: -4.6
+yaw: 16
+props:
+  - {id: keep_hall, model: building_church_blue, role: chapel, x: 0.2, z: 0.4, yaw: 180}
+  - {id: wall_n, model: wall, role: wall, x: 0.0, z: 3.4, yaw: 0}
+  - {id: wall_s, model: wall, role: wall, x: 0.2, z: -3.2, yaw: 0}
+  - {id: wall_e, model: wall, role: wall, x: 3.4, z: 0.1, yaw: 90}
+  - {id: gatehouse, model: wall_doorway, role: gate, x: -3.3, z: 0.0, yaw: 90}
+  - {id: wall_corner_ne, model: wall_corner, role: wall, x: 3.2, z: 3.2, yaw: 0}
+  - {id: wall_corner_se, model: wall_corner, role: wall, x: 3.3, z: -3.0, yaw: 90}
+  - {id: hamlet_a, model: building_home_a_red, role: house_1, x: -6.2, z: 2.4, yaw: 200}
+  - {id: hamlet_b, model: building_home_b_yellow, role: house_2, x: -6.6, z: -1.8, yaw: 160}
+  - {id: hamlet_fence, model: fence_wood_straight, role: fence, x: -7.4, z: 0.4, yaw: 90}
+  - {id: keep_banner, model: banner_brown, role: prop, x: -2.4, z: 1.2, yaw: 90}
+  - {id: keep_chest, model: crate_a_big, role: prop, x: 1.6, z: -1.4, yaw: 12}

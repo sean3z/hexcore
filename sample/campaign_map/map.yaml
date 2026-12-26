@@ -1,0 +1,51 @@
+schema_version: 1
+id: mothwick_vale.campaign_map
+name: Mothwick Vale
+character_model: res://assets/kaykit/adventurers/Knight.glb
+party:
+  model: res://assets/kaykit/adventurers/Knight.glb
+  x: -17.8
+  z: 11.6
+  yaw: 48
+areas:
+  - areas/mothwick.yaml
+  - areas/drowned_mill.yaml
+  - areas/ash_watch.yaml
+  - areas/oath_keep.yaml
+roads:
+  - id: vale_road
+    points:
+      - {x: -18.0, z: 10.5}
+      - {x: -14.5, z: 9.2}
+      - {x: -11.0, z: 8.0}
+      - {x: -7.2, z: 5.4}
+      - {x: -3.4, z: 1.2}
+      - {x: -1.6, z: -2.4}
+      - {x: 2.4, z: -0.6}
+      - {x: 6.2, z: 2.4}
+      - {x: 9.4, z: -1.2}
+      - {x: 12.6, z: -4.6}
+river:
+  width: 2.4
+  points:
+    - {x: -6.5, z: -14.0}
+    - {x: -4.8, z: -9.5}
+    - {x: -3.2, z: -5.6}
+    - {x: -1.8, z: -3.2}
+    - {x: 0.6, z: -1.4}
+    - {x: 3.4, z: -0.2}
+fields:
+  - {x: -17.2, z: 6.4, w: 3.4, d: 2.2, yaw: 18}
+  - {x: -16.4, z: 12.2, w: 3.0, d: 2.0, yaw: -12}
+  - {x: -8.6, z: 13.0, w: 2.8, d: 1.8, yaw: 8}
+trees:
+  - {x: -19.0, z: 2.0}
+  - {x: -18.2, z: 14.0}
+  - {x: -9.5, z: 15.0}
+  - {x: 1.5, z: 12.5}
+  - {x: 16.5, z: 6.0}
+  - {x: 17.0, z: -10.0}
+  - {x: 8.5, z: -13.0}
+  - {x: -8.0, z: -12.5}
+  - {x: 4.0, z: 8.5}
+  - {x: -15.5, z: -4.0}

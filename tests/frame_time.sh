@@ -15,7 +15,7 @@ run_area() {
   local log
   log="$(mktemp)"
   set +e
-  "$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$pack" --demo-party --frame-bench >"$log" 2>&1
+  "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --campaign "$pack" --demo-party --frame-bench >"$log" 2>&1
   local status=$?
   set -e
   cat "$log"
@@ -27,6 +27,6 @@ run_area() {
   rm -f "$log"
 }
 
-run_area "$ROOT/campaign/mothwick_vale"
+run_area "${HEXCORE_CAMPAIGN_ROOT:?set HEXCORE_CAMPAIGN_ROOT}/mothwick_vale"
 run_area "$ROOT/tests/fixtures/briarwatch_manor"
 echo "FRAME_TIME_OK"

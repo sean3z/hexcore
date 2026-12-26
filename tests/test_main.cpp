@@ -3,6 +3,8 @@
 
 #include "hexcore/pack.hpp"
 
+#include <cstdlib>
+
 #ifndef HEXCORE_SOURCE_DIR
 #define HEXCORE_SOURCE_DIR "."
 #endif
@@ -18,6 +20,9 @@ void test_rules_batch();
 
 int main() {
   const std::string root = HEXCORE_SOURCE_DIR;
+  setenv("HEXCORE_SCHEMA_ROOT", (root + "/schemas/v1").c_str(), 0);
+  setenv("HEXCORE_DATA_ROOT", (root + "/data").c_str(), 0);
+  setenv("HEXCORE_GAME_ROOT", root.c_str(), 0);
   hexcore::set_active_campaign_pack(root + "/tests/fixtures/briarwatch_manor");
   hexcore::mount_campaign_pack(root, root + "/tests/fixtures/briarwatch_manor");
   test_dice();

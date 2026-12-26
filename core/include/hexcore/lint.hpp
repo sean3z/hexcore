@@ -10,6 +10,8 @@ namespace hexcore {
 
 struct LintOptions {
   std::string asset_root;
+  std::string schema_root;
+  std::string data_root;
   bool check_assets = true;
 };
 

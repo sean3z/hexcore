@@ -35,26 +35,62 @@ void use_unique_lint_cache() {
 #endif
 }
 
+void set_env(const char* key, const std::string& value) {
+#ifdef _WIN32
+  _putenv_s(key, value.c_str());
+#else
+  setenv(key, value.c_str(), 1);
+#endif
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   use_unique_lint_cache();
-  if (argc == 3 && std::string(argv[1]) == "--save") {
-    try {
-      (void)hexcore::load_campaign_save_file(argv[2]);
-    } catch (const std::exception& ex) {
-      std::cout << ex.what() << '\n';
-      return 1;
+  hexcore::LintOptions options;
+  std::string path;
+  for (int i = 1; i < argc; ++i) {
+    const std::string arg = argv[i];
+    if (arg == "--save" && i + 1 < argc) {
+      try {
+        (void)hexcore::load_campaign_save_file(argv[i + 1]);
+      } catch (const std::exception& ex) {
+        std::cout << ex.what() << '\n';
+        return 1;
+      }
+      std::cout << "hexcore-lint: save ok\n";
+      return 0;
     }
-    std::cout << "hexcore-lint: save ok\n";
-    return 0;
+    if ((arg == "--schema-root" || arg == "--data-root" || arg == "--asset-root") && i + 1 < argc) {
+      const std::string value = argv[++i];
+      if (arg == "--schema-root") {
+        options.schema_root = value;
+        set_env("HEXCORE_SCHEMA_ROOT", value);
+      } else if (arg == "--data-root") {
+        options.data_root = value;
+        set_env("HEXCORE_DATA_ROOT", value);
+      } else {
+        options.asset_root = value;
+        set_env("HEXCORE_ASSET_ROOT", value);
+      }
+      continue;
+    }
+    if (!arg.empty() && arg[0] == '-') {
+      std::cerr << "unknown option: " << arg << '\n';
+      return 2;
+    }
+    if (!path.empty()) {
+      std::cerr << "usage: hexcore-lint [--schema-root dir] [--data-root dir] [--asset-root dir] <campaign-pack-or-content-dir>\n";
+      return 2;
+    }
+    path = arg;
   }
-  if (argc != 2) {
-    std::cerr << "usage: hexcore-lint <campaign-pack-or-content-dir>\n";
+  if (path.empty()) {
+    std::cerr << "usage: hexcore-lint [--schema-root dir] [--data-root dir] [--asset-root dir] <campaign-pack-or-content-dir>\n";
     std::cerr << "       hexcore-lint --save <save.json>\n";
     return 2;
   }
-  const auto result = hexcore::lint_path(argv[1]);
+  const auto result = hexcore::lint_path(path, options);
   if (!result) {
     std::cerr << result.error() << '\n';
     return 2;

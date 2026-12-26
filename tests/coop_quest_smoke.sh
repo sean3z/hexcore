@@ -16,7 +16,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --coop-quest-smoke host --port "$PORT" >"$HOST_LOG" 2>&1 &
+"$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --coop-quest-smoke host --port "$PORT" >"$HOST_LOG" 2>&1 &
 HOST_PID=$!
 
 for _ in $(seq 1 40); do
@@ -26,7 +26,7 @@ for _ in $(seq 1 40); do
   sleep 0.25
 done
 
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --coop-quest-smoke client --port "$PORT" --join "127.0.0.1:${PORT}" >"$CLIENT_LOG" 2>&1
+"$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --coop-quest-smoke client --port "$PORT" --join "127.0.0.1:${PORT}" >"$CLIENT_LOG" 2>&1
 
 wait "$HOST_PID"
 HOST_PID=""

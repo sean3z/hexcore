@@ -7,7 +7,7 @@ LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 
 set +e
-timeout 20 "$GODOT_BIN" --headless --path "$ROOT/sample" -- --coop-connect-smoke --join 127.0.0.1:1 >"$LOG" 2>&1
+timeout 20 "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --coop-connect-smoke --join 127.0.0.1:1 >"$LOG" 2>&1
 status=$?
 set -e
 cat "$LOG"

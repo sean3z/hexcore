@@ -21,7 +21,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-HEXCORE_PACK_CACHE="/tmp/hexcore-pack-cache-party-host" "$GODOT_BIN" --headless --path "$ROOT/sample" -- --coop-party-smoke host --port "$PORT" >"$HOST_LOG" 2>&1 &
+HEXCORE_PACK_CACHE="/tmp/hexcore-pack-cache-party-host" "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --coop-party-smoke host --port "$PORT" >"$HOST_LOG" 2>&1 &
 HOST_PID=$!
 
 for _ in $(seq 1 40); do
@@ -34,7 +34,7 @@ done
 pids=()
 for i in 1 2 3 4 5; do
   log="$(mktemp)"
-  HEXCORE_PACK_CACHE="/tmp/hexcore-pack-cache-party-$i" "$GODOT_BIN" --headless --path "$ROOT/sample" -- --coop-party-smoke client --port "$PORT" --join "127.0.0.1:${PORT}" >"$log" 2>&1 &
+  HEXCORE_PACK_CACHE="/tmp/hexcore-pack-cache-party-$i" "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --coop-party-smoke client --port "$PORT" --join "127.0.0.1:${PORT}" >"$log" 2>&1 &
   pids+=("$!")
   echo "$log" >>"$HOST_LOG.clients"
 done

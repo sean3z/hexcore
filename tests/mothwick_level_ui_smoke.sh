@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=resolve_godot.sh
 source "$ROOT/tests/resolve_godot.sh"
-PACK="${MOTHWICK_PACK:-$ROOT/campaign/mothwick_vale}"
+PACK="${MOTHWICK_PACK:-${HEXCORE_CAMPAIGN_ROOT:?set HEXCORE_CAMPAIGN_ROOT}/mothwick_vale}"
 
 if ! GODOT_BIN="$(resolve_godot)"; then
   echo "MOTHWICK_LEVEL_UI_SKIP no Godot binary (set GODOT or GODOT_BIN)"
@@ -15,7 +15,7 @@ LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 
 set +e
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --campaign "$PACK" --demo-party --mothwick-level-ui-smoke >"$LOG" 2>&1
+"$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --campaign "$PACK" --demo-party --mothwick-level-ui-smoke >"$LOG" 2>&1
 status=$?
 set -e
 cat "$LOG"

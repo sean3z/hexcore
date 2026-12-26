@@ -217,7 +217,7 @@ void test_pack() {
              "schema_version: 1\nid: theme_pack\nname: Theme Pack\ncampaign: campaigns/mini.yaml\ntheme: ui/custom.tres\n");
   write_text(theme_pack / "campaigns" / "mini.yaml",
              "schema_version: 1\nid: theme.campaign\nname: Mini\nstart_room: hall\nrooms:\n  - id: hall\n    name: Hall\n    encounter: srd51/encounters/sample_skirmish.yaml\n    entries:\n      - id: start\n        x: 1\n        y: 1\ndoors: []\n");
-  std::filesystem::copy_file(root + "/sample/ui/parchment_theme.tres", theme_pack / "ui" / "custom.tres");
+  write_text(theme_pack / "ui" / "custom.tres", "[gd_resource type=\"Theme\" format=3]\n");
   const auto theme_cache = make_temp("pack-theme-mount");
   const MountedPack custom = mount_campaign_pack(root, theme_pack.string(), theme_cache.string());
   CHECK_EQ(custom.theme, "ui/custom.tres");

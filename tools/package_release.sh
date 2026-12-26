@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="${HEXCORE_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 DIST="${HEXCORE_DIST:-$ROOT/dist}"
+GAME_ROOT="${HEXCORE_GAME_ROOT:-}"
+CAMPAIGN_ROOT="${HEXCORE_CAMPAIGN_ROOT:-}"
+ASSET_ROOT="${HEXCORE_ASSET_ROOT:-}"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 EXTRAS="${HEXCORE_EXTRAS_DIR:-}"
 DEV=0
@@ -59,13 +62,22 @@ fi
 
 mkdir -p "$DIST"
 
-STAGE_ARGS=()
+STAGE_ARGS=(--hexcore-root "$ROOT")
 if [[ -n "$EXTRAS" ]]; then
   STAGE_ARGS+=(--extras "$EXTRAS")
 fi
+if [[ -n "$GAME_ROOT" ]]; then
+  STAGE_ARGS+=(--game-root "$GAME_ROOT")
+fi
+if [[ -n "$CAMPAIGN_ROOT" ]]; then
+  STAGE_ARGS+=(--campaign-root "$CAMPAIGN_ROOT")
+fi
+if [[ -n "$ASSET_ROOT" ]]; then
+  STAGE_ARGS+=(--asset-root "$ASSET_ROOT")
+fi
 
-python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DIST/linux" "${STAGE_ARGS[@]}"
-python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DIST/windows" "${STAGE_ARGS[@]}"
+python3 "$ROOT/tools/stage_runtime.py" --dest "$DIST/linux" "${STAGE_ARGS[@]}"
+python3 "$ROOT/tools/stage_runtime.py" --dest "$DIST/windows" "${STAGE_ARGS[@]}"
 
 zip_dir() {
   local source="$1"
@@ -95,7 +107,7 @@ zip_dir "$DIST/windows" "$DIST/hexcore-player-windows-x86_64-${VERSION}.zip"
 # Paid extras stay in the player zips only.
 SDK="$DIST/sdk"
 rm -rf "$SDK"
-mkdir -p "$SDK/linux" "$SDK/windows" "$SDK/examples" "$SDK/docs" "$SDK/campaign" "$SDK/tests/fixtures"
+mkdir -p "$SDK/linux" "$SDK/windows" "$SDK/examples" "$SDK/docs" "$SDK/tests/fixtures"
 cp -a "$DIST/linux/." "$SDK/linux/"
 cp -a "$DIST/windows/." "$SDK/windows/"
 rm -rf "$SDK/linux/assets/kaykit/extras" "$SDK/windows/assets/kaykit/extras"
@@ -103,7 +115,10 @@ mkdir -p "$SDK/data"
 cp -a "$ROOT/data/srd51" "$SDK/data/srd51"
 cp -a "$ROOT/tests/fixtures/briarwatch_manor" "$SDK/tests/fixtures/briarwatch_manor"
 cp -a "$ROOT/tests/fixtures/goblin_den" "$SDK/tests/fixtures/goblin_den"
-cp -a "$ROOT/campaign/mothwick_vale" "$SDK/campaign/mothwick_vale"
+if [[ -n "$CAMPAIGN_ROOT" && -d "$CAMPAIGN_ROOT" ]]; then
+  mkdir -p "$SDK/campaign"
+  cp -a "$CAMPAIGN_ROOT/." "$SDK/campaign/"
+fi
 cp -a "$ROOT/docs/." "$SDK/docs/"
 cp -f "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/CHANGELOG.md" "$SDK/"
 cp -f "$ROOT/assets/CREDITS.md" "$ROOT/assets/LICENSES.md" "$SDK/"

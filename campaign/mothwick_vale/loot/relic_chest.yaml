@@ -1,7 +1,0 @@
-schema_version: 1
-id: mothwick.loot.relic_chest
-fixed:
-  - item: chapel_relic
-    quantity: 1
-gold:
-  gp: 10

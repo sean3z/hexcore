@@ -11,14 +11,14 @@ trap 'rm -f "$SAVE_LOG" "$LOAD_LOG" "$PARTY_LOG"' EXIT
 run_continue() {
   local label="$1"
   shift
-  "$GODOT_BIN" --headless --path "$ROOT/sample" -- --continue-save-smoke "$@" >"$SAVE_LOG" 2>&1
+  "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --continue-save-smoke "$@" >"$SAVE_LOG" 2>&1
   cat "$SAVE_LOG"
   if ! grep -q "MANOR_CONTINUE_SAVE_OK" "$SAVE_LOG"; then
     echo "continue save smoke failed ($label)" >&2
     exit 1
   fi
 
-  "$GODOT_BIN" --headless --path "$ROOT/sample" -- --continue-smoke "$@" >"$LOAD_LOG" 2>&1
+  "$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --continue-smoke "$@" >"$LOAD_LOG" 2>&1
   cat "$LOAD_LOG"
   if ! grep -q "MANOR_CONTINUE_SMOKE_OK" "$LOAD_LOG"; then
     echo "continue smoke failed ($label)" >&2
@@ -28,7 +28,7 @@ run_continue() {
 
 run_continue "demo-party" --demo-party
 
-"$GODOT_BIN" --headless --path "$ROOT/sample" -- --party-smoke >"$PARTY_LOG" 2>&1
+"$GODOT_BIN" --headless --path "${HEXCORE_GAME_ROOT:?set HEXCORE_GAME_ROOT}" -- --party-smoke >"$PARTY_LOG" 2>&1
 cat "$PARTY_LOG"
 if ! grep -q "HEXCORE_PARTY_SAVED" "$PARTY_LOG"; then
   echo "created-character party smoke failed to save a sheet" >&2

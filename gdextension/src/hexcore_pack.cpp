@@ -8,6 +8,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include <cstdlib>
 #include <filesystem>
 
 using namespace godot;
@@ -199,7 +200,12 @@ bool HexcorePack::load_sound_map(const String& data_root) {
   try {
     const std::filesystem::path root(hexcore::play_data_root(utf8(data_root)));
     const std::filesystem::path sounds = root / "srd51" / "sounds.yaml";
-    const std::filesystem::path schema = root.parent_path() / "schemas" / "v1" / "sounds.schema.yaml";
+    std::filesystem::path schema = root.parent_path() / "schemas" / "v1" / "sounds.schema.yaml";
+    if (const char* schema_root = std::getenv("HEXCORE_SCHEMA_ROOT")) {
+      if (schema_root[0] != '\0') {
+        schema = std::filesystem::path(schema_root) / "sounds.schema.yaml";
+      }
+    }
     if (!std::filesystem::exists(sounds) || !std::filesystem::exists(schema)) {
       return false;
     }

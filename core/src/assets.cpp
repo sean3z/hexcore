@@ -4,6 +4,7 @@
 #include "hexcore/models.hpp"
 #include "yaml_io.hpp"
 
+#include <cstdlib>
 #include <filesystem>
 #include <mutex>
 #include <unordered_map>
@@ -23,9 +24,15 @@ fs::path find_asset_map(const fs::path& start) {
     if (fs::exists(direct)) {
       return direct;
     }
-    const fs::path nested = walk / "srd51" / "asset_ids.yaml";
+      const fs::path nested = walk / "srd51" / "asset_ids.yaml";
     if (fs::exists(nested)) {
       return nested;
+    }
+    if (const char* data_root = std::getenv("HEXCORE_DATA_ROOT")) {
+      const fs::path configured = fs::path(data_root) / "srd51" / "asset_ids.yaml";
+      if (fs::exists(configured)) {
+        return configured;
+      }
     }
     if (!walk.has_parent_path() || walk == walk.parent_path()) {
       break;
@@ -88,23 +95,14 @@ std::string resolve_asset_ref(const std::string& pack_dir, const std::string& re
   if (found != map.end()) {
     return found->second;
   }
-  try {
-    fs::path schema = fs::path(pack_dir);
-    for (int i = 0; i < 5 && !schema.empty(); ++i) {
-      const fs::path candidate = schema / "schemas" / "v1";
-      if (fs::exists(candidate / "model_base.schema.yaml")) {
-        const ModelCatalog catalog = load_model_catalog(pack_dir, candidate.string());
-        if (const ModelBase* base = find_model_base(catalog, ref)) {
-          return base->path;
-        }
-        break;
+  if (const char* schema_root = std::getenv("HEXCORE_SCHEMA_ROOT")) {
+    try {
+      const ModelCatalog catalog = load_model_catalog(pack_dir, schema_root);
+      if (const ModelBase* base = find_model_base(catalog, ref)) {
+        return base->path;
       }
-      if (!schema.has_parent_path() || schema == schema.parent_path()) {
-        break;
-      }
-      schema = schema.parent_path();
+    } catch (const std::exception&) {
     }
-  } catch (const std::exception&) {
   }
   return ref;
 }

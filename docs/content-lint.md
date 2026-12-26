@@ -11,9 +11,14 @@ Build the core, then point the tool at a pack or campaign directory:
 ```bash
 cmake -S . -B build-core -G Ninja -DHEXCORE_BUILD_GDEXTENSION=OFF
 cmake --build build-core
-./build-core/hexcore-lint data/srd51
-./build-core/hexcore-lint tests/fixtures/briarwatch_manor
-./build-core/hexcore-lint tests/fixtures/briarwatch_manor.zip
+export HEXCORE_SCHEMA_ROOT="$PWD/schemas/v1"
+export HEXCORE_DATA_ROOT="$PWD/data"
+./build-core/hexcore-lint --schema-root "$HEXCORE_SCHEMA_ROOT" --data-root "$HEXCORE_DATA_ROOT" data/srd51
+./build-core/hexcore-lint --schema-root "$HEXCORE_SCHEMA_ROOT" --data-root "$HEXCORE_DATA_ROOT" tests/fixtures/briarwatch_manor
+./build-core/hexcore-lint --schema-root "$HEXCORE_SCHEMA_ROOT" --data-root "$HEXCORE_DATA_ROOT" tests/fixtures/briarwatch_manor.zip
+
+Pass `--asset-root` or set `HEXCORE_ASSET_ROOT` to the consumer asset folder
+when lint should check that `res://` files exist.
 ```
 
 The tool loads the pack as a whole: items, loot tables, monsters, characters,

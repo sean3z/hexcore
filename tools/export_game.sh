@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="${HEXCORE_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+GAME_ROOT="${HEXCORE_GAME_ROOT:-}"
+CAMPAIGN_ROOT="${HEXCORE_CAMPAIGN_ROOT:-}"
+ASSET_ROOT="${HEXCORE_ASSET_ROOT:-$GAME_ROOT}"
 GODOT_BIN="${GODOT_BIN:-godot}"
 PLATFORM="${1:-linux}"
+if [[ -z "$GAME_ROOT" ]]; then
+  echo "set HEXCORE_GAME_ROOT to the consumer Godot project" >&2
+  exit 2
+fi
 
 fail_if_export_log_bad() {
   local log="$1"
@@ -16,42 +23,44 @@ fail_if_export_log_bad() {
 
 import_project() {
   local log="$1"
-  "$GODOT_BIN" --headless --path "$ROOT/sample" --import >"$log" 2>&1 || true
+  "$GODOT_BIN" --headless --path "$GAME_ROOT" --import >"$log" 2>&1 || true
   fail_if_export_log_bad "$log"
 }
 
 copy_linux_lib() {
   local dest="$1"
-  mkdir -p "$ROOT/sample/bin" "$dest/bin"
+  mkdir -p "$GAME_ROOT/bin" "$dest/bin"
   local built
-  built="$(ls "$ROOT/gdextension/bin"/libhexcore.linux.template_release.x86_64.so 2>/dev/null || true)"
+  local out_dir="${HEXCORE_GDEXTENSION_OUTPUT_DIR:-$ROOT/gdextension/bin}"
+  built="$(ls "$out_dir"/libhexcore.linux.template_release.x86_64.so 2>/dev/null || true)"
   if [[ -z "$built" ]]; then
-    built="$(ls "$ROOT/build-linux/gdextension/bin"/libhexcore.linux*.so 2>/dev/null | head -1 || true)"
+    built="$(ls "$out_dir"/libhexcore.linux*.so 2>/dev/null | head -1 || true)"
   fi
   if [[ -z "$built" ]]; then
     echo "linux gdextension library missing" >&2
     exit 1
   fi
-  cp -f "$built" "$ROOT/sample/bin/libhexcore.linux.template_release.x86_64.so"
-  cp -f "$built" "$ROOT/sample/bin/libhexcore.linux.template_debug.x86_64.so"
+  cp -f "$built" "$GAME_ROOT/bin/libhexcore.linux.template_release.x86_64.so"
+  cp -f "$built" "$GAME_ROOT/bin/libhexcore.linux.template_debug.x86_64.so"
   cp -f "$built" "$dest/bin/libhexcore.linux.template_release.x86_64.so"
   cp -f "$built" "$dest/libhexcore.linux.template_release.x86_64.so"
 }
 
 copy_windows_lib() {
   local dest="$1"
-  mkdir -p "$ROOT/sample/bin" "$dest/bin"
+  mkdir -p "$GAME_ROOT/bin" "$dest/bin"
   local built
-  built="$(ls "$ROOT/gdextension/bin"/libhexcore.windows.template_release*.dll 2>/dev/null | head -1 || true)"
+  local out_dir="${HEXCORE_GDEXTENSION_OUTPUT_DIR:-$ROOT/gdextension/bin}"
+  built="$(ls "$out_dir"/libhexcore.windows.template_release*.dll 2>/dev/null | head -1 || true)"
   if [[ -z "$built" ]]; then
-    built="$(find "$ROOT/build-windows" -name 'libhexcore.windows*.dll' | head -1 || true)"
+    built="$(find "${HEXCORE_WINDOWS_BUILD:-$ROOT/build-windows}" -name 'libhexcore.windows*.dll' | head -1 || true)"
   fi
   if [[ -z "$built" ]]; then
     echo "windows gdextension library missing" >&2
     exit 1
   fi
-  cp -f "$built" "$ROOT/sample/bin/libhexcore.windows.template_release.x86_64.dll"
-  cp -f "$built" "$ROOT/sample/bin/libhexcore.windows.template_debug.x86_64.dll"
+  cp -f "$built" "$GAME_ROOT/bin/libhexcore.windows.template_release.x86_64.dll"
+  cp -f "$built" "$GAME_ROOT/bin/libhexcore.windows.template_debug.x86_64.dll"
   cp -f "$built" "$dest/bin/libhexcore.windows.template_release.x86_64.dll"
   cp -f "$built" "$dest/libhexcore.windows.template_release.x86_64.dll"
 }
@@ -91,7 +100,7 @@ if [[ "$PLATFORM" == "linux" ]]; then
   EXPORT_LOG="$(mktemp)"
   import_project "$IMPORT_LOG"
   set +e
-  "$GODOT_BIN" --headless --path "$ROOT/sample" --export-release "Linux" "$DEST/Hexcore.x86_64" >"$EXPORT_LOG" 2>&1
+  "$GODOT_BIN" --headless --path "$GAME_ROOT" --export-release "Linux" "$DEST/Hexcore.x86_64" >"$EXPORT_LOG" 2>&1
   export_status=$?
   set -e
   cat "$EXPORT_LOG"
@@ -100,7 +109,7 @@ if [[ "$PLATFORM" == "linux" ]]; then
     exit "$export_status"
   fi
   fail_if_export_log_bad "$EXPORT_LOG"
-  python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DEST" ${HEXCORE_EXTRAS_DIR:+--extras "$HEXCORE_EXTRAS_DIR"}
+  python3 "$ROOT/tools/stage_runtime.py" --hexcore-root "$ROOT" --game-root "$GAME_ROOT" --campaign-root "$CAMPAIGN_ROOT" --asset-root "$ASSET_ROOT" --dest "$DEST" ${HEXCORE_EXTRAS_DIR:+--extras "$HEXCORE_EXTRAS_DIR"}
   write_sidecar_gdextension "$DEST" linux
   rm -f "$IMPORT_LOG" "$EXPORT_LOG"
   echo "LINUX_EXPORT_OK $DEST"
@@ -113,7 +122,7 @@ elif [[ "$PLATFORM" == "windows" ]]; then
   EXPORT_LOG="$(mktemp)"
   import_project "$IMPORT_LOG"
   set +e
-  "$GODOT_BIN" --headless --path "$ROOT/sample" --export-release "Windows Desktop" "$DEST/Hexcore.exe" >"$EXPORT_LOG" 2>&1
+  "$GODOT_BIN" --headless --path "$GAME_ROOT" --export-release "Windows Desktop" "$DEST/Hexcore.exe" >"$EXPORT_LOG" 2>&1
   export_status=$?
   set -e
   cat "$EXPORT_LOG"
@@ -122,7 +131,7 @@ elif [[ "$PLATFORM" == "windows" ]]; then
     exit "$export_status"
   fi
   fail_if_export_log_bad "$EXPORT_LOG"
-  python3 "$ROOT/tools/stage_runtime.py" --repo "$ROOT" --dest "$DEST" ${HEXCORE_EXTRAS_DIR:+--extras "$HEXCORE_EXTRAS_DIR"}
+  python3 "$ROOT/tools/stage_runtime.py" --hexcore-root "$ROOT" --game-root "$GAME_ROOT" --campaign-root "$CAMPAIGN_ROOT" --asset-root "$ASSET_ROOT" --dest "$DEST" ${HEXCORE_EXTRAS_DIR:+--extras "$HEXCORE_EXTRAS_DIR"}
   write_sidecar_gdextension "$DEST" windows
   rm -f "$IMPORT_LOG" "$EXPORT_LOG"
   echo "WINDOWS_EXPORT_OK $DEST"

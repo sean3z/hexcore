@@ -169,10 +169,14 @@ func _place_log(log_w: float, short: bool, narrow: bool) -> void:
 	var expanded := false
 	if log_panel.get("collapsed") != null:
 		expanded = not bool(log_panel.get("collapsed"))
-	var height := 280.0 if expanded else 168.0
-	if log_panel.has_method("collapsed_height") and not expanded:
-		height = float(log_panel.collapsed_height())
 	var view := get_viewport_rect().size
+	var height := 168.0
+	if expanded:
+		height = clampf(view.y * 0.45, 240.0, maxf(view.y - 220.0, 240.0))
+		if log_panel.has_method("expanded_height"):
+			height = float(log_panel.expanded_height())
+	elif log_panel.has_method("collapsed_height"):
+		height = float(log_panel.collapsed_height())
 	var hotbar := slots.get("hotbar") as Control
 	var bottom := SAFE
 	if hotbar != null and hotbar.visible:

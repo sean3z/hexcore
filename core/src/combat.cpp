@@ -1264,6 +1264,8 @@ void Encounter::begin_turn() {
     DiceExpr expr;
     expr.count = 1;
     expr.sides = 20;
+    dice_.begin_roll_group(actor->id);
+    dice_.set_roll_label("Death save");
     const RollResult rolled = dice_.roll(expr);
     const int natural = rolled.dice.front();
     std::string save_log = actor->name + " death save d20=" + std::to_string(natural);
@@ -1282,6 +1284,8 @@ void Encounter::begin_turn() {
       save_log += " — failure (" + std::to_string(actor->death_failures) + ")";
     }
     log_line(save_log);
+    dice_.tag_last(natural >= 10 || natural == 20 ? "Death save succeeded" : "Death save failed");
+    dice_.end_roll_group();
     if (actor->death_failures >= 3) {
       add_condition(actor->conditions, Condition::Dead);
       log_line(actor->name + " dies");
@@ -2042,6 +2046,9 @@ RollMode Encounter::attack_roll_mode(const Actor& attacker, const Actor& target,
   if (flanking_advantage(attacker, target)) {
     advantage = true;
   }
+  if (target.guiding_bolt) {
+    advantage = true;
+  }
   if (!attacker.armor_proficient) {
     disadvantage = true;
   }
@@ -2053,6 +2060,9 @@ int Encounter::roll_damage_notation(const std::string& notation, bool critical) 
   if (critical) {
     expr.count *= 2;
   }
+  if (dice_.last_entry() == nullptr || dice_.last_entry()->label != "Damage") {
+    dice_.set_roll_label(critical ? "Critical damage" : "Damage");
+  }
   RollResult rolled = dice_.roll(expr);
   int total = rolled.total;
   return total;
@@ -2063,6 +2073,7 @@ int Encounter::roll_weapon_damage(const Actor& attacker, const WeaponAttack& att
   if (critical) {
     expr.count *= 2;
   }
+  dice_.set_roll_label(critical ? "Critical damage" : "Damage");
   RollResult rolled = dice_.roll(expr);
   int total = rolled.total;
   const bool great = attacker.fighting_style == "great_weapon_fighting" ||
@@ -2156,6 +2167,15 @@ void Encounter::apply_damage(Actor& target, int amount, DamageType type, bool cr
     raw = taken.value;
   }
   int applied = apply_defenses(raw, type, target.defenses);
+  std::string mitigation;
+  if (has_damage_type(target.defenses.immunities, type)) {
+    mitigation = "immune";
+  } else if (applied < raw && has_damage_type(target.defenses.resistances, type)) {
+    mitigation = "resistance";
+  } else if (applied > raw && has_damage_type(target.defenses.vulnerabilities, type)) {
+    mitigation = "vulnerability";
+  }
+  dice_.tag_group({}, damage_type_name(type), mitigation);
   if (target.has_trait("Relentless Endurance") && !target.relentless_used && target.hp - applied <= 0 &&
       applied < target.max_hp) {
     target.relentless_used = true;
@@ -2329,7 +2349,10 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   expr.sides = 20;
   expr.modifier = bonus;
   expr.mode = mode;
+  dice_.begin_roll_group(attacker.id);
+  dice_.set_roll_label("Attack");
   RollResult rolled = dice_.roll(expr);
+  target.guiding_bolt = false;
   int natural = rolled.dice.front();
   if (attacker.has_trait("Lucky") && !attacker.lucky_ready) {
     attacker.lucky_remaining = 3;
@@ -2355,6 +2378,7 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
     total = event.value;
   }
   if (!attacker.blessed_by.empty()) {
+    dice_.set_roll_label("Bless");
     total += dice_.roll("1d4").total;
   }
   const int crit_on = attacker.has_feature("improved_critical") ? 19 : 20;
@@ -2364,6 +2388,7 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   const bool hit = !fumble && (crit || total >= ac);
 
   if (hit && offer_or_take_shield(target, attacker, total, natural, opportunity, attack)) {
+    dice_.end_roll_group();
     return;
   }
 
@@ -2382,6 +2407,15 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
     attack_log += " CRIT";
   }
   log_line(attack_log);
+  std::string attack_outcome;
+  if (crit && hit) {
+    attack_outcome = "Critical!";
+  } else if (hit) {
+    attack_outcome = "Hit vs AC " + std::to_string(ac);
+  } else {
+    attack_outcome = "Miss";
+  }
+  dice_.tag_group(attack_outcome);
   {
     GameplayEvent attack_event;
     attack_event.key = "attack";
@@ -2404,6 +2438,7 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   }
 
   if (!hit) {
+    dice_.end_roll_group();
     return;
   }
   int damage = roll_weapon_damage(attacker, attack, crit);
@@ -2417,6 +2452,7 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
       break;
     }
   }
+  dice_.set_roll_label(crit ? "Sneak Attack crit" : "Sneak Attack");
   damage += sneak_attack_bonus(attacker, target, attack, mode == RollMode::Advantage, ally_adjacent,
                                dice_, crit);
   if (attacker.has_feature("divine_smite") && attack.kind != "ranged") {
@@ -2426,6 +2462,7 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
         DiceExpr smite;
         smite.count = crit ? 4 : 2;
         smite.sides = 8;
+        dice_.set_roll_label(crit ? "Divine Smite crit" : "Divine Smite");
         const int radiant = dice_.roll(smite).total;
         apply_damage(target, radiant, DamageType::Radiant, crit, attacker.id);
         log_line(attacker.name + " uses Divine Smite");
@@ -2448,17 +2485,21 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   }
   if (attacker.has_trait("Sneak Attack") || attacker.has_trait("Surprise Attack")) {
     if (target.surprised) {
+      dice_.set_roll_label("Surprise Attack");
       damage += dice_.roll("2d6").total;
     }
   }
   if (attacker.has_trait("Martial Advantage") && ally_adjacent) {
+    dice_.set_roll_label("Martial Advantage");
     damage += dice_.roll("2d6").total;
   }
   if (crit && attacker.has_trait("Savage Attacks")) {
+    dice_.set_roll_label("Savage Attacks");
     damage += dice_.roll(attack.damage).total / std::max(1, parse_dice(attack.damage).count);
   }
   apply_damage(target, damage, attack.damage_type, crit, attacker.id);
   apply_on_hit_rider(attacker, target, attack);
+  dice_.end_roll_group();
   if (attacker.has_trait("Rampage") && !target.alive()) {
     attacker.movement_remaining += std::max(5, attacker.speed / 2);
     attacker.bonus_available = true;
@@ -2899,7 +2940,10 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     expr.sides = 20;
     expr.modifier = actor.spellcasting.attack_bonus;
     expr.mode = mode;
+    dice_.begin_roll_group(actor.id);
+    dice_.set_roll_label("Spell attack");
     const RollResult rolled = dice_.roll(expr);
+    target->guiding_bolt = false;
     int natural = rolled.dice.front();
     int total = rolled.total;
     if (bus_ != nullptr) {
@@ -2912,6 +2956,7 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       total = event.value;
     }
     if (!actor.blessed_by.empty()) {
+      dice_.set_roll_label("Bless");
       total += dice_.roll("1d4").total;
     }
     const bool crit = natural == 20;
@@ -2921,6 +2966,7 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
              std::to_string(natural) + "+" + std::to_string(actor.spellcasting.attack_bonus) +
              "=" + std::to_string(total) + " vs AC " + std::to_string(ac) +
              (hit ? " HIT" : " MISS"));
+    dice_.tag_group(crit && hit ? "Critical!" : (hit ? "Hit vs AC " + std::to_string(ac) : "Miss"));
     {
       GameplayEvent cast;
       cast.key = "spell_cast";
@@ -2945,7 +2991,11 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     if (hit) {
       dealt = roll_damage_notation(damage_notation, crit);
       apply_damage(*target, dealt, parse_damage_type(spell->damage_type), crit, actor.id);
+      if (spell->id.find("guiding_bolt") != std::string::npos && target->alive()) {
+        target->guiding_bolt = true;
+      }
     }
+    dice_.end_roll_group();
     emit_resolve(*target, hit ? "hit" : "miss", dealt, spell->damage_type);
   } else if (resolution == "auto") {
     std::vector<std::string> targets = intent.missile_targets;
@@ -3062,8 +3112,11 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       if (victim->has_trait("Dwarven Resilience") && spell->damage_type == "poison") {
         request.mode = RollMode::Advantage;
       }
+      dice_.begin_roll_group(victim->id);
+      dice_.set_roll_label("Save");
       CheckResult save = saving_throw(dice_, request, bus_);
       if (!victim->blessed_by.empty()) {
+        dice_.set_roll_label("Bless");
         save.total += dice_.roll("1d4").total;
         save.success = save.total >= save.dc;
       }
@@ -3076,8 +3129,11 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       log_line(victim->name + " " + ability_abbrev(save_ability) + " save vs " +
                spell->name + ": " + std::to_string(save.total) + " vs DC " +
                std::to_string(save.dc) + (save.success ? " SUCCESS" : " FAIL"));
+      dice_.tag_group(save.success ? "Save succeeded (DC " + std::to_string(save.dc) + ")"
+                                   : "Save failed (DC " + std::to_string(save.dc) + ")");
       int damage = 0;
       if (!damage_notation.empty() || !spell->damage.empty()) {
+        dice_.set_roll_label("Damage");
         damage = dice_.roll(damage_notation.empty() ? spell->damage : damage_notation).total;
         if (save.success) {
           damage = spell->half_on_save ? damage / 2 : 0;
@@ -3087,6 +3143,7 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
                        actor.id);
         }
       }
+      dice_.end_roll_group();
       if (!save.success) {
         apply_failed_save_effect(actor, *victim, *spell);
       }
@@ -3491,7 +3548,9 @@ void Encounter::maybe_drop_loot(Actor& target) {
   drop.source_id = target.id;
   drop.x = target.position.x;
   drop.y = target.position.y;
+  const std::size_t loot_rolls = dice_.log().size();
   drop.items = roll_loot_table(dice_, found->second, ids);
+  dice_.isolate_from(loot_rolls, "Loot", target.id);
   drop.gold_copper = found->second.gold_copper;
   if (drop.items.empty() && drop.gold_copper <= 0) {
     return;

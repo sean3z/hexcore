@@ -12,7 +12,7 @@
 
 namespace hexcore {
 
-inline constexpr std::uint16_t kProtocolVersion = 13;
+inline constexpr std::uint16_t kProtocolVersion = 14;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
 inline constexpr const char* kGameVersion = "0.1.3";
 
@@ -181,6 +181,16 @@ struct ViewDice {
   std::string notation;
   int total = 0;
   std::vector<int> faces;
+  std::vector<int> dropped;
+  int modifier = 0;
+  int sides = 0;
+  std::uint64_t group = 0;
+  std::string mode;
+  std::string actor_id;
+  std::string label;
+  std::string outcome;
+  std::string damage_type;
+  std::string mitigation;
 };
 
 struct ViewGameplayEvent {

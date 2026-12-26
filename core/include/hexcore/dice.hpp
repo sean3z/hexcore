@@ -35,6 +35,13 @@ struct RollLogEntry {
   std::vector<int> dropped;
   int modifier = 0;
   int total = 0;
+  int sides = 0;
+  std::uint64_t group = 0;
+  std::string actor_id;
+  std::string label;
+  std::string outcome;
+  std::string damage_type;
+  std::string mitigation;
 };
 
 struct RollOutcome {
@@ -69,13 +76,28 @@ class DiceEngine {
   const std::vector<RollLogEntry>& log() const { return log_; }
   void clear_log() { log_.clear(); }
 
+  // Presentation tags for the dice log. Rules still roll through roll().
+  void begin_roll_group(std::string actor_id);
+  void set_roll_label(std::string label);
+  void end_roll_group();
+  void tag_last(std::string outcome, std::string damage_type = {}, std::string mitigation = {});
+  void tag_group(std::string outcome, std::string damage_type = {}, std::string mitigation = {});
+  void revise_last(int modifier, int total);
+  void isolate_from(std::size_t index, std::string label, std::string actor_id);
+  RollLogEntry* last_entry();
+
  private:
   std::uint64_t next_u64();
   int roll_die_internal(int sides);
+  void stamp_last();
 
   std::uint64_t seed_;
   std::mt19937_64 rng_;
   std::vector<RollLogEntry> log_;
+  std::uint64_t next_group_ = 1;
+  std::uint64_t open_group_ = 0;
+  std::string open_actor_;
+  std::string open_label_;
 };
 
 }  // namespace hexcore

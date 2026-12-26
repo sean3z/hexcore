@@ -241,6 +241,8 @@ IntentResult Encounter::resolve_hide(Actor& actor, bool hide) {
   if (actor.stealth_disadvantage || !actor.armor_proficient) {
     expr.mode = RollMode::Disadvantage;
   }
+  dice_.begin_roll_group(actor.id);
+  dice_.set_roll_label("Stealth");
   const RollResult rolled = dice_.roll(expr);
   bool hidden_from_all = true;
   bool any_observer = false;
@@ -268,6 +270,8 @@ IntentResult Encounter::resolve_hide(Actor& actor, bool hide) {
   actor.hidden = hidden_from_all || !any_observer;
   log_line(actor.name + (actor.hidden ? " hides" : " fails to hide") + " (Stealth " +
            std::to_string(rolled.total) + ")");
+  dice_.tag_last(actor.hidden ? "Hidden" : "Not hidden");
+  dice_.end_roll_group();
   IntentResult result;
   result.ok = true;
   return result;

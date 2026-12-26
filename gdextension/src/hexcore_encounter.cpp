@@ -1412,11 +1412,27 @@ Array HexcoreEncounter::get_dice_log() const {
       row["sequence"] = static_cast<int64_t>(entry.sequence);
       row["notation"] = String(entry.notation.c_str());
       row["total"] = entry.total;
+      row["modifier"] = entry.modifier;
+      row["sides"] = entry.sides;
+      row["group"] = static_cast<int64_t>(entry.group);
+      row["actor_id"] = String(entry.actor_id.c_str());
+      row["label"] = String(entry.label.c_str());
+      row["outcome"] = String(entry.outcome.c_str());
+      row["damage_type"] = String(entry.damage_type.c_str());
+      row["mitigation"] = String(entry.mitigation.c_str());
+      row["mode"] = entry.mode == hexcore::RollMode::Advantage
+                        ? "advantage"
+                        : (entry.mode == hexcore::RollMode::Disadvantage ? "disadvantage" : "normal");
       Array faces;
       for (int face : entry.dice) {
         faces.push_back(face);
       }
       row["dice"] = faces;
+      Array dropped;
+      for (int face : entry.dropped) {
+        dropped.push_back(face);
+      }
+      row["dropped"] = dropped;
       lines.push_back(row);
     }
     return lines;

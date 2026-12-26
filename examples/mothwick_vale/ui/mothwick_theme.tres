@@ -36,6 +36,22 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxFlat" id="hotbar_page"]
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
+bg_color = Color(0.08, 0.10, 0.07, 0.82)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.32, 0.38, 0.24, 0.75)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [sub_resource type="StyleBoxEmpty" id="caption_panel"]
 
 [sub_resource type="StyleBoxTexture" id="button_hover"]
@@ -55,10 +71,10 @@ TitleLabel/colors/font_color = Color(0.86, 0.90, 0.68, 1)
 TitleLabel/font_sizes/font_size = 36
 BannerLabel/base_type = &"Label"
 BannerLabel/colors/font_color = Color(0.90, 0.94, 0.72, 1)
-BannerLabel/font_sizes/font_size = 48
+BannerLabel/font_sizes/font_size = 28
 BannerLabel/fonts/font = ExtResource("1")
 TurnBanner/base_type = &"PanelContainer"
-TurnBanner/styles/panel = SubResource("panel_opaque")
+TurnBanner/styles/panel = SubResource("panel")
 HudTitle/font_sizes/font_size = 28
 SectionLabel/font_sizes/font_size = 22
 ModeLabel/font_sizes/font_size = 22
@@ -90,3 +106,16 @@ ModeLabel/base_type = &"Label"
 ModeLabel/colors/font_color = Color(0.78, 0.84, 0.52, 1)
 Button/styles/hover = SubResource("button_hover")
 Button/styles/focus = SubResource("button_hover")
+HotbarPage/base_type = &"Button"
+HotbarPage/styles/normal = SubResource("hotbar_page")
+HotbarPage/styles/hover = SubResource("button_hover")
+HotbarPage/styles/pressed = SubResource("button_hover")
+HotbarPage/styles/focus = SubResource("button_hover")
+HotbarPage/styles/disabled = SubResource("panel")
+HotbarPage/fonts/font = ExtResource("1")
+HotbarPage/font_sizes/font_size = 22
+HotbarPage/colors/font_color = Color(0.86, 0.90, 0.68, 1)
+HotbarGrid/base_type = &"HBoxContainer"
+HotbarGrid/constants/separation = 8
+HotbarColumn/base_type = &"VBoxContainer"
+HotbarColumn/constants/separation = 8

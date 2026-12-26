@@ -135,7 +135,7 @@ func _place_party(party_w: float, short: bool) -> void:
 	party.offset_left = SAFE
 	party.offset_top = top
 	party.offset_right = SAFE + party_w
-	party.offset_bottom = -148.0 if not short else -132.0
+	party.offset_bottom = -160.0 if not short else -148.0
 	party.grow_horizontal = Control.GROW_DIRECTION_END
 	party.grow_vertical = Control.GROW_DIRECTION_BOTH
 	if party.has_method("fit_available"):
@@ -157,7 +157,7 @@ func _place_initiative() -> void:
 	bar.offset_left = -width * 0.5
 	bar.offset_right = width * 0.5
 	bar.offset_top = SAFE
-	bar.offset_bottom = SAFE + 88.0
+	bar.offset_bottom = SAFE + 112.0
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	if bar.has_method("fit_available"):
 		bar.fit_available(width)
@@ -169,16 +169,15 @@ func _place_log(log_w: float, short: bool, narrow: bool) -> void:
 	var expanded := false
 	if log_panel.get("collapsed") != null:
 		expanded = not bool(log_panel.get("collapsed"))
-	var height := 280.0 if expanded else 124.0
+	var height := 280.0 if expanded else 168.0
+	if log_panel.has_method("collapsed_height") and not expanded:
+		height = float(log_panel.collapsed_height())
 	var view := get_viewport_rect().size
 	var hotbar := slots.get("hotbar") as Control
 	var bottom := SAFE
 	if hotbar != null and hotbar.visible:
-		var hotbar_rect := hotbar.get_global_rect()
-		var hotbar_h := hotbar_rect.size.y if hotbar_rect.size.y > 1.0 else 128.0
-		var log_left := view.x - SAFE - log_w
-		if hotbar_rect.end.x > log_left - 8.0:
-			bottom = SAFE + hotbar_h + 8.0
+		var hotbar_h := hotbar.size.y if hotbar.size.y > 1.0 else 128.0
+		bottom = SAFE + hotbar_h + 8.0
 	log_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	log_panel.anchor_left = 1.0
 	log_panel.anchor_right = 1.0
@@ -200,8 +199,8 @@ func _place_hotbar(view: Vector2, short: bool, log_w: float) -> void:
 	var log_reserve := log_w + 16.0
 	var width := minf(HOTBAR_MAX, view.x - SAFE * 2.0 - log_reserve)
 	width = minf(width, view.x - (SAFE + log_w + 8.0) * 2.0)
-	var height := 128.0 if not short else 116.0
-	hotbar.clip_contents = true
+	var height := 128.0
+	hotbar.clip_contents = false
 	hotbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hotbar.anchor_left = 0.5
 	hotbar.anchor_right = 0.5
@@ -211,11 +210,12 @@ func _place_hotbar(view: Vector2, short: bool, log_w: float) -> void:
 	hotbar.offset_right = width * 0.5
 	hotbar.offset_top = -(SAFE + height)
 	hotbar.offset_bottom = -SAFE
-	hotbar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hotbar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	hotbar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	hotbar.custom_minimum_size = Vector2(minf(width, 640.0), height)
+	hotbar.custom_minimum_size = Vector2(minf(width, 640.0), 0.0)
 	if hotbar.has_method("fit_available"):
 		hotbar.fit_available(width, short)
+	hotbar.offset_top = -(SAFE + height)
 
 func ribbon_bottom() -> float:
 	var bar := slots.get("initiative") as Control
@@ -238,10 +238,10 @@ func _place_turn_banner() -> void:
 	banner.anchor_right = 0.5
 	banner.anchor_top = 0.0
 	banner.anchor_bottom = 0.0
-	banner.offset_left = -340.0
-	banner.offset_right = 340.0
+	banner.offset_left = -280.0
+	banner.offset_right = 280.0
 	banner.offset_top = top
-	banner.offset_bottom = top + 84.0
+	banner.offset_bottom = top + 42.0
 
 func _place_center_panel(node: Variant, max_w: float, max_h: float) -> void:
 	if not (node is Control):

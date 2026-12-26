@@ -30,8 +30,20 @@ func _ready() -> void:
 		dice_box.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_apply_collapsed()
 
+func collapsed_height() -> float:
+	var title := get_node_or_null("Box/LogTitle") as Label
+	var title_h := 28.0
+	if title != null:
+		title_h = maxf(title.get_combined_minimum_size().y, 28.0)
+	var line_h := 32.0
+	if log_box != null:
+		line_h = maxf(float(log_box.get_theme_font_size(&"normal_font_size")) + 8.0, 32.0)
+	return 12.0 + title_h + 8.0 + line_h * 3.0 + 12.0
+
 func fit_available(width: float, _short: bool, _narrow: bool) -> void:
-	custom_minimum_size = Vector2(minf(width, 280.0), 112.0 if collapsed else 240.0)
+	custom_minimum_size = Vector2(minf(width, 280.0), collapsed_height() if collapsed else 240.0)
+	if log_scroll != null and collapsed:
+		log_scroll.custom_minimum_size.y = collapsed_height() - 56.0
 	_fit_log_width()
 	_scroll_now()
 
@@ -90,7 +102,11 @@ func _show_log_text() -> void:
 		log_box.text = "\n".join(kept)
 	else:
 		log_box.text = full_log
-	log_box.custom_minimum_size.y = log_box.get_content_height() + 8.0
+	var content_h := log_box.get_content_height()
+	if collapsed:
+		var line_h := maxf(float(log_box.get_theme_font_size(&"normal_font_size")) + 8.0, 32.0)
+		content_h = maxf(content_h, line_h * 3.0)
+	log_box.custom_minimum_size.y = content_h
 	if dice_box != null:
 		dice_box.custom_minimum_size.y = dice_box.get_content_height()
 
@@ -118,8 +134,11 @@ func _gui_input(event: InputEvent) -> void:
 
 func _scroll_now() -> void:
 	if log_scroll:
-		var bar := log_scroll.get_v_scroll_bar()
-		var max_scroll := maxi(0, int(bar.max_value - bar.page))
-		log_scroll.scroll_vertical = max_scroll
+		if collapsed:
+			log_scroll.scroll_vertical = 0
+		else:
+			var bar := log_scroll.get_v_scroll_bar()
+			var max_scroll := maxi(0, int(bar.max_value - bar.page))
+			log_scroll.scroll_vertical = max_scroll
 	if dice_scroll:
 		dice_scroll.scroll_vertical = int(dice_scroll.get_v_scroll_bar().max_value)

@@ -137,21 +137,10 @@ encounter.advance_exploration(0.25)
 encounter.submit_attack("fighter", "goblin-1", "Longsword")
 ```
 
-Run the sample after building:
-
-```bash
-godot --path sample
-```
-
-Two-player listen-server co-op:
-
-```bash
-godot --path sample -- --host --port 7777
-godot --path sample -- --join 127.0.0.1:7777
-```
-
-Each player claims a character in the lobby and readies up. The host stays
-authoritative. NAT traversal and Steam networking are not in this slice.
+Run the consumer game after building the extension and pointing the Godot
+project at it. Two-player listen-server co-op uses the same host-authoritative
+session. Each player claims a character in the lobby and readies up. NAT
+traversal and Steam networking are not in this slice.
 
 Character creation and leveling live in the C++ core. A draft names race and
 subrace, class, background, ability scores (standard array, 27-point buy, or
@@ -160,19 +149,12 @@ The host validates co-op drafts for claimed lobby characters. Leveling runs
 from 1 to 20 for every shipped class. Multiclassing stays behind the
 `optional.multiclassing` switch. Feats stay behind the `rules.yaml` switch.
 
-```bash
-godot --path sample -- --create
-godot --headless --path sample -- --creation-smoke
-godot --path sample -- --party=user://hero.json
-godot --path sample -- --demo-party
-```
-
 ## UI
 
-Creation, level-up, and the combat/exploration HUD are themed and
-replaceable. See [docs/theming.md](docs/theming.md),
-[docs/ui-theming.md](docs/ui-theming.md), and the standing rules in
-[docs/framework-principles.md](docs/framework-principles.md).
+Hexcore ships no UI scenes, Theme resources, fonts, or HUD palettes. The
+consumer owns those files. Pack `theme` ids and pack-relative `.tres` paths
+are documented in [docs/theming.md](docs/theming.md) and
+[docs/ui-theming.md](docs/ui-theming.md).
 
 ## License
 
@@ -182,8 +164,8 @@ Hexcore source is licensed under the Apache License, Version 2.0. See
 SRD 5.1 material is used under CC-BY-4.0. The required attribution is in
 [NOTICE](NOTICE).
 
-Hexcore ships no game art. The consumer owns models, portraits, icons, and
-sounds under its asset root. `Hexcore.assets` resolves ids by convention:
+Hexcore ships no game art, Theme resources, fonts, UI scenes, or sounds.
+The consumer owns models, portraits, icons, and sounds under its asset root. `Hexcore.assets` resolves ids by convention:
 
 - models: `res://assets/models/<id>.glb`
 - spells: `res://assets/spells/<id>.png`

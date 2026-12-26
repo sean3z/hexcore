@@ -334,8 +334,16 @@ def stage(repo: Path, dest: Path, extras_dir: Path | None = None, game_root: Pat
         if src.exists():
             shutil.copy2(src, dest / name)
     for name in ("CREDITS.md", "LICENSES.md"):
-        src = repo / "assets" / name
-        if src.exists():
+        src = None
+        if asset_root is not None:
+            candidate = Path(asset_root) / name
+            if candidate.exists():
+                src = candidate
+        if src is None and game_root is not None:
+            candidate = Path(game_root) / "assets" / name
+            if candidate.exists():
+                src = candidate
+        if src is not None:
             shutil.copy2(src, dest / name)
             shutil.copy2(src, credits / name)
     if extras_dir is not None:

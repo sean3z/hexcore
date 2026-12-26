@@ -121,7 +121,6 @@ if [[ -n "$CAMPAIGN_ROOT" && -d "$CAMPAIGN_ROOT" ]]; then
 fi
 cp -a "$ROOT/docs/." "$SDK/docs/"
 cp -f "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/CHANGELOG.md" "$SDK/"
-cp -f "$ROOT/assets/CREDITS.md" "$ROOT/assets/LICENSES.md" "$SDK/"
 if [[ -x "$ROOT/build-linux/hexcore-lint" ]]; then
   cp -f "$ROOT/build-linux/hexcore-lint" "$SDK/linux/hexcore-lint"
 elif [[ -x "$ROOT/build/hexcore-lint" ]]; then

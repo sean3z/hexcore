@@ -74,8 +74,4 @@ against the game assets.
 
 ## Credits
 
-Sound effects come from Kenney CC0 packs: RPG Audio, Impact Sounds,
-Interface Sounds, and Casino Audio. Ambience loops are CC0 recordings from
-OpenGameArt and Freesound, re-encoded as short loops. Exact source URLs and
-license texts are in [`assets/CREDITS.md`](../assets/CREDITS.md) and
-[`assets/LICENSES.md`](../assets/LICENSES.md).
+Sound files and their licenses belong to the consumer repository.

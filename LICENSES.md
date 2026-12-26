@@ -13,3 +13,8 @@ TweetNaCl is released into the public domain by its authors.
 
 - Files: `core/third_party/miniz/`
 - Use: zip archives for campaign packs and `.hxpak` files
+
+## Presentation assets
+
+Hexcore ships no game art, fonts, Theme resources, UI scenes, or sounds.
+Licenses for those files belong to the consumer repository.

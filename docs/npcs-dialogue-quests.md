@@ -138,9 +138,9 @@ inn upstairs uses that hook: opening Ulric's door starts his "Get out!"
 dialogue. An apology ends the talk with no penalty. Pushing twice sets
 him hostile and starts a small fight.
 
-The sample Quest Log is `sample/ui/quest_log.tscn`. Open it from the
-exploration HUD. Replace that scene to restyle it; keep the Theme resource
-and do not hardcode control colors in the script.
+The consumer Quest Log scene opens from the exploration HUD. Replace that
+scene to restyle it; keep the Theme resource and do not hardcode control
+colors in the script.
 
 ## Saves
 

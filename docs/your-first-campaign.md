@@ -115,9 +115,7 @@ pack. See [content-lint.md](content-lint.md).
 Drop the folder into `campaigns/` next to the game and pick it on the title
 screen, or launch it directly:
 
-```bash
-godot --path sample -- --campaign campaigns/my_den --demo-party
-```
+Launch the consumer game with `--campaign campaigns/my_den`.
 
 From a source checkout, build the GDExtension first. See the repository
 README.
@@ -208,8 +206,8 @@ rest_interrupt:
 `rest` is `none`, `short`, or `long`. When omitted, a room allows a short
 rest only. Town, inn, and campsite rooms should set `rest: long`. An
 optional `rest_interrupt` rolls on the host after the rest; `chance` is a
-percent from 0 to 100. The sample rest screen is `sample/ui/rest.tscn` and
-is styled only through the Theme.
+percent from 0 to 100. The consumer rest screen is styled only through the
+Theme.
 
 ## Next steps
 

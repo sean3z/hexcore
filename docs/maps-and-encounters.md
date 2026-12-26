@@ -8,15 +8,12 @@ a YAML encounter that the core validates against
 The sample's default encounter is the Briarwatch Manor entry hall. The
 older test rooms remain loadable:
 
-```bash
-godot --path sample -- --encounter=srd51/encounters/sample_exploration.yaml
-godot --path sample -- --encounter=srd51/encounters/sample_skirmish.yaml
-```
+Load those encounters from the consumer game after the extension is built.
 
 ## Add a map scene
 
-1. Create a Godot 4.5 scene under `sample/maps/`, for example
-   `sample/maps/west_gallery.tscn`.
+1. Create a Godot 4.5 scene under the consumer `maps/` folder, for example
+   `maps/west_gallery.tscn`.
 2. Set the root node to `Node3D`.
 3. Place floor, wall, and prop pieces from `assets/` (KayKit CC0 packs in
    this repository). GridMap is also fine if the campaign supplies a
@@ -144,7 +141,7 @@ writes that file on the host.
 ## Reference room
 
 `tests/fixtures/briarwatch_manor/encounters/manor_entry_hall.yaml` and
-`sample/maps/manor_entry_hall.tscn` are the first room of the original
+the consumer `maps/manor_entry_hall.tscn` are the first room of the original
 Briarwatch Manor setting. The hall is dim, lit by a hooded lantern and
 torches, and held by a skeleton and a zombie. Later rooms add traps, a
 hidden crypt door, and the Briar Steward. No Wizards of the Coast

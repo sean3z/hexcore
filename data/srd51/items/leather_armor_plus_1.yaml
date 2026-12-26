@@ -1,0 +1,8 @@
+schema_version: 1
+id: leather_armor_plus_1
+name: Leather Armor +1
+kind: armor
+armor_category: light
+ac_base: 11
+magic_bonus: 1
+weight: 10

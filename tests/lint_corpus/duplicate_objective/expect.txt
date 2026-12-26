@@ -1,0 +1,1 @@
+quests/west_gallery.yaml:13:9: error: duplicate objective id: talk_pell [objectives.id]

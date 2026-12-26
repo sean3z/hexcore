@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.revivify
+name: Revivify
+level: 3
+school: necromancy
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: Instantaneous
+description: You touch a creature that has died within the last minute. That creature returns to life with 1 hit point. This spell can't return to life a creature that has died of old age, nor can it restore any missing body parts.
+concentration: false
+ritual: false
+resolution: effect

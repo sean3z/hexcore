@@ -1,0 +1,17 @@
+schema_version: 1
+id: srd51.race.dragonborn
+name: Dragonborn
+size: Medium
+speed: 30
+darkvision: 0
+languages: [common, draconic]
+ability_bonuses:
+  str: 2
+  cha: 1
+traits: [draconic_ancestry, breath_weapon, damage_resistance]
+skill_choice_count: 0
+hp_per_level: 0
+model_scale: 0.68
+model_width: 1.08
+model_tint: "#c46a32"
+subraces: []

@@ -1,0 +1,51 @@
+schema_version: 1
+kind: creature
+required:
+  schema_version: int
+  id: string
+  name: string
+  size: string
+  type: string
+  alignment: string
+  armor_class: int
+  hit_points: int
+  hit_dice: string
+  speed:
+    type: map
+    required:
+      walk: int
+  abilities:
+    type: map
+    required:
+      str: int
+      dex: int
+      con: int
+      int: int
+      wis: int
+      cha: int
+  passive_perception: int
+  challenge: string
+  xp: int
+optional:
+  subtype: string
+  armor_note: string
+  loot_table: string
+  senses: map
+  skills: map
+  languages: seq
+  traits: seq
+  actions: seq
+  attacks: seq
+  damage_resistances: seq
+  damage_vulnerabilities: seq
+  damage_immunities: seq
+  condition_immunities: seq
+  saving_throws: map
+  model: string
+  portrait: string
+  model_scale: float
+  model_width: float
+  model_tint: string
+  model_keep: seq
+  legendary_actions: map
+  legendary_resistance: int

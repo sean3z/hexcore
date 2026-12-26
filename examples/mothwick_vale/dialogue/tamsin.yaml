@@ -1,0 +1,11 @@
+schema_version: 1
+id: mothwick.dialogue.tamsin
+start: bark
+nodes:
+  - id: bark
+    speaker: Tamsin
+    text: "Branna's stew is the only warm thing left on this road."
+    responses:
+      - id: leave
+        text: "..."
+        next: end

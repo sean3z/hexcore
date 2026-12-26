@@ -1,0 +1,21 @@
+schema_version: 1
+id: srd51.wall_of_fire
+name: Wall of Fire
+level: 4
+school: evocation
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S, M
+duration: Concentration, up to 1 minute
+description: You create a wall of fire on a solid surface within range. When the wall appears, each creature within its area must make a Dexterity saving throw. A creature takes 5d8 fire damage on a failed save, or half as much damage on a successful one.
+damage: 5d8
+damage_type: fire
+resolution: save
+save_ability: dex
+half_on_save: true
+area: line
+area_size_feet: 60
+concentration: true
+upcast_damage: 1d8
+ritual: false

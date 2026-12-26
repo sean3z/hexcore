@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.animal_friendship
+name: Animal Friendship
+level: 1
+school: enchantment
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: "24 hours"
+description: "A beast must succeed on a Wisdom saving throw or be charmed by you for the duration."
+resolution: save
+save_ability: wis
+concentration: false
+ritual: false

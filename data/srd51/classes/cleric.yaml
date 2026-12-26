@@ -1,0 +1,176 @@
+schema_version: 1
+id: srd51.class.cleric
+name: Cleric
+hit_die: 8
+spellcasting: full
+spellcasting_ability: wis
+model: cleric_body
+model_tint: "#e6d38a"
+model_keep: [1H_Sword, Badge_Shield]
+spell_prepare: prepared
+primary_abilities: [wis]
+saving_throws: [wis, cha]
+armor_proficiencies: [light, medium, shields]
+weapon_proficiencies: [simple]
+skill_choices: [history, insight, medicine, persuasion, religion]
+skill_choice_count: 2
+subclass_level: 1
+subclasses: [life]
+asi_levels: [4, 8, 12, 16, 19]
+cantrips_known: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]
+spells_prepared_formula: wis_plus_level
+domain_spells:
+  1: [srd51.bless, srd51.cure_wounds]
+  3: [srd51.lesser_restoration, srd51.spiritual_weapon]
+  5: [srd51.beacon_of_hope, srd51.revivify]
+  7: [srd51.guardian_of_faith, srd51.freedom_of_movement]
+  9: [srd51.flame_strike, srd51.mass_cure_wounds]
+slots_by_level:
+  - [2, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 2, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 2, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 1, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 2, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 3, 1, 0, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 0, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 1, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 1, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 1, 1]
+  - [4, 3, 3, 3, 3, 1, 1, 1, 1]
+  - [4, 3, 3, 3, 3, 2, 1, 1, 1]
+  - [4, 3, 3, 3, 3, 2, 2, 1, 1]
+features_by_level:
+  1: [spellcasting, divine_domain, disciple_of_life, bonus_proficiency]
+  2: [channel_divinity, turn_undead, preserve_life]
+  3: []
+  4: [ability_score_improvement]
+  5: [destroy_undead]
+  6: [channel_divinity, blessed_healer]
+  7: []
+  8: [ability_score_improvement, destroy_undead, divine_strike]
+  9: []
+  10: [divine_intervention]
+  11: [destroy_undead]
+  12: [ability_score_improvement]
+  13: []
+  14: [destroy_undead]
+  15: []
+  16: [ability_score_improvement]
+  17: [destroy_undead, supreme_healing]
+  18: [channel_divinity]
+  19: [ability_score_improvement]
+  20: [divine_intervention]
+starting_equipment:
+  - choose: 1
+    options:
+      - [mace]
+      - [warhammer]
+  - choose: 1
+    options:
+      - [scale_mail]
+      - [leather_armor]
+      - [chain_mail]
+  - choose: 1
+    options:
+      - [light_crossbow, bolts_20]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [priests_pack]
+      - [explorers_pack]
+  - choose: 1
+    options:
+      - [shield, holy_symbol]
+spell_list:
+  0:
+    - srd51.guidance
+    - srd51.light
+    - srd51.mending
+    - srd51.resistance
+    - srd51.sacred_flame
+    - srd51.spare_the_dying
+    - srd51.thaumaturgy
+  1:
+    - srd51.bane
+    - srd51.bless
+    - srd51.command
+    - srd51.create_or_destroy_water
+    - srd51.cure_wounds
+    - srd51.detect_evil_and_good
+    - srd51.detect_magic
+    - srd51.detect_poison_and_disease
+    - srd51.guiding_bolt
+    - srd51.healing_word
+    - srd51.inflict_wounds
+    - srd51.protection_from_evil_and_good
+    - srd51.purify_food_and_drink
+    - srd51.sanctuary
+    - srd51.shield_of_faith
+  2:
+    - srd51.aid
+    - srd51.augury
+    - srd51.blindness_deafness
+    - srd51.calm_emotions
+    - srd51.continual_flame
+    - srd51.enhance_ability
+    - srd51.find_traps
+    - srd51.gentle_repose
+    - srd51.hold_person
+    - srd51.lesser_restoration
+    - srd51.locate_object
+    - srd51.prayer_of_healing
+    - srd51.protection_from_poison
+    - srd51.silence
+    - srd51.spiritual_weapon
+    - srd51.warding_bond
+    - srd51.zone_of_truth
+  3:
+    - srd51.animate_dead
+    - srd51.beacon_of_hope
+    - srd51.bestow_curse
+    - srd51.clairvoyance
+    - srd51.create_food_and_water
+    - srd51.daylight
+    - srd51.dispel_magic
+    - srd51.glyph_of_warding
+    - srd51.magic_circle
+    - srd51.mass_healing_word
+    - srd51.meld_into_stone
+    - srd51.protection_from_energy
+    - srd51.remove_curse
+    - srd51.revivify
+    - srd51.sending
+    - srd51.speak_with_dead
+    - srd51.spirit_guardians
+    - srd51.tongues
+    - srd51.water_walk
+  4:
+    - srd51.banishment
+    - srd51.control_water
+    - srd51.death_ward
+    - srd51.divination
+    - srd51.freedom_of_movement
+    - srd51.guardian_of_faith
+    - srd51.locate_creature
+    - srd51.stone_shape
+  5:
+    - srd51.commune
+    - srd51.contagion
+    - srd51.dispel_evil_and_good
+    - srd51.flame_strike
+    - srd51.geas
+    - srd51.greater_restoration
+    - srd51.hallow
+    - srd51.insect_plague
+    - srd51.legend_lore
+    - srd51.mass_cure_wounds
+    - srd51.planar_binding
+    - srd51.raise_dead
+    - srd51.scrying

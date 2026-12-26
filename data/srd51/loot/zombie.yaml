@@ -1,0 +1,11 @@
+schema_version: 1
+id: srd51.loot.zombie
+rolls:
+  - count: 1
+    entries:
+      - item: potion_of_healing
+        weight: 1
+      - item: dagger
+        weight: 2
+      - item: club
+        weight: 2

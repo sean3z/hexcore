@@ -1,0 +1,7 @@
+schema_version: 1
+id: antitoxin
+name: Antitoxin
+kind: consumable
+cost:
+  gp: 50
+weight: 2

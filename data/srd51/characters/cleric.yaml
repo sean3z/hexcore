@@ -1,0 +1,71 @@
+schema_version: 1
+id: srd51.pc.cleric
+name: Dwarf Cleric
+race: dwarf
+class: cleric
+subclass: life
+level: 5
+size: Medium
+alignment: unaligned
+armor_class: 18
+armor_note: chain mail, shield
+hit_points: 38
+hit_dice: 5d8
+speed:
+  walk: 30
+abilities:
+  str: 14
+  dex: 10
+  con: 14
+  int: 10
+  wis: 16
+  cha: 12
+saving_throws:
+  wis: 5
+  cha: 3
+skills:
+  perception: 5
+skill_proficiencies:
+  - medicine
+  - persuasion
+  - insight
+senses:
+  darkvision: 60
+  view_distance: 120
+passive_perception: 15
+attacks:
+  - name: Mace
+    kind: melee
+    ability: str
+    proficient: true
+    reach: 5
+    damage: 1d6+2
+    damage_type: bludgeoning
+spellcasting:
+  ability: wis
+  save_dc: 13
+  attack_bonus: 5
+  slots: [4, 3, 2]
+  spells:
+    - srd51.sacred_flame
+    - srd51.cure_wounds
+    - srd51.bless
+    - srd51.shield_of_faith
+    - srd51.guiding_bolt
+    - srd51.healing_word
+    - srd51.hold_person
+    - srd51.spirit_guardians
+features:
+  - disciple_of_life
+  - channel_divinity
+equipment:
+  - chain_mail
+  - shield
+  - mace
+equipped:
+  armor: chain_mail
+  off_hand: shield
+  main_hand: mace
+armor_proficiencies: [light, medium, heavy, shields]
+weapon_proficiencies: [simple]
+portrait: res://assets/portraits/cleric.png

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.death_ward
+name: Death Ward
+level: 4
+school: abjuration
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S
+duration: "8 hours"
+description: "The first time the target would drop to 0 hit points, it drops to 1 instead."
+resolution: buff
+concentration: false
+ritual: false

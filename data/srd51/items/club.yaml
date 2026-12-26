@@ -1,0 +1,12 @@
+schema_version: 1
+id: club
+name: Club
+kind: weapon
+category: simple
+weapon_kind: melee
+damage: 1d4
+damage_type: bludgeoning
+cost:
+  cp: 1
+model: weapon_hammer_a
+weight: 2

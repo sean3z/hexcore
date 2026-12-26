@@ -1,0 +1,15 @@
+schema_version: 1
+id: javelin
+name: Javelin
+kind: weapon
+category: simple
+weapon_kind: melee_or_ranged
+damage: 1d6
+damage_type: piercing
+properties: [thrown]
+range_normal: 30
+range_long: 120
+cost:
+  sp: 5
+model: weapon_spear_a
+weight: 2

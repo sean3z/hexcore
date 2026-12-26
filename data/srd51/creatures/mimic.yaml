@@ -1,0 +1,67 @@
+schema_version: 1
+id: srd51.mimic
+name: Mimic
+size: Medium
+type: monstrosity
+subtype: shapechanger
+alignment: neutral
+armor_class: 12
+armor_note: natural armor
+hit_points: 58
+hit_dice: 9d8+18
+speed:
+  walk: 15
+abilities:
+  str: 17
+  dex: 12
+  con: 15
+  int: 5
+  wis: 13
+  cha: 8
+skills:
+  stealth: 5
+senses:
+  darkvision: 60
+  view_distance: 120
+passive_perception: 11
+damage_immunities:
+  - acid
+condition_immunities:
+  - prone
+challenge: "2"
+xp: 450
+model: ooze
+model_scale: 0.5
+model_width: 1.2
+model_tint: "#6a4a28"
+traits:
+  - name: Shapechanger
+    text: The mimic can use its action to polymorph into an object or back into its true form.
+  - name: Adhesive
+    text: The mimic adheres to anything that touches it.
+  - name: False Appearance
+    text: While the mimic remains motionless, it is indistinguishable from an ordinary object.
+  - name: Grappler
+    text: The mimic has advantage on attack rolls against any creature grappled by it.
+actions:
+  - name: Pseudopod
+    text: "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) bludgeoning damage."
+    attack_bonus: "+5"
+    damage: 1d8+3
+  - name: Bite
+    text: "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) piercing damage plus 4 (1d8) acid damage."
+    attack_bonus: "+5"
+    damage: 1d8+3
+attacks:
+  - name: Pseudopod
+    kind: melee
+    bonus: 5
+    reach: 5
+    damage: 1d8+3
+    damage_type: bludgeoning
+  - name: Bite
+    kind: melee
+    bonus: 5
+    reach: 5
+    damage: 1d8+3
+    damage_type: piercing

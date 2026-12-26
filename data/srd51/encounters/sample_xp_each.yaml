@@ -1,0 +1,29 @@
+schema_version: 1
+id: hexcore.encounter.sample_xp_each
+name: XP Each Hall
+ambient: dim
+join_radius_feet: 25
+map:
+  scene: res://maps/manor_entry_hall.tscn
+  width: 16
+  height: 12
+  ambient: dim
+party:
+  - file: characters/fighter.yaml
+    id: fighter
+    x: 1
+    y: 5
+  - file: characters/wizard.yaml
+    id: wizard
+    x: 1
+    y: 7
+  - file: characters/cleric.yaml
+    id: cleric
+    x: 2
+    y: 6
+enemies: []
+npcs:
+  - file: npcs/xp_clerk.yaml
+    id: xp_clerk
+    x: 4
+    y: 6

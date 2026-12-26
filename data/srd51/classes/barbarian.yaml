@@ -1,0 +1,52 @@
+schema_version: 1
+id: srd51.class.barbarian
+name: Barbarian
+hit_die: 12
+spellcasting: none
+model: barbarian
+model_tint: "#8a4a32"
+model_keep: [2H_Axe]
+primary_abilities: [str]
+saving_throws: [str, con]
+armor_proficiencies: [light, medium, shields]
+weapon_proficiencies: [simple, martial]
+skill_choices: [animal_handling, athletics, intimidation, nature, perception, survival]
+skill_choice_count: 2
+subclass_level: 3
+subclasses: [berserker]
+asi_levels: [4, 8, 12, 16, 19]
+slots_by_level: []
+features_by_level:
+  1: [rage, unarmored_defense]
+  2: [reckless_attack, danger_sense]
+  3: [primal_path, frenzy]
+  4: [ability_score_improvement]
+  5: [extra_attack, fast_movement]
+  6: [path_feature]
+  7: [feral_instinct]
+  8: [ability_score_improvement]
+  9: [brutal_critical]
+  10: [path_feature]
+  11: [relentless_rage]
+  12: [ability_score_improvement]
+  13: [brutal_critical]
+  14: [path_feature]
+  15: [persistent_rage]
+  16: [ability_score_improvement]
+  17: [brutal_critical]
+  18: [indomitable_might]
+  19: [ability_score_improvement]
+  20: [primal_champion]
+starting_equipment:
+  - choose: 1
+    options:
+      - [greataxe]
+      - [martial_weapon]
+  - choose: 1
+    options:
+      - [handaxe, handaxe]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [explorers_pack]
+      - [javelin, javelin, javelin, javelin]

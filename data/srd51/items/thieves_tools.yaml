@@ -1,0 +1,8 @@
+schema_version: 1
+id: thieves_tools
+name: Thieves' Tools
+kind: gear
+quantity: 1
+cost:
+  gp: 25
+weight: 2

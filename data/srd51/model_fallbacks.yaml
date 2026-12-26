@@ -1,0 +1,186 @@
+schema_version: 1
+id: srd51.model_fallbacks
+entries:
+  - type: humanoid
+    size: Small
+    subtype: goblinoid
+    base: goblin
+  - type: humanoid
+    size: Small
+    base: kobold
+  - type: humanoid
+    size: Medium
+    subtype: goblinoid
+    base: bugbear
+  - type: humanoid
+    size: Medium
+    base: bandit
+  - type: humanoid
+    size: Large
+    base: ogre
+  - type: undead
+    size: Medium
+    base: skeleton
+  - type: undead
+    size: Small
+    base: skeleton
+  - type: undead
+    size: Large
+    base: skeleton_warrior
+  - type: beast
+    size: Tiny
+    base: bat
+  - type: beast
+    size: Small
+    base: giant_rat
+  - type: beast
+    size: Medium
+    base: wolf
+  - type: beast
+    size: Large
+    base: bear
+  - type: monstrosity
+    size: Small
+    base: spider
+  - type: monstrosity
+    size: Medium
+    base: lizardfolk
+  - type: monstrosity
+    size: Large
+    base: ogre
+  - type: ooze
+    size: Tiny
+    base: ooze
+  - type: ooze
+    size: Small
+    base: ooze
+  - type: ooze
+    size: Medium
+    base: ooze
+  - type: ooze
+    size: Large
+    base: ooze
+  - type: giant
+    size: Large
+    base: ogre
+  - type: giant
+    size: Huge
+    base: ogre
+  - type: fiend
+    size: Tiny
+    base: imp
+  - type: fiend
+    size: Medium
+    base: imp
+  - type: fey
+    size: Small
+    base: kobold
+  - type: fey
+    size: Medium
+    base: bandit
+  - type: dragon
+    size: Medium
+    base: lizardfolk
+  - type: elemental
+    size: Medium
+    base: ooze
+  - type: plant
+    size: Medium
+    base: ooze
+  - type: construct
+    size: Medium
+    base: guard
+  - type: celestial
+    size: Medium
+    base: knight_npc
+  - type: aberration
+    size: Medium
+    base: ghost
+  - type: "*"
+    size: Tiny
+    base: bat
+  - type: "*"
+    size: Small
+    base: goblin
+  - type: "*"
+    size: Medium
+    base: bandit
+  - type: "*"
+    size: Large
+    base: ogre
+  - type: "*"
+    size: Huge
+    base: ogre
+  - type: "*"
+    size: Gargantuan
+    base: ogre
+  - type: "*"
+    size: "*"
+    base: bandit
+models:
+  - id: druid
+    base: mage
+  - id: engineer
+    base: rogue_hooded
+  - id: barbarian_large
+    base: barbarian
+  - id: dungeon_stool
+    base: dungeon_chair
+  - id: dungeon_bar
+    base: dungeon_table
+  - id: tree_2_a_color3
+    base: tree_2_a
+  - id: tree_5_a
+    base: tree_4_a
+  - id: bush_1_a_color4
+    base: bush_1_a
+  - id: rock_4_a
+    base: rock_3_e
+  - id: hill_2x2x2
+    base: rock_2_g
+  - id: hill_top_center
+    base: grass_1_a
+  - id: hill_cliff_side
+    base: rock_3_m
+  - id: weapon_sword_f
+    base: weapon_sword_d
+  - id: weapon_sword_g
+    base: weapon_sword_e
+  - id: weapon_staff_c
+    base: weapon_staff_b
+  - id: weapon_staff_d
+    base: weapon_staff_a
+  - id: weapon_wand_b
+    base: weapon_wand_a
+  - id: weapon_shield_d
+    base: weapon_shield_c
+  - id: weapon_axe_d
+    base: weapon_axe_c
+  - id: lorekeeper
+    base: mage
+  - id: orc_brute
+    base: barbarian
+  - id: cleric_body
+    base: knight
+  - id: monstrosity
+    base: barbarian
+  - id: plant_warrior
+    base: mage
+  - id: avian_swordsman
+    base: rogue_hooded
+  - id: marksman
+    base: rogue_hooded
+  - id: farmer_a
+    base: commoner
+  - id: farmer_b
+    base: commoner
+  - id: black_knight
+    base: knight_npc
+  - id: vampire
+    base: skeleton_warrior
+  - id: witch
+    base: mage
+  - id: frost_golem
+    base: ogre
+  - id: tiefling
+    base: rogue_hooded

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.loot.skeleton
+fixed:
+  - item: arrows
+    quantity: 0
+rolls:
+  - count: 1
+    entries:
+      - item: shortsword
+        weight: 2
+      - item: shortbow
+        weight: 1
+      - item: potion_of_healing
+        weight: 1

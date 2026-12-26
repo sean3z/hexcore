@@ -1,0 +1,197 @@
+# Hexcore
+
+<p align="center">
+  <img src="assets/branding/hexcore-logo.png" alt="Hexcore" width="160">
+</p>
+
+Hexcore is an open-source, 5E-compatible rules framework for Godot 4.5. It
+implements the 2014 rules published in SRD 5.1 so developers can build
+turn-based party campaigns, including paid campaigns.
+
+Hexcore is a slim framework. It is not a game and not a campaign editor.
+
+## Quickstart
+
+Players: download a player zip, unzip it, and run `Hexcore.x86_64` or
+`Hexcore.exe`. See [docs/playing.md](docs/playing.md).
+
+Authors: download the author SDK, copy `examples/goblin_den` or
+`examples/briarwatch_manor`, edit YAML, run `hexcore-lint`, then launch with
+`--campaign`. See [docs/your-first-campaign.md](docs/your-first-campaign.md)
+and [docs/getting-started-authors.md](docs/getting-started-authors.md).
+The longer demo campaign is [Mothwick Vale](docs/demo-campaign.md).
+
+From a source checkout:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-16
+cmake --build build
+godot --path sample
+```
+
+## Architecture
+
+- **`core/`** — C++26 rules engine with no Godot dependency. Deterministic and
+  covered by `ctest`.
+- **`gdextension/`** — thin GDExtension layer built with godot-cpp, pinned to
+  Godot 4.5 (`godot-4.5-stable`).
+- **`data/srd51/`** — SRD 5.1 content as YAML: creatures from CR 1/8 to 4,
+  spells through 5th level, all 12 class tables through level 20, races,
+  backgrounds, three level-3 PCs, and encounters. The 5e-bits/5e-database
+  project is a possible later conversion source and is not imported here.
+- **`schemas/`** — versioned YAML schemas used to validate content.
+- **`tests/`** — core unit tests.
+- **`sample/`** — thin Godot 4.5 exploration and combat prototype.
+- **`examples/`** — campaign `rules.yaml` and notes.
+
+Rules extensibility uses modifiers hooked to events. For example, a modifier
+can listen for an attack roll and add `1d4`.
+
+Dice come from a seeded generator owned by the host. Every roll is logged.
+
+Host-authoritative co-op supports a configurable slot count of up to six
+players. This slice is tested with two. Clients send versioned intents; the
+host validates `player_id` and control ownership, rolls every die, and
+replicates filtered snapshots and deltas. Fog of war is per player by
+default: each client receives only what its claimed characters can see.
+AI companions contribute vision to the player they follow, or to nobody if
+unassigned. Set `shared_party_vision: true` in `rules.yaml` for BG3-style
+shared party vision.
+
+Optional rules are limited to those in the 2014 books and are toggled in a
+per-campaign `rules.yaml`. Homebrew is out of scope for v1. The sample
+campaign leaves DMG flanking off. Spell slots, upcasting, concentration,
+reactions, surprise, Hide, cover, rests, and the listed class features are
+data-driven from the SRD 5.1 YAML pack.
+
+## Requirements
+
+- CMake 3.30 or newer
+- A C++26 compiler
+- Python 3 (needed by godot-cpp)
+- Git
+- Network access on first configure, to fetch rapidyaml and godot-cpp
+
+## Build
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Ninja is optional (`-G Ninja`). The first configure fetches rapidyaml
+v0.16.0 and godot-cpp `godot-4.5-stable`.
+
+That configures the core, the unit tests, and the GDExtension. The extension
+library is written to `gdextension/bin/`.
+
+Core and tests only:
+
+```bash
+cmake -S . -B build-core -G Ninja -DHEXCORE_BUILD_GDEXTENSION=OFF
+cmake --build build-core
+ctest --test-dir build-core --output-on-failure
+```
+
+## Using the extension
+
+Copy or point a Godot 4.5 project at `gdextension/hexcore.gdextension` and the
+matching library in `gdextension/bin/`. The registered `HexcoreDice` class
+exposes seeded rolling:
+
+```gdscript
+var dice = HexcoreDice.new()
+dice.set_seed(42)
+var result = dice.roll("1d20+5 adv")
+print(result.total)
+```
+
+`HexcoreEncounter` is the host-side session. Out of initiative the party
+explores in continuous space; clients still submit intents. Combat starts
+when an enemy notices the party or a player attacks. Only creatures inside
+the combat join radius (default 30 ft, with line of sight) or who are
+noticed roll initiative. A late joiner is inserted into the existing order
+and acts this round if that slot has not passed, otherwise next round.
+
+```gdscript
+var encounter = HexcoreEncounter.new()
+encounter.start_sample(data_root, 42)
+encounter.submit_explore_move("fighter", "player-1", 22.0, 12.5)
+encounter.advance_exploration(0.25)
+encounter.submit_attack("fighter", "goblin-1", "Longsword")
+```
+
+Run the sample after building:
+
+```bash
+godot --path sample
+```
+
+Two-player listen-server co-op:
+
+```bash
+godot --path sample -- --host --port 7777
+godot --path sample -- --join 127.0.0.1:7777
+```
+
+Each player claims a character in the lobby and readies up. The host stays
+authoritative. NAT traversal and Steam networking are not in this slice.
+
+Character creation and leveling live in the C++ core. A draft names race and
+subrace, class, background, ability scores (standard array, 27-point buy, or
+4d6-drop-lowest on the host dice), skills, starting equipment, and spells.
+The host validates co-op drafts for claimed lobby characters. Leveling runs
+from 1 to 20 for every shipped class. Multiclassing stays behind the
+`optional.multiclassing` switch. Feats stay behind the `rules.yaml` switch.
+
+```bash
+godot --path sample -- --create
+godot --headless --path sample -- --creation-smoke
+godot --path sample -- --party=user://hero.json
+godot --path sample -- --demo-party
+```
+
+## UI
+
+Creation, level-up, and the combat/exploration HUD are themed and
+replaceable. See [docs/theming.md](docs/theming.md),
+[docs/ui-theming.md](docs/ui-theming.md), and the standing rules in
+[docs/framework-principles.md](docs/framework-principles.md).
+
+## License
+
+Hexcore source is licensed under the Apache License, Version 2.0. See
+[LICENSE](LICENSE).
+
+SRD 5.1 material is used under CC-BY-4.0. The required attribution is in
+[NOTICE](NOTICE).
+
+Default 3D figures are CC0 KayKit models under [`assets/`](assets/). Pack
+authors, licenses, and source URLs are listed in
+[`assets/CREDITS.md`](assets/CREDITS.md) and [`assets/LICENSES.md`](assets/LICENSES.md).
+Race, class, and creature YAML `model` fields name a shared base or a
+shipped path. See [docs/models.md](docs/models.md). A monster with no
+model uses the type and size fallback instead of a capsule.
+
+Maps are editor-built scenes. Encounters name the scene, spawns, monsters,
+lights, triggers, and join radius in YAML. Campaign YAML links rooms with
+doors, entry spawns, and locked or closed state. See
+[docs/maps-and-encounters.md](docs/maps-and-encounters.md). NPCs, branching
+dialogue, and quests are documented in
+[docs/npcs-dialogue-quests.md](docs/npcs-dialogue-quests.md). Traps, hidden
+doors, legendary actions, and the manor ending are documented in
+[docs/traps-legendary-ending.md](docs/traps-legendary-ending.md). Room audio,
+read-aloud text, lighting, and portraits are documented in
+[docs/immersion.md](docs/immersion.md). Sound-effect mapping is documented in
+[docs/audio.md](docs/audio.md). Spell visual effects are documented in
+[docs/spell-vfx.md](docs/spell-vfx.md). Validate a pack
+with `hexcore-lint` before loading it; see
+[docs/content-lint.md](docs/content-lint.md). A 15-minute YAML walkthrough is
+[docs/your-first-campaign.md](docs/your-first-campaign.md). The multi-session demo is
+[docs/demo-campaign.md](docs/demo-campaign.md). Player controls and settings are in
+[docs/controls-and-settings.md](docs/controls-and-settings.md). Co-op connection problems are in
+[docs/coop-troubleshooting.md](docs/coop-troubleshooting.md). Implemented spells, conditions, traits, and actions are listed in
+[docs/implemented-rules.md](docs/implemented-rules.md).
+
+This work is 5E compatible.

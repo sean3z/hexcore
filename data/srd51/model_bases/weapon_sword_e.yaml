@@ -1,0 +1,7 @@
+schema_version: 1
+id: weapon_sword_e
+name: Sword E
+path: res://assets/kaykit/weapons/sword_e.glb
+scale: 0.52
+width: 1.0
+role: weapon

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.awaken
+name: Awaken
+level: 5
+school: transmutation
+casting_time: 8 hours
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "Instantaneous"
+description: "A beast or plant gains intelligence and the ability to speak."
+resolution: utility
+concentration: false
+ritual: false

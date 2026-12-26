@@ -1,0 +1,16 @@
+schema_version: 1
+id: srd51.silence
+name: Silence
+level: 2
+school: illusion
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S
+duration: Concentration, up to 10 minutes
+description: For the duration, no sound can be created within or pass through a 20-foot-radius sphere centered on a point you choose within range. Any creature or object entirely inside the sphere is immune to thunder damage, and creatures are deafened while entirely inside it. Casting a spell that includes a verbal component is impossible there.
+resolution: buff
+area: sphere
+concentration: true
+ritual: true
+area_size_feet: 20

@@ -1,0 +1,7 @@
+schema_version: 1
+id: bat
+name: Bat
+path: res://assets/quaternius/Bat.glb
+scale: 0.28
+width: 1.0
+role: monster

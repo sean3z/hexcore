@@ -1,0 +1,13 @@
+schema_version: 1
+id: shortsword
+name: Shortsword
+kind: weapon
+category: martial
+weapon_kind: melee
+damage: 1d6
+damage_type: piercing
+properties: [finesse, light]
+cost:
+  gp: 10
+model: weapon_sword_c
+weight: 2

@@ -1,0 +1,12 @@
+schema_version: 1
+kind: background
+required:
+  schema_version: int
+  id: string
+  name: string
+  skills: seq
+  feature: string
+optional:
+  languages: int
+  tools: seq
+  equipment: seq

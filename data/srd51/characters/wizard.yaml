@@ -1,0 +1,70 @@
+schema_version: 1
+id: srd51.pc.wizard
+name: Human Wizard
+class: wizard
+subclass: evocation
+level: 5
+size: Medium
+alignment: unaligned
+armor_class: 12
+armor_note: none
+hit_points: 32
+hit_dice: 5d6
+speed:
+  walk: 30
+abilities:
+  str: 8
+  dex: 14
+  con: 14
+  int: 16
+  wis: 12
+  cha: 10
+race: human
+saving_throws:
+  int: 5
+  wis: 3
+skills:
+  perception: 1
+skill_proficiencies:
+  - arcana
+  - history
+senses:
+  view_distance: 120
+passive_perception: 11
+attacks:
+  - name: Dagger
+    kind: melee
+    ability: dex
+    proficient: true
+    finesse: true
+    reach: 5
+    damage: 1d4+2
+    damage_type: piercing
+spellcasting:
+  ability: int
+  save_dc: 13
+  attack_bonus: 5
+  slots: [4, 3, 2]
+  spells:
+    - srd51.fire_bolt
+    - srd51.magic_missile
+    - srd51.burning_hands
+    - srd51.shield
+    - srd51.detect_magic
+    - srd51.thunderwave
+    - srd51.fog_cloud
+    - srd51.scorching_ray
+    - srd51.shatter
+    - srd51.web
+    - srd51.fireball
+    - srd51.lightning_bolt
+    - srd51.sleep
+features:
+  - arcane_recovery
+equipment:
+  - dagger
+equipped:
+  main_hand: dagger
+armor_proficiencies: []
+weapon_proficiencies: [dagger, dart, sling, quarterstaff, light_crossbow]
+portrait: res://assets/portraits/wizard.png

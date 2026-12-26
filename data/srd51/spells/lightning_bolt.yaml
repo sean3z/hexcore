@@ -1,0 +1,26 @@
+schema_version: 1
+id: srd51.lightning_bolt
+name: Lightning Bolt
+level: 3
+school: evocation
+casting_time: 1 action
+range: Self (100-foot line)
+range_feet: 100
+components: V, S, M
+duration: Instantaneous
+description: A stroke of lightning forming a line 100 feet long and 5 feet wide blasts out from you in a direction you choose. Each creature in the line must make a Dexterity saving throw. A creature takes 8d6 lightning damage on a failed save, or half as much damage on a successful one.
+damage: 8d6
+damage_type: lightning
+resolution: save
+save_ability: dex
+half_on_save: true
+upcast_damage: 1d6
+area: line
+area_size_feet: 100
+concentration: false
+ritual: false
+vfx:
+  delivery: line
+  cast_color: "#9ad7ff"
+  impact: lightning
+  camera_shake: 0.42

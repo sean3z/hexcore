@@ -1,0 +1,25 @@
+schema_version: 1
+kind: shop
+required:
+  schema_version: int
+  id: string
+  stock:
+    type: seq
+    items:
+      type: map
+      required:
+        item: string
+      optional:
+        quantity: int
+        infinite: bool
+        price:
+          type: map
+          optional:
+            gp: int
+            sp: int
+            cp: int
+        conditions: seq
+optional:
+  name: string
+  buy_markup: float
+  sell_ratio: float

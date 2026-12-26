@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.warding_bond
+name: Warding Bond
+level: 2
+school: abjuration
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "1 hour"
+description: "The target gains +1 AC and resistance to all damage, and you take the same damage it takes."
+resolution: buff
+concentration: false
+ritual: false

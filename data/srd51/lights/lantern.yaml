@@ -1,0 +1,6 @@
+schema_version: 1
+id: srd51.light.lantern
+name: Hooded Lantern
+kind: lantern
+bright_feet: 30
+dim_feet: 30

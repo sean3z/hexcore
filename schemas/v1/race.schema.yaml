@@ -1,0 +1,29 @@
+schema_version: 1
+kind: race
+required:
+  schema_version: int
+  id: string
+  name: string
+  size: string
+  speed: int
+optional:
+  model: string
+  model_scale: float
+  model_width: float
+  model_tint: string
+  darkvision: int
+  languages: seq
+  ability_bonuses: map
+  traits: seq
+  weapon_proficiencies: seq
+  armor_proficiencies: seq
+  tool_proficiencies: seq
+  tool_choices: seq
+  tool_choice_count: int
+  skill_proficiencies: seq
+  skill_choice_count: int
+  extra_languages: int
+  flexible_ability_count: int
+  flexible_ability_bonus: int
+  hp_per_level: int
+  subraces: seq

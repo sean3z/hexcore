@@ -1,0 +1,17 @@
+schema_version: 1
+id: srd51.entangle
+name: Entangle
+level: 1
+school: conjuration
+casting_time: 1 action
+range: 90 feet
+range_feet: 90
+components: V, S
+duration: "Concentration, up to 1 minute"
+description: "Grasping weeds sprout in a 20-foot square. A creature in the area must succeed on a Strength save or be restrained."
+resolution: save
+save_ability: str
+area: square
+concentration: true
+area_size_feet: 20
+ritual: false

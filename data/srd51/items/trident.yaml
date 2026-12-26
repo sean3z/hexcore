@@ -1,0 +1,16 @@
+schema_version: 1
+id: trident
+name: Trident
+kind: weapon
+category: martial
+weapon_kind: melee_or_ranged
+damage: 1d6
+damage_type: piercing
+properties: [thrown, versatile]
+versatile_damage: 1d8
+range_normal: 20
+range_long: 60
+cost:
+  gp: 5
+model: weapon_spear_a
+weight: 2

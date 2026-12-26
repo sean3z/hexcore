@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.contagion
+name: Contagion
+level: 5
+school: necromancy
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S
+duration: "7 days"
+description: "A melee spell attack infects the target. After three failed Constitution saves it suffers a disease, including poisoned."
+resolution: spell_attack
+attack_kind: melee
+concentration: false
+ritual: false

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.conjure_animals
+name: Conjure Animals
+level: 3
+school: conjuration
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S
+duration: "Concentration, up to 1 hour"
+description: "You summon fey spirits that take beast forms to fight for you."
+resolution: utility
+concentration: true
+ritual: false

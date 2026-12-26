@@ -1,0 +1,129 @@
+schema_version: 1
+id: srd51.class.warlock
+name: Warlock
+hit_die: 8
+spellcasting: pact
+spellcasting_ability: cha
+spell_prepare: known
+model: mage
+model_tint: "#3a2a4a"
+model_keep: [Spellbook]
+primary_abilities: [cha]
+saving_throws: [wis, cha]
+armor_proficiencies: [light]
+weapon_proficiencies: [simple]
+skill_choices: [arcana, deception, history, intimidation, investigation, nature, religion]
+skill_choice_count: 2
+subclass_level: 1
+subclasses: [fiend]
+asi_levels: [4, 8, 12, 16, 19]
+cantrips_known: [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+spells_prepared_formula: cha_plus_level
+slots_by_level:
+  - [0, 1, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 2, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 0, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 0, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 0, 0, 2, 0, 0, 0, 0, 0]
+  - [0, 0, 0, 2, 0, 0, 0, 0, 0]
+  - [0, 0, 0, 0, 2, 0, 0, 0, 0]
+  - [0, 0, 0, 0, 2, 0, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 2, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 2, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 3, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 3, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 3, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 3, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 3, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 3, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 4, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 4, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 4, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 4, 0, 0, 0]
+features_by_level:
+  1: [otherworldly_patron, pact_magic, fiend]
+  2: [eldritch_invocations]
+  3: [pact_boon]
+  4: [ability_score_improvement]
+  5: []
+  6: [dark_ones_own_luck]
+  7: []
+  8: [ability_score_improvement]
+  9: []
+  10: [fiendish_resilience]
+  11: [mystic_arcanum]
+  12: [ability_score_improvement]
+  13: [mystic_arcanum]
+  14: [hurl_through_hell]
+  15: [mystic_arcanum]
+  16: [ability_score_improvement]
+  17: [mystic_arcanum]
+  18: []
+  19: [ability_score_improvement]
+  20: [eldritch_master]
+starting_equipment:
+  - choose: 1
+    options:
+      - [light_crossbow, bolts_20]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [component_pouch]
+      - [arcane_focus]
+  - choose: 1
+    options:
+      - [scholars_pack]
+      - [dungeoneers_pack]
+  - choose: 1
+    options:
+      - [leather_armor, simple_weapon, dagger, dagger]
+spell_list:
+  0:
+    - srd51.chill_touch
+    - srd51.eldritch_blast
+    - srd51.mage_hand
+    - srd51.minor_illusion
+    - srd51.poison_spray
+    - srd51.prestidigitation
+    - srd51.true_strike
+  1:
+    - srd51.charm_person
+    - srd51.comprehend_languages
+    - srd51.expeditious_retreat
+    - srd51.hellish_rebuke
+    - srd51.illusory_script
+    - srd51.protection_from_evil_and_good
+    - srd51.unseen_servant
+  2:
+    - srd51.darkness
+    - srd51.enthrall
+    - srd51.hold_person
+    - srd51.invisibility
+    - srd51.mirror_image
+    - srd51.misty_step
+    - srd51.ray_of_enfeeblement
+    - srd51.shatter
+    - srd51.spider_climb
+    - srd51.suggestion
+  3:
+    - srd51.counterspell
+    - srd51.dispel_magic
+    - srd51.fear
+    - srd51.fly
+    - srd51.gaseous_form
+    - srd51.hypnotic_pattern
+    - srd51.magic_circle
+    - srd51.major_image
+    - srd51.remove_curse
+    - srd51.tongues
+    - srd51.vampiric_touch
+  4:
+    - srd51.banishment
+    - srd51.blight
+    - srd51.dimension_door
+    - srd51.hallucinatory_terrain
+  5:
+    - srd51.contact_other_plane
+    - srd51.dream
+    - srd51.hold_monster
+    - srd51.scrying

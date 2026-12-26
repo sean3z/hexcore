@@ -1,0 +1,15 @@
+schema_version: 1
+id: dagger
+name: Dagger
+kind: weapon
+category: simple
+weapon_kind: melee_or_ranged
+damage: 1d4
+damage_type: piercing
+properties: [finesse, light, thrown]
+range_normal: 20
+range_long: 60
+cost:
+  gp: 2
+model: weapon_dagger_a
+weight: 1

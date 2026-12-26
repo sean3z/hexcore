@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.protection_from_poison
+name: Protection from Poison
+level: 2
+school: abjuration
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S
+duration: "1 hour"
+description: "The target is cured of poison and has advantage on saves against poison, plus resistance to poison damage."
+resolution: buff
+concentration: false
+ritual: false

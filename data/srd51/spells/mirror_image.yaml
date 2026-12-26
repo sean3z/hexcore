@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.mirror_image
+name: Mirror Image
+level: 2
+school: illusion
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S
+duration: 1 minute
+description: Three illusory duplicates of yourself appear in your space.
+concentration: false
+ritual: false
+resolution: buff

@@ -1,0 +1,7 @@
+schema_version: 1
+id: holy_water
+name: Holy Water
+kind: consumable
+cost:
+  gp: 25
+weight: 2

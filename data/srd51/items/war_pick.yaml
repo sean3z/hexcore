@@ -1,0 +1,12 @@
+schema_version: 1
+id: war_pick
+name: War Pick
+kind: weapon
+category: martial
+weapon_kind: melee
+damage: 1d8
+damage_type: piercing
+cost:
+  gp: 5
+model: weapon_axe_a
+weight: 2

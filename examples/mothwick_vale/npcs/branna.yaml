@@ -1,0 +1,8 @@
+schema_version: 1
+id: mothwick.npc.branna
+name: Branna
+model: witch
+portrait: res://assets/portraits/branna.png
+model_tint: "#c4a15a"
+disposition: friendly
+dialogue: mothwick.dialogue.branna

@@ -1,0 +1,9 @@
+schema_version: 1
+id: mothwick.npc.market_local
+name: Market Local
+model: druid
+portrait: res://assets/portraits/market_local.png
+disposition: neutral
+ambient: true
+pose: idle
+facing: 180

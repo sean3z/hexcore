@@ -1,0 +1,1 @@
+encounters/manor_entry_hall.yaml:84:5: error: npc spawn is outside the map [npc spawn]

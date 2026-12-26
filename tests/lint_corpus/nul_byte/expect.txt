@@ -1,0 +1,1 @@
+items/longsword.yaml:1:1: error: YAML input contains a NUL byte

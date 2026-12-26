@@ -1,0 +1,15 @@
+schema_version: 1
+id: dart
+name: Dart
+kind: weapon
+category: simple
+weapon_kind: ranged
+damage: 1d4
+damage_type: piercing
+properties: [finesse, thrown]
+range_normal: 20
+range_long: 60
+cost:
+  cp: 5
+model: weapon_arrow_a
+weight: 2

@@ -1,0 +1,24 @@
+schema_version: 1
+id: srd51.scorching_ray
+name: Scorching Ray
+level: 2
+school: evocation
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S
+duration: Instantaneous
+description: You create three rays of fire and hurl them at targets within range. Make a ranged spell attack for each ray. On a hit, the target takes 2d6 fire damage.
+damage: 2d6
+damage_type: fire
+resolution: spell_attack
+attack_kind: ranged
+missiles: 3
+upcast_missiles: 1
+concentration: false
+ritual: false
+vfx:
+  delivery: projectile
+  cast_color: "#ff8a2a"
+  impact: fire
+  camera_shake: 0.14

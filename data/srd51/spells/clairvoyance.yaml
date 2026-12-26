@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.clairvoyance
+name: Clairvoyance
+level: 3
+school: divination
+casting_time: 10 minutes
+range: 1 mile
+range_feet: 5280
+components: V, S, M
+duration: "Concentration, up to 10 minutes"
+description: "You create an invisible sensor and see or hear through it."
+resolution: utility
+concentration: true
+ritual: false

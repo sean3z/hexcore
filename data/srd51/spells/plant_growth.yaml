@@ -1,0 +1,16 @@
+schema_version: 1
+id: srd51.plant_growth
+name: Plant Growth
+level: 3
+school: transmutation
+casting_time: 1 action
+range: 150 feet
+range_feet: 150
+components: V, S
+duration: "Instantaneous"
+description: "Plants in a 100-foot radius become thick and overgrown, making the ground difficult terrain."
+resolution: utility
+area: sphere
+area_size_feet: 100
+concentration: false
+ritual: false

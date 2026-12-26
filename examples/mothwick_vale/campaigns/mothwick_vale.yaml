@@ -1,0 +1,72 @@
+schema_version: 1
+id: hexcore.campaign.mothwick_vale
+name: Mothwick Vale
+theme: ui/mothwick_theme.tres
+palette: ui/mothwick_palette.yaml
+start_room: mothwick_square
+starting_gold:
+  gp: 20
+rooms:
+  - {id: pasture, name: Pasture, encounter: srd51/encounters/pasture.yaml, rest: long, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}, {id: from_camp, x: 8, y: 1}]}
+  - {id: campsite, name: Campsite, encounter: srd51/encounters/campsite.yaml, rest: long, rest_interrupt: {encounter: srd51/encounters/campsite_interrupt.yaml, chance: 25}, entries: [{id: start, x: 8, y: 10}, {id: from_pasture, x: 8, y: 10}]}
+  - {id: mothwick_chapel, name: Chapel, encounter: srd51/encounters/mothwick_chapel.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: mothwick_inn, name: Inn, encounter: srd51/encounters/mothwick_inn.yaml, rest: short, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}, {id: from_up, x: 8, y: 10}]}
+  - {id: mothwick_inn_upstairs, name: Inn Upstairs, encounter: srd51/encounters/mothwick_inn_upstairs.yaml, rest: long, entries: [{id: start, x: 8, y: 10}, {id: from_down, x: 8, y: 10}]}
+  - {id: mothwick_market, name: Market, encounter: srd51/encounters/mothwick_market.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: mothwick_square, name: Town Square, encounter: srd51/encounters/mothwick_square.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: mill_yard, name: Mill Yard, encounter: srd51/encounters/mill_yard.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: mill_cellar, name: Mill Cellar, encounter: srd51/encounters/mill_cellar.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 22, y: 6}]}
+  - {id: barrow_gate, name: Barrow Gate, encounter: srd51/encounters/barrow_gate.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: thorn_barrow, name: Thorn Barrow, encounter: srd51/encounters/thorn_barrow.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: salt_cistern, name: Salt Cistern, encounter: srd51/encounters/salt_cistern.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 22, y: 6}]}
+  - {id: cistern_deep, name: Cistern Deep, encounter: srd51/encounters/cistern_deep.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: spire_approach, name: Spire Approach, encounter: srd51/encounters/spire_approach.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: unlit_spire, name: Unlit Spire, encounter: srd51/encounters/unlit_spire.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: oath_road, name: Oath Road, encounter: srd51/encounters/oath_road.yaml, rest: short, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: ash_watch, name: Ash Watch, encounter: srd51/encounters/ash_watch.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: drowned_mill, name: Drowned Mill, encounter: srd51/encounters/drowned_mill.yaml, rest: long, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+  - {id: oath_keep, name: Oath Keep, encounter: srd51/encounters/oath_keep.yaml, entries: [{id: start, x: 1, y: 6}, {id: from_west, x: 1, y: 6}, {id: from_east, x: 14, y: 6}]}
+doors:
+  - {id: pasture_to_campsite, from_room: pasture, to_room: campsite, to_entry: from_pasture, closed: false, locked: false, cells: [[7, 0], [8, 0]]}
+  - {id: campsite_to_pasture, from_room: campsite, to_room: pasture, to_entry: from_camp, closed: false, locked: false, cells: [[7, 11], [8, 11]]}
+  - {id: pasture_to_mothwick_chapel, from_room: pasture, to_room: mothwick_chapel, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: mothwick_chapel_to_pasture, from_room: mothwick_chapel, to_room: pasture, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: mothwick_chapel_to_mothwick_inn, from_room: mothwick_chapel, to_room: mothwick_inn, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: mothwick_inn_to_mothwick_chapel, from_room: mothwick_inn, to_room: mothwick_chapel, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: mothwick_inn_to_mothwick_market, from_room: mothwick_inn, to_room: mothwick_market, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: mothwick_inn_to_upstairs, from_room: mothwick_inn, to_room: mothwick_inn_upstairs, to_entry: from_down, closed: false, locked: false, cells: [[7, 11], [8, 11]]}
+  - {id: upstairs_to_mothwick_inn, from_room: mothwick_inn_upstairs, to_room: mothwick_inn, to_entry: from_up, closed: false, locked: false, cells: [[7, 11], [8, 11]]}
+  - {id: mothwick_market_to_mothwick_inn, from_room: mothwick_market, to_room: mothwick_inn, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: mothwick_market_to_mothwick_square, from_room: mothwick_market, to_room: mothwick_square, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: mothwick_square_to_mothwick_market, from_room: mothwick_square, to_room: mothwick_market, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: mothwick_square_to_mill_yard, from_room: mothwick_square, to_room: mill_yard, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: square_tavern_door, from_room: mothwick_square, to_room: mothwick_inn, to_entry: from_west, closed: true, locked: true, cells: [[8, 2]], name: Tavern door}
+  - {id: mill_yard_to_mothwick_square, from_room: mill_yard, to_room: mothwick_square, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: mill_yard_to_mill_cellar, from_room: mill_yard, to_room: mill_cellar, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: mill_cellar_to_mill_yard, from_room: mill_cellar, to_room: mill_yard, to_entry: from_east, closed: false, locked: false, cells: [[0, 6], [0, 7]]}
+  - {id: cellar_to_barrow, from_room: mill_cellar, to_room: barrow_gate, to_entry: from_west, closed: true, locked: true, cells: [[23, 6], [23, 7]]}
+  - {id: barrow_to_cellar, from_room: barrow_gate, to_room: mill_cellar, to_entry: from_east, closed: true, locked: true, cells: [[0, 5], [0, 6]]}
+  - {id: barrow_gate_to_thorn_barrow, from_room: barrow_gate, to_room: thorn_barrow, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: thorn_barrow_to_barrow_gate, from_room: thorn_barrow, to_room: barrow_gate, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: barrow_to_cistern, from_room: thorn_barrow, to_room: salt_cistern, to_entry: from_west, closed: true, locked: true, cells: [[15, 5], [15, 6]]}
+  - {id: cistern_to_barrow, from_room: salt_cistern, to_room: thorn_barrow, to_entry: from_east, closed: true, locked: true, cells: [[0, 6], [0, 7]]}
+  - {id: salt_cistern_to_cistern_deep, from_room: salt_cistern, to_room: cistern_deep, to_entry: from_west, closed: false, locked: false, cells: [[23, 6], [23, 7]]}
+  - {id: cistern_deep_to_salt_cistern, from_room: cistern_deep, to_room: salt_cistern, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: deep_to_spire, from_room: cistern_deep, to_room: spire_approach, to_entry: from_west, closed: true, locked: true, cells: [[15, 5], [15, 6]]}
+  - {id: spire_to_deep, from_room: spire_approach, to_room: cistern_deep, to_entry: from_east, closed: true, locked: true, cells: [[0, 5], [0, 6]]}
+  - {id: spire_approach_to_unlit_spire, from_room: spire_approach, to_room: unlit_spire, to_entry: from_west, closed: false, locked: false, cells: [[15, 5], [15, 6]]}
+  - {id: unlit_spire_to_spire_approach, from_room: unlit_spire, to_room: spire_approach, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: spire_to_road, from_room: unlit_spire, to_room: oath_road, to_entry: from_west, closed: true, locked: true, cells: [[15, 5], [15, 6]]}
+  - {id: road_to_spire, from_room: oath_road, to_room: unlit_spire, to_entry: from_east, closed: false, locked: false, cells: [[0, 5], [0, 6]]}
+  - {id: road_to_watch, from_room: oath_road, to_room: ash_watch, to_entry: from_west, closed: true, locked: true, cells: [[15, 5], [15, 6]]}
+  - {id: watch_to_road, from_room: ash_watch, to_room: oath_road, to_entry: from_east, closed: true, locked: true, cells: [[0, 5], [0, 6]]}
+  - {id: watch_to_mill, from_room: ash_watch, to_room: drowned_mill, to_entry: from_west, closed: true, locked: true, cells: [[15, 5], [15, 6]]}
+  - {id: mill_to_watch, from_room: drowned_mill, to_room: ash_watch, to_entry: from_east, closed: true, locked: true, cells: [[0, 5], [0, 6]]}
+  - {id: mill_to_keep, from_room: drowned_mill, to_room: oath_keep, to_entry: from_west, closed: true, locked: true, cells: [[15, 5], [15, 6]]}
+  - {id: keep_to_mill, from_room: oath_keep, to_room: drowned_mill, to_entry: from_east, closed: true, locked: true, cells: [[0, 5], [0, 6]]}
+ending:
+  room: oath_keep
+  boss: oath-captain
+  title: The Oath Keep Falls
+  epilogue: The Oath Captain falls and the east road is open. Mothwick keeps its hearths lit.
+  victory_flag: vale_quiet

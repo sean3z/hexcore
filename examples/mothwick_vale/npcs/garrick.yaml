@@ -1,0 +1,10 @@
+schema_version: 1
+id: mothwick.npc.garrick
+name: Garrick
+model: gnoll
+portrait: res://assets/portraits/garrick.png
+model_tint: "#8a4a32"
+disposition: neutral
+ambient: true
+pose: sit
+facing: 180

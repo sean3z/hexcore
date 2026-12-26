@@ -1,0 +1,48 @@
+schema_version: 1
+id: mothwick.dialogue.branna
+start: greet
+nodes:
+  - id: greet
+    speaker: Branna
+    text: "The hearth is lit. Take a short rest by the fire if you need it. Beds and a long rest are upstairs."
+    responses:
+      - id: rest
+        text: "Where can we take a long rest?"
+        next: rest
+      - id: shop
+        text: "What do you keep in the pantry?"
+        next: shop
+      - id: rumor
+        text: "Any news from the road?"
+        next: rumor
+      - id: leave
+        text: "Thank you."
+        next: end
+  - id: rest
+    speaker: Branna
+    text: "Climb the south stair to the guest rooms. Use Long Rest from the exploration bar when you are ready. No one draws steel under my roof."
+    effects:
+      - type: set_flag
+        key: inn_rest_ready
+        value: "true"
+    responses:
+      - id: thanks
+        text: "We will rest."
+        next: end
+  - id: shop
+    speaker: Branna
+    text: "Healing draughts and holy water. Pay from your own purse."
+    effects:
+      - type: open_shop
+        key: mothwick.shop.inn
+    responses:
+      - id: done
+        text: "Thank you."
+        next: end
+  - id: rumor
+    speaker: Branna
+    text: "Caldra lost the chapel relic. She thinks it went east with the barrow thieves."
+    responses:
+      - id: back
+        text: "We will ask her."
+        next: greet

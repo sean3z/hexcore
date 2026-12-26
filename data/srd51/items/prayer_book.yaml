@@ -1,0 +1,8 @@
+schema_version: 1
+id: prayer_book
+name: Prayer Book
+kind: gear
+quantity: 1
+cost:
+  gp: 25
+weight: 2

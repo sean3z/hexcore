@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.lesser_restoration
+name: Lesser Restoration
+level: 2
+school: abjuration
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S
+duration: Instantaneous
+description: You touch a creature and can end either one disease or one condition afflicting it. The condition can be blinded, deafened, paralyzed, or poisoned.
+concentration: false
+ritual: false
+resolution: effect

@@ -1,0 +1,19 @@
+schema_version: 1
+id: srd51.flaming_sphere
+name: Flaming Sphere
+level: 2
+school: conjuration
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S, M
+duration: Concentration, up to 1 minute
+description: A 5-foot-diameter sphere of fire appears in an unoccupied space of your choice within range and lasts for the duration. Any creature that ends its turn within 5 feet of the sphere must make a Dexterity saving throw. The creature takes 2d6 fire damage on a failed save, or half as much damage on a successful one.
+damage: 2d6
+damage_type: fire
+resolution: save
+save_ability: dex
+upcast_damage: 1d6
+half_on_save: true
+concentration: true
+ritual: false

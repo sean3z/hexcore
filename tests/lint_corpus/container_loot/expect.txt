@@ -1,0 +1,1 @@
+encounters/manor_entry_hall.yaml:77:17: error: unknown loot table: srd51/loot/missing.yaml [containers.loot_table]

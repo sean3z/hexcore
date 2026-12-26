@@ -1,0 +1,16 @@
+schema_version: 1
+id: srd51.darkness
+name: Darkness
+level: 2
+school: evocation
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, M
+duration: Concentration, up to 10 minutes
+description: Magical darkness spreads from a point you choose within range to fill a 15-foot-radius sphere for the duration. Darkvision can't penetrate this darkness, and nonmagical light can't illuminate it.
+resolution: buff
+area: sphere
+concentration: true
+ritual: false
+area_size_feet: 15

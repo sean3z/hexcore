@@ -1,0 +1,8 @@
+schema_version: 1
+id: arcane_focus
+name: Arcane Focus
+kind: gear
+quantity: 1
+cost:
+  gp: 10
+weight: 2

@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: Apache-2.0
+#pragma once
+
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/array.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/string.hpp>
+#include <godot_cpp/variant/vector2i.hpp>
+
+#include "hexcore/campaign.hpp"
+#include "hexcore/combat.hpp"
+#include "hexcore/creation.hpp"
+#include "hexcore/dice.hpp"
+
+#include <memory>
+
+namespace godot {
+
+class HexcoreEncounter : public RefCounted {
+  GDCLASS(HexcoreEncounter, RefCounted)
+
+ protected:
+  static void _bind_methods();
+
+ public:
+  HexcoreEncounter();
+
+  Dictionary start_sample(const String& data_root, int64_t seed);
+  Dictionary start_encounter(const String& data_root, const String& encounter_path, int64_t seed);
+  Dictionary start_campaign(const String& data_root, const String& campaign_path, int64_t seed);
+  Dictionary continue_game(const String& data_root, const String& save_path, int64_t seed);
+  Dictionary start_combat_sample(const String& data_root, int64_t seed);
+  Dictionary save_game(const String& path);
+  Dictionary load_game(const String& path);
+  bool has_campaign() const;
+  Dictionary claim_xp();
+  Dictionary apply_party_sheets(const Array& paths);
+  Dictionary apply_leveled_sheet(const String& actor_id, const String& sheet_json);
+  Dictionary get_state() const;
+  Array get_reachable(const String& actor_id) const;
+  Dictionary submit_move(const String& actor_id, int x, int y);
+  Dictionary submit_explore_move(const String& actor_id, const String& player_id,
+                                 double x_feet, double y_feet);
+  Dictionary submit_attack(const String& actor_id, const String& target_id,
+                           const String& attack_name);
+  Dictionary submit_cast(const String& actor_id, const String& spell_id,
+                         const String& target_id, int aim_x, int aim_y);
+  Dictionary submit_cast_slot(const String& actor_id, const String& spell_id,
+                              const String& target_id, int aim_x, int aim_y, int slot_level);
+  Dictionary submit_simple(const String& actor_id, const String& action);
+  Dictionary submit_intent_dict(const Dictionary& intent);
+  Dictionary force_door(const String& door_id, const String& method, const String& actor_id);
+  void set_connected_players(const PackedStringArray& players, const String& host_player_id);
+  Dictionary submit_reaction(const String& actor_id, bool accept);
+  Dictionary get_cover(const String& attacker_id, const String& target_id) const;
+  Dictionary submit_select_leader(const String& actor_id, const String& player_id);
+  Dictionary submit_claim(const String& actor_id, const String& player_id);
+  Dictionary advance_exploration(double seconds);
+  Dictionary run_ai();
+  Array get_combat_log() const;
+  Array get_dice_log() const;
+  Array get_gameplay_events() const;
+  Array get_spell_events() const;
+  Array get_linger_zones() const;
+  Dictionary resolve_spell_vfx(const String& spell_id) const;
+  Array spell_area_cells(const String& spell_id, int origin_x, int origin_y, int aim_x, int aim_y) const;
+  Dictionary resolve_sound(const Dictionary& event) const;
+
+ private:
+  Dictionary result_dict(const hexcore::IntentResult& result) const;
+  Dictionary fail(const String& error) const;
+
+  std::unique_ptr<hexcore::DiceEngine> dice_;
+  std::unique_ptr<hexcore::Encounter> encounter_;
+  std::unique_ptr<hexcore::CampaignSession> campaign_;
+  hexcore::CreationCatalog catalog_;
+  std::string data_root_;
+  bool catalog_loaded_ = false;
+};
+
+}  // namespace godot

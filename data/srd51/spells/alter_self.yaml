@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.alter_self
+name: Alter Self
+level: 2
+school: transmutation
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S
+duration: "Concentration, up to 1 hour"
+description: "You change your form: aquatic adaptation, natural weapons, or a new appearance."
+resolution: buff
+concentration: true
+ritual: false

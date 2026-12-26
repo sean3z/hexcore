@@ -1,0 +1,62 @@
+# Build
+/build/
+/build-*/
+/cmake-build-*/
+/out/
+compile_commands.json
+CMakeUserPresets.json
+
+# GDExtension / godot-cpp
+/gdextension/bin/
+/gdextension/godot-cpp/
+*.os
+*.o
+*.a
+*.so
+*.dll
+*.dylib
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# Godot
+*.import
+/assets/**/*.png
+!/assets/portraits/
+!/assets/portraits/*.png
+!/assets/branding/
+!/assets/branding/*.png
+!/assets/particles/
+!/assets/particles/*.png
+!/assets/ui/
+!/assets/ui/*.png
+!/assets/ui/icons/
+!/assets/ui/icons/*.png
+!/assets/ui/crests/
+!/assets/ui/crests/*.png
+.godot/
+!/sample/.godot/
+/sample/.godot/*
+!/sample/.godot/extension_list.cfg
+*.translation
+/sample/bin/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Runtime pack cache and local distribution output
+.hexcore-cache/
+/dist/
+/sample/campaigns/
+
+# Paid KayKit EXTRA extracts stay local and never enter git
+/assets/kaykit/extras/
+/.hexcore-extras-extract/

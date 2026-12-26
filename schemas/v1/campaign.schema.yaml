@@ -1,0 +1,90 @@
+schema_version: 1
+kind: campaign
+required:
+  schema_version: int
+  id: string
+  name: string
+  start_room: string
+  rooms:
+    type: seq
+    items:
+      type: map
+      required:
+        id: string
+        encounter: string
+      optional:
+        name: string
+        entries: seq
+        rest: string
+        rest_interrupt:
+          type: map
+          required:
+            encounter: string
+            chance: int
+        immersion:
+          type: map
+          optional:
+            ambient: string
+            music: string
+            read_aloud: string
+            camera:
+              type: map
+              optional:
+                enabled: bool
+                pan: bool
+                duration: float
+                skippable: bool
+            lighting:
+              type: map
+              optional:
+                ambient_color: string
+                ambient_energy: float
+                fog_enabled: bool
+                fog_color: string
+                fog_density: float
+                volumetric: bool
+                volumetric_density: float
+  doors:
+    type: seq
+    items:
+      type: map
+      required:
+        id: string
+        from_room: string
+        to_room: string
+        to_entry: string
+        cells: seq
+      optional:
+        name: string
+        closed: bool
+        locked: bool
+        hidden: bool
+        perception_dc: int
+optional:
+  theme: string
+  palette: string
+  starting_gold:
+    type: map
+    optional:
+      gp: int
+      sp: int
+      cp: int
+  ending:
+    type: map
+    required:
+      room: string
+      boss: string
+    optional:
+      title: string
+      epilogue: string
+      victory_flag: string
+      variants:
+        type: seq
+        items:
+          type: map
+          required:
+            flag: string
+          optional:
+            title: string
+            epilogue: string
+            outcome: string

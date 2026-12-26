@@ -1,0 +1,32 @@
+schema_version: 1
+kind: campaign_map
+required:
+  schema_version: int
+  id: string
+  name: string
+  character_model: string
+  areas: seq
+  roads: seq
+optional:
+  party:
+    type: map
+    required:
+      model: string
+      x: float
+      z: float
+    optional:
+      yaw: float
+  river:
+    type: map
+    required:
+      points: seq
+    optional:
+      width: float
+  millrace:
+    type: map
+    required:
+      points: seq
+    optional:
+      width: float
+  fields: seq
+  trees: seq

@@ -1,0 +1,45 @@
+schema_version: 1
+id: mothwick.dialogue.ulric
+start: greet
+nodes:
+  - id: greet
+    speaker: Ulric the guest
+    text: "Get out!"
+    responses:
+      - id: apologize
+        text: "Sorry. We will leave."
+        next: leave
+      - id: push
+        text: "We only need a word."
+        next: warned
+  - id: leave
+    speaker: Ulric the guest
+    text: "Then go. And shut the door on your way."
+    responses:
+      - id: done
+        text: "We are going."
+        next: end
+  - id: warned
+    speaker: Ulric the guest
+    text: "I said get out. Push me again and I will put you out myself."
+    responses:
+      - id: apologize
+        text: "Sorry. We will leave."
+        next: leave
+      - id: push
+        text: "We are not leaving yet."
+        next: fight
+        effects:
+          - type: set_flag
+            key: ulric_angered
+            value: "true"
+          - type: set_hostile
+            key: ulric
+          - type: start_combat
+  - id: fight
+    speaker: Ulric the guest
+    text: "That is enough."
+    responses:
+      - id: done
+        text: "..."
+        next: end

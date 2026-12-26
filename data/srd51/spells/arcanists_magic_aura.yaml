@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.arcanists_magic_aura
+name: Arcanist's Magic Aura
+level: 2
+school: illusion
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: 24 hours
+description: You place an illusion on a creature or object so divination spells reveal false information about it.
+resolution: utility
+concentration: false
+ritual: false

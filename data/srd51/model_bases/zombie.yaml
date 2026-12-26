@@ -1,0 +1,8 @@
+schema_version: 1
+id: zombie
+name: Zombie
+path: res://assets/kaykit/skeletons/Skeleton_Warrior.glb
+scale: 0.64
+width: 1.05
+role: monster
+tint: "#6b7a4a"

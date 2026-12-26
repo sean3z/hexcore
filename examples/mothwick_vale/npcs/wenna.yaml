@@ -1,0 +1,9 @@
+schema_version: 1
+id: mothwick.npc.wenna
+name: Wenna the market hand
+model: engineer
+portrait: res://assets/portraits/wenna.png
+disposition: neutral
+pose: sit
+facing: 270
+dialogue: mothwick.dialogue.wenna

@@ -1,0 +1,264 @@
+schema_version: 1
+id: hexcore.sounds.srd51
+cues:
+  - event: attack
+    files:
+      - res://assets/audio/sfx/attack_draw_01.ogg
+      - res://assets/audio/sfx/attack_draw_02.ogg
+      - res://assets/audio/sfx/attack_slice_01.ogg
+    pitch_jitter: 0.08
+    volume_jitter: 0.1
+    spatial: true
+  - event: attack
+    weapon: Longsword
+    files:
+      - res://assets/audio/sfx/attack_slice_01.ogg
+      - res://assets/audio/sfx/attack_slice_02.ogg
+    pitch_jitter: 0.07
+    volume_jitter: 0.08
+    spatial: true
+  - event: attack
+    weapon: Greataxe
+    files:
+      - res://assets/audio/sfx/attack_chop.ogg
+    pitch_jitter: 0.06
+    volume_jitter: 0.08
+    spatial: true
+  - event: hit
+    files:
+      - res://assets/audio/sfx/hit_punch_01.ogg
+      - res://assets/audio/sfx/hit_punch_02.ogg
+    pitch_jitter: 0.08
+    volume_jitter: 0.1
+    spatial: true
+  - event: hit
+    damage_type: slashing
+    files:
+      - res://assets/audio/sfx/attack_slice_02.ogg
+      - res://assets/audio/sfx/hit_metal_01.ogg
+    pitch_jitter: 0.07
+    volume_jitter: 0.08
+    spatial: true
+  - event: hit
+    damage_type: piercing
+    files:
+      - res://assets/audio/sfx/hit_metal_01.ogg
+    pitch_jitter: 0.07
+    volume_jitter: 0.08
+    spatial: true
+  - event: hit
+    damage_type: bludgeoning
+    files:
+      - res://assets/audio/sfx/hit_wood_01.ogg
+      - res://assets/audio/sfx/hit_punch_01.ogg
+    pitch_jitter: 0.07
+    volume_jitter: 0.08
+    spatial: true
+  - event: miss
+    files:
+      - res://assets/audio/sfx/miss_cloth_01.ogg
+      - res://assets/audio/sfx/miss_cloth_02.ogg
+    pitch_jitter: 0.1
+    volume_jitter: 0.08
+    spatial: true
+  - event: crit
+    files:
+      - res://assets/audio/sfx/crit_metal.ogg
+      - res://assets/audio/sfx/crit_latch.ogg
+    pitch_jitter: 0.04
+    volume_jitter: 0.05
+    spatial: true
+  - event: damage
+    files:
+      - res://assets/audio/sfx/damage_soft_01.ogg
+      - res://assets/audio/sfx/hit_punch_02.ogg
+    pitch_jitter: 0.06
+    volume_jitter: 0.08
+    spatial: true
+  - event: death
+    files:
+      - res://assets/audio/sfx/death_01.ogg
+    pitch_jitter: 0.04
+    volume_jitter: 0.05
+    spatial: true
+  - event: spell_cast
+    files:
+      - res://assets/audio/sfx/spell_01.ogg
+      - res://assets/audio/sfx/spell_02.ogg
+    pitch_jitter: 0.05
+    volume_jitter: 0.06
+    spatial: true
+  - event: spell_cast
+    school: evocation
+    files:
+      - res://assets/audio/sfx/spell_01.ogg
+    pitch_jitter: 0.04
+    volume_jitter: 0.05
+    spatial: true
+  - event: spell_cast
+    school: conjuration
+    files:
+      - res://assets/audio/sfx/spell_02.ogg
+    pitch_jitter: 0.05
+    volume_jitter: 0.05
+    spatial: true
+  - event: spell_cast
+    school: enchantment
+    files:
+      - res://assets/audio/sfx/spell_02.ogg
+    pitch_jitter: 0.06
+    volume_jitter: 0.05
+    spatial: true
+  - event: hit
+    damage_type: fire
+    files:
+      - res://assets/audio/sfx/spell_01.ogg
+    pitch_jitter: 0.05
+    volume_jitter: 0.06
+    spatial: true
+  - event: hit
+    damage_type: lightning
+    files:
+      - res://assets/audio/sfx/crit_latch.ogg
+    pitch_jitter: 0.04
+    volume_jitter: 0.05
+    spatial: true
+  - event: hit
+    damage_type: thunder
+    files:
+      - res://assets/audio/sfx/hit_wood_01.ogg
+    pitch_jitter: 0.04
+    volume_jitter: 0.06
+    spatial: true
+  - event: hit
+    damage_type: radiant
+    files:
+      - res://assets/audio/sfx/spell_02.ogg
+    pitch_jitter: 0.03
+    volume_jitter: 0.04
+    spatial: true
+  - event: hit
+    damage_type: force
+    files:
+      - res://assets/audio/sfx/spell_01.ogg
+    pitch_jitter: 0.05
+    volume_jitter: 0.05
+    spatial: true
+  - event: hit
+    damage_type: cold
+    files:
+      - res://assets/audio/sfx/miss_cloth_02.ogg
+    pitch_jitter: 0.06
+    volume_jitter: 0.05
+    spatial: true
+  - event: heal
+    files:
+      - res://assets/audio/sfx/heal_01.ogg
+    pitch_jitter: 0.03
+    volume_jitter: 0.04
+    spatial: true
+  - event: footstep
+    files:
+      - res://assets/audio/sfx/footstep_00.ogg
+      - res://assets/audio/sfx/footstep_01.ogg
+      - res://assets/audio/sfx/footstep_grass_00.ogg
+      - res://assets/audio/sfx/footstep_grass_01.ogg
+    pitch_jitter: 0.08
+    volume_jitter: 0.12
+    volume: 0.7
+    spatial: true
+  - event: move
+    files:
+      - res://assets/audio/sfx/footstep_wood_00.ogg
+      - res://assets/audio/sfx/footstep_indoor_00.ogg
+      - res://assets/audio/sfx/footstep_indoor_01.ogg
+    pitch_jitter: 0.06
+    volume_jitter: 0.1
+    volume: 0.65
+    spatial: true
+  - event: door_open
+    files:
+      - res://assets/audio/sfx/door_open_01.ogg
+      - res://assets/audio/sfx/door_open_02.ogg
+    pitch_jitter: 0.04
+    volume_jitter: 0.05
+    spatial: true
+  - event: door_close
+    files:
+      - res://assets/audio/sfx/door_close_01.ogg
+      - res://assets/audio/sfx/door_close_02.ogg
+    pitch_jitter: 0.04
+    volume_jitter: 0.05
+    spatial: true
+  - event: dice_roll
+    files:
+      - res://assets/audio/sfx/dice_01.ogg
+      - res://assets/audio/sfx/dice_02.ogg
+      - res://assets/audio/sfx/dice_shake.ogg
+    pitch_jitter: 0.06
+    volume_jitter: 0.06
+    spatial: false
+  - event: loot
+    files:
+      - res://assets/audio/sfx/loot_01.ogg
+      - res://assets/audio/sfx/loot_02.ogg
+    pitch_jitter: 0.05
+    volume_jitter: 0.06
+    spatial: true
+  - event: gold
+    files:
+      - res://assets/audio/sfx/gold_01.ogg
+      - res://assets/audio/sfx/gold_02.ogg
+    pitch_jitter: 0.05
+    volume_jitter: 0.06
+    spatial: false
+  - event: level_up_ready
+    files:
+      - res://assets/audio/sfx/level_up_bell.ogg
+    pitch_jitter: 0.02
+    volume_jitter: 0.03
+    spatial: false
+  - event: quest_update
+    files:
+      - res://assets/audio/sfx/ui_open.ogg
+    pitch_jitter: 0.03
+    volume_jitter: 0.04
+    spatial: false
+  - event: trap
+    files:
+      - res://assets/audio/sfx/crit_latch.ogg
+    pitch_jitter: 0.04
+    volume_jitter: 0.05
+    spatial: true
+  - event: locked_door
+    files:
+      - res://assets/audio/sfx/door_close_01.ogg
+    pitch_jitter: 0.03
+    volume_jitter: 0.04
+    spatial: true
+  - event: level_up
+    files:
+      - res://assets/audio/sfx/level_up_01.ogg
+      - res://assets/audio/sfx/level_up_bell.ogg
+    pitch_jitter: 0.02
+    volume_jitter: 0.03
+    spatial: false
+  - event: rest
+    files:
+      - res://assets/audio/sfx/rest_01.ogg
+    pitch_jitter: 0.03
+    volume_jitter: 0.04
+    spatial: false
+  - event: dialogue_open
+    files:
+      - res://assets/audio/sfx/dialogue_open.ogg
+    pitch_jitter: 0.03
+    volume_jitter: 0.04
+    spatial: false
+  - event: ui
+    files:
+      - res://assets/audio/sfx/ui_click_01.ogg
+      - res://assets/audio/sfx/ui_click_02.ogg
+    pitch_jitter: 0.04
+    volume_jitter: 0.04
+    spatial: false

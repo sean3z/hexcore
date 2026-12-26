@@ -1,0 +1,22 @@
+schema_version: 1
+kind: rules
+required:
+  schema_version: int
+  max_party_size: int
+  optional:
+    type: map
+    optional:
+      feats: bool
+      multiclassing: bool
+      flanking: bool
+      variant_encumbrance: bool
+      lingering_injuries: bool
+      massive_damage: bool
+      inspiration: bool
+      trap_crit_fail_springs: bool
+optional:
+  combat_join_radius_feet: int
+  max_players: int
+  shared_party_vision: bool
+  reaction_timeout_ms: int
+  disconnect_policy: string

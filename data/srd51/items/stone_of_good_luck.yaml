@@ -1,0 +1,6 @@
+schema_version: 1
+id: stone_of_good_luck
+name: Stone of Good Luck
+kind: gear
+magic_bonus: 1
+weight: 2

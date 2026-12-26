@@ -1,0 +1,8 @@
+schema_version: 1
+id: mothwick.npc.sera
+name: Sera
+model: plant_warrior
+portrait: res://assets/portraits/sera.png
+model_tint: "#4f7a3a"
+disposition: friendly
+dialogue: mothwick.dialogue.sera

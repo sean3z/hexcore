@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.shield
+name: Shield
+level: 1
+school: abjuration
+casting_time: 1 reaction
+range: Self
+range_feet: 0
+components: V, S
+duration: 1 round
+description: An invisible barrier of magical force appears and protects you. Until the start of your next turn, you have a +5 bonus to AC, including against the triggering attack, and you take no damage from magic missile.
+resolution: reaction
+concentration: false
+ritual: false
+reaction_trigger: hit_by_attack

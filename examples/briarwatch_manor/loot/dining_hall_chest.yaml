@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.loot.dining_hall_chest
+fixed:
+  - item: potion_of_healing
+    quantity: 1
+rolls:
+  - count: 1
+    entries:
+      - item: shortsword
+        weight: 2
+      - item: leather_armor
+        weight: 2
+      - item: antitoxin
+        weight: 1

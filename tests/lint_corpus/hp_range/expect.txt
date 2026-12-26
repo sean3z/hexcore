@@ -1,0 +1,1 @@
+creatures/skeleton.yaml:9:1: error: hit_points must be between 1 and 100000 [hit_points]

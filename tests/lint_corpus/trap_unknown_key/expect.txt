@@ -1,0 +1,1 @@
+encounters/manor_west_gallery.yaml:65:5: error: unknown key: sparkle [traps[0].sparkle]

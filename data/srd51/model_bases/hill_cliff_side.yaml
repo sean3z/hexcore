@@ -1,0 +1,7 @@
+schema_version: 1
+id: hill_cliff_side
+name: Hill Cliff Side
+path: res://assets/kaykit/extras/forest/Hill_Cliff_B_Side_Color1.gltf
+scale: 0.82
+width: 1.0
+role: prop

@@ -1,0 +1,8 @@
+schema_version: 1
+id: druid
+name: Druid
+path: res://assets/kaykit/extras/adventurers/Druid.glb
+scale: 0.62
+width: 1.0
+role: class
+keep: [2H_Staff]

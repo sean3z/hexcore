@@ -1,0 +1,12 @@
+schema_version: 1
+id: morningstar
+name: Morningstar
+kind: weapon
+category: martial
+weapon_kind: melee
+damage: 1d8
+damage_type: piercing
+cost:
+  gp: 15
+model: weapon_hammer_b
+weight: 2

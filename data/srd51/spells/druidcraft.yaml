@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.druidcraft
+name: Druidcraft
+level: 0
+school: transmutation
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S
+duration: Instantaneous
+description: You create a tiny, harmless sensory effect that predicts weather, makes a flower bloom, or lights or snuffs a small flame.
+concentration: false
+ritual: false
+resolution: utility

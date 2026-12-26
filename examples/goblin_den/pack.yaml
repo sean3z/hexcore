@@ -1,0 +1,6 @@
+schema_version: 1
+id: goblin_den
+name: Goblin Den
+version: 0.1.0
+campaign: campaigns/goblin_den.yaml
+theme: parchment

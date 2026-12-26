@@ -1,0 +1,118 @@
+schema_version: 1
+kind: encounter
+required:
+  schema_version: int
+  id: string
+  name: string
+  map:
+    type: map
+    required:
+      width: int
+      height: int
+    optional:
+      scene: string
+      ambient: string
+      join_radius_feet: int
+      blocked: seq
+      difficult: seq
+  party: seq
+  enemies: seq
+optional:
+  ambient: string
+  rest: string
+  rest_interrupt:
+    type: map
+    required:
+      encounter: string
+      chance: int
+  join_radius_feet: int
+  lights: seq
+  triggers: seq
+  containers: seq
+  npcs: seq
+  doors:
+    type: seq
+    items:
+      type: map
+      required:
+        id: string
+        cells: seq
+        area: seq
+      optional:
+        name: string
+        closed: bool
+        locked: bool
+        on_open:
+          type: seq
+          items:
+            type: map
+            required:
+              type: string
+            optional:
+              key: string
+              value: string
+  spawn_points: seq
+  monsters: seq
+  traps:
+    type: seq
+    items:
+      type: map
+      required:
+        id: string
+        cells: seq
+      optional:
+        name: string
+        kind: string
+        detect_skill: string
+        detect_dc: int
+        disarm_skill: string
+        disarm_dc: int
+        save: string
+        save_dc: int
+        damage: string
+        damage_type: string
+        half_on_save: bool
+        condition_on_fail: string
+        scene_node: string
+  immersion:
+    type: map
+    optional:
+      ambient: string
+      music: string
+      read_aloud: string
+      camera:
+        type: map
+        optional:
+          enabled: bool
+          pan: bool
+          duration: float
+          skippable: bool
+      lighting:
+        type: map
+        optional:
+          ambient_color: string
+          ambient_energy: float
+          fog_enabled: bool
+          fog_color: string
+          fog_density: float
+          volumetric: bool
+          volumetric_density: float
+  lair:
+    type: map
+    required:
+      creature: string
+      actions:
+        type: seq
+        items:
+          type: map
+          required:
+            id: string
+          optional:
+            name: string
+            text: string
+            save: string
+            dc: int
+            damage: string
+            damage_type: string
+            half_on_save: bool
+            condition: string

@@ -1,0 +1,55 @@
+schema_version: 1
+id: mothwick.encounter.pasture
+name: Mothwick Pasture
+rest: long
+map:
+  scene: res://maps/mothwick_pasture.tscn
+  width: 16
+  height: 12
+  blocked:
+    - [0, 0]
+    - [15, 0]
+    - [0, 11]
+    - [15, 11]
+    - [3, 0]
+    - [12, 0]
+    - [0, 3]
+    - [15, 8]
+    - [5, 11]
+    - [11, 11]
+    - [4, 9]
+    - [14, 4]
+    - [1, 8]
+    - [12, 10]
+    - [7, 2]
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
+  - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}
+  - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
+
+enemies:
+  - {file: creatures/wolf.yaml, id: pasture-wolf-1, x: 12, y: 5}
+  - {file: creatures/wolf.yaml, id: pasture-wolf-2, x: 13, y: 7}
+containers:
+  - {id: pasture-cache, name: Pasture Cache, loot_table: loot/pasture_cache.yaml, x: 14, y: 10}
+triggers:
+  - {id: pasture-notice, kind: notice}
+
+immersion:
+  ambient: res://assets/audio/ambient_village.ogg
+  music: res://assets/audio/music_den.ogg
+  read_aloud: "Goat tracks braid through the pasture grass. Something larger has been circling the fold."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#2c3824"
+    ambient_energy: 0.40
+    fog_enabled: true
+    fog_color: "#1a2418"
+    fog_density: 0.012
+    volumetric: false
+    volumetric_density: 0.0
+

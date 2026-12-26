@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.feather_fall
+name: Feather Fall
+level: 1
+school: transmutation
+casting_time: 1 reaction
+range: 60 feet
+range_feet: 60
+components: V, M
+duration: "1 minute"
+description: "Up to five falling creatures descend slowly and take no falling damage."
+resolution: reaction
+reaction_trigger: falling
+concentration: false
+ritual: false

@@ -1,0 +1,97 @@
+schema_version: 1
+id: hexcore.encounter.manor_dining_hall
+name: Briarwatch Dining Hall
+ambient: dim
+join_radius_feet: 25
+map:
+  scene: res://maps/manor_dining_hall.tscn
+  width: 16
+  height: 12
+  ambient: dim
+  blocked:
+    - [8, 1]
+    - [8, 2]
+    - [8, 3]
+    - [8, 4]
+    - [8, 7]
+    - [8, 8]
+    - [8, 9]
+    - [8, 10]
+    - [8, 11]
+    - [4, 4]
+    - [4, 7]
+party:
+  - file: characters/fighter.yaml
+    id: fighter
+    x: 14
+    y: 10
+  - file: characters/wizard.yaml
+    id: wizard
+    x: 13
+    y: 10
+  - file: characters/cleric.yaml
+    id: cleric
+    x: 14
+    y: 9
+enemies:
+  - file: creatures/goblin.yaml
+    id: goblin
+    x: 1
+    y: 1
+  - file: creatures/wolf.yaml
+    id: wolf
+    x: 1
+    y: 10
+lights:
+  - id: dining-lantern
+    kind: lantern
+    file: srd51/lights/lantern.yaml
+    x: 13
+    y: 10
+    bright_feet: 30
+    dim_feet: 30
+  - id: dining-torch-west
+    kind: torch
+    x: 2
+    y: 6
+    bright_feet: 20
+    dim_feet: 20
+  - id: dining-torch-east
+    kind: torch
+    x: 13
+    y: 6
+    bright_feet: 20
+    dim_feet: 20
+containers:
+  - id: dining-chest
+    name: Dining Chest
+    loot_table: srd51/loot/dining_hall_chest.yaml
+    scene_node: DiningChest
+    x: 14
+    y: 2
+triggers:
+  - id: dining-notice
+    kind: notice
+  - id: dining-threshold
+    kind: region
+    x: 2
+    y: 3
+    width: 3
+    height: 6
+immersion:
+  ambient: res://assets/audio/ambient_manor.ogg
+  music: res://assets/audio/music_manor.ogg
+  read_aloud: "A long table waits under a cold hearth. Something small watches from the west arch, and a wolf's nails click on the boards."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#1c1612"
+    ambient_energy: 0.2
+    fog_enabled: true
+    fog_color: "#100c0a"
+    fog_density: 0.026
+    volumetric: false
+    volumetric_density: 0.0

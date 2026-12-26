@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.dispel_magic
+name: Dispel Magic
+level: 3
+school: abjuration
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S
+duration: Instantaneous
+description: Choose one creature, object, or magical effect within range. Any spell of 3rd level or lower on the target ends.
+concentration: false
+ritual: false
+resolution: effect

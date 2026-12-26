@@ -1,0 +1,27 @@
+schema_version: 1
+id: mothwick.dialogue.sera
+start: greet
+nodes:
+  - id: greet
+    speaker: Sera
+    text: "Wolves came down from the pasture and took two goats. If you drive them off, I can spare herbs and a little coin."
+    effects:
+      - type: start_quest
+        key: mothwick.quest.pasture_wolves
+    responses:
+      - id: accept
+        text: "We will clear the pasture."
+        next: end
+      - id: herbs
+        text: "What grows in the vale that we should know?"
+        next: herbs
+      - id: leave
+        text: "Another time."
+        next: end
+  - id: herbs
+    speaker: Sera
+    text: "Antitoxin helps in the cistern. Tovin sells it at the market stall."
+    responses:
+      - id: thanks
+        text: "Thank you."
+        next: greet

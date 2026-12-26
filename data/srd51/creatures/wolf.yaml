@@ -1,0 +1,53 @@
+schema_version: 1
+id: srd51.wolf
+name: Wolf
+size: Medium
+type: beast
+alignment: unaligned
+armor_class: 13
+armor_note: natural armor
+hit_points: 11
+hit_dice: 2d8+2
+speed:
+  walk: 40
+abilities:
+  str: 12
+  dex: 15
+  con: 12
+  int: 3
+  wis: 12
+  cha: 6
+skills:
+  perception: 3
+  stealth: 4
+senses:
+  view_distance: 120
+passive_perception: 13
+challenge: "1/4"
+xp: 50
+loot_table: srd51/loot/wolf.yaml
+model: wolf
+portrait: res://assets/portraits/wolf.png
+model_scale: 0.22
+model_width: 1.0
+traits:
+  - name: Keen Hearing and Smell
+    text: The wolf has advantage on Wisdom (Perception) checks that rely on hearing or smell.
+  - name: Pack Tactics
+    text: The wolf has advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally isn't incapacitated.
+actions:
+  - name: Bite
+    text: "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (2d4 + 2) piercing damage. If the target is a creature, it must succeed on a DC 11 Strength saving throw or be knocked prone."
+    attack_bonus: "+4"
+    damage: 2d4+2
+attacks:
+  - name: Bite
+    kind: melee
+    bonus: 4
+    reach: 5
+    damage: 2d4+2
+    damage_type: piercing
+    on_hit:
+      save: str
+      dc: 11
+      condition: prone

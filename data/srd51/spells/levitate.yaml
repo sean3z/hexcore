@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.levitate
+name: Levitate
+level: 2
+school: transmutation
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S, M
+duration: "Concentration, up to 10 minutes"
+description: "A creature or object rises. An unwilling creature can make a Constitution save."
+resolution: save
+save_ability: con
+concentration: true
+ritual: false

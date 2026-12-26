@@ -1,0 +1,14 @@
+schema_version: 1
+id: quarterstaff
+name: Quarterstaff
+kind: weapon
+category: simple
+weapon_kind: melee
+damage: 1d6
+damage_type: bludgeoning
+properties: [versatile]
+versatile_damage: 1d8
+cost:
+  sp: 2
+model: weapon_staff_a
+weight: 4

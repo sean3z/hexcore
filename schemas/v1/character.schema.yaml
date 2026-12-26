@@ -1,0 +1,52 @@
+schema_version: 1
+kind: character
+required:
+  schema_version: int
+  id: string
+  name: string
+  class: string
+  level: int
+  armor_class: int
+  hit_points: int
+  hit_dice: string
+  speed:
+    type: map
+    required:
+      walk: int
+  abilities:
+    type: map
+    required:
+      str: int
+      dex: int
+      con: int
+      int: int
+      wis: int
+      cha: int
+optional:
+  model: string
+  portrait: string
+  race: string
+  subclass: string
+  size: string
+  alignment: string
+  armor_note: string
+  equipment: seq
+  equipped: map
+  armor_proficiencies: seq
+  weapon_proficiencies: seq
+  fighting_style: string
+  skill_proficiencies: seq
+  skills: map
+  saving_throws: map
+  senses: map
+  attacks: seq
+  features: seq
+  spellcasting: map
+  passive_perception: int
+  gold:
+    type: map
+    optional:
+      gp: int
+      sp: int
+      cp: int
+  xp: int

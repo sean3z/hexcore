@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.teleportation_circle
+name: Teleportation Circle
+level: 5
+school: conjuration
+casting_time: 1 minute
+range: 10 feet
+range_feet: 10
+components: V, M
+duration: "1 round"
+description: "You draw a circle that teleports creatures to a known circle."
+resolution: utility
+concentration: false
+ritual: false

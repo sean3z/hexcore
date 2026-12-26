@@ -1,0 +1,74 @@
+schema_version: 1
+id: hexcore.encounter.manor_sanctum
+name: Briarwatch Sanctum
+ambient: dim
+join_radius_feet: 30
+map:
+  scene: res://maps/manor_sanctum.tscn
+  width: 16
+  height: 12
+  ambient: dim
+  blocked:
+    - [7, 2]
+    - [8, 2]
+    - [7, 9]
+    - [8, 9]
+party:
+  - file: characters/fighter.yaml
+    id: fighter
+    x: 14
+    y: 6
+  - file: characters/wizard.yaml
+    id: wizard
+    x: 13
+    y: 6
+  - file: characters/cleric.yaml
+    id: cleric
+    x: 14
+    y: 5
+enemies:
+  - file: creatures/briar_steward.yaml
+    id: steward
+    x: 3
+    y: 6
+lights:
+  - id: sanctum-lantern
+    kind: lantern
+    file: srd51/lights/lantern.yaml
+    x: 13
+    y: 6
+    bright_feet: 30
+    dim_feet: 30
+  - id: sanctum-torch
+    kind: torch
+    x: 4
+    y: 6
+    bright_feet: 20
+    dim_feet: 20
+lair:
+  creature: steward
+  actions:
+    - id: grasping_briars
+      name: Grasping Briars
+      text: Briars erupt from the floor. Each party member makes a DC 13 Strength save or is restrained.
+      save: str
+      dc: 13
+      condition: restrained
+      sparkle: true
+    - id: grave_chill
+      name: Grave Chill
+      text: A necrotic wind fills the sanctum. Each party member makes a DC 13 Constitution save.
+      save: con
+      dc: 13
+      damage: 1d4
+      damage_type: necrotic
+      half_on_save: true
+    - id: choking_dust
+      name: Choking Dust
+      text: Grave dust fills the air. Each party member makes a DC 13 Wisdom save or is frightened.
+      save: wis
+      dc: 13
+      condition: frightened
+triggers:
+  - id: sanctum-notice
+    kind: notice

@@ -1,0 +1,13 @@
+schema_version: 1
+id: maul
+name: Maul
+kind: weapon
+category: martial
+weapon_kind: melee
+damage: 2d6
+damage_type: bludgeoning
+properties: [heavy, two_handed]
+cost:
+  gp: 10
+model: weapon_hammer_c
+weight: 10

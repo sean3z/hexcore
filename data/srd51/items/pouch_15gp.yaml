@@ -1,0 +1,8 @@
+schema_version: 1
+id: pouch_15gp
+name: Pouch (15 gp)
+kind: gear
+quantity: 1
+cost:
+  gp: 15
+weight: 2

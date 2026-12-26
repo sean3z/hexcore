@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.create_food_and_water
+name: Create Food and Water
+level: 3
+school: conjuration
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S
+duration: "Instantaneous"
+description: "You create 45 pounds of food and 30 gallons of water."
+resolution: utility
+concentration: false
+ritual: false

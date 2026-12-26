@@ -1,0 +1,28 @@
+# Default combat/exploration camera and wall fade.
+yaw: 34.0
+pitch: -44.0
+distance: 16.0
+follow_offset_x: -2.4
+follow_offset_z: 1.2
+fade_occluders: true
+fade_alpha: 0.16
+# Combat framing keeps every combatant inside the HUD safe area.
+combat_frame: true
+combat_min_distance: 8.0
+combat_max_distance: 22.0
+combat_distance_step: 1.1
+combat_fill: 0.58
+safe_padding: 8.0
+safe_top: 156.0
+safe_bottom: 184.0
+safe_left: 16.0
+safe_right: 438.0
+nameplate_height: 2.2
+combat_focus_radius_feet: 40.0
+min_unit_height_px: 70.0
+reference_view_height: 900.0
+# Exploration camera. Edge pan stays off unless the F8 panel enables it.
+edge_pan: false
+edge_pan_delay: 0.28
+camera_leash: 16.0
+area_margin: 4.0

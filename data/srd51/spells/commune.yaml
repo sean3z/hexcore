@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.commune
+name: Commune
+level: 5
+school: divination
+casting_time: 1 minute
+range: Self
+range_feet: 0
+components: V, S, M
+duration: "1 minute"
+description: "You contact a deity and ask three yes-or-no questions."
+resolution: utility
+ritual: true
+concentration: false

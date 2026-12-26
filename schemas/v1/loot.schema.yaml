@@ -1,0 +1,29 @@
+schema_version: 1
+kind: loot
+required:
+  schema_version: int
+  id: string
+optional:
+  fixed:
+    type: seq
+    items:
+      type: map
+      required:
+        item: string
+      optional:
+        quantity: int
+        weight: int
+  rolls:
+    type: seq
+    items:
+      type: map
+      required:
+        entries: seq
+      optional:
+        count: int
+  gold:
+    type: map
+    optional:
+      gp: int
+      sp: int
+      cp: int

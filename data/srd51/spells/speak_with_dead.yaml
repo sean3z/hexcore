@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.speak_with_dead
+name: Speak with Dead
+level: 3
+school: necromancy
+casting_time: 1 action
+range: 10 feet
+range_feet: 10
+components: V, S, M
+duration: "10 minutes"
+description: "A corpse answers up to five questions."
+resolution: utility
+concentration: false
+ritual: false

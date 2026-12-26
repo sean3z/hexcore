@@ -1,0 +1,1 @@
+loot/skeleton.yaml:4:11: error: loot table references unknown item: missing_item [fixed.item]

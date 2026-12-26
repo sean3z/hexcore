@@ -1,0 +1,1 @@
+encounters/manor_entry_hall.yaml:95:1: error: lighting.fog_density is out of range [lighting.fog_density]

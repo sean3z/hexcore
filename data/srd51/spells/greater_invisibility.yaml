@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.greater_invisibility
+name: Greater Invisibility
+level: 4
+school: illusion
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S
+duration: Concentration, up to 1 minute
+description: You or a creature you touch becomes invisible until the spell ends. Anything the target is wearing or carrying is invisible as long as it is on the target's person.
+resolution: buff
+concentration: true
+ritual: false

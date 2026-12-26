@@ -1,0 +1,17 @@
+schema_version: 1
+id: srd51.zone_of_truth
+name: Zone of Truth
+level: 2
+school: enchantment
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S
+duration: "10 minutes"
+description: "Creatures in a 15-foot sphere must succeed on a Charisma save or be unable to speak a deliberate lie."
+resolution: save
+save_ability: cha
+area: sphere
+area_size_feet: 15
+concentration: false
+ritual: false

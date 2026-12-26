@@ -1,0 +1,7 @@
+schema_version: 1
+id: ring_of_protection
+name: Ring of Protection
+kind: gear
+ac_bonus: 1
+magic_bonus: 1
+weight: 2

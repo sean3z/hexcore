@@ -1,0 +1,8 @@
+schema_version: 1
+id: incense
+name: Incense
+kind: gear
+quantity: 1
+cost:
+  gp: 1
+weight: 2

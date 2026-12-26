@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "test_harness.hpp"
+
+void test_models();
+void test_shop();
+void test_rest();
+void test_sounds();
+void test_doors();
+void test_spell_vfx();
+void test_hxpak();
+void test_rules_batch();
+
+int main() {
+  test_dice();
+  test_ability();
+  test_checks();
+  test_initiative();
+  test_modifiers();
+  test_content();
+  test_models();
+  test_combat();
+  test_vision();
+  test_rules_depth();
+  test_protocol();
+  test_session();
+  test_creation();
+  test_encounter();
+  test_campaign();
+  test_inventory();
+  test_dialogue();
+  test_hazards();
+  test_class_features();
+  test_pack();
+  test_immersion();
+  test_sounds();
+  test_spell_vfx();
+  test_shop();
+  test_rest();
+  test_doors();
+  test_hxpak();
+  test_rules_batch();
+
+  std::cout << g_checks << " checks, " << g_failures << " failures\n";
+  return g_failures == 0 ? 0 : 1;
+}

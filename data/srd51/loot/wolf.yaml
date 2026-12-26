@@ -1,0 +1,9 @@
+schema_version: 1
+id: srd51.loot.wolf
+rolls:
+  - count: 1
+    entries:
+      - item: potion_of_healing
+        weight: 1
+      - item: antitoxin
+        weight: 1

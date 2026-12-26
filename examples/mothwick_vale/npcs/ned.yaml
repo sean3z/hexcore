@@ -1,0 +1,9 @@
+schema_version: 1
+id: mothwick.npc.ned
+name: Ned
+model: bandit
+portrait: res://assets/portraits/ned.png
+disposition: neutral
+ambient: true
+pose: sit
+facing: 0

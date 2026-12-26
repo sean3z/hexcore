@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.nondetection
+name: Nondetection
+level: 3
+school: abjuration
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: "8 hours"
+description: "The target is hidden from divination magic."
+resolution: buff
+concentration: false
+ritual: false

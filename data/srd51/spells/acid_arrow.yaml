@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.acid_arrow
+name: Acid Arrow
+level: 2
+school: evocation
+casting_time: 1 action
+range: 90 feet
+range_feet: 90
+components: V, S, M
+duration: Instantaneous
+description: "A shimmering green arrow streaks toward a target within range and bursts in a spray of acid. Make a ranged spell attack against the target. On a hit, the target takes 4d4 acid damage immediately and 2d4 acid damage at the end of its next turn. On a miss, the arrow splashes the target with acid for half as much of the initial damage only."
+damage: 4d4
+damage_type: acid
+resolution: spell_attack
+attack_kind: ranged
+concentration: false
+ritual: false
+upcast_damage: 1d4

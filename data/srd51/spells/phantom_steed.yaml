@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.phantom_steed
+name: Phantom Steed
+level: 3
+school: illusion
+casting_time: 1 minute
+range: 30 feet
+range_feet: 30
+components: V, S
+duration: "1 hour"
+description: "A Large quasi-real horse appears."
+resolution: utility
+ritual: true
+concentration: false

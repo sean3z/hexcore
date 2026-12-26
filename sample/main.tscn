@@ -1,0 +1,50 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1"]
+[ext_resource type="PackedScene" path="res://ui/hud/hud_root.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://ui/content_error.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://ui/ending.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://ui/coop_error.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://ui/pack_code_warning.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://ui/read_aloud.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://ui/dice_tray.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://ui/loading_screen.tscn" id="9"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1")
+
+[node name="HudLayer" type="CanvasLayer" parent="."]
+
+[node name="HudRoot" parent="HudLayer" instance=ExtResource("2")]
+
+[node name="FloatLayer" type="CanvasLayer" parent="."]
+layer = 30
+
+[node name="ErrorLayer" type="CanvasLayer" parent="."]
+layer = 40
+
+[node name="ContentError" parent="ErrorLayer" instance=ExtResource("3")]
+
+[node name="CoopError" parent="ErrorLayer" instance=ExtResource("5")]
+
+[node name="PackCodeWarning" parent="ErrorLayer" instance=ExtResource("6")]
+
+[node name="EndingLayer" type="CanvasLayer" parent="."]
+layer = 35
+
+[node name="EndingScreen" parent="EndingLayer" instance=ExtResource("4")]
+
+[node name="ReadAloudLayer" type="CanvasLayer" parent="."]
+layer = 32
+
+[node name="ReadAloud" parent="ReadAloudLayer" instance=ExtResource("7")]
+
+[node name="DiceLayer" type="CanvasLayer" parent="."]
+layer = 31
+
+[node name="DiceTray" parent="DiceLayer" instance=ExtResource("8")]
+
+[node name="LoadingLayer" type="CanvasLayer" parent="."]
+layer = 50
+
+[node name="LoadingScreen" parent="LoadingLayer" instance=ExtResource("9")]

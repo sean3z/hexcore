@@ -1,0 +1,12 @@
+schema_version: 1
+id: hide_armor
+name: Hide Armor
+kind: armor
+armor_category: medium
+category: medium
+ac_base: 12
+dex_cap: 2
+stealth_disadvantage: false
+cost:
+  gp: 10
+weight: 12

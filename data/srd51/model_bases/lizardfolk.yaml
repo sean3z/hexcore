@@ -1,0 +1,9 @@
+schema_version: 1
+id: lizardfolk
+name: Lizardfolk
+path: res://assets/kaykit/adventurers/Rogue_Hooded.glb
+scale: 0.6
+width: 1.02
+role: monster
+tint: "#3f7a4a"
+keep: [Knife]

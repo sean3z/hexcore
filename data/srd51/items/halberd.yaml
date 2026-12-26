@@ -1,0 +1,14 @@
+schema_version: 1
+id: halberd
+name: Halberd
+kind: weapon
+category: martial
+weapon_kind: melee
+damage: 1d10
+damage_type: slashing
+properties: [heavy, reach, two_handed]
+reach: 10
+cost:
+  gp: 20
+model: weapon_halberd
+weight: 6

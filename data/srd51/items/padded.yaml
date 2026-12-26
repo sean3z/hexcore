@@ -1,0 +1,12 @@
+schema_version: 1
+id: padded
+name: Padded
+kind: armor
+armor_category: light
+category: light
+ac_base: 11
+dex_cap: -1
+stealth_disadvantage: true
+cost:
+  gp: 5
+weight: 8

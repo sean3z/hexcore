@@ -1,0 +1,6 @@
+schema_version: 1
+id: wand_of_magic_missiles
+name: Wand of Magic Missiles
+kind: gear
+model: weapon_wand_b
+weight: 2

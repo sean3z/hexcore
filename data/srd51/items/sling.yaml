@@ -1,0 +1,16 @@
+schema_version: 1
+id: sling
+name: Sling
+kind: weapon
+category: simple
+weapon_kind: ranged
+damage: 1d4
+damage_type: bludgeoning
+properties: [ammunition]
+range_normal: 30
+range_long: 120
+ammunition: sling_bullets
+cost:
+  sp: 1
+model: weapon_wand_a
+weight: 2

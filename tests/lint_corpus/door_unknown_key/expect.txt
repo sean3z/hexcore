@@ -1,0 +1,1 @@
+encounters/manor_entry_hall.yaml:16:5: error: unknown key: sparkle [doors[0].sparkle]

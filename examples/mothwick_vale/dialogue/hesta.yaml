@@ -1,0 +1,44 @@
+schema_version: 1
+id: mothwick.dialogue.hesta
+start: greet
+nodes:
+  - id: greet
+    speaker: Hesta
+    text: "Mind the rail. Ale is two copper, rum is four, and Branna keeps the pantry if you need a draught."
+    responses:
+      - id: ale
+        text: "What is the ale like tonight?"
+        next: ale
+      - id: rumors
+        text: "Any rumors worth hearing?"
+        next: rumors
+      - id: shop
+        text: "Where is the inn shop?"
+        next: shop
+      - id: leave
+        text: "Thank you."
+        next: end
+  - id: ale
+    speaker: Hesta
+    text: "Dark, warm, and honest. Sit if you like. The stools face me for a reason."
+    responses:
+      - id: back
+        text: "I will take a cup later."
+        next: greet
+  - id: rumors
+    speaker: Hesta
+    text: "Odo the carter says the mill cellar stair is still open. Caldra is still asking after the chapel relic."
+    responses:
+      - id: back
+        text: "We will ask around."
+        next: greet
+  - id: shop
+    speaker: Hesta
+    text: "Branna keeps the pantry shop. Ask her for healing draughts and holy water."
+    effects:
+      - type: open_shop
+        key: mothwick.shop.inn
+    responses:
+      - id: done
+        text: "Thank you."
+        next: end

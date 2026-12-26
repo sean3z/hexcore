@@ -1,0 +1,49 @@
+schema_version: 1
+id: srd51.dire_wolf
+name: Dire Wolf
+size: Large
+type: beast
+alignment: unaligned
+armor_class: 14
+armor_note: natural armor
+hit_points: 37
+hit_dice: 5d10+10
+speed:
+  walk: 50
+abilities:
+  str: 17
+  dex: 15
+  con: 15
+  int: 3
+  wis: 12
+  cha: 7
+skills:
+  perception: 3
+  stealth: 4
+senses:
+  view_distance: 120
+passive_perception: 13
+challenge: "1"
+xp: 200
+model: wolf
+portrait: res://assets/portraits/wolf.png
+model_scale: 0.32
+model_width: 1.35
+model_tint: "#4a4038"
+traits:
+  - name: Keen Hearing and Smell
+    text: The wolf has advantage on Wisdom (Perception) checks that rely on hearing or smell.
+  - name: Pack Tactics
+    text: The wolf has advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally isn't incapacitated.
+actions:
+  - name: Bite
+    text: "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 10 (2d6 + 3) piercing damage."
+    attack_bonus: "+5"
+    damage: 2d6+3
+attacks:
+  - name: Bite
+    kind: melee
+    bonus: 5
+    reach: 5
+    damage: 2d6+3
+    damage_type: piercing

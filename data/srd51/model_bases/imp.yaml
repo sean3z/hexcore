@@ -1,0 +1,8 @@
+schema_version: 1
+id: imp
+name: Imp
+path: res://assets/quaternius/Demon.glb
+scale: 0.32
+width: 1.0
+role: monster
+tint: "#8a2a2a"

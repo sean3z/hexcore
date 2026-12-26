@@ -1,0 +1,8 @@
+schema_version: 1
+id: shield_plus_1
+name: Shield +1
+kind: shield
+ac_bonus: 2
+magic_bonus: 1
+model: weapon_shield_d
+weight: 6

@@ -1,0 +1,12 @@
+schema_version: 1
+kind: pack
+required:
+  schema_version: int
+  id: string
+  name: string
+  campaign: string
+optional:
+  version: string
+  pck: string
+  theme: string
+  palette: string

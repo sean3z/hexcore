@@ -1,0 +1,39 @@
+schema_version: 1
+id: srd51.knight
+name: Knight
+size: Medium
+type: humanoid
+alignment: any
+armor_class: 18
+hit_points: 52
+hit_dice: 8d8+16
+speed:
+  walk: 30
+abilities:
+  str: 16
+  dex: 11
+  con: 14
+  int: 11
+  wis: 11
+  cha: 15
+passive_perception: 10
+challenge: "3"
+xp: 700
+model: bandit
+model_scale: 0.55
+model_width: 1.0
+traits:
+  - name: Brave
+    text: The knight has advantage on saving throws against being frightened.
+actions:
+  - name: Greatsword
+    text: "melee attack +5, 2d6+3."
+    attack_bonus: "+5"
+    damage: 2d6+3
+attacks:
+  - name: Greatsword
+    kind: melee
+    bonus: 5
+    reach: 5
+    damage: 2d6+3
+    damage_type: slashing

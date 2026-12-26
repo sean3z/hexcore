@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.invisibility
+name: Invisibility
+level: 2
+school: illusion
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S, M
+duration: Concentration, up to 1 hour
+description: A creature you touch becomes invisible until the spell ends.
+concentration: true
+ritual: false
+resolution: buff

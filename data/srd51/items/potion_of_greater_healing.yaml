@@ -1,0 +1,6 @@
+schema_version: 1
+id: potion_of_greater_healing
+name: Potion of Greater Healing
+kind: consumable
+healing: 4d4+4
+weight: 2

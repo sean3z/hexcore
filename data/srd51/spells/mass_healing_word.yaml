@@ -1,0 +1,17 @@
+schema_version: 1
+id: srd51.mass_healing_word
+name: Mass Healing Word
+level: 3
+school: evocation
+casting_time: 1 bonus action
+range: 60 feet
+range_feet: 60
+components: V
+duration: "Instantaneous"
+description: "Up to six creatures regain 1d4 hit points plus your spellcasting modifier."
+resolution: heal
+healing: 1d4
+upcast_healing: 1d4
+max_targets: 6
+concentration: false
+ritual: false

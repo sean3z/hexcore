@@ -1,0 +1,21 @@
+schema_version: 1
+id: srd51.race.human
+name: Human
+size: Medium
+speed: 30
+darkvision: 0
+languages: [common]
+ability_bonuses:
+  str: 1
+  dex: 1
+  con: 1
+  int: 1
+  wis: 1
+  cha: 1
+traits: []
+extra_languages: 1
+skill_choice_count: 0
+hp_per_level: 0
+model_scale: 0.62
+model_width: 1.0
+subraces: []

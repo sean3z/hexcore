@@ -1,0 +1,8 @@
+schema_version: 1
+id: vestments
+name: Vestments
+kind: gear
+quantity: 1
+cost:
+  gp: 5
+weight: 2

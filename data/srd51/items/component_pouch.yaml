@@ -1,0 +1,8 @@
+schema_version: 1
+id: component_pouch
+name: Component Pouch
+kind: gear
+quantity: 1
+cost:
+  gp: 25
+weight: 2

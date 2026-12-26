@@ -1,0 +1,8 @@
+schema_version: 1
+kind: model_fallback
+required:
+  schema_version: int
+  id: string
+  entries: seq
+optional:
+  models: seq

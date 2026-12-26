@@ -1,0 +1,18 @@
+schema_version: 1
+id: srd51.spiritual_weapon
+name: Spiritual Weapon
+level: 2
+school: evocation
+casting_time: 1 bonus action
+range: 60 feet
+range_feet: 60
+components: V, S
+duration: 1 minute
+description: You create a floating, spectral weapon within range that lasts for the duration. When you cast the spell, you can make a melee spell attack against a creature within 5 feet of the weapon. On a hit, the target takes force damage equal to 1d8 + your spellcasting ability modifier.
+damage: 1d8
+damage_type: force
+resolution: spell_attack
+attack_kind: melee
+upcast_damage: 1d8
+concentration: false
+ritual: false

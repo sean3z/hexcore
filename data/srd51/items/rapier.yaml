@@ -1,0 +1,13 @@
+schema_version: 1
+id: rapier
+name: Rapier
+kind: weapon
+category: martial
+weapon_kind: melee
+damage: 1d8
+damage_type: piercing
+properties: [finesse]
+cost:
+  gp: 25
+model: weapon_sword_b
+weight: 2

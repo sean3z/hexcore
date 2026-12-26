@@ -1,0 +1,21 @@
+schema_version: 1
+id: srd51.cure_wounds
+name: Cure Wounds
+level: 1
+school: evocation
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, S
+duration: Instantaneous
+description: A creature you touch regains a number of hit points equal to 1d8 + your spellcasting ability modifier. This spell has no effect on undead or constructs. When you cast this spell using a spell slot of 2nd level or higher, the healing increases by 1d8 for each slot level above 1st.
+healing: 1d8
+resolution: heal
+concentration: false
+ritual: false
+upcast_healing: 1d8
+vfx:
+  delivery: touch
+  cast_color: "#59f273"
+  impact: heal
+  camera_shake: 0.0

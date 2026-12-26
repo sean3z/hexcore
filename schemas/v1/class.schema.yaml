@@ -1,0 +1,35 @@
+schema_version: 1
+kind: class
+required:
+  schema_version: int
+  id: string
+  name: string
+  hit_die: int
+optional:
+  model: string
+  model_tint: string
+  model_keep: seq
+  spellcasting: string
+  spellcasting_ability: string
+  spell_prepare: string
+  slots_by_level: seq
+  features_by_level: map
+  saving_throws: seq
+  armor_proficiencies: seq
+  weapon_proficiencies: seq
+  tool_proficiencies: seq
+  skill_choices: seq
+  skill_choice_count: int
+  expertise_count: int
+  subclass_level: int
+  subclasses: seq
+  fighting_styles: seq
+  asi_levels: seq
+  cantrips_known: seq
+  spellbook_spells: seq
+  spells_prepared_formula: string
+  sneak_attack: seq
+  domain_spells: map
+  spell_list: map
+  starting_equipment: seq
+  primary_abilities: seq

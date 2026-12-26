@@ -1,0 +1,13 @@
+schema_version: 1
+id: greatclub
+name: Greatclub
+kind: weapon
+category: simple
+weapon_kind: melee
+damage: 1d8
+damage_type: bludgeoning
+properties: [two_handed]
+cost:
+  cp: 2
+model: weapon_hammer_c
+weight: 2

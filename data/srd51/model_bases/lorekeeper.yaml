@@ -1,0 +1,7 @@
+schema_version: 1
+id: lorekeeper
+name: Lorekeeper
+path: res://assets/kaykit/extras/characters/Lorekeeper.glb
+scale: 1.0
+width: 1.0
+role: both

@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.divination
+name: Divination
+level: 4
+school: divination
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S, M
+duration: "Instantaneous"
+description: "You ask a question and receive an omen."
+resolution: utility
+ritual: true
+concentration: false

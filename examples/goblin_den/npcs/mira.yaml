@@ -1,0 +1,8 @@
+schema_version: 1
+id: goblin_den.npc.mira
+name: Mira
+model: commoner
+portrait: res://assets/portraits/mira.png
+model_scale: 0.55
+disposition: friendly
+dialogue: goblin_den.dialogue.mira

@@ -1,0 +1,13 @@
+schema_version: 1
+id: sickle
+name: Sickle
+kind: weapon
+category: simple
+weapon_kind: melee
+damage: 1d4
+damage_type: slashing
+properties: [light]
+cost:
+  gp: 1
+model: weapon_dagger_b
+weight: 2

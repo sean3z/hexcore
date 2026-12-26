@@ -1,0 +1,84 @@
+schema_version: 1
+id: hexcore.encounter.manor_west_gallery
+name: Briarwatch West Gallery
+ambient: dim
+join_radius_feet: 25
+map:
+  scene: res://maps/manor_west_gallery.tscn
+  width: 16
+  height: 12
+  ambient: dim
+  blocked:
+    - [8, 0]
+    - [8, 1]
+    - [8, 10]
+    - [8, 11]
+party:
+  - file: characters/fighter.yaml
+    id: fighter
+    x: 14
+    y: 6
+  - file: characters/wizard.yaml
+    id: wizard
+    x: 13
+    y: 6
+  - file: characters/cleric.yaml
+    id: cleric
+    x: 14
+    y: 5
+enemies:
+  - file: creatures/skeleton.yaml
+    id: gallery-skeleton
+    x: 3
+    y: 3
+lights:
+  - id: gallery-lantern
+    kind: lantern
+    file: srd51/lights/lantern.yaml
+    x: 13
+    y: 6
+    bright_feet: 30
+    dim_feet: 30
+  - id: gallery-torch
+    kind: torch
+    x: 4
+    y: 2
+    bright_feet: 20
+    dim_feet: 20
+traps:
+  - id: gallery-pit
+    name: Covered Pit
+    kind: pit
+    cells:
+      - [7, 4]
+    detect_skill: perception
+    detect_dc: 12
+    disarm_skill: investigation
+    disarm_dc: 12
+    save: dex
+    save_dc: 12
+    damage: 2d6
+    damage_type: bludgeoning
+    half_on_save: false
+    condition_on_fail: prone
+    scene_node: PitMarker
+triggers:
+  - id: gallery-notice
+    kind: notice
+immersion:
+  ambient: res://assets/audio/ambient_manor.ogg
+  music: res://assets/audio/music_crypt.ogg
+  read_aloud: "Portraits line the west gallery, their eyes dulled by dust. The corridor narrows toward the servants' wing."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#16141c"
+    ambient_energy: 0.18
+    fog_enabled: true
+    fog_color: "#0a0910"
+    fog_density: 0.032
+    volumetric: false
+    volumetric_density: 0.0

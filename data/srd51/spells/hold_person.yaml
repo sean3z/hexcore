@@ -1,0 +1,21 @@
+schema_version: 1
+id: srd51.hold_person
+name: Hold Person
+level: 2
+school: enchantment
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S, M
+duration: Concentration, up to 1 minute
+description: Choose a humanoid that you can see within range. The target must succeed on a Wisdom saving throw or be paralyzed for the duration.
+resolution: save
+save_ability: wis
+concentration: true
+ritual: false
+vfx:
+  delivery: none
+  cast_color: "#f0a0d8"
+  impact: psychic
+  linger: hold_person
+  camera_shake: 0.05

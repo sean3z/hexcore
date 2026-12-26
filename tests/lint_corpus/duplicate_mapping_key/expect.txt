@@ -1,0 +1,1 @@
+items/longsword.yaml:11:1: error: duplicate mapping key: name [name]

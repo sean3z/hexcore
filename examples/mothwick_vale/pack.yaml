@@ -1,0 +1,7 @@
+schema_version: 1
+id: mothwick_vale
+name: Mothwick Vale
+version: 0.1.0
+campaign: campaigns/mothwick_vale.yaml
+theme: ui/mothwick_theme.tres
+palette: ui/mothwick_palette.yaml

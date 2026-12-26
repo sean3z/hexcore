@@ -1,0 +1,16 @@
+schema_version: 1
+id: srd51.magic_circle
+name: Magic Circle
+level: 3
+school: abjuration
+casting_time: 1 minute
+range: 10 feet
+range_feet: 10
+components: V, S, M
+duration: "1 hour"
+description: "A 10-foot cylinder wards against celestials, elementals, fey, fiends, or undead."
+resolution: utility
+area: sphere
+area_size_feet: 10
+concentration: false
+ritual: false

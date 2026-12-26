@@ -1,0 +1,19 @@
+schema_version: 1
+id: srd51.black_tentacles
+name: Black Tentacles
+level: 4
+school: conjuration
+casting_time: 1 action
+range: 90 feet
+range_feet: 90
+components: V, S, M
+duration: Concentration, up to 1 minute
+description: Squirming ebony tentacles fill a 20-foot square. The ground there is difficult terrain. A creature that starts its turn in the area must succeed on a Dexterity saving throw or take 3d6 bludgeoning damage and be restrained.
+damage: 3d6
+damage_type: bludgeoning
+resolution: save
+save_ability: dex
+area: square
+area_size_feet: 20
+concentration: true
+ritual: false

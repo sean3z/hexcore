@@ -1,0 +1,11 @@
+schema_version: 1
+id: briarwatch.npc.pell
+name: Pell
+model: res://assets/kaykit/adventurers/Rogue_Hooded.glb
+model_scale: banana
+model_width: 1.0
+model_tint: "#c5d4ea"
+disposition: friendly
+dialogue: briarwatch.dialogue.pell
+hostile_flag: pell_angered
+stat_block: srd51/creatures/zombie.yaml

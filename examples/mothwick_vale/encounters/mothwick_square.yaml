@@ -1,0 +1,75 @@
+schema_version: 1
+id: mothwick.encounter.mothwick_square
+name: Mothwick Square
+rest: long
+map:
+  scene: res://maps/mothwick_square.tscn
+  width: 16
+  height: 12
+  blocked:
+    - [0, 0]
+    - [15, 0]
+    - [0, 11]
+    - [15, 11]
+    - [3, 0]
+    - [12, 0]
+    - [0, 2]
+    - [15, 2]
+    - [0, 9]
+    - [15, 9]
+    - [4, 10]
+    - [11, 1]
+    - [14, 3]
+    - [1, 3]
+    - [7, 11]
+    - [8, 0]
+    - [8, 9]
+    - [6, 9]
+    - [9, 9]
+    - [0, 3]
+    - [15, 3]
+    - [3, 11]
+    - [7, 0]
+    - [9, 0]
+    - [7, 1]
+    - [8, 1]
+    - [9, 1]
+    - [0, 3]
+    - [0, 4]
+    - [15, 3]
+    - [15, 4]
+    - [3, 11]
+    - [4, 11]
+    - [7, 8]
+    - [8, 8]
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
+  - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}
+  - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
+
+enemies: []
+npcs:
+  - {file: npcs/harl.yaml, id: harl, x: 4, y: 6}
+  - {file: npcs/sera.yaml, id: sera, x: 6, y: 7}
+  - {file: npcs/square_local.yaml, id: square-local, x: 9, y: 8}
+lights:
+  - {id: square-lantern, kind: lantern, x: 3, y: 6, bright_feet: 30, dim_feet: 30}
+
+immersion:
+  ambient: res://assets/audio/ambient_village.ogg
+  music: res://assets/audio/music_manor.ogg
+  read_aloud: "Mothwick square smells of bread and wet thatch. The eastern road runs toward a silent mill."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#c5d4b4"
+    ambient_energy: 0.48
+    fog_enabled: false
+    fog_color: "#c5d6e4"
+    fog_density: 0.0
+    volumetric: false
+    volumetric_density: 0.0
+

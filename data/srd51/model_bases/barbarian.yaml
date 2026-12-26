@@ -1,0 +1,8 @@
+schema_version: 1
+id: barbarian
+name: Barbarian
+path: res://assets/kaykit/adventurers/Barbarian.glb
+scale: 0.62
+width: 1.0
+role: class
+keep: [2H_Axe]

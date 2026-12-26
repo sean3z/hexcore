@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.resilient_sphere
+name: Resilient Sphere
+level: 4
+school: evocation
+casting_time: 1 action
+range: 30 feet
+range_feet: 30
+components: V, S, M
+duration: Concentration, up to 1 minute
+description: A shimmering sphere encloses a creature or object. An unwilling creature must succeed on a Dexterity saving throw or be enclosed. Nothing can pass through the barrier.
+resolution: save
+save_ability: dex
+concentration: true
+ritual: false

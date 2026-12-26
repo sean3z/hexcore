@@ -1,0 +1,55 @@
+schema_version: 1
+id: mothwick.dialogue.caldra
+start: greet
+nodes:
+  - id: greet
+    speaker: Caldra
+    text: "The chapel relic is gone. I last saw it in a pack headed toward the Thorn Barrow. Bring it home and the chapel will tithe you."
+    effects:
+      - type: start_quest
+        key: mothwick.quest.chapel_relic
+    responses:
+      - id: accept
+        text: "We will recover the relic."
+        next: end
+      - id: insight
+        text: "You look more angry than frightened."
+        conditions:
+          - kind: skill
+            key: insight
+        next: story
+      - id: return_relic
+        text: "We recovered the relic."
+        next: returned
+        conditions:
+          - kind: item
+            key: chapel_relic
+      - id: leave
+        text: "We have other work."
+        next: end
+  - id: story
+    speaker: Caldra
+    text: "Anger keeps the candles lit. Find the relic and I will see the vale remembers your names."
+    responses:
+      - id: back
+        text: "We will search."
+        next: greet
+  - id: returned
+    speaker: Caldra
+    text: "You brought it home. Take this tithe, and my thanks."
+    effects:
+      - type: take_item
+        key: chapel_relic
+      - type: give_gold
+        gp: 15
+        split: true
+      - type: award_xp
+        amount: 450
+        each: true
+      - type: set_flag
+        key: relic_returned
+        value: "true"
+    responses:
+      - id: thanks
+        text: "Keep the candles lit."
+        next: end

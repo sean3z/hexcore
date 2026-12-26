@@ -1,0 +1,122 @@
+schema_version: 1
+id: srd51.class.ranger
+name: Ranger
+hit_die: 10
+spellcasting: half
+spellcasting_ability: wis
+spell_prepare: prepared
+spells_prepared_formula: wis_plus_half_level
+model: marksman
+model_tint: "#3f6a3a"
+model_keep: [1H_Crossbow]
+primary_abilities: [dex, wis]
+saving_throws: [str, dex]
+armor_proficiencies: [light, medium, shields]
+weapon_proficiencies: [simple, martial]
+skill_choices: [animal_handling, athletics, insight, investigation, nature, perception, stealth, survival]
+skill_choice_count: 3
+subclass_level: 3
+subclasses: [hunter]
+fighting_styles: [archery, defense, dueling, two_weapon_fighting]
+asi_levels: [4, 8, 12, 16, 19]
+slots_by_level:
+  - [0, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 2, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 3, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 3, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 2, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 2, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 1, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 1, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 2, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 2, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 1, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 1, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 2, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 2, 0, 0, 0]
+features_by_level:
+  1: [favored_enemy, natural_explorer]
+  2: [fighting_style, spellcasting]
+  3: [ranger_archetype, hunter]
+  4: [ability_score_improvement]
+  5: [extra_attack]
+  6: [favored_enemy, natural_explorer]
+  7: [defensive_tactics]
+  8: [ability_score_improvement, lands_stride]
+  9: []
+  10: [natural_explorer, hide_in_plain_sight]
+  11: [multiattack]
+  12: [ability_score_improvement]
+  13: []
+  14: [favored_enemy, vanish]
+  15: []
+  16: [ability_score_improvement]
+  17: []
+  18: [feral_senses]
+  19: [ability_score_improvement]
+  20: [foe_slayer]
+starting_equipment:
+  - choose: 1
+    options:
+      - [scale_mail]
+      - [leather_armor]
+  - choose: 1
+    options:
+      - [shortsword, shortsword]
+      - [simple_weapon, simple_weapon]
+  - choose: 1
+    options:
+      - [dungeoneers_pack]
+      - [explorers_pack]
+  - choose: 1
+    options:
+      - [longbow, arrows_20]
+spell_list:
+  1:
+    - srd51.alarm
+    - srd51.animal_friendship
+    - srd51.cure_wounds
+    - srd51.detect_magic
+    - srd51.detect_poison_and_disease
+    - srd51.fog_cloud
+    - srd51.goodberry
+    - srd51.hunters_mark
+    - srd51.jump
+    - srd51.longstrider
+    - srd51.speak_with_animals
+  2:
+    - srd51.animal_messenger
+    - srd51.barkskin
+    - srd51.darkvision
+    - srd51.find_traps
+    - srd51.lesser_restoration
+    - srd51.locate_animals_or_plants
+    - srd51.locate_object
+    - srd51.pass_without_trace
+    - srd51.protection_from_poison
+    - srd51.silence
+    - srd51.spike_growth
+  3:
+    - srd51.conjure_animals
+    - srd51.daylight
+    - srd51.nondetection
+    - srd51.plant_growth
+    - srd51.protection_from_energy
+    - srd51.speak_with_plants
+    - srd51.water_breathing
+    - srd51.water_walk
+    - srd51.wind_wall
+  4:
+    - srd51.conjure_woodland_beings
+    - srd51.freedom_of_movement
+    - srd51.locate_creature
+    - srd51.stoneskin
+  5:
+    - srd51.commune_with_nature
+    - srd51.tree_stride

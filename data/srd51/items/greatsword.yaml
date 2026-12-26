@@ -1,0 +1,13 @@
+schema_version: 1
+id: greatsword
+name: Greatsword
+kind: weapon
+category: martial
+weapon_kind: melee
+damage: 2d6
+damage_type: slashing
+properties: [heavy, two_handed]
+cost:
+  gp: 50
+model: weapon_sword_e
+weight: 6

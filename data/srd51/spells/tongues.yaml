@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.tongues
+name: Tongues
+level: 3
+school: divination
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, M
+duration: "1 hour"
+description: "The target understands any spoken language and is understood."
+resolution: buff
+concentration: false
+ritual: false

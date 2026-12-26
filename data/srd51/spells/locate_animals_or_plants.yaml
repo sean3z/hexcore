@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.locate_animals_or_plants
+name: Locate Animals or Plants
+level: 2
+school: divination
+casting_time: 1 action
+range: Self
+range_feet: 0
+components: V, S, M
+duration: "Instantaneous"
+description: "You learn the direction to the closest beast or plant of a named kind."
+resolution: utility
+ritual: true
+concentration: false

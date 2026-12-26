@@ -1,0 +1,21 @@
+schema_version: 1
+id: srd51.healing_word
+name: Healing Word
+level: 1
+school: evocation
+casting_time: 1 bonus action
+range: 60 feet
+range_feet: 60
+components: V
+duration: Instantaneous
+description: A creature of your choice that you can see within range regains hit points equal to 1d4 + your spellcasting ability modifier.
+healing: 1d4
+resolution: heal
+upcast_healing: 1d4
+concentration: false
+ritual: false
+vfx:
+  delivery: projectile
+  cast_color: "#7dffb0"
+  impact: heal
+  camera_shake: 0.0

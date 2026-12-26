@@ -1,0 +1,7 @@
+schema_version: 1
+kind: dialogue
+required:
+  schema_version: int
+  id: string
+  start: string
+  nodes: seq

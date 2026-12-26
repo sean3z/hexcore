@@ -1,0 +1,179 @@
+schema_version: 1
+id: srd51.class.sorcerer
+name: Sorcerer
+hit_die: 6
+spellcasting: full
+spellcasting_ability: cha
+spell_prepare: known
+model: mage
+model_tint: "#a33a3a"
+model_keep: [1H_Wand]
+primary_abilities: [cha]
+saving_throws: [con, cha]
+armor_proficiencies: []
+weapon_proficiencies: [dagger, dart, sling, quarterstaff, light_crossbow]
+skill_choices: [arcana, deception, insight, intimidation, persuasion, religion]
+skill_choice_count: 2
+subclass_level: 1
+subclasses: [draconic]
+asi_levels: [4, 8, 12, 16, 19]
+cantrips_known: [4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6]
+spells_prepared_formula: cha_plus_level
+slots_by_level:
+  - [2, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 2, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 2, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 1, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 2, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 3, 1, 0, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 0, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 1, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 1, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 1, 1]
+  - [4, 3, 3, 3, 3, 1, 1, 1, 1]
+  - [4, 3, 3, 3, 3, 2, 1, 1, 1]
+  - [4, 3, 3, 3, 3, 2, 2, 1, 1]
+features_by_level:
+  1: [spellcasting, sorcerous_origin, draconic_resilience]
+  2: [font_of_magic]
+  3: [metamagic]
+  4: [ability_score_improvement]
+  5: []
+  6: [elemental_affinity]
+  7: []
+  8: [ability_score_improvement]
+  9: []
+  10: [metamagic]
+  11: []
+  12: [ability_score_improvement]
+  13: []
+  14: [dragon_wings]
+  15: []
+  16: [ability_score_improvement]
+  17: [metamagic]
+  18: [draconic_presence]
+  19: [ability_score_improvement]
+  20: [sorcerous_restoration]
+starting_equipment:
+  - choose: 1
+    options:
+      - [light_crossbow, bolts_20]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [component_pouch]
+      - [arcane_focus]
+  - choose: 1
+    options:
+      - [dungeoneers_pack]
+      - [explorers_pack]
+  - choose: 1
+    options:
+      - [dagger, dagger]
+spell_list:
+  0:
+    - srd51.acid_splash
+    - srd51.chill_touch
+    - srd51.dancing_lights
+    - srd51.fire_bolt
+    - srd51.light
+    - srd51.mage_hand
+    - srd51.mending
+    - srd51.message
+    - srd51.minor_illusion
+    - srd51.poison_spray
+    - srd51.prestidigitation
+    - srd51.ray_of_frost
+    - srd51.shocking_grasp
+    - srd51.true_strike
+  1:
+    - srd51.burning_hands
+    - srd51.charm_person
+    - srd51.color_spray
+    - srd51.comprehend_languages
+    - srd51.detect_magic
+    - srd51.disguise_self
+    - srd51.expeditious_retreat
+    - srd51.false_life
+    - srd51.feather_fall
+    - srd51.fog_cloud
+    - srd51.jump
+    - srd51.mage_armor
+    - srd51.magic_missile
+    - srd51.shield
+    - srd51.silent_image
+    - srd51.sleep
+    - srd51.thunderwave
+  2:
+    - srd51.alter_self
+    - srd51.blindness_deafness
+    - srd51.blur
+    - srd51.darkness
+    - srd51.darkvision
+    - srd51.detect_thoughts
+    - srd51.enhance_ability
+    - srd51.enlarge_reduce
+    - srd51.gust_of_wind
+    - srd51.hold_person
+    - srd51.invisibility
+    - srd51.knock
+    - srd51.levitate
+    - srd51.mirror_image
+    - srd51.misty_step
+    - srd51.scorching_ray
+    - srd51.see_invisibility
+    - srd51.shatter
+    - srd51.spider_climb
+    - srd51.suggestion
+    - srd51.web
+  3:
+    - srd51.blink
+    - srd51.clairvoyance
+    - srd51.counterspell
+    - srd51.daylight
+    - srd51.dispel_magic
+    - srd51.fear
+    - srd51.fireball
+    - srd51.fly
+    - srd51.gaseous_form
+    - srd51.haste
+    - srd51.hypnotic_pattern
+    - srd51.lightning_bolt
+    - srd51.major_image
+    - srd51.protection_from_energy
+    - srd51.sleet_storm
+    - srd51.slow
+    - srd51.stinking_cloud
+    - srd51.tongues
+    - srd51.water_breathing
+    - srd51.water_walk
+  4:
+    - srd51.banishment
+    - srd51.blight
+    - srd51.confusion
+    - srd51.dimension_door
+    - srd51.dominate_beast
+    - srd51.greater_invisibility
+    - srd51.ice_storm
+    - srd51.polymorph
+    - srd51.stoneskin
+    - srd51.wall_of_fire
+  5:
+    - srd51.animate_objects
+    - srd51.cloudkill
+    - srd51.cone_of_cold
+    - srd51.creation
+    - srd51.dominate_person
+    - srd51.hold_monster
+    - srd51.insect_plague
+    - srd51.seeming
+    - srd51.telekinesis
+    - srd51.teleportation_circle
+    - srd51.wall_of_stone

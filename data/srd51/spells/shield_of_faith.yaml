@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.shield_of_faith
+name: Shield of Faith
+level: 1
+school: abjuration
+casting_time: 1 bonus action
+range: 60 feet
+range_feet: 60
+components: V, S, M
+duration: Concentration, up to 10 minutes
+description: A shimmering field appears and surrounds a creature of your choice within range, granting it a +2 bonus to AC for the duration.
+concentration: true
+ritual: false
+resolution: buff

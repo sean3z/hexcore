@@ -1,0 +1,19 @@
+schema_version: 1
+kind: npc
+required:
+  schema_version: int
+  id: string
+  name: string
+  disposition: string
+optional:
+  model: string
+  portrait: string
+  model_scale: float
+  model_width: float
+  model_tint: string
+  dialogue: string
+  stat_block: string
+  hostile_flag: string
+  ambient: bool
+  pose: string
+  facing: int

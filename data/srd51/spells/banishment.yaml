@@ -1,0 +1,15 @@
+schema_version: 1
+id: srd51.banishment
+name: Banishment
+level: 4
+school: abjuration
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S, M
+duration: Concentration, up to 1 minute
+description: You attempt to send one creature that you can see within range to another plane of existence. The target must succeed on a Charisma saving throw or be banished.
+resolution: save
+save_ability: cha
+concentration: true
+ritual: false

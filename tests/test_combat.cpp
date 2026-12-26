@@ -1,0 +1,315 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "test_harness.hpp"
+
+#include "hexcore/combat.hpp"
+#include "hexcore/condition.hpp"
+#include "hexcore/content.hpp"
+#include "hexcore/damage.hpp"
+#include "hexcore/dice.hpp"
+#include "hexcore/grid.hpp"
+
+#include <string>
+
+#ifndef HEXCORE_SOURCE_DIR
+#define HEXCORE_SOURCE_DIR "."
+#endif
+
+namespace {
+
+std::string data_root() { return std::string(HEXCORE_SOURCE_DIR) + "/data"; }
+
+hexcore::Intent make_intent(hexcore::IntentType type, const std::string& actor) {
+  hexcore::Intent intent;
+  intent.type = type;
+  intent.actor_id = actor;
+  return intent;
+}
+
+void force_turn(hexcore::Encounter& encounter, const std::string& actor_id) {
+  int guard = 0;
+  while (encounter.current_actor() != nullptr &&
+         encounter.current_actor()->id != actor_id && guard < 32) {
+    hexcore::Intent end = make_intent(hexcore::IntentType::EndTurn,
+                                      encounter.current_actor()->id);
+    encounter.submit(end);
+    ++guard;
+  }
+}
+
+}  // namespace
+
+void test_combat() {
+  using namespace hexcore;
+
+  CHECK_EQ(apply_defenses(10, DamageType::Fire, Defenses{}), 10);
+  Defenses resist;
+  resist.resistances.push_back(DamageType::Fire);
+  CHECK_EQ(apply_defenses(11, DamageType::Fire, resist), 5);
+  Defenses vuln;
+  vuln.vulnerabilities.push_back(DamageType::Bludgeoning);
+  CHECK_EQ(apply_defenses(7, DamageType::Bludgeoning, vuln), 14);
+  Defenses immune;
+  immune.immunities.push_back(DamageType::Poison);
+  CHECK_EQ(apply_defenses(9, DamageType::Poison, immune), 0);
+  Defenses both;
+  both.resistances.push_back(DamageType::Fire);
+  both.vulnerabilities.push_back(DamageType::Fire);
+  CHECK_EQ(apply_defenses(10, DamageType::Fire, both), 10);
+
+  CHECK_EQ(grid_distance_feet(GridPos{0, 0}, GridPos{3, 0}), 15);
+  CHECK_EQ(grid_distance_feet(GridPos{0, 0}, GridPos{2, 2}), 10);
+
+  GridMap map;
+  map.width = 6;
+  map.height = 3;
+  map.blocked.assign(18, 0);
+  map.difficult.assign(18, 0);
+  map.set_blocked(GridPos{2, 0}, true);
+  map.set_blocked(GridPos{2, 2}, true);
+  map.set_difficult(GridPos{2, 1}, true);
+  PathQuery query;
+  query.start = GridPos{1, 1};
+  query.goal = GridPos{3, 1};
+  query.movement_remaining = 30;
+  const PathResult path = find_path(map, query);
+  CHECK(path.ok);
+  CHECK_EQ(path.cost_feet, 15);  // difficult 10 + normal 5
+  query.movement_remaining = 10;
+  CHECK(!find_path(map, query).ok);
+
+  query.movement_remaining = 30;
+  query.prone = true;
+  const PathResult crawl = find_path(map, query);
+  CHECK(crawl.ok);
+  CHECK_EQ(crawl.cost_feet, 25);  // difficult+crawl 15 + crawl 10
+
+  CHECK(in_cone(GridPos{5, 5}, GridPos{8, 5}, GridPos{7, 5}, 15));
+  CHECK(!in_cone(GridPos{5, 5}, GridPos{8, 5}, GridPos{5, 8}, 15));
+
+  const std::string root = HEXCORE_SOURCE_DIR;
+  const Character fighter = load_character_file(
+      std::string(root) + "/data/srd51/characters/fighter.yaml",
+      std::string(root) + "/schemas/v1/character.schema.yaml");
+  CHECK_EQ(fighter.id, "srd51.pc.fighter");
+  CHECK_EQ(fighter.level, 3);
+  CHECK_EQ(fighter.hit_points, 28);
+  CHECK(!fighter.attacks.empty());
+
+  const Creature goblin = load_creature_file(
+      std::string(root) + "/data/srd51/creatures/goblin.yaml",
+      std::string(root) + "/schemas/v1/creature.schema.yaml");
+  CHECK_EQ(goblin.armor_class, 15);
+  CHECK_EQ(goblin.hit_points, 7);
+  CHECK_EQ(goblin.attacks.size(), 2u);
+
+  const Creature skeleton = load_creature_file(
+      std::string(root) + "/data/srd51/creatures/skeleton.yaml",
+      std::string(root) + "/schemas/v1/creature.schema.yaml");
+  CHECK(has_damage_type(skeleton.defenses.vulnerabilities, DamageType::Bludgeoning));
+  CHECK(has_damage_type(skeleton.defenses.immunities, DamageType::Poison));
+
+  const Spell missile = load_spell_file(
+      std::string(root) + "/data/srd51/spells/magic_missile.yaml",
+      std::string(root) + "/schemas/v1/spell.schema.yaml");
+  CHECK_EQ(missile.missiles, 3);
+  CHECK_EQ(missile.resolution, "auto");
+
+  DiceEngine dice_a(42);
+  Encounter encounter_a(dice_a);
+  encounter_a.load_from_data_root(data_root());
+  encounter_a.start();
+  CHECK(encounter_a.started());
+  CHECK(encounter_a.current_actor() != nullptr);
+  CHECK_EQ(encounter_a.turn_order().size(), 7u);
+  CHECK(!dice_a.log().empty());
+  CHECK(encounter_a.find_actor("fighter") != nullptr);
+  CHECK_EQ(encounter_a.find_actor("fighter")->model,
+           "res://assets/kaykit/adventurers/Knight.glb");
+  CHECK_EQ(encounter_a.find_actor("wizard")->model,
+           "res://assets/kaykit/adventurers/Mage.glb");
+  if (encounter_a.find_actor("cleric")->model.find("/extras/") != std::string::npos) {
+    CHECK_EQ(encounter_a.find_actor("cleric")->model,
+             "res://assets/kaykit/extras/characters/Cleric.glb");
+  } else {
+    CHECK_EQ(encounter_a.find_actor("cleric")->model,
+             "res://assets/kaykit/adventurers/Knight.glb");
+  }
+  CHECK(encounter_a.find_actor("cleric")->model_scale < 0.6f);
+  CHECK_EQ(encounter_a.find_actor("skeleton")->model,
+           "res://assets/kaykit/skeletons/Skeleton_Minion.glb");
+  CHECK_EQ(encounter_a.find_actor("wolf")->model, "res://assets/quaternius/Wolf.glb");
+
+  DiceEngine dice_b(42);
+  Encounter encounter_b(dice_b);
+  encounter_b.load_from_data_root(data_root());
+  encounter_b.start();
+  CHECK_EQ(encounter_a.turn_order()[0], encounter_b.turn_order()[0]);
+  CHECK_EQ(dice_a.log().front().total, dice_b.log().front().total);
+
+  // Wrong actor cannot act.
+  Intent stolen = make_intent(IntentType::Dodge, "wizard");
+  if (encounter_a.current_actor()->id != "wizard") {
+    const IntentResult rejected = encounter_a.submit(stolen);
+    CHECK(!rejected.ok);
+  }
+
+  force_turn(encounter_a, "fighter");
+  CHECK(encounter_a.current_actor() != nullptr);
+  CHECK_EQ(encounter_a.current_actor()->id, "fighter");
+
+  const auto reachable = encounter_a.reachable("fighter");
+  CHECK(!reachable.empty());
+  Intent move = make_intent(IntentType::Move, "fighter");
+  move.destination = reachable.front().first;
+  const int movement_before = encounter_a.find_actor("fighter")->movement_remaining;
+  CHECK(encounter_a.submit(move).ok);
+  CHECK(encounter_a.find_actor("fighter")->movement_remaining < movement_before);
+
+  CHECK(encounter_a.submit(make_intent(IntentType::Dash, "fighter")).ok);
+  CHECK(!encounter_a.find_actor("fighter")->action_available);
+  CHECK(!encounter_a.submit(make_intent(IntentType::Dodge, "fighter")).ok);
+
+  encounter_a.apply_condition_for_test("goblin-1", Condition::Prone);
+  CHECK(has_condition(encounter_a.find_actor("goblin-1")->conditions, Condition::Prone));
+  encounter_a.apply_condition_for_test("fighter", Condition::Poisoned);
+  CHECK(has_condition(encounter_a.find_actor("fighter")->conditions, Condition::Poisoned));
+  encounter_a.apply_condition_for_test("wizard", Condition::Frightened, "wolf");
+  CHECK(has_condition(encounter_a.find_actor("wizard")->conditions, Condition::Frightened));
+
+  // Place fighter next to the skeleton and attack with a deterministic seed.
+  encounter_a.find_actor("fighter")->position = GridPos{13, 5};
+  encounter_a.find_actor("skeleton")->position = GridPos{14, 5};
+  encounter_a.find_actor("fighter")->action_available = true;
+  const int skeleton_hp = encounter_a.find_actor("skeleton")->hp;
+  Intent swing = make_intent(IntentType::Attack, "fighter");
+  swing.target_id = "skeleton";
+  swing.action_id = "Longsword";
+  const std::size_t rolls_before = dice_a.log().size();
+  CHECK(encounter_a.submit(swing).ok);
+  CHECK(dice_a.log().size() > rolls_before);
+  CHECK(encounter_a.find_actor("skeleton")->hp <= skeleton_hp);
+
+  // Cleric mace is bludgeoning, so the skeleton's vulnerability applies.
+  DiceEngine dice_c(99);
+  Encounter encounter_c(dice_c);
+  encounter_c.load_from_data_root(data_root());
+  encounter_c.start();
+  force_turn(encounter_c, "cleric");
+  encounter_c.find_actor("cleric")->position = GridPos{13, 5};
+  encounter_c.find_actor("skeleton")->position = GridPos{14, 5};
+  encounter_c.find_actor("skeleton")->hp = 13;
+  bool saw_hit = false;
+  for (int attempt = 0; attempt < 12 && encounter_c.find_actor("skeleton")->hp == 13;
+       ++attempt) {
+    encounter_c.find_actor("cleric")->action_available = true;
+    Intent mace = make_intent(IntentType::Attack, "cleric");
+    mace.target_id = "skeleton";
+    mace.action_id = "Mace";
+    encounter_c.submit(mace);
+    if (encounter_c.find_actor("skeleton")->hp < 13) {
+      saw_hit = true;
+    }
+  }
+  CHECK(saw_hit);
+  CHECK(encounter_c.find_actor("skeleton")->hp <= 13);
+
+  DiceEngine dice_d(7);
+  Encounter spells(dice_d);
+  spells.load_from_data_root(data_root());
+  spells.start();
+  force_turn(spells, "wizard");
+  spells.find_actor("wizard")->position = GridPos{10, 6};
+  spells.find_actor("goblin-1")->position = GridPos{12, 6};
+  Intent bolt = make_intent(IntentType::CastSpell, "wizard");
+  bolt.action_id = "srd51.fire_bolt";
+  bolt.target_id = "goblin-1";
+  CHECK(spells.submit(bolt).ok);
+  CHECK(!spells.find_actor("wizard")->action_available);
+
+  spells.find_actor("wizard")->action_available = true;
+  const int slots_before = spells.find_actor("wizard")->slots_remaining[1];
+  Intent missiles = make_intent(IntentType::CastSpell, "wizard");
+  missiles.action_id = "srd51.magic_missile";
+  missiles.target_id = "goblin-1";
+  CHECK(spells.submit(missiles).ok);
+  CHECK_EQ(spells.find_actor("wizard")->slots_remaining[1], slots_before - 1);
+
+  spells.find_actor("wizard")->action_available = true;
+  spells.find_actor("goblin-2")->position = GridPos{11, 6};
+  Intent hands = make_intent(IntentType::CastSpell, "wizard");
+  hands.action_id = "srd51.burning_hands";
+  hands.aim = GridPos{13, 6};
+  CHECK(spells.submit(hands).ok);
+
+  DiceEngine dice_e(11);
+  Encounter heal(dice_e);
+  heal.load_from_data_root(data_root());
+  heal.start();
+  force_turn(heal, "cleric");
+  heal.find_actor("fighter")->hp = 10;
+  heal.find_actor("cleric")->position = GridPos{2, 4};
+  heal.find_actor("fighter")->position = GridPos{2, 5};
+  Intent cure = make_intent(IntentType::CastSpell, "cleric");
+  cure.action_id = "srd51.cure_wounds";
+  cure.target_id = "fighter";
+  CHECK(heal.submit(cure).ok);
+  CHECK(heal.find_actor("fighter")->hp > 10);
+
+  DiceEngine dice_f(21);
+  Encounter dying(dice_f);
+  dying.load_from_data_root(data_root());
+  dying.start();
+  if (dying.current_actor() != nullptr && dying.current_actor()->id == "fighter") {
+    dying.submit(make_intent(IntentType::EndTurn, "fighter"));
+  }
+  dying.set_hp_for_test("fighter", 0);
+  CHECK(dying.find_actor("fighter")->hp == 0);
+  CHECK(has_condition(dying.find_actor("fighter")->conditions, Condition::Unconscious));
+  force_turn(dying, "fighter");
+  // Unconscious fighter either recovered on a natural 20 or skipped after a death save.
+  CHECK(dying.current_actor() == nullptr || dying.current_actor()->id != "fighter" ||
+        dying.find_actor("fighter")->hp > 0);
+
+  DiceEngine dice_g(5);
+  Encounter oa(dice_g);
+  oa.load_from_data_root(data_root());
+  oa.start();
+  force_turn(oa, "fighter");
+  oa.find_actor("fighter")->position = GridPos{5, 5};
+  oa.find_actor("goblin-1")->position = GridPos{6, 5};
+  oa.find_actor("goblin-1")->reaction_available = true;
+  Intent flee = make_intent(IntentType::Move, "fighter");
+  flee.destination = GridPos{4, 5};
+  CHECK(oa.submit(flee).ok);
+  CHECK(!oa.find_actor("goblin-1")->reaction_available);
+
+  DiceEngine dice_h(5);
+  Encounter disengage(dice_h);
+  disengage.load_from_data_root(data_root());
+  disengage.start();
+  force_turn(disengage, "fighter");
+  disengage.find_actor("fighter")->position = GridPos{5, 5};
+  disengage.find_actor("goblin-1")->position = GridPos{6, 5};
+  disengage.find_actor("goblin-1")->reaction_available = true;
+  CHECK(disengage.submit(make_intent(IntentType::Disengage, "fighter")).ok);
+  Intent leave = make_intent(IntentType::Move, "fighter");
+  leave.destination = GridPos{4, 5};
+  CHECK(disengage.submit(leave).ok);
+  CHECK(disengage.find_actor("goblin-1")->reaction_available);
+
+  DiceEngine dice_i(3);
+  Encounter ai(dice_i);
+  ai.load_from_data_root(data_root());
+  ai.start();
+  int ai_guard = 0;
+  while (ai.current_actor() != nullptr && ai.current_actor()->side == Side::Enemy &&
+         ai_guard < 8) {
+    CHECK(ai.run_ai_if_needed());
+    ++ai_guard;
+  }
+  CHECK(ai.current_actor() == nullptr || ai.current_actor()->side == Side::Party ||
+        ai.finished());
+
+  CHECK(parse_condition("frightened") == Condition::Frightened);
+  CHECK_EQ(std::string(condition_name(Condition::Poisoned)), "poisoned");
+}

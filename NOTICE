@@ -1,0 +1,44 @@
+Hexcore
+Copyright 2026 Sean Wragg and Hexcore contributors
+
+This product is licensed under the Apache License, Version 2.0.
+See the LICENSE file for the full license text.
+
+-------------------------------------------------------------------------------
+SRD 5.1 attribution
+-------------------------------------------------------------------------------
+
+This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+The creatures, characters, spells, class tables, races, backgrounds,
+equipment, loot tables, and encounters in data/srd51/ are derived from SRD
+5.1, except for original-setting backgrounds that are not Wizards of the
+Coast product identity.
+Player-character sheets use SRD classes, subclasses, equipment, and spells
+only. Optional rules such as flanking come from the 2014 DMG and default
+off.
+
+-------------------------------------------------------------------------------
+Third-party software
+-------------------------------------------------------------------------------
+
+Hexcore builds against the following libraries. They are fetched at configure
+time and are not vendored in this repository.
+
+- rapidyaml (MIT License) — https://github.com/biojppm/rapidyaml
+- godot-cpp (MIT License) — https://github.com/godotengine/godot-cpp
+
+-------------------------------------------------------------------------------
+Sample 3D figures
+-------------------------------------------------------------------------------
+
+Default sample figures are KayKit models by Kay Lousberg, released under
+CC0 1.0. See assets/CREDITS.md and assets/LICENSES.md.
+
+-------------------------------------------------------------------------------
+Sample UI fonts
+-------------------------------------------------------------------------------
+
+The gothic and parchment Theme resources use Cinzel, Source Sans 3, and
+EB Garamond under the SIL Open Font License 1.1. See
+sample/ui/fonts/CREDITS.md and the OFL texts in that folder.

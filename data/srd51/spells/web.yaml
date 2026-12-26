@@ -1,0 +1,24 @@
+schema_version: 1
+id: srd51.web
+name: Web
+level: 2
+school: conjuration
+casting_time: 1 action
+range: 60 feet
+range_feet: 60
+components: V, S, M
+duration: Concentration, up to 1 hour
+description: You conjure a mass of thick, sticky webbing at a point of your choice within range. The webs fill a 20-foot cube from that point for the duration. Each creature that starts its turn in the webs or that enters them during its turn must make a Dexterity saving throw. On a failed save, the creature is restrained as long as it remains in the webs or until it breaks free.
+resolution: save
+save_ability: dex
+area: cube
+half_on_save: false
+concentration: true
+ritual: false
+area_size_feet: 20
+vfx:
+  delivery: cube
+  cast_color: "#e8e0c8"
+  impact: none
+  linger: web
+  camera_shake: 0.04

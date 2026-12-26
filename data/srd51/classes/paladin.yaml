@@ -1,0 +1,116 @@
+schema_version: 1
+id: srd51.class.paladin
+name: Paladin
+hit_die: 10
+spellcasting: half
+spellcasting_ability: cha
+spell_prepare: prepared
+spells_prepared_formula: cha_plus_half_level
+model: knight
+model_tint: "#d8d0b0"
+model_keep: [1H_Sword, Badge_Shield]
+primary_abilities: [str, cha]
+saving_throws: [wis, cha]
+armor_proficiencies: [light, medium, heavy, shields]
+weapon_proficiencies: [simple, martial]
+skill_choices: [athletics, insight, intimidation, medicine, persuasion, religion]
+skill_choice_count: 2
+subclass_level: 3
+subclasses: [devotion]
+fighting_styles: [defense, dueling, great_weapon_fighting, protection]
+asi_levels: [4, 8, 12, 16, 19]
+slots_by_level:
+  - [0, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 2, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 3, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 3, 0, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 2, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 0, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 2, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 2, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 0, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 1, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 1, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 2, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 2, 0, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 1, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 1, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 2, 0, 0, 0]
+  - [0, 4, 3, 3, 3, 2, 0, 0, 0]
+features_by_level:
+  1: [divine_sense, lay_on_hands]
+  2: [fighting_style, spellcasting, divine_smite]
+  3: [divine_health, sacred_oath, devotion]
+  4: [ability_score_improvement]
+  5: [extra_attack]
+  6: [aura_of_protection]
+  7: [aura_of_devotion]
+  8: [ability_score_improvement]
+  9: []
+  10: [aura_of_courage]
+  11: [improved_divine_smite]
+  12: [ability_score_improvement]
+  13: []
+  14: [cleansing_touch]
+  15: []
+  16: [ability_score_improvement]
+  17: []
+  18: [aura_improvements]
+  19: [ability_score_improvement]
+  20: [holy_nimbus]
+starting_equipment:
+  - choose: 1
+    options:
+      - [martial_weapon, shield]
+      - [martial_weapon, martial_weapon]
+  - choose: 1
+    options:
+      - [javelin, javelin, javelin, javelin, javelin]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [chain_mail, priests_pack]
+      - [explorers_pack]
+  - choose: 1
+    options:
+      - [holy_symbol]
+spell_list:
+  1:
+    - srd51.bless
+    - srd51.command
+    - srd51.cure_wounds
+    - srd51.detect_evil_and_good
+    - srd51.detect_magic
+    - srd51.detect_poison_and_disease
+    - srd51.divine_favor
+    - srd51.heroism
+    - srd51.protection_from_evil_and_good
+    - srd51.purify_food_and_drink
+    - srd51.shield_of_faith
+  2:
+    - srd51.aid
+    - srd51.branding_smite
+    - srd51.find_steed
+    - srd51.lesser_restoration
+    - srd51.locate_object
+    - srd51.magic_weapon
+    - srd51.protection_from_poison
+    - srd51.zone_of_truth
+  3:
+    - srd51.create_food_and_water
+    - srd51.daylight
+    - srd51.dispel_magic
+    - srd51.magic_circle
+    - srd51.remove_curse
+    - srd51.revivify
+  4:
+    - srd51.banishment
+    - srd51.death_ward
+    - srd51.locate_creature
+  5:
+    - srd51.dispel_evil_and_good
+    - srd51.geas
+    - srd51.raise_dead

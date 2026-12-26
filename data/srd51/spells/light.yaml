@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.light
+name: Light
+level: 0
+school: evocation
+casting_time: 1 action
+range: Touch
+range_feet: 5
+components: V, M
+duration: 1 hour
+description: You touch one object that is no larger than 10 feet in any dimension. Until the spell ends, the object sheds bright light in a 20-foot radius and dim light for an additional 20 feet.
+concentration: false
+ritual: false
+resolution: utility

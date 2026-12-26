@@ -1,0 +1,7 @@
+schema_version: 1
+id: skeleton_mage
+name: Skeleton Mage
+path: res://assets/kaykit/skeletons/Skeleton_Mage.glb
+scale: 0.62
+width: 1.0
+role: monster

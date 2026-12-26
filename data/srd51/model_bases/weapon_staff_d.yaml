@@ -1,0 +1,7 @@
+schema_version: 1
+id: weapon_staff_d
+name: Staff D
+path: res://assets/kaykit/extras/weapons/staff_D.gltf
+scale: 0.55
+width: 1.0
+role: weapon

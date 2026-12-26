@@ -1,0 +1,8 @@
+schema_version: 1
+id: mothwick.npc.mara
+name: Mara Venn
+model: lorekeeper
+portrait: res://assets/portraits/harl.png
+model_tint: "#d7c4a2"
+disposition: friendly
+dialogue: mothwick.dialogue.mara

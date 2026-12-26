@@ -1,0 +1,60 @@
+schema_version: 1
+id: srd51.skeleton
+name: Skeleton
+size: Medium
+type: undead
+alignment: lawful evil
+armor_class: 13
+armor_note: armor scraps
+hit_points: 13
+hit_dice: 2d8+4
+speed:
+  walk: 30
+abilities:
+  str: 10
+  dex: 14
+  con: 15
+  int: 6
+  wis: 8
+  cha: 5
+damage_vulnerabilities:
+  - bludgeoning
+damage_immunities:
+  - poison
+condition_immunities:
+  - poisoned
+senses:
+  darkvision: 60
+  view_distance: 120
+passive_perception: 9
+languages:
+  - understands languages it knew in life but can't speak
+challenge: "1/4"
+xp: 50
+loot_table: srd51/loot/skeleton.yaml
+model: not_a_real_base
+model_scale: 0.62
+model_width: 1.0
+actions:
+  - name: Shortsword
+    text: "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) piercing damage."
+    attack_bonus: "+4"
+    damage: 1d6+2
+  - name: Shortbow
+    text: "Ranged Weapon Attack: +4 to hit, range 80/320 ft., one target. Hit: 5 (1d6 + 2) piercing damage."
+    attack_bonus: "+4"
+    damage: 1d6+2
+attacks:
+  - name: Shortsword
+    kind: melee
+    bonus: 4
+    reach: 5
+    damage: 1d6+2
+    damage_type: piercing
+  - name: Shortbow
+    kind: ranged
+    bonus: 4
+    range_normal: 80
+    range_long: 320
+    damage: 1d6+2
+    damage_type: piercing

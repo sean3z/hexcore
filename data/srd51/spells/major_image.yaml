@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.major_image
+name: Major Image
+level: 3
+school: illusion
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S, M
+duration: "Concentration, up to 10 minutes"
+description: "You create an image with sound, smell, and temperature."
+resolution: utility
+concentration: true
+ritual: false

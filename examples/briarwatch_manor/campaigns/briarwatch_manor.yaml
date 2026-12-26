@@ -1,0 +1,193 @@
+schema_version: 1
+id: hexcore.campaign.briarwatch_manor
+name: Briarwatch Manor
+start_room: entry_hall
+rooms:
+  - id: entry_hall
+    name: Entry Hall
+    encounter: srd51/encounters/manor_entry_hall.yaml
+    entries:
+      - id: west_stairs
+        x: 1
+        y: 6
+      - id: from_dining
+        x: 1
+        y: 6
+  - id: dining_hall
+    name: Dining Hall
+    encounter: srd51/encounters/manor_dining_hall.yaml
+    entries:
+      - id: from_hall
+        x: 14
+        y: 10
+      - id: from_gallery
+        x: 1
+        y: 6
+  - id: west_gallery
+    name: West Gallery
+    encounter: srd51/encounters/manor_west_gallery.yaml
+    entries:
+      - id: from_dining
+        x: 14
+        y: 6
+      - id: from_servants
+        x: 1
+        y: 6
+  - id: servants_hall
+    name: Servants Hall
+    encounter: srd51/encounters/manor_servants_hall.yaml
+    entries:
+      - id: from_gallery
+        x: 14
+        y: 6
+      - id: from_chapel
+        x: 1
+        y: 6
+  - id: chapel
+    name: Chapel
+    encounter: srd51/encounters/manor_chapel.yaml
+    entries:
+      - id: from_servants
+        x: 14
+        y: 6
+      - id: from_crypt
+        x: 8
+        y: 1
+  - id: crypt
+    name: Crypt
+    encounter: srd51/encounters/manor_crypt.yaml
+    entries:
+      - id: from_chapel
+        x: 8
+        y: 10
+      - id: from_sanctum
+        x: 14
+        y: 6
+  - id: sanctum
+    name: Sanctum
+    encounter: srd51/encounters/manor_sanctum.yaml
+    entries:
+      - id: from_crypt
+        x: 14
+        y: 6
+doors:
+  - id: hall_to_dining
+    from_room: entry_hall
+    to_room: dining_hall
+    to_entry: from_hall
+    closed: false
+    locked: false
+    cells:
+      - [0, 5]
+      - [0, 6]
+  - id: dining_to_hall
+    from_room: dining_hall
+    to_room: entry_hall
+    to_entry: from_dining
+    closed: false
+    locked: false
+    cells:
+      - [15, 9]
+      - [15, 10]
+  - id: dining_to_gallery
+    from_room: dining_hall
+    to_room: west_gallery
+    to_entry: from_dining
+    closed: true
+    locked: true
+    cells:
+      - [0, 5]
+      - [0, 6]
+  - id: gallery_to_dining
+    from_room: west_gallery
+    to_room: dining_hall
+    to_entry: from_gallery
+    closed: true
+    locked: true
+    cells:
+      - [15, 5]
+      - [15, 6]
+  - id: gallery_to_servants
+    from_room: west_gallery
+    to_room: servants_hall
+    to_entry: from_gallery
+    closed: false
+    locked: false
+    cells:
+      - [0, 5]
+      - [0, 6]
+  - id: servants_to_gallery
+    from_room: servants_hall
+    to_room: west_gallery
+    to_entry: from_servants
+    closed: false
+    locked: false
+    cells:
+      - [15, 5]
+      - [15, 6]
+  - id: servants_to_chapel
+    from_room: servants_hall
+    to_room: chapel
+    to_entry: from_servants
+    closed: false
+    locked: false
+    cells:
+      - [0, 5]
+      - [0, 6]
+  - id: chapel_to_servants
+    from_room: chapel
+    to_room: servants_hall
+    to_entry: from_chapel
+    closed: false
+    locked: false
+    cells:
+      - [15, 5]
+      - [15, 6]
+  - id: chapel_to_crypt
+    name: Hidden Crypt Door
+    from_room: chapel
+    to_room: crypt
+    to_entry: from_chapel
+    closed: true
+    locked: true
+    hidden: true
+    perception_dc: 13
+    cells:
+      - [7, 0]
+      - [8, 0]
+  - id: crypt_to_chapel
+    name: Hidden Chapel Door
+    from_room: crypt
+    to_room: chapel
+    to_entry: from_crypt
+    closed: true
+    locked: true
+    hidden: true
+    perception_dc: 13
+    cells:
+      - [7, 11]
+      - [8, 11]
+  - id: crypt_to_sanctum
+    from_room: crypt
+    to_room: sanctum
+    to_entry: from_crypt
+    closed: false
+    locked: false
+    cells:
+      - [15, 5]
+      - [15, 6]
+  - id: sanctum_to_crypt
+    from_room: sanctum
+    to_room: crypt
+    to_entry: from_sanctum
+    closed: false
+    locked: false
+    cells:
+      - [15, 5]
+      - [15, 6]
+ending:
+  room: sanctum
+  boss: steward
+  title: The Manor Falls Silent
+  epilogue: The Briar Steward is broken. Briarwatch Manor is quiet again, and the west wing belongs to the living.
+  victory_flag: manor_cleansed

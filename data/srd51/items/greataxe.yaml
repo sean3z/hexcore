@@ -1,0 +1,13 @@
+schema_version: 1
+id: greataxe
+name: Greataxe
+kind: weapon
+category: martial
+weapon_kind: melee
+damage: 1d12
+damage_type: slashing
+properties: [heavy, two_handed]
+cost:
+  gp: 30
+model: weapon_axe_c
+weight: 7

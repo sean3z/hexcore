@@ -1,0 +1,32 @@
+schema_version: 1
+id: goblin_den.encounter.trapped_tunnel
+name: Trapped Tunnel
+ambient: dim
+map: {scene: "res://maps/sample_exploration.tscn", width: 24, height: 14, ambient: dim}
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 1, y: 6}
+  - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}
+  - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
+enemies:
+  - {file: creatures/goblin.yaml, id: goblin-1, x: 16, y: 5}
+  - {file: creatures/goblin.yaml, id: goblin-2, x: 16, y: 8}
+traps:
+  - {id: tunnel-snare, name: Goblin Snare, kind: snare, cells: [[10, 6]], detect_skill: perception, detect_dc: 12, disarm_skill: investigation, disarm_dc: 12, save: dex, save_dc: 12, damage: 1d6, damage_type: piercing}
+immersion:
+  ambient: res://assets/audio/ambient_den.ogg
+  music: res://assets/audio/music_den.ogg
+  read_aloud: "The tunnel narrows. A snare waits in the mud, and goblin voices echo from the cave ahead."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#14120e"
+    ambient_energy: 0.15
+    fog_enabled: true
+    fog_color: "#090807"
+    fog_density: 0.034
+    volumetric: false
+    volumetric_density: 0.0
+

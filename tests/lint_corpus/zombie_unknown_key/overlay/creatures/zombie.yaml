@@ -1,0 +1,48 @@
+schema_version: 1
+id: srd51.zombie
+name: Zombie
+size: Medium
+type: undead
+alignment: neutral evil
+armor_class: 8
+armor_note: none
+hit_points: 22
+hit_dice: 3d8+9
+speed:
+  walk: 20
+abilities:
+  str: 13
+  dex: 6
+  con: 16
+  int: 3
+  wis: 6
+  cha: 5
+senses:
+  darkvision: 60
+  view_distance: 120
+passive_perception: 8
+languages:
+  - understands the languages it knew in life but can't speak
+challenge: "1/4"
+xp: 50
+loot_table: srd51/loot/zombie.yaml
+model: res://assets/kaykit/skeletons/Skeleton_Warrior.glb
+model_scale: 0.64
+model_width: 1.05
+model_tint: "#6b7a4a"
+traits:
+  - name: Undead Fortitude
+    text: If damage reduces the zombie to 0 hit points, it must make a Constitution saving throw with a DC of 5 + the damage taken, unless the damage is radiant or from a critical hit. On a success, the zombie drops to 1 hit point instead.
+actions:
+  - name: Slam
+    text: "Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) bludgeoning damage."
+    attack_bonus: "+3"
+    damage: 1d6+1
+attacks:
+  - name: Slam
+    kind: melee
+    bonus: 3
+    reach: 5
+    damage: 1d6+1
+    damage_type: bludgeoning
+not_a_field: 1

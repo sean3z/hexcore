@@ -1,0 +1,12 @@
+schema_version: 1
+id: mace
+name: Mace
+kind: weapon
+category: simple
+weapon_kind: melee
+damage: 1d6
+damage_type: bludgeoning
+cost:
+  gp: 5
+model: weapon_hammer_b
+weight: 4

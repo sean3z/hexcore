@@ -1,0 +1,26 @@
+schema_version: 1
+id: srd51.eldritch_blast
+name: Eldritch Blast
+level: 0
+school: evocation
+casting_time: 1 action
+range: 120 feet
+range_feet: 120
+components: V, S
+duration: Instantaneous
+description: "A beam of crackling energy streaks toward a creature within range. Make a ranged spell attack against the target. On a hit, the target takes 1d10 force damage. The spell creates more than one beam when you reach higher levels: two beams at 5th level, three beams at 11th level, and four beams at 17th level."
+damage: 1d10
+damage_type: force
+resolution: spell_attack
+attack_kind: ranged
+concentration: false
+ritual: false
+cantrip_scaling:
+  5: 1d10
+  11: 1d10
+  17: 1d10
+vfx:
+  delivery: beam
+  cast_color: "#b48cff"
+  impact: force
+  camera_shake: 0.08

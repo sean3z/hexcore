@@ -1,0 +1,163 @@
+schema_version: 1
+id: srd51.class.druid
+name: Druid
+hit_die: 8
+spellcasting: full
+spellcasting_ability: wis
+spell_prepare: prepared
+model: druid
+model_tint: "#4f7a3a"
+model_keep: [2H_Staff]
+primary_abilities: [wis]
+saving_throws: [int, wis]
+armor_proficiencies: [light, medium, shields]
+weapon_proficiencies: [club, dagger, dart, javelin, mace, quarterstaff, scimitar, sickle, sling, spear]
+skill_choices: [arcana, animal_handling, insight, medicine, nature, perception, religion, survival]
+skill_choice_count: 2
+subclass_level: 2
+subclasses: [land]
+asi_levels: [4, 8, 12, 16, 19]
+cantrips_known: [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+spells_prepared_formula: wis_plus_level
+slots_by_level:
+  - [2, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [3, 0, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 2, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 0, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 2, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 0, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 1, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 2, 0, 0, 0, 0, 0]
+  - [4, 3, 3, 3, 1, 0, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 0, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 0, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 0, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 1, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 1, 0]
+  - [4, 3, 3, 3, 2, 1, 1, 1, 1]
+  - [4, 3, 3, 3, 3, 1, 1, 1, 1]
+  - [4, 3, 3, 3, 3, 2, 1, 1, 1]
+  - [4, 3, 3, 3, 3, 2, 2, 1, 1]
+features_by_level:
+  1: [druidic, spellcasting]
+  2: [wild_shape, druid_circle]
+  3: []
+  4: [ability_score_improvement, wild_shape]
+  5: []
+  6: [lands_stride]
+  7: []
+  8: [ability_score_improvement, wild_shape]
+  9: []
+  10: [natures_ward]
+  11: []
+  12: [ability_score_improvement]
+  13: []
+  14: [natures_sanctuary]
+  15: []
+  16: [ability_score_improvement]
+  17: []
+  18: [timeless_body, beast_spells]
+  19: [ability_score_improvement]
+  20: [archdruid]
+starting_equipment:
+  - choose: 1
+    options:
+      - [shield]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [scimitar]
+      - [simple_weapon]
+  - choose: 1
+    options:
+      - [leather_armor, explorers_pack]
+spell_list:
+  0:
+    - srd51.druidcraft
+    - srd51.guidance
+    - srd51.mending
+    - srd51.poison_spray
+    - srd51.produce_flame
+    - srd51.resistance
+    - srd51.shillelagh
+  1:
+    - srd51.animal_friendship
+    - srd51.charm_person
+    - srd51.create_or_destroy_water
+    - srd51.cure_wounds
+    - srd51.detect_magic
+    - srd51.detect_poison_and_disease
+    - srd51.entangle
+    - srd51.faerie_fire
+    - srd51.fog_cloud
+    - srd51.goodberry
+    - srd51.healing_word
+    - srd51.jump
+    - srd51.longstrider
+    - srd51.purify_food_and_drink
+    - srd51.speak_with_animals
+    - srd51.thunderwave
+  2:
+    - srd51.animal_messenger
+    - srd51.barkskin
+    - srd51.darkvision
+    - srd51.enhance_ability
+    - srd51.find_traps
+    - srd51.flame_blade
+    - srd51.flaming_sphere
+    - srd51.gust_of_wind
+    - srd51.heat_metal
+    - srd51.hold_person
+    - srd51.lesser_restoration
+    - srd51.locate_animals_or_plants
+    - srd51.locate_object
+    - srd51.moonbeam
+    - srd51.pass_without_trace
+    - srd51.protection_from_poison
+    - srd51.spike_growth
+  3:
+    - srd51.call_lightning
+    - srd51.conjure_animals
+    - srd51.daylight
+    - srd51.dispel_magic
+    - srd51.meld_into_stone
+    - srd51.plant_growth
+    - srd51.protection_from_energy
+    - srd51.sleet_storm
+    - srd51.speak_with_plants
+    - srd51.water_breathing
+    - srd51.water_walk
+    - srd51.wind_wall
+  4:
+    - srd51.blight
+    - srd51.confusion
+    - srd51.conjure_minor_elementals
+    - srd51.conjure_woodland_beings
+    - srd51.control_water
+    - srd51.dominate_beast
+    - srd51.freedom_of_movement
+    - srd51.giant_insect
+    - srd51.hallucinatory_terrain
+    - srd51.ice_storm
+    - srd51.locate_creature
+    - srd51.polymorph
+    - srd51.stone_shape
+    - srd51.stoneskin
+    - srd51.wall_of_fire
+  5:
+    - srd51.antilife_shell
+    - srd51.awaken
+    - srd51.commune_with_nature
+    - srd51.conjure_elemental
+    - srd51.contagion
+    - srd51.geas
+    - srd51.greater_restoration
+    - srd51.insect_plague
+    - srd51.mass_cure_wounds
+    - srd51.planar_binding
+    - srd51.reincarnate
+    - srd51.scrying
+    - srd51.tree_stride
+    - srd51.wall_of_stone

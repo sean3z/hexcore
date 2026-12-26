@@ -65,6 +65,7 @@ add_library(hexcore STATIC
   src/creation.cpp
   src/xp.cpp
   src/campaign.cpp
+  src/campaign_map.cpp
   src/inventory.cpp
   src/shop.cpp
   src/shop_play.cpp

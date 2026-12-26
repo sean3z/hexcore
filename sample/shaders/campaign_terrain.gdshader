@@ -2,8 +2,8 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform float drift = 0.0;
-uniform vec4 grass_color : source_color = vec4(0.28, 0.52, 0.20, 1.0);
-uniform vec4 dirt_color : source_color = vec4(0.50, 0.36, 0.18, 1.0);
+uniform vec4 grass_color : source_color = vec4(0.30, 0.46, 0.24, 1.0);
+uniform vec4 dirt_color : source_color = vec4(0.35, 0.33, 0.30, 1.0);
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);

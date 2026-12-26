@@ -4,6 +4,8 @@ extends HBoxContainer
 
 var last_entries: Array = []
 var chip_width := 64.0
+var badge_totals: Dictionary = {}
+var badge_until_ms := 0
 
 func set_order(entries: Array) -> void:
 	last_entries = entries.duplicate(true)
@@ -34,7 +36,25 @@ func _rebuild() -> void:
 			(chip as Control).custom_minimum_size = Vector2(maxf(chip_width, 88.0 if active else chip_width), chip_width + (36.0 if active else 12.0))
 		if chip.has_method("apply"):
 			chip.apply(entry.get("actor", {}), bool(entry.get("active", false)), entry.get("color"))
+		_apply_badge(chip, str(entry.get("actor", {}).get("id", "")))
 	_fit_active_caption()
+
+func show_initiative_badges(totals: Dictionary) -> void:
+	badge_totals = totals.duplicate()
+	badge_until_ms = Time.get_ticks_msec() + 3200
+	for child in get_children():
+		if child.has_method("show_initiative"):
+			var id := str(child.get("actor_id"))
+			if badge_totals.has(id):
+				child.show_initiative(int(badge_totals[id]), 2.5)
+
+func _apply_badge(chip: Node, actor_id: String) -> void:
+	if badge_totals.is_empty() or Time.get_ticks_msec() >= badge_until_ms:
+		return
+	if not badge_totals.has(actor_id) or not chip.has_method("show_initiative"):
+		return
+	var remain := float(badge_until_ms - Time.get_ticks_msec()) / 1000.0
+	chip.show_initiative(int(badge_totals[actor_id]), maxf(0.2, remain - 0.7))
 
 func _fit_active_caption() -> void:
 	var gap := float(get_theme_constant(&"separation", &"HBoxContainer"))

@@ -308,16 +308,6 @@ bool unsafe_theme_path(const std::string& value) {
   return false;
 }
 
-std::string shipped_theme_res_path(const std::string& theme_id) {
-  if (theme_id == "gothic" || theme_id == "default" || theme_id.empty()) {
-    return "res://ui/hexcore_theme.tres";
-  }
-  if (theme_id == "parchment") {
-    return "res://ui/parchment_theme.tres";
-  }
-  return {};
-}
-
 bool theme_resource_looks_valid(const fs::path& path) {
   std::ifstream in(path);
   if (!in) {
@@ -409,7 +399,6 @@ std::vector<std::string> default_campaign_search_dirs(const std::string& game_ro
   add(root / "campaigns");
   add(root / "packs");
   add(root / "examples");
-  add(root / "sample" / "campaigns");
   return dirs;
 }
 
@@ -572,7 +561,7 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
     loose.manifest_hash = sha256_file((fs::path(mount.pack_root) / "pack.yaml").string());
     set_active_handshake_packs({loose});
   }
-  mount.theme = info.theme.empty() ? kDefaultThemeId : info.theme;
+  mount.theme = info.theme;
   const fs::path play = cache / "mount" / info.id;
   if (root == play || root.string().rfind(play.string(), 0) == 0) {
     root = resolve_game_root(fs::current_path().string());
@@ -631,22 +620,22 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
   }
   if (fs::exists(root / "maps")) {
     copy_tree(root / "maps", play / "maps");
-    copy_tree(root / "maps", play / "sample" / "maps");
-  }
-  if (fs::exists(root / "sample" / "maps")) {
-    copy_tree(root / "sample" / "maps", play / "maps");
-    copy_tree(root / "sample" / "maps", play / "sample" / "maps");
   }
   link_or_copy(root / "schemas", play / "schemas");
   if (!fs::exists(play / "schemas" / "v1" / "campaign.schema.yaml")) {
     throw Error("mounted pack is missing schemas from " + (root / "schemas").string());
   }
   link_or_copy(root / "examples", play / "examples");
-  if (fs::exists(root / "sample")) {
-    link_or_copy(root / "sample", play / "sample");
-  }
   if (fs::exists(root / "assets")) {
     link_or_copy(root / "assets", play / "assets");
+  }
+  if (const char* asset_root = std::getenv("HEXCORE_ASSET_ROOT")) {
+    if (asset_root[0] != '\0' && fs::exists(asset_root)) {
+      link_or_copy(asset_root, play / "assets");
+      if (fs::exists(fs::path(asset_root) / "maps")) {
+        copy_tree(fs::path(asset_root) / "maps", play / "maps");
+      }
+    }
   }
   mount.data_root = (play / "data").string();
   mount.campaign_relative = "srd51/" + info.campaign;
@@ -683,7 +672,7 @@ MountedPack mount_campaign_pack(const std::string& game_root, const std::string&
       }
     }
   } else {
-    mount.theme_path = "res://ui/hexcore_theme.tres";
+    mount.theme_path.clear();
   }
   const bool campaign_hxpak = lower_copy(fs::path(pack_path).extension().string()) == ".hxpak";
   mount.modded = base_modded || !campaign_hxpak || active_content_modded();
@@ -712,29 +701,12 @@ MountedPack ensure_default_mount(const std::string& game_root_or_data_root,
     return g_active_mount;
   }
   const fs::path game_root = resolve_game_root(game_root_or_data_root);
-  const std::vector<fs::path> candidates = {
-      game_root / "campaigns" / kDefaultPackId,
-      game_root / "examples" / kDefaultPackId,
-      game_root / "campaigns" / (std::string(kDefaultPackId) + ".zip"),
-      game_root / "packs" / (std::string(kDefaultPackId) + ".hxpak"),
-  };
-  for (const fs::path& candidate : candidates) {
-    if (fs::exists(candidate)) {
-      const std::string key = game_root.string() + "|" + candidate.string();
-      if (g_active_mount_key == key && !g_active_mount.data_root.empty()) {
-        return g_active_mount;
-      }
-      g_active_mount = mount_campaign_pack(game_root.string(), candidate.string(), cache_dir);
-      g_active_mount_key = key;
-      return g_active_mount;
-    }
-  }
   MountedPack fallback;
   fallback.game_root = game_root.string();
   fallback.data_root = (game_root / "data").string();
-  fallback.campaign_relative = "srd51/campaigns/briarwatch_manor.yaml";
-  fallback.theme = kDefaultThemeId;
-  fallback.theme_path = "res://ui/hexcore_theme.tres";
+  if (!fs::exists(fallback.data_root) && fs::exists(game_root_or_data_root)) {
+    fallback.data_root = game_root_or_data_root;
+  }
   return fallback;
 }
 
@@ -744,18 +716,10 @@ ResolvedTheme resolve_campaign_theme(const std::string& game_root, const std::st
   ResolvedTheme resolved;
   const std::string value = requested;
   if (value.empty() || value == "default") {
-    resolved.id = kDefaultThemeId;
-    resolved.path = shipped_theme_res_path(kDefaultThemeId);
     return resolved;
   }
   if (!theme_is_path(value)) {
-    const std::string shipped = shipped_theme_res_path(value);
-    if (shipped.empty()) {
-      resolved.error = "unknown theme id: " + value;
-      return resolved;
-    }
     resolved.id = value;
-    resolved.path = shipped;
     return resolved;
   }
   if (unsafe_theme_path(value) || !lower_copy(value).ends_with(".tres")) {
@@ -798,18 +762,6 @@ std::string play_data_root(const std::string& data_root) {
     }
     return ensure_default_mount(data_root).data_root;
   }
-  const fs::path campaign =
-      fs::path(data_root) / "srd51" / "campaigns" / "briarwatch_manor.yaml";
-  if (fs::exists(campaign)) {
-    return data_root;
-  }
-  try {
-    const MountedPack mount = ensure_default_mount(data_root);
-    if (!mount.data_root.empty()) {
-      return mount.data_root;
-    }
-  } catch (...) {
-  }
   return data_root;
 }
 
@@ -818,9 +770,12 @@ DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string
   try {
     const MountedPack mount = mount_campaign_pack(game_root, pack_path);
     LintOptions options;
-    if (fs::exists(fs::path(mount.game_root) / "sample")) {
-      options.asset_root = (fs::path(mount.game_root) / "sample").string();
-    } else {
+    if (const char* asset_root = std::getenv("HEXCORE_ASSET_ROOT")) {
+      if (asset_root[0] != '\0') {
+        options.asset_root = asset_root;
+      }
+    }
+    if (options.asset_root.empty()) {
       options.asset_root = mount.game_root;
     }
     auto result = lint_path(mount.data_root, options);
@@ -850,9 +805,12 @@ DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string
     if (!theme.error.empty()) {
       bag.error(pack_path, 1, 1, theme.error);
     }
-    const fs::path shipped =
-        fs::exists(fs::path(mount.game_root) / "sample") ? fs::path(mount.game_root) / "sample"
-                                                         : fs::path(mount.game_root);
+    fs::path shipped = fs::path(mount.game_root);
+    if (const char* asset_root = std::getenv("HEXCORE_ASSET_ROOT")) {
+      if (asset_root[0] != '\0') {
+        shipped = asset_root;
+      }
+    }
     if (fs::exists(mount.pack_root)) {
       for (const auto& entry : fs::recursive_directory_iterator(mount.pack_root)) {
         if (!entry.is_regular_file()) {

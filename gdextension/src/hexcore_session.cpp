@@ -113,8 +113,10 @@ Dictionary HexcoreSession::start_host_campaign(const String& data_root, const St
                                               int64_t seed, int max_players) {
   try {
     session_ = std::make_unique<hexcore::HostSession>();
-    const String path =
-        campaign_path.is_empty() ? String(hexcore::kDefaultSampleCampaign) : campaign_path;
+    if (campaign_path.is_empty()) {
+      return fail("campaign path is required");
+    }
+    const String path = campaign_path;
     session_->start_campaign(std::string(data_root.utf8().get_data()),
                              std::string(path.utf8().get_data()), static_cast<std::uint64_t>(seed),
                              max_players);

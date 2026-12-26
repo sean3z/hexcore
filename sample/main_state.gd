@@ -1316,7 +1316,7 @@ func _start_solo_encounter() -> void:
 	if encounter_path != "":
 		started = encounter.start_encounter(_data_root(), encounter_path, seed_value)
 	else:
-		started = encounter.start_sample(_data_root(), seed_value)
+		started = encounter.start_campaign(_data_root(), _mounted_campaign_path(), seed_value)
 	if not started.get("ok", false):
 		_show_content_error(str(started.get("error", "unknown")))
 		return
@@ -3155,7 +3155,7 @@ func _run_party_smoke() -> void:
 	print("HEXCORE_PARTY_SAVED")
 	party_paths = PackedStringArray([path])
 	encounter = HexcoreEncounter.new()
-	var started: Dictionary = encounter.start_sample(_data_root(), seed_value)
+	var started: Dictionary = encounter.start_campaign(_data_root(), _mounted_campaign_path(), seed_value)
 	if not started.get("ok", false):
 		print("HEXCORE_PARTY_SMOKE_FAILED")
 		get_tree().quit()
@@ -3364,7 +3364,7 @@ func _run_goblin_den_guide_shots(den_pack: String = "") -> void:
 
 func _run_gdextension_guard_smoke() -> void:
 	var probe := HexcoreEncounter.new()
-	var started: Dictionary = probe.start_sample(_data_root(), 7)
+	var started: Dictionary = probe.start_campaign(_data_root(), _mounted_campaign_path(), 7)
 	if not started.get("ok", false):
 		push_error("gdextension guard smoke failed to start: %s" % started.get("error", ""))
 		get_tree().quit()
@@ -5152,6 +5152,19 @@ func _strip_root_prefix(text: String, root: String, replacement: String) -> Stri
 
 
 
+func _mounted_campaign_path() -> String:
+	if pack_api != null:
+		var mounted := str(pack_api.get_mount().get("campaign_relative", ""))
+		if mounted != "":
+			return mounted
+	if campaign_pack_path != "":
+		var info: Dictionary = pack_api.read_pack(campaign_pack_path) if pack_api != null else {}
+		var campaign := str(info.get("campaign", ""))
+		if campaign != "":
+			return campaign if campaign.begins_with("srd51/") else "srd51/" + campaign
+	return ""
+
+
 func _data_root() -> String:
 	if pack_api != null:
 		var mounted := str(pack_api.play_data_root(_game_root().path_join("data")))
@@ -6389,7 +6402,7 @@ func _run_dialogue_smoke() -> void:
 		return
 	print("DIALOGUE_SMOKE checked talk, persuasion, key, quest, door, save, continue")
 	encounter = HexcoreEncounter.new()
-	var restarted: Dictionary = encounter.start_campaign(_data_root(), "", seed_value)
+	var restarted: Dictionary = encounter.start_campaign(_data_root(), _mounted_campaign_path(), seed_value)
 	if not restarted.get("ok", false):
 		print("DIALOGUE_SMOKE_FAILED")
 		get_tree().quit()
@@ -6587,7 +6600,7 @@ func _run_manor_rooms_smoke() -> void:
 		get_tree().quit()
 		return
 	encounter = HexcoreEncounter.new()
-	var started: Dictionary = encounter.start_sample(_data_root(), seed_value)
+	var started: Dictionary = encounter.start_campaign(_data_root(), _mounted_campaign_path(), seed_value)
 	if not started.get("ok", false):
 		print("MANOR_ROOMS_SMOKE_FAILED")
 		get_tree().quit()

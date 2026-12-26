@@ -1,6 +1,7 @@
 extends "res://main_smoke.gd"
 
 func _ready() -> void:
+	OS.set_environment("HEXCORE_ASSET_ROOT", ProjectSettings.globalize_path("res://"))
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	boot_started_ms = Time.get_ticks_msec()
 	headless = DisplayServer.get_name() == "headless"

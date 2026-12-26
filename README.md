@@ -31,6 +31,8 @@ godot --path sample
 
 ## Architecture
 
+The framework boundary is documented in [docs/architecture.md](docs/architecture.md).
+
 - **`core/`** — C++26 rules engine with no Godot dependency. Deterministic and
   covered by `ctest`.
 - **`gdextension/`** — thin GDExtension layer built with godot-cpp, pinned to

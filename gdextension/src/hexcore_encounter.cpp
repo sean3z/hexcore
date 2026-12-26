@@ -113,9 +113,10 @@ Dictionary HexcoreEncounter::start_encounter(const String& data_root, const Stri
     dice_ = std::make_unique<hexcore::DiceEngine>(static_cast<std::uint64_t>(seed));
     encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
     campaign_ = std::make_unique<hexcore::CampaignSession>(*dice_, *encounter_);
-    const std::string relative = encounter_path.is_empty()
-                                     ? std::string(hexcore::kDefaultSampleEncounter)
-                                     : std::string(encounter_path.utf8().get_data());
+    if (encounter_path.is_empty()) {
+      return fail("encounter or campaign path is required");
+    }
+    const std::string relative = std::string(encounter_path.utf8().get_data());
     if (relative.find("campaigns/") != std::string::npos) {
       campaign_->start(data_root_, relative);
     } else {
@@ -138,12 +139,16 @@ Dictionary HexcoreEncounter::start_encounter(const String& data_root, const Stri
 
 Dictionary HexcoreEncounter::start_campaign(const String& data_root, const String& campaign_path,
                                            int64_t seed) {
-  const String path = campaign_path.is_empty() ? String(hexcore::kDefaultSampleCampaign) : campaign_path;
-  return start_encounter(data_root, path, seed);
+  if (campaign_path.is_empty()) {
+    return fail("campaign path is required");
+  }
+  return start_encounter(data_root, campaign_path, seed);
 }
 
 Dictionary HexcoreEncounter::start_sample(const String& data_root, int64_t seed) {
-  return start_campaign(data_root, String(hexcore::kDefaultSampleCampaign), seed);
+  (void)data_root;
+  (void)seed;
+  return fail("start_sample requires an explicit campaign path; call start_campaign");
 }
 
 Dictionary HexcoreEncounter::continue_game(const String& data_root, const String& save_path,
@@ -154,7 +159,11 @@ Dictionary HexcoreEncounter::continue_game(const String& data_root, const String
     encounter_ = std::make_unique<hexcore::Encounter>(*dice_);
     campaign_ = std::make_unique<hexcore::CampaignSession>(*dice_, *encounter_);
     const String resolved = ProjectSettings::get_singleton()->globalize_path(save_path);
-    campaign_->continue_from_save(data_root_, hexcore::kDefaultSampleCampaign,
+    const hexcore::MountedPack mount = hexcore::active_mount();
+    if (mount.campaign_relative.empty()) {
+      return fail("continue_game requires a mounted campaign pack");
+    }
+    campaign_->continue_from_save(data_root_, mount.campaign_relative,
                                   std::string(resolved.utf8().get_data()));
     const std::filesystem::path root(data_root_);
     const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();

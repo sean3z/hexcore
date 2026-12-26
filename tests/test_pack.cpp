@@ -61,12 +61,15 @@ void test_pack() {
 
   const auto omitted = resolve_campaign_theme(root, root + "/examples/briarwatch_manor", "");
   CHECK(omitted.error.empty());
-  CHECK_EQ(omitted.id, "gothic");
+  CHECK(omitted.id.empty());
+  CHECK(omitted.path.empty());
   const auto parchment = resolve_campaign_theme(root, root + "/examples/goblin_den", "parchment");
   CHECK(parchment.error.empty());
-  CHECK_EQ(parchment.path, "res://ui/parchment_theme.tres");
+  CHECK_EQ(parchment.id, "parchment");
+  CHECK(parchment.path.empty());
   const auto unknown = resolve_campaign_theme(root, root + "/examples/goblin_den", "neon");
-  CHECK(!unknown.error.empty());
+  CHECK(unknown.error.empty());
+  CHECK_EQ(unknown.id, "neon");
   const auto traversal = resolve_campaign_theme(root, root + "/examples/goblin_den", "../secret.tres");
   CHECK(!traversal.error.empty());
 
@@ -77,13 +80,13 @@ void test_pack() {
   CHECK(std::filesystem::exists(mounted.data_root + "/srd51/creatures/briar_steward.yaml"));
   CHECK(std::filesystem::exists(mounted.models_root + "/briar_steward.glb"));
   CHECK_EQ(mounted.theme, "gothic");
-  CHECK_EQ(mounted.theme_path, "res://ui/hexcore_theme.tres");
+  CHECK(mounted.theme_path.empty());
 
   const auto den_cache = make_temp("pack-den-mount");
   const MountedPack den_mounted =
       mount_campaign_pack(root, root + "/examples/goblin_den", den_cache.string());
   CHECK_EQ(den_mounted.theme, "parchment");
-  CHECK_EQ(den_mounted.theme_path, "res://ui/parchment_theme.tres");
+  CHECK(den_mounted.theme_path.empty());
 
   const DiagnosticBag lint = lint_campaign_pack(root, root + "/examples/briarwatch_manor");
   CHECK(!lint.has_errors());
@@ -225,8 +228,7 @@ void test_pack() {
   write_text(theme_pack / "pack.yaml",
              "schema_version: 1\nid: theme_pack\nname: Theme Pack\ncampaign: campaigns/mini.yaml\ntheme: missing_theme\n");
   const DiagnosticBag bad_id = lint_campaign_pack(root, theme_pack.string());
-  CHECK(bad_id.has_errors());
-  CHECK(bad_id.format_all().find("unknown theme id") != std::string::npos);
+  CHECK(!bad_id.has_errors());
 
   write_text(theme_pack / "pack.yaml",
              "schema_version: 1\nid: theme_pack\nname: Theme Pack\ncampaign: campaigns/mini.yaml\ntheme: ui/missing.tres\n");

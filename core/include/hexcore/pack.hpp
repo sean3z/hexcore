@@ -8,8 +8,8 @@
 
 namespace hexcore {
 
-inline constexpr const char* kDefaultPackId = "briarwatch_manor";
-inline constexpr const char* kDefaultThemeId = "gothic";
+// Theme ids are opaque to the core. The game maps an id to a Theme resource.
+inline constexpr const char* kDefaultThemeId = "";
 
 struct PackInfo {
   std::string id;
@@ -69,7 +69,7 @@ void extract_zip_pack(const std::string& zip_path, const std::string& dest_dir);
 MountedPack mount_campaign_pack(const std::string& game_root, const std::string& pack_path,
                                 const std::string& cache_dir = {});
 
-// Mount the default example pack when present. Used by tests and headless smokes.
+// Remount the pack selected with set_active_campaign_pack. Does not choose a pack.
 MountedPack ensure_default_mount(const std::string& game_root_or_data_root,
                                  const std::string& cache_dir = {});
 
@@ -78,12 +78,12 @@ void set_active_campaign_pack(const std::string& pack_path);
 std::string active_campaign_pack();
 MountedPack active_mount();
 
-// data_root the loaders should use after mounting the active or default pack.
+// data_root the loaders should use after the caller mounts a pack.
 std::string play_data_root(const std::string& data_root);
 
 DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string& pack_path);
 
-// Resolve a pack.yaml theme id or pack-relative .tres path. Empty requested uses gothic.
+// Resolve a pack.yaml theme id or pack-relative .tres path. The game maps ids to Theme files.
 ResolvedTheme resolve_campaign_theme(const std::string& game_root, const std::string& pack_root,
                                      const std::string& requested);
 

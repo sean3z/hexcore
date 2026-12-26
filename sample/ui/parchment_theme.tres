@@ -164,6 +164,22 @@ corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
+[sub_resource type="StyleBoxFlat" id="hotbar_page"]
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
+bg_color = Color(0.90, 0.82, 0.62, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.46, 0.32, 0.7)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [sub_resource type="StyleBoxFlat" id="progress_fill"]
 bg_color = Color(0.48, 0.3, 0.12, 1)
 corner_radius_top_left = 2
@@ -329,3 +345,16 @@ ChoiceSelected/styles/normal = SubResource("button_hover")
 ChoiceSelected/styles/hover = SubResource("button_hover")
 ChoiceSelected/styles/pressed = SubResource("button_hover")
 ChoiceSelected/styles/focus = SubResource("button_hover")
+HotbarPage/base_type = &"Button"
+HotbarPage/styles/normal = SubResource("hotbar_page")
+HotbarPage/styles/hover = SubResource("button_hover")
+HotbarPage/styles/pressed = SubResource("button_pressed")
+HotbarPage/styles/focus = SubResource("button_hover")
+HotbarPage/styles/disabled = SubResource("chip")
+HotbarPage/fonts/font = ExtResource("3")
+HotbarPage/font_sizes/font_size = 22
+HotbarPage/colors/font_color = Color(0.32, 0.18, 0.08, 1)
+HotbarGrid/base_type = &"HBoxContainer"
+HotbarGrid/constants/separation = 8
+HotbarColumn/base_type = &"VBoxContainer"
+HotbarColumn/constants/separation = 8

@@ -34,7 +34,7 @@ custom_minimum_size = Vector2(88, 0)
 [node name="FocusPortrait" type="TextureRect" parent="Root/Focus"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(72, 72)
+custom_minimum_size = Vector2(56, 56)
 expand_mode = 1
 stretch_mode = 5
 
@@ -77,9 +77,28 @@ visible = false
 layout_mode = 2
 text = "ACTIONS"
 
-[node name="ActionRow" type="HBoxContainer" parent="Root/Groups/Rows/ActionGroup"]
-unique_name_in_owner = true
+[node name="ActionPager" type="HBoxContainer" parent="Root/Groups/Rows/ActionGroup"]
 layout_mode = 2
+alignment = 1
+
+[node name="ActionPrev" type="Button" parent="Root/Groups/Rows/ActionGroup/ActionPager"]
+theme_type_variation = &"HotbarPage"
+layout_mode = 2
+custom_minimum_size = Vector2(22, 104)
+text = "‹"
+visible = false
+
+[node name="ActionGrid" type="HBoxContainer" parent="Root/Groups/Rows/ActionGroup/ActionPager"]
+unique_name_in_owner = true
+theme_type_variation = &"HotbarGrid"
+layout_mode = 2
+
+[node name="ActionNext" type="Button" parent="Root/Groups/Rows/ActionGroup/ActionPager"]
+theme_type_variation = &"HotbarPage"
+layout_mode = 2
+custom_minimum_size = Vector2(22, 104)
+text = "›"
+visible = false
 
 [node name="ActionGap" type="VSeparator" parent="Root/Groups/Rows"]
 layout_mode = 2
@@ -93,13 +112,27 @@ visible = false
 layout_mode = 2
 text = "SPELLS"
 
-[node name="SpellRowA" type="HBoxContainer" parent="Root/Groups/Rows/SpellGroup"]
+[node name="SpellPager" type="HBoxContainer" parent="Root/Groups/Rows/SpellGroup"]
+layout_mode = 2
+alignment = 1
+
+[node name="SpellPrev" type="Button" parent="Root/Groups/Rows/SpellGroup/SpellPager"]
+theme_type_variation = &"HotbarPage"
+layout_mode = 2
+custom_minimum_size = Vector2(22, 104)
+text = "‹"
+visible = false
+
+[node name="SpellGrid" type="HBoxContainer" parent="Root/Groups/Rows/SpellGroup/SpellPager"]
 unique_name_in_owner = true
+theme_type_variation = &"HotbarGrid"
 layout_mode = 2
 
-[node name="SpellRowB" type="HBoxContainer" parent="Root/Groups/Rows"]
-unique_name_in_owner = true
+[node name="SpellNext" type="Button" parent="Root/Groups/Rows/SpellGroup/SpellPager"]
+theme_type_variation = &"HotbarPage"
 layout_mode = 2
+custom_minimum_size = Vector2(22, 104)
+text = "›"
 visible = false
 
 [node name="SpellGap" type="VSeparator" parent="Root/Groups/Rows"]
@@ -113,9 +146,28 @@ visible = false
 layout_mode = 2
 text = "BONUS / ITEMS"
 
-[node name="CommonRow" type="HBoxContainer" parent="Root/Groups/Rows/CommonGroup"]
-unique_name_in_owner = true
+[node name="CommonPager" type="HBoxContainer" parent="Root/Groups/Rows/CommonGroup"]
 layout_mode = 2
+alignment = 1
+
+[node name="CommonPrev" type="Button" parent="Root/Groups/Rows/CommonGroup/CommonPager"]
+theme_type_variation = &"HotbarPage"
+layout_mode = 2
+custom_minimum_size = Vector2(22, 104)
+text = "‹"
+visible = false
+
+[node name="CommonGrid" type="HBoxContainer" parent="Root/Groups/Rows/CommonGroup/CommonPager"]
+unique_name_in_owner = true
+theme_type_variation = &"HotbarGrid"
+layout_mode = 2
+
+[node name="CommonNext" type="Button" parent="Root/Groups/Rows/CommonGroup/CommonPager"]
+theme_type_variation = &"HotbarPage"
+layout_mode = 2
+custom_minimum_size = Vector2(22, 104)
+text = "›"
+visible = false
 
 [node name="Right" type="HBoxContainer" parent="Root"]
 layout_mode = 2

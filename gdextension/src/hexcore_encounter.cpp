@@ -16,6 +16,7 @@
 #include "hexcore/spell_vfx.hpp"
 #include "hexcore/vision.hpp"
 #include "hexcore/campaign.hpp"
+#include "hexcore/areas.hpp"
 #include "hexcore/runtime.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
@@ -41,6 +42,18 @@ void HexcoreEncounter::_bind_methods() {
                         PropertyInfo(Variant::STRING, "detail")));
   ADD_SIGNAL(MethodInfo("dialogue_started", PropertyInfo(Variant::STRING, "subject"),
                         PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("transition_requested", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ClassDB::bind_method(D_METHOD("registered_areas"), &HexcoreEncounter::registered_areas);
+  ClassDB::bind_method(D_METHOD("fire_trigger", "trigger_id", "detail"), &HexcoreEncounter::fire_trigger);
+  ClassDB::bind_method(D_METHOD("open_door", "door_id"), &HexcoreEncounter::open_door);
+  ClassDB::bind_method(D_METHOD("close_door", "door_id"), &HexcoreEncounter::close_door);
+  ClassDB::bind_method(D_METHOD("request_transition", "link_id", "target_area"),
+                       &HexcoreEncounter::request_transition);
+  ClassDB::bind_method(D_METHOD("start_in_place_combat", "reason", "radius_feet"),
+                       &HexcoreEncounter::start_in_place_combat);
+  ClassDB::bind_method(D_METHOD("derive_grid", "min_x", "min_z", "max_x", "max_z"),
+                       &HexcoreEncounter::derive_grid);
   ClassDB::bind_method(D_METHOD("start_sample", "data_root", "seed"),
                        &HexcoreEncounter::start_sample);
   ClassDB::bind_method(D_METHOD("start_encounter", "data_root", "encounter_path", "seed"),
@@ -1497,4 +1510,61 @@ Array HexcoreEncounter::get_dice_log() const {
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return lines;
   }
+}
+
+Array HexcoreEncounter::registered_areas() const {
+  Array out;
+  for (const hexcore::AreaRecord& record : hexcore::live_areas().list()) {
+    Dictionary row;
+    row["id"] = String(record.id.c_str());
+    row["kind"] = String(record.kind.c_str());
+    out.push_back(row);
+  }
+  return out;
+}
+
+void HexcoreEncounter::fire_trigger(const String& trigger_id, const String& detail) {
+  hexcore::live_areas().fire_trigger(std::string(trigger_id.utf8().get_data()),
+                                     std::string(detail.utf8().get_data()));
+}
+
+void HexcoreEncounter::open_door(const String& door_id) {
+  hexcore::live_areas().set_door_open(std::string(door_id.utf8().get_data()), true);
+}
+
+void HexcoreEncounter::close_door(const String& door_id) {
+  hexcore::live_areas().set_door_open(std::string(door_id.utf8().get_data()), false);
+}
+
+void HexcoreEncounter::request_transition(const String& link_id, const String& target_area) {
+  hexcore::live_areas().request_transition(std::string(link_id.utf8().get_data()),
+                                           std::string(target_area.utf8().get_data()));
+}
+
+Dictionary HexcoreEncounter::start_in_place_combat(const String& reason, int radius_feet) {
+  try {
+    hexcore::Encounter* encounter = encounter_ptr();
+    if (encounter == nullptr) {
+      return fail("no live encounter");
+    }
+    encounter->start_in_place_combat(std::string(reason.utf8().get_data()), radius_feet);
+    Dictionary result;
+    result["ok"] = true;
+    result["state"] = get_state();
+    return result;
+  } catch (const std::exception& ex) {
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcoreEncounter::derive_grid(double min_x, double min_z, double max_x, double max_z) {
+  const hexcore::GridMap grid = hexcore::derive_combat_grid(static_cast<float>(min_x), static_cast<float>(min_z),
+                                                            static_cast<float>(max_x), static_cast<float>(max_z));
+  if (hexcore::Encounter* encounter = encounter_ptr()) {
+    encounter->apply_combat_grid(grid);
+  }
+  Dictionary out;
+  out["width"] = grid.width;
+  out["height"] = grid.height;
+  return out;
 }

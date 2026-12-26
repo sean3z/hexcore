@@ -1228,6 +1228,11 @@ void Encounter::begin_turn() {
     throw Error("turn order references a missing actor");
   }
 
+  if (actor->joins_on_round > round_) {
+    close_legendary_window_and_advance();
+    return;
+  }
+  actor->joins_on_round = 0;
   emit_runtime_signal("combat.turn_started", actor->id);
   actor->reaction_available = true;
   actor->dodging = false;

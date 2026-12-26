@@ -19,6 +19,7 @@ void test_hxpak();
 void test_rules_batch();
 void test_runtime();
 void test_assets();
+void test_areas();
 
 int main() {
   const std::string root = HEXCORE_SOURCE_DIR;
@@ -57,6 +58,7 @@ int main() {
   test_rules_batch();
   test_runtime();
   test_assets();
+  test_areas();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";
   return g_failures == 0 ? 0 : 1;

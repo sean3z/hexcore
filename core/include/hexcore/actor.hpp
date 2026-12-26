@@ -91,6 +91,7 @@ struct Actor {
   bool hidden = false;
   bool grayscale_sight = false;  // darkvision in darkness: no color
   bool in_combat = false;
+  int joins_on_round = 0;
 
   ControlOwner control;
   std::string follow_target_id;  // empty = moves independently

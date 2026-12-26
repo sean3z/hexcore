@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "register_types.h"
 
+#include "hexcore_area_nodes.h"
 #include "hexcore_assets.h"
 #include "hexcore_creator.h"
 #include "hexcore_dice.h"
@@ -30,6 +31,13 @@ void initialize_hexcore_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(HexcoreCreator);
   GDREGISTER_CLASS(HexcorePack);
   GDREGISTER_CLASS(HexcoreAssets);
+  GDREGISTER_CLASS(HexcoreArea);
+  GDREGISTER_CLASS(HexcoreSpawnPoint);
+  GDREGISTER_CLASS(HexcoreActorSpawn);
+  GDREGISTER_CLASS(HexcoreEncounterTrigger);
+  GDREGISTER_CLASS(HexcoreDoor);
+  GDREGISTER_CLASS(HexcoreAreaLink);
+  GDREGISTER_CLASS(HexcoreCombatGrid);
   GDREGISTER_CLASS(Hexcore);
   hexcore_singleton = memnew(Hexcore);
   Engine::get_singleton()->register_singleton("Hexcore", hexcore_singleton);

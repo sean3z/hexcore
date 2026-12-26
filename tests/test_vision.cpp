@@ -306,15 +306,15 @@ void test_vision() {
   zone.set_world_for_test("wizard", cell_center_feet(GridPos{19, 6}));
   zone.advance_exploration(0.1f);
   CHECK(zone.find_actor("wizard")->in_combat);
-  CHECK(order_contains(zone, "wizard"));
+  CHECK(!order_contains(zone, "wizard"));
+  CHECK(zone.find_actor("wizard")->joins_on_round > zone.round());
   bool saw_join = false;
   bool saw_slot = false;
   for (const CombatLogLine& line : zone.combat_log()) {
     if (line.text.find("joins combat") != std::string::npos) {
       saw_join = true;
     }
-    if (line.text.find("acts this round") != std::string::npos ||
-        line.text.find("acts next round") != std::string::npos) {
+    if (line.text.find("next round") != std::string::npos) {
       saw_slot = true;
     }
   }
@@ -349,7 +349,8 @@ void test_vision() {
   bolt.target_id = "goblin-1";
   CHECK(pull.submit(bolt).ok);
   CHECK(pull.find_actor("wizard")->in_combat);
-  CHECK(order_contains(pull, "wizard"));
+  CHECK(!order_contains(pull, "wizard"));
+  CHECK(pull.find_actor("wizard")->joins_on_round > pull.round());
 
   DiceEngine dice_end(13);
   Encounter ending(dice_end);

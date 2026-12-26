@@ -80,6 +80,7 @@ add_library(hexcore STATIC
   src/models.cpp
   src/hazards.cpp
   src/doors.cpp
+  src/areas.cpp
   src/immersion.cpp
   src/sounds.cpp
   src/spell_vfx.cpp

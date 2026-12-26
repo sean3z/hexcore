@@ -893,7 +893,13 @@ void Encounter::join_combatant(Actor& actor, const std::string& reason) {
       deferred_join_ids_.end());
   log_line(actor.name + " joins combat (" + reason + ")");
   if (mode_ == PlayMode::Combat && started_ && !turn_order_.empty()) {
-    insert_initiative(actor);
+    if (actor.control.is_player()) {
+      actor.joins_on_round = round_ + 1;
+      pending_round_joins_.push_back(actor.id);
+      log_line(actor.name + " joins the combat bubble at the next round");
+    } else {
+      insert_initiative(actor);
+    }
   }
   refresh_zone_center();
 }
@@ -943,12 +949,11 @@ void Encounter::enter_combat(const std::string& reason) {
       if (!hostile(actor, other) || !other.conscious()) {
         continue;
       }
-      const bool noticed = can_see(actor, other) || can_see(other, actor);
       const bool in_radius =
           distance_feet(actor.world, other.world) <=
               static_cast<float>(join_radius_feet_) + 0.01f &&
           line_of_sight(map_, actor.world, other.world);
-      if (noticed || in_radius) {
+      if (in_radius) {
         seeds.push_back(&actor);
         break;
       }
@@ -1009,6 +1014,26 @@ void Encounter::enter_combat(const std::string& reason) {
   winner_.clear();
   determine_surprise();
   begin_turn();
+}
+
+void Encounter::start_in_place_combat(const std::string& reason, int radius_feet) {
+  if (radius_feet > 0) {
+    join_radius_feet_ = radius_feet;
+  }
+  enter_combat(reason);
+}
+
+void Encounter::apply_combat_grid(const GridMap& grid) {
+  if (grid.width <= 0 || grid.height <= 0) {
+    return;
+  }
+  map_ = grid;
+  for (Actor& actor : actors_) {
+    if (actor.in_combat) {
+      actor.position = nearest_open_cell(map_, actor.position, {});
+      sync_world_from_grid(actor);
+    }
+  }
 }
 
 void Encounter::enter_exploration_after_combat() {

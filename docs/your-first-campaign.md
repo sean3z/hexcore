@@ -10,7 +10,7 @@ It reuses the shipped sample maps and the shared model bases in
 
 ## 1. Copy the folder
 
-From a source checkout or the author SDK:
+From a source checkout:
 
 ```bash
 cp -a tests/fixtures/goblin_den campaigns/my_den
@@ -212,7 +212,7 @@ Theme.
 ## Next steps
 
 - [campaign-packs.md](campaign-packs.md) — pack layout, merge rules, and zip limits
-- [getting-started-authors.md](getting-started-authors.md) — author SDK install and launch
+- [getting-started-authors.md](getting-started-authors.md) — SDK install and lint
 - [models.md](models.md) — shared monster and class bases
 - [maps-and-encounters.md](maps-and-encounters.md) — rooms, doors, and encounter YAML
 - [npcs-dialogue-quests.md](npcs-dialogue-quests.md) — NPCs, dialogue, and quests

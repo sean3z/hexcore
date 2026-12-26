@@ -54,6 +54,12 @@ The Hexcore API is 0.x and unstable. Start from
 [`templates/starter/`](templates/starter/). Every singleton method, signal,
 and area node is listed in [docs/api.md](docs/api.md).
 
+## Releasing
+
+Hexcore releases are SDK zips for Linux x86_64 and Windows x86_64. See
+[docs/releasing.md](docs/releasing.md). Player builds of a game are the
+consumer's job. The demo player build lives in `hexcore-campaign`.
+
 ## Architecture
 
 The framework boundary is documented in [docs/architecture.md](docs/architecture.md).

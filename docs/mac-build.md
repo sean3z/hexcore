@@ -1,6 +1,7 @@
 # Mac build notes
 
-There is no Mac CI for v0.1, and this release does not ship a Mac binary.
+There is no Mac CI for v0.1, and Hexcore does not ship a Mac SDK binary.
+macOS is unsupported for now.
 
 ## What was tried
 

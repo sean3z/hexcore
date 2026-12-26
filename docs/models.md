@@ -40,42 +40,16 @@ Packs can add bases under `model_bases/` and override
 
 ## Paid KayKit extras
 
-`tools/package_release.sh` can fold the paid KayKit EXTRA zips into a
-release when they are already on disk:
-
-```bash
-HEXCORE_EXTRAS_DIR=/path/to/hexcore-extras tools/package_release.sh
-tools/package_release.sh --extras /path/to/hexcore-extras
-```
-
-The folder must contain `kaykit/KayKit_Adventurers_2.0_EXTRA.zip` and
-`kaykit/KayKit_Dungeon_Pack_1.1_EXTRA.zip`. Packaging extracts the Druid,
-Engineer, and large Barbarian bodies, alternate adventurer textures, and
-dungeon props that are not already shipped, into
-`assets/kaykit/extras/` in the release zip only. Those files stay out of
-git.
-
-When `kaykit/KayKit_Forest_Nature_Pack_1.0_EXTRA.zip` and
-`kaykit/KayKit_FantasyWeaponsBits_1.0_EXTRA.zip` are also present,
-packaging extracts a few color-variant trees and rocks and glowing weapon
-meshes into the same extras folder. Outdoor Mothwick maps keep the free
-flat ground, Color1 trees, and free weapon meshes when those files are
-missing. Forest hill pieces stay unused because they read as hex tiles.
-
-When `kaykit/KayKit_Mystery_Monthly_Series_5_1.1.zip` and
-`kaykit/KayKit_Mystery_Monthly_Series_6_1.1.zip` are present, packaging
-extracts the fantasy character bodies only: Lorekeeper, Orc Brute, Cleric,
-Monstrosity, Plant Warrior, Avian Swordsman, Marksman, Farmers, Black
-Knight, Vampire, Witch, Frost Golem, and Tiefling. Modern, sci-fi, and
-joke bodies stay unused.
+Paid KayKit extras belong to the consumer. Hexcore SDK zips ship no art
+and no extras. A consumer that owns those files can place them under its
+asset root and resolve them by id through `Hexcore.assets`.
 
 Optional bases `druid`, `engineer`, `barbarian_large`, `dungeon_stool`,
 `dungeon_bar`, `tree_5_a`, `hill_top_center`, `weapon_sword_f`,
 `lorekeeper`, `tiefling`, and the other forest, weapon, or mystery extras
-ids point at that extras path. `model_fallbacks.yaml` maps each one to a
+ids still exist in the catalog. `model_fallbacks.yaml` maps each one to a
 free Adventurers or Skeletons base, so a missing extras mesh resolves to
-the current free body, prop, or weapon. Without the extras folder,
-packaging matches the free release.
+the current free body, prop, or weapon.
 
 ## Weapons and shields
 

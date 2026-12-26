@@ -65,6 +65,7 @@ add_test(NAME hexcore_lint_corpus COMMAND ${CMAKE_SOURCE_DIR}/tests/lint_corpus.
 set_tests_properties(hexcore_lint_shipped PROPERTIES ENVIRONMENT "HEXCORE_PACK_CACHE=/tmp/hexcore-pack-cache-srd")
 set_tests_properties(hexcore_lint_corpus PROPERTIES ENVIRONMENT "LINT_BIN=$<TARGET_FILE:hexcore-lint>;HEXCORE_PACK_CACHE=/tmp/hexcore-pack-cache-corpus;HEXCORE_SCHEMA_ROOT=${CMAKE_SOURCE_DIR}/schemas/v1;HEXCORE_DATA_ROOT=${CMAKE_SOURCE_DIR}/data")
 add_test(NAME hexcore_package_layout COMMAND ${CMAKE_SOURCE_DIR}/tests/package_layout.sh)
+set_tests_properties(hexcore_package_layout PROPERTIES ENVIRONMENT "HEXCORE_BUILD_DIR=${CMAKE_BINARY_DIR};HEXCORE_GDEXTENSION_OUTPUT_DIR=${HEXCORE_GDEXTENSION_OUTPUT_DIR}")
 add_test(NAME hexcore_map_scene_security COMMAND ${CMAKE_SOURCE_DIR}/tests/map_scene_security.sh)
 add_test(NAME hexcore_starter_smoke COMMAND ${CMAKE_SOURCE_DIR}/tests/starter_smoke.sh)
 set_tests_properties(hexcore_starter_smoke PROPERTIES ENVIRONMENT "HEXCORE_BUILD_DIR=${CMAKE_BINARY_DIR}")

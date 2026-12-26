@@ -13,7 +13,7 @@ signature over the exact manifest bytes.
 
 ## Build and sign
 
-`hexcore-pack` ships in the author SDK next to `hexcore-lint`.
+`hexcore-pack` ships in the SDK zip next to `hexcore-lint`.
 
 ```bash
 hexcore-pack build tests/fixtures/goblin_den -o goblin_den.hxpak
@@ -23,15 +23,9 @@ hexcore-pack verify goblin_den.hxpak
 
 `build` runs the same checks as `hexcore-lint` before writing the pack.
 
-Release packaging signs packs only when `HEXCORE_SIGNING_KEY` points at an
-Ed25519 PEM private key:
-
-```bash
-HEXCORE_SIGNING_KEY=/path/to/release.pem tools/package_release.sh
-```
-
-If that variable is unset, the packs are written unsigned and the script prints
-a warning. The private key is never stored in the repository.
+Sign a pack with `hexcore-pack sign` and an Ed25519 PEM private key. The
+private key is never stored in the repository. SDK packaging does not
+build or sign player packs. Player builds belong to the consumer.
 
 ## Trust
 

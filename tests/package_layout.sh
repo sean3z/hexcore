@@ -1,104 +1,92 @@
 #!/usr/bin/env bash
-# Cheap packaging layout check. Stages dummy extras and inspects zip lists.
+# Check that the SDK zip layout has the framework files and no game or art.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-EXTRAS="$TMP/extras"
 DEST="$TMP/dist"
-mkdir -p "$EXTRAS/kaykit"
-
-python3 - "$EXTRAS" <<'PY'
-import sys
-import zipfile
-from pathlib import Path
-
-extras = Path(sys.argv[1])
-adventurers = extras / "kaykit" / "KayKit_Adventurers_2.0_EXTRA.zip"
-dungeon = extras / "kaykit" / "KayKit_Dungeon_Pack_1.1_EXTRA.zip"
-
-with zipfile.ZipFile(adventurers, "w") as archive:
-    archive.writestr("Druid.glb", b"dummy-druid")
-    archive.writestr("adventurer_texture.png", b"dummy-texture")
-
-with zipfile.ZipFile(dungeon, "w") as archive:
-    archive.writestr("dummy_prop.gltf", b'{"asset":{"version":"2.0"}}')
-    archive.writestr("dungeon_texture.png", b"dummy-dungeon")
-PY
-
-# Isolate from any real extras folder or paid files on this machine.
+export HEXCORE_BUILD_DIR="${HEXCORE_BUILD_DIR:-$ROOT/build}"
+export HEXCORE_GDEXTENSION_OUTPUT_DIR="${HEXCORE_GDEXTENSION_OUTPUT_DIR:-$ROOT/gdextension/bin}"
 unset HEXCORE_EXTRAS_DIR
 unset HEXCORE_SIGNING_KEY
-"$ROOT/tools/package_release.sh" --extras "$EXTRAS" --dest "$DEST" --dev
+unset HEXCORE_GAME_ROOT
+unset HEXCORE_CAMPAIGN_ROOT
+unset HEXCORE_ASSET_ROOT
+
+"$ROOT/tools/package_release.sh" --platform linux --dest "$DEST"
 
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
-PLAYER_LINUX="$DEST/hexcore-player-linux-x86_64-${VERSION}.zip"
-PLAYER_WINDOWS="$DEST/hexcore-player-windows-x86_64-${VERSION}.zip"
-SDK_ZIP="$DEST/hexcore-author-sdk-${VERSION}.zip"
+SDK_ZIP="$DEST/hexcore-sdk-linux-x86_64-${VERSION}.zip"
 
 fail() {
   echo "PACKAGE_LAYOUT_FAIL: $*" >&2
   exit 1
 }
 
-require_zip() {
-  local zip_path="$1"
-  [[ -f "$zip_path" ]] || fail "missing $zip_path"
-}
+[[ -f "$SDK_ZIP" ]] || fail "missing $SDK_ZIP"
+if ls "$DEST"/hexcore-player-*.zip >/dev/null 2>&1; then
+  fail "player zip was written"
+fi
+if ls "$DEST"/hexcore-author-sdk-*.zip >/dev/null 2>&1; then
+  fail "combined author SDK zip was written"
+fi
 
-list_zip() {
-  unzip -Z1 "$1"
-}
+SDK_LIST="$(unzip -Z1 "$SDK_ZIP")"
 
 has_path() {
-  local listing="$1"
-  local needle="$2"
-  grep -F -q "$needle" <<<"$listing"
+  local needle="$1"
+  grep -F -q "$needle" <<<"$SDK_LIST"
 }
 
-require_zip "$PLAYER_LINUX"
-require_zip "$PLAYER_WINDOWS"
-require_zip "$SDK_ZIP"
+require_path() {
+  has_path "$1" || fail "SDK zip is missing $1"
+}
 
-LINUX_LIST="$(list_zip "$PLAYER_LINUX")"
-WINDOWS_LIST="$(list_zip "$PLAYER_WINDOWS")"
-SDK_LIST="$(list_zip "$SDK_ZIP")"
+require_path "hexcore.gdextension"
+require_path "hexcore-lint"
+require_path "hexcore-pack"
+require_path "schemas/"
+require_path "data/srd51/"
+require_path "templates/starter/project.godot"
+require_path "templates/starter/data/rules.yaml"
+require_path "docs/releasing.md"
+require_path "LICENSE"
+require_path "NOTICE"
+require_path "LICENSES.md"
 
-for listing_name in LINUX_LIST WINDOWS_LIST; do
-  listing="${!listing_name}"
-  has_path "$listing" "packs/srd51.hxpak" || fail "$listing_name is missing packs/srd51.hxpak"
-  if has_path "$listing" "campaigns/"; then
-    fail "$listing_name still ships loose campaigns/"
-  fi
-  if has_path "$listing" "data/srd51/"; then
-    fail "$listing_name still ships loose data/srd51 YAML"
-  fi
-  if has_path "$listing" "tests/fixtures/goblin_den/"; then
-    fail "$listing_name still ships loose examples YAML"
-  fi
-done
-
-has_path "$SDK_LIST" "tests/fixtures/goblin_den/pack.yaml" || fail "SDK zip is missing tests/fixtures/goblin_den"
-has_path "$SDK_LIST" "data/srd51" || fail "SDK zip is missing loose data/srd51"
-has_path "$SDK_LIST" "linux/hexcore-pack" || fail "SDK zip is missing linux/hexcore-pack"
-has_path "$LINUX_LIST" "assets/kaykit/extras" || fail "linux player zip is missing extras"
-has_path "$WINDOWS_LIST" "assets/kaykit/extras" || fail "windows player zip is missing extras"
-if has_path "$SDK_LIST" "kaykit/extras"; then
-  fail "SDK zip contains paid extras path"
-fi
-if has_path "$SDK_LIST" "assets/kaykit/extras"; then
-  fail "SDK zip contains assets/kaykit/extras"
+if ! grep -E -q '^bin/libhexcore\.linux\..+\.so$' <<<"$SDK_LIST"; then
+  fail "SDK zip is missing a Linux GDExtension library"
 fi
 
-[[ -f "$DEST/linux/packs/srd51.hxpak" ]] || fail "linux stage is missing srd51 pack"
-[[ -f "$DEST/windows/packs/srd51.hxpak" ]] || fail "windows stage is missing srd51 pack"
-[[ -d "$DEST/linux/assets/kaykit/extras" ]] || fail "linux stage is missing extras"
-[[ -d "$DEST/windows/assets/kaykit/extras" ]] || fail "windows stage is missing extras"
-[[ -f "$DEST/sdk/tests/fixtures/goblin_den/pack.yaml" ]] || fail "SDK stage is missing goblin_den"
-[[ ! -e "$DEST/linux/data/srd51" ]] || fail "linux stage still has loose data/srd51"
-[[ ! -e "$DEST/sdk/linux/assets/kaykit/extras" ]] || fail "SDK linux stage still has extras"
-[[ ! -e "$DEST/sdk/windows/assets/kaykit/extras" ]] || fail "SDK windows stage still has extras"
+while IFS= read -r entry; do
+  [[ -z "$entry" ]] && continue
+  case "$entry" in
+    Hexcore.x86_64|Hexcore.exe|Hexcore.pck|*.pck)
+      fail "SDK zip contains game file $entry"
+      ;;
+    sample/*|game/*|campaigns/*|campaign/*|assets/kaykit/*|*/kaykit/*)
+      fail "SDK zip contains game or art path $entry"
+      ;;
+    export_presets.cfg|*/export_presets.cfg)
+      fail "SDK zip contains $entry"
+      ;;
+  esac
+  case "$entry" in
+    templates/starter/assets/placeholders/*)
+      ;;
+    *.glb|*.gltf|*.bin|*.png|*.jpg|*.jpeg|*.webp|*.ogg|*.wav|*.mp3|*.ttf|*.otf|*.tres|*.theme)
+      fail "SDK zip contains art file $entry"
+      ;;
+  esac
+  if [[ "$entry" == "project.godot" ]]; then
+    fail "SDK zip contains a root game project"
+  fi
+done <<<"$SDK_LIST"
+
+if has_path "assets/kaykit" || has_path "kaykit/extras"; then
+  fail "SDK zip contains paid extras or KayKit art"
+fi
 
 echo "PACKAGE_LAYOUT_OK"

@@ -5,6 +5,7 @@
 #include "hexcore/combat.hpp"
 #include "hexcore/runtime.hpp"
 
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
 using namespace godot;
@@ -146,6 +147,15 @@ void HexcoreEncounterTrigger::fire() {
   hexcore::live_areas().fire_trigger(utf8(trigger_id_), "in_place");
   if (hexcore::Encounter* encounter = hexcore::live_runtime().encounter()) {
     encounter->start_in_place_combat(utf8(trigger_id_), static_cast<int>(radius_feet_));
+    return;
+  }
+  Object* hexcore = Engine::get_singleton()->get_singleton("Hexcore");
+  if (hexcore == nullptr) {
+    return;
+  }
+  Object* combat = hexcore->get("combat");
+  if (combat != nullptr) {
+    combat->call("start_in_place_combat", trigger_id_, static_cast<int>(radius_feet_));
   }
 }
 

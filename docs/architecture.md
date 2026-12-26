@@ -66,6 +66,8 @@ Briarwatch Manor and Goblin Den live in `tests/fixtures/`.
   snapped to the 5 ft grid. Combat ends back in free exploration and fires
   the `Hexcore.combat` signals.
 - Optional native helpers, such as a camera rig, with no styling.
+- A blank starter template in `templates/starter/`. The API is 0.x and
+  unstable.
 
 Callers pass the consumer game root, schema root, and data root explicitly.
 Hexcore does not choose a default campaign pack and does not assume a

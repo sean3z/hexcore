@@ -41,8 +41,21 @@ var area_min := Vector3(-4.0, 0.0, -4.0)
 var area_max := Vector3(40.0, 0.0, 32.0)
 var party_anchor := Vector3.ZERO
 var pan_cursors: Dictionary = {}
+var rotate_sensitivity := 0.25
+var pitch_sensitivity := 0.20
+var pan_speed := 12.0
+var zoom_step := 1.6
+var zoom_min := MIN_DISTANCE
+var zoom_max := MAX_DISTANCE
+var tactical := false
+var saved_pitch := -40.0
+var saved_distance := 15.5
+var rotate_tween: Tween
+var overview_mode := false
 
 func _ready() -> void:
+	_ensure_camera_actions()
+	_load_camera_settings()
 	camera = get_node_or_null("Camera3D") as Camera3D
 	if camera == null:
 		camera = Camera3D.new()
@@ -51,7 +64,7 @@ func _ready() -> void:
 	camera.current = true
 	camera.fov = 42.0
 	camera.near = 0.05
-	camera.far = 220.0
+	camera.far = 280.0
 	_load_camera_config()
 	_apply_camera()
 
@@ -101,10 +114,32 @@ func set_edge_pan_enabled(enabled: bool) -> void:
 		_restore_cursor()
 
 func set_play_bounds(width_cells: int, height_cells: int, party: Vector3, cell: float = 2.0) -> void:
+	overview_mode = false
+	zoom_min = MIN_DISTANCE
+	zoom_max = maxf(MAX_DISTANCE, combat_max_distance)
 	area_min = Vector3(-area_margin, 0.0, -area_margin)
 	area_max = Vector3(float(width_cells) * cell + area_margin, 0.0, float(height_cells) * cell + area_margin)
 	party_anchor = party
 	_clamp_focus()
+
+func configure_overview(focus: Vector3, party: Vector3, half_width: float, half_depth: float, shot_distance: float, shot_pitch: float) -> void:
+	overview_mode = true
+	locked = false
+	combat_frame = false
+	framing_combat = false
+	follow_enabled = false
+	leash_radius = 0.0
+	zoom_min = 18.0
+	zoom_max = 78.0
+	area_min = Vector3(-half_width, 0.0, -half_depth)
+	area_max = Vector3(half_width, 0.0, half_depth)
+	follow_point = focus
+	party_anchor = party
+	global_position = focus
+	distance = clampf(shot_distance, zoom_min, zoom_max)
+	pitch = shot_pitch
+	_clamp_focus()
+	_apply_camera()
 
 func snap_to_selected(point: Vector3) -> void:
 	framing_combat = false
@@ -403,13 +438,13 @@ func _process(delta: float) -> void:
 		_apply_camera()
 		return
 	var pan := Vector3.ZERO
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+	if Input.is_action_pressed("camera_pan_left"):
 		pan.x -= 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+	if Input.is_action_pressed("camera_pan_right"):
 		pan.x += 1.0
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+	if Input.is_action_pressed("camera_pan_forward"):
 		pan.z -= 1.0
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+	if Input.is_action_pressed("camera_pan_back"):
 		pan.z += 1.0
 	var edge := _edge_pan_vector(delta)
 	if edge != Vector3.ZERO:
@@ -417,14 +452,10 @@ func _process(delta: float) -> void:
 	if pan != Vector3.ZERO:
 		follow_enabled = false
 		var basis_yaw := Basis(Vector3.UP, deg_to_rad(yaw))
-		global_position += basis_yaw * pan.normalized() * 12.0 * delta
+		global_position += basis_yaw * pan.normalized() * pan_speed * delta
 	elif follow_enabled:
 		global_position = global_position.lerp(follow_point, 1.0 - exp(-4.0 * delta))
 	_clamp_focus()
-	if Input.is_key_pressed(KEY_Q):
-		yaw += 70.0 * delta
-	if Input.is_key_pressed(KEY_E):
-		yaw -= 70.0 * delta
 	if shake_time > 0.0:
 		shake_time = max(0.0, shake_time - delta)
 		var mag := shake_strength * shake_time * 1.8
@@ -441,16 +472,110 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_MIDDLE:
 			orbiting = event.pressed
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			distance = maxf(MIN_DISTANCE, distance - 1.6)
-			framing_combat = false
+			_zoom(-zoom_step)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			distance = minf(maxf(MAX_DISTANCE, combat_max_distance), distance + 1.6)
-			framing_combat = false
+			_zoom(zoom_step)
 	elif event is InputEventMouseMotion and orbiting:
-		yaw -= event.relative.x * 0.25
-		pitch = clampf(pitch - event.relative.y * 0.2, -75.0, -28.0)
+		yaw -= event.relative.x * rotate_sensitivity
+		if not tactical:
+			pitch = clampf(pitch - event.relative.y * pitch_sensitivity, -75.0, -28.0)
+	elif event.is_action_pressed("camera_rotate_left", false):
+		_tween_yaw(45.0)
+	elif event.is_action_pressed("camera_rotate_right", false):
+		_tween_yaw(-45.0)
+	elif event.is_action_pressed("camera_zoom_in", false):
+		_zoom(-zoom_step)
+	elif event.is_action_pressed("camera_zoom_out", false):
+		_zoom(zoom_step)
+	elif event.is_action_pressed("camera_recenter", false):
+		snap_to_selected(party_anchor if party_anchor != Vector3.ZERO else follow_point)
+	elif event.is_action_pressed("camera_tactical", false):
+		_toggle_tactical()
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
 		recenter_combat()
+
+func _ensure_camera_actions() -> void:
+	_bind_action("camera_rotate_left", [KEY_Q, KEY_DELETE])
+	_bind_action("camera_rotate_right", [KEY_E, KEY_END])
+	_bind_action("camera_pan_left", [KEY_A, KEY_LEFT])
+	_bind_action("camera_pan_right", [KEY_D, KEY_RIGHT])
+	_bind_action("camera_pan_forward", [KEY_W, KEY_UP])
+	_bind_action("camera_pan_back", [KEY_S, KEY_DOWN])
+	_bind_action("camera_zoom_in", [KEY_PAGEUP])
+	_bind_action("camera_zoom_out", [KEY_PAGEDOWN])
+	_bind_action("camera_recenter", [KEY_HOME])
+	_bind_action("camera_tactical", [KEY_O])
+
+func _bind_action(action: String, keys: Array) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	if InputMap.action_get_events(action).is_empty():
+		for key in keys:
+			var event := InputEventKey.new()
+			event.keycode = key
+			event.physical_keycode = key
+			InputMap.action_add_event(action, event)
+
+func _load_camera_settings() -> void:
+	var cfg := ConfigFile.new()
+	var loaded := cfg.load("user://hexcore_settings.cfg") == OK
+	if not loaded:
+		cfg.set_value("settings", "camera_rotate_sensitivity", rotate_sensitivity)
+		cfg.set_value("settings", "camera_pitch_sensitivity", pitch_sensitivity)
+		cfg.set_value("settings", "camera_pan_speed", pan_speed)
+		cfg.set_value("settings", "camera_zoom_step", zoom_step)
+		cfg.set_value("settings", "edge_pan", edge_pan_enabled)
+		cfg.save("user://hexcore_settings.cfg")
+		return
+	rotate_sensitivity = float(cfg.get_value("settings", "camera_rotate_sensitivity", rotate_sensitivity))
+	pitch_sensitivity = float(cfg.get_value("settings", "camera_pitch_sensitivity", pitch_sensitivity))
+	pan_speed = float(cfg.get_value("settings", "camera_pan_speed", pan_speed))
+	zoom_step = float(cfg.get_value("settings", "camera_zoom_step", zoom_step))
+	edge_pan_enabled = bool(cfg.get_value("settings", "edge_pan", edge_pan_enabled))
+	var dirty := false
+	for key in ["camera_rotate_sensitivity", "camera_pitch_sensitivity", "camera_pan_speed", "camera_zoom_step", "edge_pan"]:
+		if not cfg.has_section_key("settings", key):
+			dirty = true
+			break
+	if dirty:
+		cfg.set_value("settings", "camera_rotate_sensitivity", rotate_sensitivity)
+		cfg.set_value("settings", "camera_pitch_sensitivity", pitch_sensitivity)
+		cfg.set_value("settings", "camera_pan_speed", pan_speed)
+		cfg.set_value("settings", "camera_zoom_step", zoom_step)
+		cfg.set_value("settings", "edge_pan", edge_pan_enabled)
+		cfg.save("user://hexcore_settings.cfg")
+
+func _tween_yaw(delta_yaw: float) -> void:
+	if rotate_tween != null and rotate_tween.is_valid():
+		rotate_tween.kill()
+	rotate_tween = create_tween()
+	rotate_tween.tween_property(self, "yaw", yaw + delta_yaw, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+func _zoom(delta_distance: float) -> void:
+	var max_distance := zoom_max
+	if not overview_mode:
+		max_distance = maxf(zoom_max, combat_max_distance)
+	distance = clampf(distance + delta_distance, zoom_min, max_distance)
+	framing_combat = false
+	tactical = false
+
+func _toggle_tactical() -> void:
+	if tactical:
+		pitch = saved_pitch
+		distance = saved_distance
+		tactical = false
+		return
+	saved_pitch = pitch
+	saved_distance = distance
+	pitch = -82.0
+	if overview_mode:
+		distance = clampf(distance + 6.0, zoom_min, zoom_max)
+	tactical = true
+	framing_combat = false
+
+func rotate_shot(delta_yaw: float) -> void:
+	yaw += delta_yaw
+	_apply_camera()
 
 func _apply_camera() -> void:
 	if camera == null:
@@ -507,7 +632,7 @@ func _edge_pan_vector(delta: float) -> Vector3:
 func _clamp_focus() -> void:
 	global_position.x = clampf(global_position.x, area_min.x, area_max.x)
 	global_position.z = clampf(global_position.z, area_min.z, area_max.z)
-	if party_anchor != Vector3.ZERO and leash_radius > 0.0:
+	if not overview_mode and party_anchor != Vector3.ZERO and leash_radius > 0.0:
 		var offset := Vector3(global_position.x - party_anchor.x, 0.0, global_position.z - party_anchor.z)
 		if offset.length() > leash_radius:
 			var leashed := party_anchor + offset.normalized() * leash_radius

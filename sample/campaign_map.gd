@@ -16,6 +16,7 @@ func _ready() -> void:
 	_layout = _load_map()
 	_character_height = _measure_character_height(str(_layout.get("character_model", "res://assets/kaykit/adventurers/Knight.glb")))
 	_build_terrain()
+	_build_terrain_falloff()
 	_build_river()
 	_build_millrace()
 	_build_bridge()
@@ -108,6 +109,69 @@ func _build_terrain() -> void:
 	ground.mesh = built
 	add_child(ground)
 
+func _build_terrain_falloff() -> void:
+	var half_w := 44.0
+	var half_d := 34.0
+	var drop := 11.0
+	var out := 16.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_falloff_edge(st, Vector3(-half_w, 0.0, -half_d), Vector3(half_w, 0.0, -half_d), Vector3(0.0, 0.0, -1.0), drop, out)
+	_add_falloff_edge(st, Vector3(half_w, 0.0, half_d), Vector3(-half_w, 0.0, half_d), Vector3(0.0, 0.0, 1.0), drop, out)
+	_add_falloff_edge(st, Vector3(-half_w, 0.0, half_d), Vector3(-half_w, 0.0, -half_d), Vector3(-1.0, 0.0, 0.0), drop, out)
+	_add_falloff_edge(st, Vector3(half_w, 0.0, -half_d), Vector3(half_w, 0.0, half_d), Vector3(1.0, 0.0, 0.0), drop, out)
+	st.generate_normals()
+	var mesh := st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.34, 0.30, 0.22)
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.surface_set_material(0, mat)
+	var skirt := MeshInstance3D.new()
+	skirt.name = "TerrainFalloff"
+	skirt.mesh = mesh
+	add_child(skirt)
+	var apron := MeshInstance3D.new()
+	apron.name = "TerrainApron"
+	var box := BoxMesh.new()
+	box.size = Vector3(half_w * 2.0 + out * 2.0, 1.2, half_d * 2.0 + out * 2.0)
+	apron.mesh = box
+	var apron_mat := StandardMaterial3D.new()
+	apron_mat.albedo_color = Color(0.27, 0.31, 0.24)
+	apron_mat.roughness = 1.0
+	apron.material_override = apron_mat
+	apron.position = Vector3(0.0, -drop - 0.4, 0.0)
+	add_child(apron)
+	var horizon := MeshInstance3D.new()
+	horizon.name = "HorizonGround"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(260.0, 220.0)
+	horizon.mesh = plane
+	var horizon_mat := StandardMaterial3D.new()
+	horizon_mat.albedo_color = Color(0.58, 0.54, 0.44)
+	horizon_mat.roughness = 1.0
+	horizon.material_override = horizon_mat
+	horizon.position = Vector3(0.0, -drop - 1.1, 0.0)
+	add_child(horizon)
+
+func _add_falloff_edge(st: SurfaceTool, a: Vector3, b: Vector3, outward: Vector3, drop: float, out: float) -> void:
+	var steps := 28
+	for i in steps:
+		var t0 := float(i) / float(steps)
+		var t1 := float(i + 1) / float(steps)
+		var p0 := a.lerp(b, t0)
+		var p1 := a.lerp(b, t1)
+		p0.y = height_at(p0.x, p0.z)
+		p1.y = height_at(p1.x, p1.z)
+		var o0 := p0 + outward * out + Vector3(0.0, -drop, 0.0)
+		var o1 := p1 + outward * out + Vector3(0.0, -drop, 0.0)
+		st.add_vertex(p0)
+		st.add_vertex(o0)
+		st.add_vertex(p1)
+		st.add_vertex(p1)
+		st.add_vertex(o0)
+		st.add_vertex(o1)
+
 func _add_terrain_vertex(st: SurfaceTool, point: Vector3) -> void:
 	st.set_uv(Vector2(point.x * 0.08, point.z * 0.08))
 	st.add_vertex(point)
@@ -143,31 +207,78 @@ func _build_bridge() -> void:
 		deck.add_child(rail)
 
 func _build_watercourse(course: Dictionary, fallback_width: float, color: Color) -> void:
-	var points: Array = course.get("points", [])
-	var width := float(course.get("width", fallback_width))
-	for i in range(points.size() - 1):
-		var a := _point2(points[i])
-		var b := _point2(points[i + 1])
-		_water_segment(a, b, width, color)
-
-func _water_segment(a: Vector2, b: Vector2, width: float, color: Color = Color(0.16, 0.32, 0.40, 0.92)) -> void:
-	var delta := b - a
-	var length := delta.length()
-	if length < 0.05:
+	var raw: Array = course.get("points", [])
+	if raw.size() < 2:
 		return
-	var water := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(width * 1.15, 0.10, length + 0.2)
-	water.mesh = box
+	var width := float(course.get("width", fallback_width))
+	var samples := _smooth_course(raw)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(samples.size() - 1):
+		var a := samples[i]
+		var b := samples[i + 1]
+		var tangent_a := _sample_tangent(samples, i)
+		var tangent_b := _sample_tangent(samples, i + 1)
+		var side_a := Vector2(-tangent_a.y, tangent_a.x) * width * 0.5
+		var side_b := Vector2(-tangent_b.y, tangent_b.x) * width * 0.5
+		var a_l := a + side_a
+		var a_r := a - side_a
+		var b_l := b + side_b
+		var b_r := b - side_b
+		_add_water_vertex(st, a_l, a)
+		_add_water_vertex(st, b_l, b)
+		_add_water_vertex(st, a_r, a)
+		_add_water_vertex(st, a_r, a)
+		_add_water_vertex(st, b_l, b)
+		_add_water_vertex(st, b_r, b)
+	st.generate_normals()
+	var mesh := st.commit()
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.16
-	water.material_override = mat
-	var mid := (a + b) * 0.5
-	water.position = Vector3(mid.x, height_at(mid.x, mid.y) + 0.18, mid.y)
-	water.rotation.y = atan2(delta.x, delta.y)
+	mat.albedo_color = Color(color.r, color.g, color.b, 1.0)
+	mat.roughness = 0.12
+	mat.metallic = 0.08
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.surface_set_material(0, mat)
+	var water := MeshInstance3D.new()
+	water.name = "Stream"
+	water.mesh = mesh
 	add_child(water)
+
+func _smooth_course(raw: Array) -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	for item in raw:
+		points.append(_point2(item))
+	var samples: Array[Vector2] = []
+	if points.size() < 2:
+		return samples
+	for i in range(points.size() - 1):
+		var p0 := points[maxi(i - 1, 0)]
+		var p1 := points[i]
+		var p2 := points[i + 1]
+		var p3 := points[mini(i + 2, points.size() - 1)]
+		var steps := maxi(8, int(p1.distance_to(p2) / 0.7))
+		for step in steps:
+			var t := float(step) / float(steps)
+			samples.append(_catmull(p0, p1, p2, p3, t))
+	samples.append(points[points.size() - 1])
+	return samples
+
+func _catmull(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
+	var t2 := t * t
+	var t3 := t2 * t
+	return 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+
+func _sample_tangent(samples: Array[Vector2], index: int) -> Vector2:
+	var prev := samples[maxi(index - 1, 0)]
+	var next := samples[mini(index + 1, samples.size() - 1)]
+	var tangent := next - prev
+	if tangent.length() < 0.001:
+		return Vector2.RIGHT
+	return tangent.normalized()
+
+func _add_water_vertex(st: SurfaceTool, point: Vector2, center: Vector2) -> void:
+	var water_y := height_at(center.x, center.y) + 0.28
+	st.add_vertex(Vector3(point.x, water_y, point.y))
 
 func _build_fields() -> void:
 	for field in _layout.get("fields", []):
@@ -222,9 +333,34 @@ func _place_areas() -> void:
 	for area in _layout.get("loaded_areas", []):
 		var origin := Vector3(float(area.get("x", 0.0)), 0.0, float(area.get("z", 0.0)))
 		var yaw := float(area.get("yaw", 0.0))
-		landmarks.append({"id": str(area.get("id", "")), "label": str(area.get("name", "")), "pos": origin})
+		var label_pos := origin
+		if str(area.get("id", "")) == "ash_watch":
+			label_pos = _ash_watch_label_pos(origin, yaw, area)
+		var lift := _character_height * 4.2
+		if str(area.get("id", "")) == "ash_watch":
+			lift = _character_height * 3.55
+		landmarks.append({"id": str(area.get("id", "")), "label": str(area.get("name", "")), "pos": label_pos, "lift": lift})
 		for prop in area.get("props", []):
 			_place_prop(origin, yaw, prop)
+
+func _ash_watch_label_pos(origin: Vector3, area_yaw: float, area: Dictionary) -> Vector3:
+	var tower := Vector3.ZERO
+	var palisade := Vector3.ZERO
+	var palisade_count := 0
+	for prop in area.get("props", []):
+		var local := Vector3(float(prop.get("x", 0.0)), 0.0, float(prop.get("z", 0.0)))
+		var world := origin + local.rotated(Vector3.UP, deg_to_rad(area_yaw))
+		var id := str(prop.get("id", ""))
+		if id.begins_with("tower"):
+			tower = world
+		elif id.begins_with("palisade"):
+			palisade += world
+			palisade_count += 1
+	if tower != Vector3.ZERO:
+		return tower + Vector3(-1.6, 0.0, 0.8).rotated(Vector3.UP, deg_to_rad(area_yaw))
+	if palisade_count > 0:
+		return palisade / float(palisade_count)
+	return origin
 
 func _place_prop(origin: Vector3, area_yaw: float, prop: Dictionary) -> void:
 	var local := Vector3(float(prop.get("x", 0.0)), 0.0, float(prop.get("z", 0.0)))
@@ -232,6 +368,9 @@ func _place_prop(origin: Vector3, area_yaw: float, prop: Dictionary) -> void:
 	var world := origin + rotated
 	var path := _model_path(str(prop.get("model", "")))
 	var role := str(prop.get("role", "prop"))
+	var model := str(prop.get("model", ""))
+	if model in ["barrel", "crate_a_small", "crate_a_big", "sack"]:
+		role = "barrel" if model == "barrel" else ("sack" if model == "sack" else "crate")
 	var yaw := area_yaw + float(prop.get("yaw", 0.0))
 	var node := _seat_model(path, world, 1.0, yaw)
 	if node == null:
@@ -274,6 +413,8 @@ func _scale_for_role(role: String, native_height: float) -> float:
 			return 1.8
 		"party":
 			target = _character_height
+		"barrel", "crate", "sack":
+			target = _character_height * 0.42
 		_:
 			target = _character_height * 0.38
 	return target / native_height
@@ -369,6 +510,7 @@ func _build_theme_labels() -> void:
 		_label_nodes.append({
 			"panel": panel,
 			"world": Vector3(float(entry.get("pos", Vector3.ZERO).x), 0.0, float(entry.get("pos", Vector3.ZERO).z)),
+			"lift": float(entry.get("lift", _character_height * 4.2)),
 		})
 	_place_theme_labels()
 
@@ -382,7 +524,7 @@ func _place_theme_labels() -> void:
 	for item in _label_nodes:
 		var panel: PanelContainer = item.get("panel")
 		var world: Vector3 = item.get("world")
-		world.y = height_at(world.x, world.z) + _character_height * 4.2
+		world.y = height_at(world.x, world.z) + float(item.get("lift", _character_height * 4.2))
 		if camera.is_position_behind(world):
 			panel.visible = false
 			continue

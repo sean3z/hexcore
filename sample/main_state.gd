@@ -4460,11 +4460,27 @@ func _run_campaign_map_shot() -> void:
 		if labels != null:
 			labels.visible = false
 	if camera_rig != null:
-		camera_rig.visible = false
-	var camera := Camera3D.new()
-	camera.name = "CampaignMapCamera"
-	camera.fov = 46.0
-	add_child(camera)
+		camera_rig.visible = true
+		camera_rig.locked = false
+		var party := Vector3(-30.4, 0.0, 14.8)
+		if map.has_method("party_anchor"):
+			party = map.party_anchor()
+		if camera_rig.has_method("configure_overview"):
+			camera_rig.configure_overview(Vector3(2.0, 0.0, 0.0), party, 42.0, 32.0, 70.0, -52.0)
+		elif camera_rig.has_method("snap_to_party"):
+			camera_rig.snap_to_party(Vector3(2.0, 0.0, 1.0))
+			camera_rig.distance = 70.0
+			camera_rig.pitch = -52.0
+		if theme_shot_kind == "campaign-map-rotate" and camera_rig.has_method("rotate_shot"):
+			camera_rig.rotate_shot(38.0)
+		if camera_rig.get("camera") != null:
+			(camera_rig.camera as Camera3D).current = true
+	var camera := camera_rig.camera as Camera3D if camera_rig != null and camera_rig.get("camera") != null else null
+	if camera == null:
+		camera = Camera3D.new()
+		camera.name = "CampaignMapCamera"
+		add_child(camera)
+		camera.current = true
 	if theme_shot_kind == "campaign-map-scale":
 		var anchor := Vector3(-13.6, 1.2, 9.4)
 		if map.has_method("party_anchor"):
@@ -4472,11 +4488,7 @@ func _run_campaign_map_shot() -> void:
 		camera.fov = 38.0
 		camera.position = anchor + Vector3(7.2, 3.8, 6.4)
 		camera.look_at(anchor + Vector3(1.6, 1.5, -1.8), Vector3.UP)
-	else:
-		camera.fov = 42.0
-		camera.position = Vector3(0.5, 54.0, 70.0)
-		camera.look_at(Vector3(2.0, 1.2, 0.5), Vector3.UP)
-	camera.current = true
+		camera.current = true
 	var sun := DirectionalLight3D.new()
 	sun.name = "CampaignMapSun"
 	sun.rotation_degrees = Vector3(-38.0, 42.0, 0.0)
@@ -4486,7 +4498,7 @@ func _run_campaign_map_shot() -> void:
 	add_child(sun)
 	if world_env != null and world_env.environment != null:
 		world_env.environment.background_mode = Environment.BG_COLOR
-		world_env.environment.background_color = Color(0.46, 0.60, 0.74)
+		world_env.environment.background_color = Color(0.62, 0.58, 0.48)
 		world_env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		world_env.environment.ambient_light_color = Color(0.72, 0.62, 0.48)
 		world_env.environment.ambient_light_energy = 0.34
@@ -4495,9 +4507,10 @@ func _run_campaign_map_shot() -> void:
 		world_env.environment.fog_density = 0.003
 		if graphics != null and graphics.has_method("apply_environment"):
 			graphics.apply_environment(world_env.environment)
-		world_env.environment.fog_density = 0.0032
-		world_env.environment.fog_height_density = 0.05
-		world_env.environment.fog_light_color = Color(0.70, 0.62, 0.50)
+		world_env.environment.fog_density = 0.024
+		world_env.environment.fog_height_density = 0.28
+		world_env.environment.fog_light_color = Color(0.62, 0.58, 0.48)
+		world_env.environment.fog_aerial_perspective = 0.55
 		world_env.environment.adjustment_enabled = true
 		world_env.environment.adjustment_saturation = 0.92
 		world_env.environment.adjustment_contrast = 1.04
@@ -4506,16 +4519,21 @@ func _run_campaign_map_shot() -> void:
 			graphics.tick(camera, Vector3.ZERO, Vector3(0.5, 1.1, -0.4))
 		await get_tree().process_frame
 	for child in get_children():
-		if child is Node3D and child != world_env and str(child.name) != "CampaignMap" and str(child.name) != "CampaignMapCamera" and str(child.name) != "CampaignMapSun":
+		if child is Node3D and child != world_env and str(child.name) != "CampaignMap" and str(child.name) != "CampaignMapCamera" and str(child.name) != "CampaignMapSun" and str(child.name) != "CameraRig":
 			(child as Node3D).visible = false
 	var clouds := get_node_or_null("CloudShadows")
 	if clouds != null:
 		clouds.visible = false
-	await _save_theme_shot("campaign_map_scale" if theme_shot_kind == "campaign-map-scale" else "campaign_map")
+	var shot_name := "campaign_map"
+	if theme_shot_kind == "campaign-map-scale":
+		shot_name = "campaign_map_scale"
+	elif theme_shot_kind == "campaign-map-rotate":
+		shot_name = "campaign_map_rotate"
+	await _save_theme_shot(shot_name)
 
 func _run_theme_sheet_shot() -> void:
 	_hide_loading()
-	if theme_shot_kind == "campaign-map" or theme_shot_kind == "campaign-map-scale":
+	if theme_shot_kind == "campaign-map" or theme_shot_kind == "campaign-map-scale" or theme_shot_kind == "campaign-map-rotate":
 		await _run_campaign_map_shot()
 		return
 	if theme_shot_kind == "title":
@@ -4551,6 +4569,22 @@ func _run_theme_sheet_shot() -> void:
 		if log_panel != null and log_panel.has_method("scroll_to_end"):
 			await log_panel.scroll_to_end()
 		await _save_theme_shot("hud_combat")
+		return
+	if theme_shot_kind == "combat-rotate":
+		_enter_combat_for_layout()
+		_refresh(false)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if camera_rig != null and camera_rig.has_method("frame_combatants"):
+			camera_rig.frame_combatants(_combatant_frame_points(), get_viewport().get_visible_rect().size, _hud_safe_rect(), _combatant_unit_aabbs())
+		if camera_rig != null and camera_rig.has_method("rotate_shot"):
+			camera_rig.rotate_shot(48.0)
+			camera_rig.pitch = -38.0
+			if camera_rig.has_method("_apply_camera"):
+				camera_rig._apply_camera()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await _save_theme_shot("combat_rotate")
 		return
 	if theme_shot_kind == "initiative-popups":
 		shot_hold = true
@@ -4589,7 +4623,7 @@ func _run_theme_sheet_shot() -> void:
 		await get_tree().process_frame
 		await _save_theme_shot("fireball_save")
 		return
-	if theme_shot_kind in ["oath-road", "ash-watch", "drowned-mill", "oath-keep", "level-fight"]:
+	if theme_shot_kind in ["oath-road", "ash-watch", "drowned-mill", "oath-keep", "level-fight", "combat-rotate"]:
 		var room := "oath_road"
 		if theme_shot_kind == "ash-watch":
 			room = "ash_watch"

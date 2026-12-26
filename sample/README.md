@@ -15,9 +15,11 @@ concentration on unit labels, and a reaction prompt for opportunity
 attacks and Shield. Exploration has short rest, long rest, hit dice, and
 Hide.
 
-Camera: Q/E or middle-mouse orbit, WASD pan, scroll zoom,
-Space to resume following the active unit, Home to snap back to the selected character.
-Edge panning is off by default and can be enabled in the F8 panel.
+Camera: hold middle mouse to orbit, Q/E or Delete/End to rotate 45 degrees,
+WASD or arrows to pan, scroll or PgUp/PgDn to zoom, Home to recenter on the
+active character, and O for a top-down tactical view. Space resumes following
+the active unit. Edge panning is off by default and can be enabled in the F8 panel.
+Camera sensitivity lives in user://hexcore_settings.cfg.
 
 Build the GDExtension first, then copy or let CMake place the library in
 `sample/bin/`.

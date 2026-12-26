@@ -17,6 +17,8 @@ func _ready() -> void:
 	_character_height = _measure_character_height(str(_layout.get("character_model", "res://assets/kaykit/adventurers/Knight.glb")))
 	_build_terrain()
 	_build_river()
+	_build_millrace()
+	_build_bridge()
 	_build_fields()
 	_build_roads()
 	_place_areas()
@@ -36,8 +38,8 @@ func height_at(x: float, z: float) -> float:
 	var ridge := 0.55 * sin((x + z) * 0.08)
 	var valley := -0.40 * cos((x - z) * 0.16)
 	var height := hills + ridge + valley
-	height += _hill_bump(x, z, 6.2, 2.4, 4.2)
-	height += _hill_bump(x, z, 12.6, -4.6, 5.0)
+	height += _hill_bump(x, z, 18.5, 14.2, 6.5)
+	height += _hill_bump(x, z, 34.0, -12.0, 8.0)
 	height -= _river_cut(x, z)
 	return height
 
@@ -79,12 +81,12 @@ func _build_terrain() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var verts: Array[Vector3] = []
-	var cols := 57
-	var rows := 45
+	var cols := 89
+	var rows := 69
 	for z in rows:
 		for x in cols:
-			var wx := float(x) - 28.0
-			var wz := float(z) - 22.0
+			var wx := float(x) - 44.0
+			var wz := float(z) - 34.0
 			verts.append(Vector3(wx, height_at(wx, wz), wz))
 	for z in rows - 1:
 		for x in cols - 1:
@@ -111,15 +113,44 @@ func _add_terrain_vertex(st: SurfaceTool, point: Vector3) -> void:
 	st.add_vertex(point)
 
 func _build_river() -> void:
-	var river: Dictionary = _layout.get("river", {})
-	var points: Array = river.get("points", [])
-	var width := float(river.get("width", 2.2))
+	_build_watercourse(_layout.get("river", {}), 5.2, Color(0.14, 0.36, 0.46, 0.96))
+
+func _build_millrace() -> void:
+	_build_watercourse(_layout.get("millrace", {}), 1.5, Color(0.18, 0.34, 0.42, 0.90))
+
+func _build_bridge() -> void:
+	var deck := MeshInstance3D.new()
+	deck.name = "RiverBridge"
+	var box := BoxMesh.new()
+	box.size = Vector3(3.2, 0.36, 9.0)
+	deck.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.40, 0.30, 0.20)
+	mat.roughness = 0.9
+	deck.material_override = mat
+	var x := -3.6
+	var z := -6.4
+	deck.position = Vector3(x, height_at(x, z) + 0.72, z)
+	deck.rotation_degrees.y = 34.0
+	add_child(deck)
+	for side in [-1.3, 1.3]:
+		var rail := MeshInstance3D.new()
+		var rail_mesh := BoxMesh.new()
+		rail_mesh.size = Vector3(0.18, 0.62, 9.0)
+		rail.mesh = rail_mesh
+		rail.material_override = mat
+		rail.position = Vector3(side, 0.4, 0.0)
+		deck.add_child(rail)
+
+func _build_watercourse(course: Dictionary, fallback_width: float, color: Color) -> void:
+	var points: Array = course.get("points", [])
+	var width := float(course.get("width", fallback_width))
 	for i in range(points.size() - 1):
 		var a := _point2(points[i])
 		var b := _point2(points[i + 1])
-		_water_segment(a, b, width)
+		_water_segment(a, b, width, color)
 
-func _water_segment(a: Vector2, b: Vector2, width: float) -> void:
+func _water_segment(a: Vector2, b: Vector2, width: float, color: Color = Color(0.16, 0.32, 0.40, 0.92)) -> void:
 	var delta := b - a
 	var length := delta.length()
 	if length < 0.05:
@@ -129,12 +160,12 @@ func _water_segment(a: Vector2, b: Vector2, width: float) -> void:
 	box.size = Vector3(width * 1.15, 0.10, length + 0.2)
 	water.mesh = box
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.20, 0.34, 0.40, 0.88)
+	mat.albedo_color = color
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.roughness = 0.16
 	water.material_override = mat
 	var mid := (a + b) * 0.5
-	water.position = Vector3(mid.x, height_at(mid.x, mid.y) + 0.04, mid.y)
+	water.position = Vector3(mid.x, height_at(mid.x, mid.y) + 0.18, mid.y)
 	water.rotation.y = atan2(delta.x, delta.y)
 	add_child(water)
 
@@ -145,7 +176,7 @@ func _build_fields() -> void:
 		box.size = Vector3(float(field.get("w", 2.4)), 0.05, float(field.get("d", 1.6)))
 		patch.mesh = box
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.42, 0.40, 0.24)
+		mat.albedo_color = Color(0.36, 0.35, 0.28)
 		mat.roughness = 0.95
 		patch.material_override = mat
 		var x := float(field.get("x", 0.0))
@@ -178,7 +209,7 @@ func _road_segment(a: Vector2, b: Vector2) -> void:
 		box.size = Vector3(1.35, 0.06, length + 0.08)
 		road.mesh = box
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.38, 0.32, 0.24)
+		mat.albedo_color = Color(0.33, 0.31, 0.28)
 		mat.roughness = 0.96
 		road.material_override = mat
 		road.position = Vector3((p0.x + p1.x) * 0.5, (y0 + y1) * 0.5, (p0.y + p1.y) * 0.5)
@@ -196,7 +227,7 @@ func _place_areas() -> void:
 			_place_prop(origin, yaw, prop)
 
 func _place_prop(origin: Vector3, area_yaw: float, prop: Dictionary) -> void:
-	var local := Vector3(float(prop.get("x", 0.0)) * 2.5, 0.0, float(prop.get("z", 0.0)) * 2.5)
+	var local := Vector3(float(prop.get("x", 0.0)), 0.0, float(prop.get("z", 0.0)))
 	var rotated := local.rotated(Vector3.UP, deg_to_rad(area_yaw))
 	var world := origin + rotated
 	var path := _model_path(str(prop.get("model", "")))
@@ -237,8 +268,10 @@ func _scale_for_role(role: String, native_height: float) -> float:
 			target = _character_height * 2.7
 		"wall", "gate":
 			target = _character_height * 1.85
-		"fence", "bridge":
+		"fence":
 			target = _character_height * 0.72
+		"bridge":
+			return 1.8
 		"party":
 			target = _character_height
 		_:
@@ -265,7 +298,9 @@ func _model_path(model: String) -> String:
 	}
 	if medieval.has(model):
 		return MEDIEVAL + model + ".glb"
-	if model == "wall_doorway" or model == "chest":
+	if model == "wall_doorway" or model == "chest" or model == "floor_wood_large":
+		if model == "floor_wood_large":
+			return DUNGEON + "floor_wood_large.gltf.glb"
 		return DUNGEON + model + ".glb"
 	return DUNGEON + model + ".gltf.glb"
 
@@ -347,7 +382,7 @@ func _place_theme_labels() -> void:
 	for item in _label_nodes:
 		var panel: PanelContainer = item.get("panel")
 		var world: Vector3 = item.get("world")
-		world.y = height_at(world.x, world.z) + _character_height * 3.4
+		world.y = height_at(world.x, world.z) + _character_height * 4.2
 		if camera.is_position_behind(world):
 			panel.visible = false
 			continue
@@ -381,8 +416,13 @@ func _place_trees() -> void:
 		var spot := _point2(spots[i])
 		node.position = Vector3(spot.x, height_at(spot.x, spot.y), spot.y)
 		node.rotation_degrees.y = float((i * 41) % 360)
-		node.scale = Vector3.ONE * (1.15 + float(i % 3) * 0.08)
 		add_child(node)
+		var native := _node_height(node)
+		var tree_scale := 1.0
+		if native > 0.05:
+			tree_scale = (_character_height * 1.55) / native
+		node.scale = Vector3.ONE * tree_scale
+		node.position.y = height_at(spot.x, spot.y)
 
 func party_anchor() -> Vector3:
 	var party: Dictionary = _layout.get("party", {})

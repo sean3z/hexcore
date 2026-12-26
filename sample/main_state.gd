@@ -4473,8 +4473,9 @@ func _run_campaign_map_shot() -> void:
 		camera.position = anchor + Vector3(7.2, 3.8, 6.4)
 		camera.look_at(anchor + Vector3(1.6, 1.5, -1.8), Vector3.UP)
 	else:
-		camera.position = Vector3(-2.0, 26.0, 36.0)
-		camera.look_at(Vector3(-0.4, 1.8, 1.0), Vector3.UP)
+		camera.fov = 42.0
+		camera.position = Vector3(0.5, 54.0, 70.0)
+		camera.look_at(Vector3(2.0, 1.2, 0.5), Vector3.UP)
 	camera.current = true
 	var sun := DirectionalLight3D.new()
 	sun.name = "CampaignMapSun"
@@ -4498,8 +4499,8 @@ func _run_campaign_map_shot() -> void:
 		world_env.environment.fog_height_density = 0.05
 		world_env.environment.fog_light_color = Color(0.70, 0.62, 0.50)
 		world_env.environment.adjustment_enabled = true
-		world_env.environment.adjustment_saturation = 1.12
-		world_env.environment.adjustment_contrast = 1.06
+		world_env.environment.adjustment_saturation = 0.92
+		world_env.environment.adjustment_contrast = 1.04
 	for _i in 8:
 		if graphics != null and graphics.has_method("tick"):
 			graphics.tick(camera, Vector3.ZERO, Vector3(0.5, 1.1, -0.4))

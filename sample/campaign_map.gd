@@ -33,6 +33,36 @@ func _process(delta: float) -> void:
 	if mat != null:
 		mat.set_shader_parameter("drift", _cloud_drift)
 	_place_theme_labels()
+	apply_map_atmosphere(get_viewport().get_camera_3d())
+
+func apply_map_atmosphere(camera: Camera3D) -> void:
+	if camera == null:
+		return
+	camera.attributes = null
+	var env := _world_environment()
+	if env == null:
+		return
+	var focus := Vector3(2.0, 0.0, 0.0)
+	var dist := camera.global_position.distance_to(focus)
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = dist + 26.0
+	env.fog_depth_end = dist + 64.0
+	env.fog_depth_curve = 0.9
+	env.fog_density = 1.0
+	env.fog_height_density = 0.0
+	env.fog_aerial_perspective = 0.0
+	env.fog_light_color = Color(0.58, 0.66, 0.74)
+	env.fog_sun_scatter = 0.0
+
+func _world_environment() -> Environment:
+	var parent := get_parent()
+	if parent == null:
+		return null
+	for child in parent.get_children():
+		if child is WorldEnvironment:
+			return (child as WorldEnvironment).environment
+	return null
 
 func height_at(x: float, z: float) -> float:
 	var hills := 1.55 * sin(x * 0.14) + 1.05 * cos(z * 0.12)
@@ -370,7 +400,9 @@ func _place_prop(origin: Vector3, area_yaw: float, prop: Dictionary) -> void:
 	var role := str(prop.get("role", "prop"))
 	var model := str(prop.get("model", ""))
 	if model in ["barrel", "crate_a_small", "crate_a_big", "sack"]:
-		role = "barrel" if model == "barrel" else ("sack" if model == "sack" else "crate")
+		return
+	if model == "building_well_blue":
+		role = "well"
 	var yaw := area_yaw + float(prop.get("yaw", 0.0))
 	var node := _seat_model(path, world, 1.0, yaw)
 	if node == null:
@@ -380,6 +412,28 @@ func _place_prop(origin: Vector3, area_yaw: float, prop: Dictionary) -> void:
 	var scale := _scale_for_role(role, native)
 	node.scale = Vector3.ONE * scale
 	_ground_node(node, world)
+	_clamp_prop_size(node, role)
+	_ground_node(node, world)
+
+func _clamp_prop_size(node: Node3D, role: String) -> void:
+	var boxes: Array[AABB] = []
+	_collect_aabb(node, boxes)
+	if boxes.is_empty():
+		return
+	var merged := boxes[0]
+	for i in range(1, boxes.size()):
+		merged = merged.merge(boxes[i])
+	var longest := maxf(merged.size.x, maxf(merged.size.y, merged.size.z))
+	var cap := 0.0
+	match role:
+		"well":
+			cap = _character_height
+		"barrel", "crate", "sack":
+			cap = _character_height * 0.48
+		_:
+			return
+	if longest > cap and longest > 0.05:
+		node.scale *= cap / longest
 
 func _place_party() -> void:
 	var party: Dictionary = _layout.get("party", {})
@@ -402,7 +456,7 @@ func _scale_for_role(role: String, native_height: float) -> float:
 		"house_1", "mill", "market":
 			target = _character_height * 1.2 / 0.46
 		"well":
-			target = _character_height * 1.35
+			target = _character_height * 1.05
 		"tower":
 			target = _character_height * 2.7
 		"wall", "gate":

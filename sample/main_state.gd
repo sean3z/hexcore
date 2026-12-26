@@ -4498,22 +4498,17 @@ func _run_campaign_map_shot() -> void:
 	add_child(sun)
 	if world_env != null and world_env.environment != null:
 		world_env.environment.background_mode = Environment.BG_COLOR
-		world_env.environment.background_color = Color(0.62, 0.58, 0.48)
+		world_env.environment.background_color = Color(0.50, 0.62, 0.74)
 		world_env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		world_env.environment.ambient_light_color = Color(0.72, 0.62, 0.48)
-		world_env.environment.ambient_light_energy = 0.34
-		world_env.environment.fog_enabled = true
-		world_env.environment.fog_light_color = Color(0.70, 0.62, 0.50)
-		world_env.environment.fog_density = 0.003
+		world_env.environment.ambient_light_color = Color(0.78, 0.70, 0.56)
+		world_env.environment.ambient_light_energy = 0.42
 		if graphics != null and graphics.has_method("apply_environment"):
 			graphics.apply_environment(world_env.environment)
-		world_env.environment.fog_density = 0.024
-		world_env.environment.fog_height_density = 0.28
-		world_env.environment.fog_light_color = Color(0.62, 0.58, 0.48)
-		world_env.environment.fog_aerial_perspective = 0.55
+		if map.has_method("apply_map_atmosphere"):
+			map.apply_map_atmosphere(camera)
 		world_env.environment.adjustment_enabled = true
-		world_env.environment.adjustment_saturation = 0.92
-		world_env.environment.adjustment_contrast = 1.04
+		world_env.environment.adjustment_saturation = 1.08
+		world_env.environment.adjustment_contrast = 1.06
 	for _i in 8:
 		if graphics != null and graphics.has_method("tick"):
 			graphics.tick(camera, Vector3.ZERO, Vector3(0.5, 1.1, -0.4))

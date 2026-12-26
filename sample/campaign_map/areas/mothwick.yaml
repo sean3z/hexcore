@@ -6,8 +6,7 @@ x: -24.0
 z: 12.0
 yaw: -16
 props:
-  - {id: well, model: building_well_blue, role: well, x: 0.0, z: 0.6, yaw: 12}
-  - {id: inn, model: building_tavern_red, role: inn, x: 0.4, z: 7.2, yaw: 180}
+  - {id: inn, model: building_home_b_yellow, role: inn, x: 0.4, z: 7.2, yaw: 180}
   - {id: chapel, model: building_church_blue, role: chapel, x: -7.2, z: 6.6, yaw: 158}
   - {id: market, model: building_market_yellow, role: market, x: 7.0, z: 6.2, yaw: 198}
   - {id: house_road_w, model: building_home_a_red, role: house_1, x: -10.4, z: 2.6, yaw: 180}

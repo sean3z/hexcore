@@ -1,0 +1,3 @@
+/bin/
+/.godot/*
+!/.godot/extension_list.cfg

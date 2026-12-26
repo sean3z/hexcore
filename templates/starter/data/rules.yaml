@@ -1,0 +1,16 @@
+schema_version: 1
+max_party_size: 6
+optional:
+  feats: false
+  multiclassing: false
+  flanking: false
+  variant_encumbrance: false
+  lingering_injuries: false
+  massive_damage: false
+  inspiration: true
+  trap_crit_fail_springs: false
+combat_join_radius_feet: 30
+max_players: 6
+shared_party_vision: false
+reaction_timeout_ms: 15000
+disconnect_policy: ai

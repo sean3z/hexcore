@@ -47,6 +47,13 @@ No `.hxpak` is required. `Hexcore.packs.load_content` mounts that tree.
 `.hxpak`. A signed pack keeps the current verification rules. An unsigned
 pack still loads as Modded.
 
+## Getting started
+
+The Hexcore API is 0.x and unstable. Start from
+[docs/getting-started.md](docs/getting-started.md) and the slim project in
+[`templates/starter/`](templates/starter/). Every singleton method, signal,
+and area node is listed in [docs/api.md](docs/api.md).
+
 ## Architecture
 
 The framework boundary is documented in [docs/architecture.md](docs/architecture.md).

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+STARTER="$(cd "$(dirname "$0")/.." && pwd)"
+export HEXCORE_ROOT="${HEXCORE_ROOT:-$(cd "$STARTER/../.." && pwd)}"
+export HEXCORE_GAME_ROOT="${HEXCORE_GAME_ROOT:-$STARTER}"
+export HEXCORE_SCHEMA_ROOT="${HEXCORE_SCHEMA_ROOT:-$HEXCORE_ROOT/schemas/v1}"
+export HEXCORE_DATA_ROOT="${HEXCORE_DATA_ROOT:-$HEXCORE_ROOT/data}"
+export HEXCORE_ASSET_ROOT="${HEXCORE_ASSET_ROOT:-$STARTER}"
+export HEXCORE_BUILD_DIR="${HEXCORE_BUILD_DIR:-$HEXCORE_ROOT/build-starter}"
+
+cmake -S "$HEXCORE_ROOT" -B "$HEXCORE_BUILD_DIR" -DCMAKE_BUILD_TYPE=Release \
+  -DHEXCORE_GDEXTENSION_OUTPUT_DIR="$STARTER/bin"
+cmake --build "$HEXCORE_BUILD_DIR"
+echo "STARTER_BUILD_OK"

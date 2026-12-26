@@ -254,8 +254,6 @@ void Encounter::apply_spell_effects(Actor& actor, const Spell& spell, const Inte
       actor.world = cell_center_feet(intent.aim);
       log_line(actor.name + " steps through a dimension door");
     }
-  } else if (key == "hex") {
-    target->hexed_by = actor.id;
   } else if (key == "hunters_mark" || key == "hunter_s_mark") {
     target->marked_by = actor.id;
   } else if (key == "fire_shield") {

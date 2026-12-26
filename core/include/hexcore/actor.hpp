@@ -170,7 +170,6 @@ struct Actor {
   bool branding_smite_armed = false;
   int acid_arrow_pending = 0;
   int magic_weapon_bonus = 0;
-  std::string hexed_by;
   std::string marked_by;
   std::string repeat_save_spell;
   std::string repeat_save_source;

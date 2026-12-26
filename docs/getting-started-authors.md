@@ -1,86 +1,64 @@
 # Getting started for campaign authors
 
-You do not need to compile C++. Use the author SDK zip.
+Hexcore ships an SDK zip, not a game. You do not need to compile C++ if
+you use that zip. The demo player build lives in `hexcore-campaign`.
 
-Player builds load signed `.hxpak` packs. See [content-packs.md](content-packs.md)
-for `hexcore-pack build`, `sign`, `verify`, and `keygen`.
+The Hexcore API is 0.x and unstable.
 
-An unsigned pack, or a pack whose signature does not match, loads as **Modded**. Saves from that session set `modded: true`. In co-op, a client whose pack hash differs from the host is refused.
+Plain YAML is the default content path. Optional `.hxpak` packs are
+documented in [content-packs.md](content-packs.md).
 
 ## Install
 
-1. Download `hexcore-author-sdk-0.1.3.zip`.
-2. Unzip it. The Linux game and linter are in `linux/`. The Windows game and
-   linter are in `windows/`. The example pack is in `tests/fixtures/briarwatch_manor/`.
+1. Build or obtain the SDK zip for your platform:
+   - `hexcore-sdk-linux-x86_64-<VERSION>.zip`
+   - `hexcore-sdk-windows-x86_64-<VERSION>.zip`
+2. Unzip it. The zip holds the GDExtension binaries, `hexcore.gdextension`,
+   `hexcore-lint`, `hexcore-pack`, `schemas/`, `data/srd51/`,
+   `templates/starter/`, `docs/`, `LICENSE`, `NOTICE`, and `LICENSES.md`.
 3. On Linux:
 
 ```bash
-chmod +x linux/Hexcore.x86_64 linux/hexcore-lint
-cd linux
+chmod +x hexcore-lint hexcore-pack
 ```
 
-On Windows, open a terminal in the `windows` folder.
+See [releasing.md](releasing.md) for the hand build commands.
 
-## Copy the example pack
+## Start from the starter template
 
-From the `linux` or `windows` folder:
+Copy `templates/starter/` into your Godot 4.5 project, or point the
+project at that folder. Put the matching GDExtension library in `bin/`
+and keep `hexcore.gdextension` next to `project.godot`.
 
-```bash
-cp -a ../tests/fixtures/briarwatch_manor campaigns/my_campaign
-```
+[getting-started.md](getting-started.md) walks from that template to
+walking in an area and entering combat.
 
-On Windows:
+## Author YAML
 
-```bat
-xcopy /E /I ..\tests\fixtures\briarwatch_manor campaigns\my_campaign
-```
-
-Edit `campaigns/my_campaign/pack.yaml` and give the pack a new `id` and `name`.
-
-## Edit YAML
-
-Campaign content is YAML. Start with `campaigns/briarwatch_manor.yaml` inside
-your copy, then rooms under `encounters/`. Packs can add new creatures, items,
-and dialogue, or override a shipped SRD entry by using the same `id`.
+Campaign content is YAML. Packs can add creatures, items, and dialogue,
+or override a shipped SRD entry by using the same `id`.
 
 See [campaign-packs.md](campaign-packs.md) for merge rules,
 [models.md](models.md) for shared monster and class bases, and
 [your-first-campaign.md](your-first-campaign.md) for the Goblin Den
-walkthrough.
+walkthrough. The example packs used by Hexcore tests live in
+`tests/fixtures/` in the source tree.
 
 ## Run hexcore-lint
-
-From the `linux` folder:
-
-```bash
-./hexcore-lint campaigns/my_campaign
-```
-
-From the `windows` folder:
-
-```bat
-hexcore-lint.exe campaigns\my_campaign
-```
-
-Fix every `error` line before you launch the game. The game runs the same
-loaders and will refuse a broken pack.
-
-## Launch with --campaign
 
 Linux:
 
 ```bash
-./Hexcore.x86_64 --campaign campaigns/my_campaign
+./hexcore-lint --schema-root schemas/v1 --data-root data path/to/pack
 ```
 
 Windows:
 
 ```bat
-Hexcore.exe --campaign campaigns\my_campaign
+hexcore-lint.exe --schema-root schemas\v1 --data-root data path\to\pack
 ```
 
-You can also drop the folder or a `.zip` of it into `campaigns/` next to the
-game and pick it on the title screen.
+Fix every `error` line before you load the pack.
 
 ## Security warning
 

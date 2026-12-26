@@ -68,6 +68,10 @@ Briarwatch Manor and Goblin Den live in `tests/fixtures/`.
 - Optional native helpers, such as a camera rig, with no styling.
 - A blank starter template in `templates/starter/`. The API is 0.x and
   unstable.
+- SDK-only releases. `tools/package_release.sh` writes one zip per
+  platform with the GDExtension, lint and pack tools, schemas, SRD data,
+  the starter template, docs, and licenses. See
+  [releasing.md](releasing.md).
 
 Callers pass the consumer game root, schema root, and data root explicitly.
 Hexcore does not choose a default campaign pack and does not assume a
@@ -87,6 +91,8 @@ needs one.
 - Area scenes.
 - Art, audio, fonts, UI scenes, and Themes.
 - Paid KayKit extras, located through `HEXCORE_EXTRAS_DIR`.
+- Player builds of the game. The demo player build lives in
+  `hexcore-campaign`.
 
 ## Co-op
 

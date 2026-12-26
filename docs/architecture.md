@@ -43,16 +43,23 @@ Briarwatch Manor and Goblin Den live in `tests/fixtures/`.
   `sound.ogg`) and a warning. `Hexcore.assets.find_missing()` lists content
   ids with no asset. `hexcore-lint` warns, and does not error, about missing
   assets when an asset root is given. `Hexcore.packs.resolve_model` is a
-  thin wrapper over `Hexcore.assets`. Hexcore ships no game art.
+  thin wrapper over `Hexcore.assets`.
+- Pack `theme` ids and pack-relative Theme `.tres` paths. Hexcore treats
+  those ids as opaque and does not ship Theme resources, fonts, or UI
+  scenes.
 - A public campaign-map API in `hexcore/campaign_map.hpp`.
 - Area scene node types.
-- An optional camera rig helper.
-- A blank starter template.
+- Optional native helpers, such as a camera rig, with no styling.
 
 Callers pass the consumer game root, schema root, and data root explicitly.
 Hexcore does not choose a default campaign pack and does not assume a
 `sample/` directory. Default campaign search is `game_root/campaign`, plus
 `tests/fixtures` for tests.
+
+Hexcore ships no game art, Theme `.tres` files, fonts, UI scenes, or
+sounds. Framework branding under `assets/branding/` is the only image set
+that remains. Test fixtures may keep a minimal model file when a test
+needs one.
 
 ## The consumer owns
 
@@ -60,7 +67,7 @@ Hexcore does not choose a default campaign pack and does not assume a
 - Mothwick Vale and other campaign packs.
 - The campaign map and its schemas.
 - Area scenes.
-- Art, audio, and Themes.
+- Art, audio, fonts, UI scenes, and Themes.
 - Paid KayKit extras, located through `HEXCORE_EXTRAS_DIR`.
 
 ## Co-op

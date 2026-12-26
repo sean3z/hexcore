@@ -144,6 +144,4 @@ live on the class YAML.
 | `ghost` | Ghost | Ghosts and aberrations |
 | `imp` | Demon, small | Imps and fiends |
 
-![Gallery of tinted monsters and class bodies](models-gallery.png)
-
-Sources and licenses are listed in [`assets/CREDITS.md`](../assets/CREDITS.md).
+Sources and licenses for consumer models belong in the consumer repository.

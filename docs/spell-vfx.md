@@ -62,12 +62,6 @@ Cloud uses billboard fog. Damage-type bursts, healing glow, and a miss
 fizzle follow the host events. Particle textures come from the Kenney
 Particle Pack.
 
-Press F8 for **Spell effects: Full / Reduced** and a camera-shake toggle. The
-sample stores those values in `user://hexcore_vfx.cfg`. Colors live in
-`sample/ui/hud_palette.yaml`. Cast and impact sounds use
+The consumer game owns spell effect presentation, palettes, and particle
+sprites. Cast and impact sounds use
 [`data/srd51/sounds.yaml`](../data/srd51/sounds.yaml) by school or damage type.
-
-## Credits
-
-Particle sprites are CC0 from Kenney. See [`assets/CREDITS.md`](../assets/CREDITS.md)
-and [`assets/LICENSES.md`](../assets/LICENSES.md).

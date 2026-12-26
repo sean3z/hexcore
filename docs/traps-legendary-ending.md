@@ -68,9 +68,8 @@ rounds in a row.
 
 Campaign YAML may define `ending` with the boss room, boss spawn id, title,
 and epilogue. When that boss falls, the core sets the victory flag, writes the
-outcome into the save, and the sample shows the editor-built ending screen
-`sample/ui/ending.tscn`. Close hides the modal, and Continue does not reopen
-it.
+outcome into the save, and the consumer shows its editor-built ending
+screen. Close hides the modal, and Continue does not reopen it.
 
 ## Saves and protocol
 

@@ -11,7 +11,13 @@ var icons = load("res://ui/icon_map.gd")
 func apply(actor: Dictionary, active: bool, _color: Color) -> void:
 	var caption := str(actor.get("name", actor.get("id", "?")))
 	name_label.text = caption
+	name_label.visible = active
+	name_label.theme_type_variation = &"ModeLabel"
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.clip_text = false
+	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	tooltip_text = caption
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	var hp := int(actor.get("hp", 0))
 	var hp_max: int = maxi(1, int(actor.get("max_hp", 1)))
 	hp_label.text = "%s/%s" % [hp, hp_max]

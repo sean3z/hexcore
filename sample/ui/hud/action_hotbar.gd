@@ -71,13 +71,16 @@ func set_resources(text: String) -> void:
 	resource_label.visible = text == "Exploration" or text.begins_with("Waiting")
 	resource_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var lower := text.to_lower()
-	action_pip.text = "ACTION" if "action ready" in lower or text == "Exploration" else "ACTION"
-	action_pip.modulate = Color(1, 1, 1, 1) if "action ready" in lower or text == "Exploration" else Color(1, 1, 1, 0.45)
-	bonus_pip.modulate = Color(1, 1, 1, 1) if "bonus ready" in lower or text == "Exploration" else Color(1, 1, 1, 0.45)
+	var exploring := text == "Exploration"
+	action_pip.text = "ACTION"
+	bonus_pip.text = "BONUS"
+	action_pip.modulate = Color(1, 1, 1, 0.45) if exploring or "action ready" not in lower else Color(1, 1, 1, 1)
+	bonus_pip.modulate = Color(1, 1, 1, 0.45) if exploring or "bonus ready" not in lower else Color(1, 1, 1, 1)
 	var move := "MOVE"
 	if "Move " in text:
 		move = "MOVE " + text.get_slice("Move ", 1).get_slice(" ", 0)
 	move_pip.text = move
+	move_pip.modulate = Color(1, 1, 1, 0.45) if exploring else Color(1, 1, 1, 1)
 
 func set_actions(actions: Array) -> void:
 	set_groups({"actions": actions, "spells": [], "common": []}, false)

@@ -47,7 +47,9 @@ func _rebuild() -> void:
 		crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		crest.texture = icons.crest_for(actor)
-		crest.tooltip_text = str(actor.get("name", actor.get("id", "")))
+		var caption := str(actor.get("name", actor.get("id", "")))
+		crest.tooltip_text = caption
+		card.tooltip_text = caption
 		box.add_child(crest)
 		var hp_value := int(actor.get("hp", 0))
 		var hp_max: int = maxi(1, int(actor.get("max_hp", 1)))

@@ -157,7 +157,7 @@ func _place_initiative() -> void:
 	bar.offset_left = -width * 0.5
 	bar.offset_right = width * 0.5
 	bar.offset_top = SAFE
-	bar.offset_bottom = SAFE + 88.0
+	bar.offset_bottom = SAFE + 112.0
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	if bar.has_method("fit_available"):
 		bar.fit_available(width)
@@ -169,7 +169,9 @@ func _place_log(log_w: float, short: bool, narrow: bool) -> void:
 	var expanded := false
 	if log_panel.get("collapsed") != null:
 		expanded = not bool(log_panel.get("collapsed"))
-	var height := 280.0 if expanded else 124.0
+	var height := 280.0 if expanded else 168.0
+	if log_panel.has_method("collapsed_height") and not expanded:
+		height = float(log_panel.collapsed_height())
 	var view := get_viewport_rect().size
 	var hotbar := slots.get("hotbar") as Control
 	var bottom := SAFE
@@ -200,8 +202,10 @@ func _place_hotbar(view: Vector2, short: bool, log_w: float) -> void:
 	var log_reserve := log_w + 16.0
 	var width := minf(HOTBAR_MAX, view.x - SAFE * 2.0 - log_reserve)
 	width = minf(width, view.x - (SAFE + log_w + 8.0) * 2.0)
-	var height := 128.0 if not short else 116.0
-	hotbar.clip_contents = true
+	var height := hotbar.get_combined_minimum_size().y
+	if height < 72.0:
+		height = 96.0 if not short else 88.0
+	hotbar.clip_contents = false
 	hotbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hotbar.anchor_left = 0.5
 	hotbar.anchor_right = 0.5
@@ -213,9 +217,11 @@ func _place_hotbar(view: Vector2, short: bool, log_w: float) -> void:
 	hotbar.offset_bottom = -SAFE
 	hotbar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	hotbar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	hotbar.custom_minimum_size = Vector2(minf(width, 640.0), height)
+	hotbar.custom_minimum_size = Vector2(minf(width, 640.0), 0.0)
 	if hotbar.has_method("fit_available"):
 		hotbar.fit_available(width, short)
+	height = maxf(hotbar.get_combined_minimum_size().y, 1.0)
+	hotbar.offset_top = -(SAFE + height)
 
 func ribbon_bottom() -> float:
 	var bar := slots.get("initiative") as Control
@@ -238,10 +244,10 @@ func _place_turn_banner() -> void:
 	banner.anchor_right = 0.5
 	banner.anchor_top = 0.0
 	banner.anchor_bottom = 0.0
-	banner.offset_left = -340.0
-	banner.offset_right = 340.0
+	banner.offset_left = -280.0
+	banner.offset_right = 280.0
 	banner.offset_top = top
-	banner.offset_bottom = top + 84.0
+	banner.offset_bottom = top + 42.0
 
 func _place_center_panel(node: Variant, max_w: float, max_h: float) -> void:
 	if not (node is Control):

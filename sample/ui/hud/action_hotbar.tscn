@@ -21,12 +21,14 @@ script = ExtResource("1")
 [node name="Root" type="HBoxContainer" parent="."]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
+size_flags_vertical = 0
 alignment = 1
 
 [node name="Focus" type="VBoxContainer" parent="Root"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 4
+alignment = 1
 custom_minimum_size = Vector2(88, 0)
 
 [node name="FocusPortrait" type="TextureRect" parent="Root/Focus"]
@@ -52,7 +54,8 @@ text = ""
 [node name="Groups" type="VBoxContainer" parent="Root"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 0
+size_flags_vertical = 4
+alignment = 1
 
 [node name="ResourceLabel" type="Label" parent="Root/Groups"]
 unique_name_in_owner = true
@@ -114,8 +117,9 @@ text = "BONUS / ITEMS"
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="Right" type="VBoxContainer" parent="Root"]
+[node name="Right" type="HBoxContainer" parent="Root"]
 layout_mode = 2
+size_flags_vertical = 4
 alignment = 1
 
 [node name="Pips" type="VBoxContainer" parent="Root/Right"]

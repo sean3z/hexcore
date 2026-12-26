@@ -27,6 +27,7 @@ func _rebuild() -> void:
 		var chip: Node = chip_scene.instantiate()
 		add_child(chip)
 		if chip is Control:
-			(chip as Control).custom_minimum_size = Vector2(chip_width, chip_width + 12.0)
+			var active := bool(entry.get("active", false))
+			(chip as Control).custom_minimum_size = Vector2(maxf(chip_width, 88.0 if active else chip_width), chip_width + (36.0 if active else 12.0))
 		if chip.has_method("apply"):
 			chip.apply(entry.get("actor", {}), bool(entry.get("active", false)), entry.get("color"))

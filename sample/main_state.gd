@@ -9526,10 +9526,10 @@ func _place_turn_banner() -> void:
 	if hud_root != null and hud_root.has_method("ribbon_bottom"):
 		top = float(hud_root.ribbon_bottom()) + 12.0
 	turn_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	turn_banner.offset_left = -340
-	turn_banner.offset_right = 340
+	turn_banner.offset_left = -280
+	turn_banner.offset_right = 280
 	turn_banner.offset_top = top
-	turn_banner.offset_bottom = top + 84.0
+	turn_banner.offset_bottom = top + 42.0
 	var banner_text := turn_banner.get_node_or_null("BannerText") as Label
 	if banner_text != null:
 		banner_text.text = turn_banner.get_meta("banner_text", banner_text.text)
@@ -9551,8 +9551,8 @@ func _maybe_turn_banner() -> void:
 		turn_banner.name = "TurnBanner"
 		turn_banner.theme_type_variation = &"TurnBanner"
 		turn_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-		turn_banner.offset_left = -340
-		turn_banner.offset_right = 340
+		turn_banner.offset_left = -280
+		turn_banner.offset_right = 280
 		turn_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if hud_root is Control and (hud_root as Control).theme != null:
 			turn_banner.theme = (hud_root as Control).theme
@@ -9578,7 +9578,7 @@ func _maybe_turn_banner() -> void:
 	if theme_shot_kind == "hud":
 		tween.tween_interval(8.0)
 	else:
-		tween.tween_interval(0.7)
+		tween.tween_interval(1.2)
 	tween.tween_property(turn_banner, "modulate:a", 0.0, 0.18)
 
 

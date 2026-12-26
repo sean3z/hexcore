@@ -976,7 +976,9 @@ void Encounter::enter_combat(const std::string& reason) {
   std::vector<Combatant> combatants;
   for (const Actor& actor : actors_) {
     if (actor.in_combat && actor.alive()) {
-      combatants.push_back(Combatant{actor.id, actor.abilities.dexterity});
+      Combatant combatant{actor.id, actor.abilities.dexterity};
+      combatant.advantage = actor.has_feature("feral_instinct");
+      combatants.push_back(combatant);
     }
   }
   const auto order = roll_initiative(dice_, combatants, bus_);

@@ -1,0 +1,35 @@
+schema_version: 1
+id: mothwick.encounter.ash_watch
+name: Ash Watch
+map:
+  scene: res://maps/manor_crypt.tscn
+  width: 16
+  height: 12
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 1, y: 5}
+  - {file: characters/wizard.yaml, id: wizard, x: 1, y: 7}
+  - {file: characters/cleric.yaml, id: cleric, x: 2, y: 6}
+lights:
+  - {id: watch-brazier, kind: brazier, x: 6, y: 5, bright_feet: 20, dim_feet: 20}
+  - {id: watch-torch, kind: torch, x: 10, y: 8, bright_feet: 20, dim_feet: 20}
+enemies:
+  - {file: creatures/wight.yaml, id: ash-wight, x: 11, y: 5}
+triggers:
+  - {id: ash_watch-notice, kind: notice}
+immersion:
+  ambient: res://assets/audio/ambient_crypt.ogg
+  music: res://assets/audio/music_combat.ogg
+  read_aloud: "Braziers burn low in the ash watch. Wights keep the stair by candle and coal."
+  camera:
+    enabled: true
+    pan: true
+    duration: 1.5
+    skippable: true
+  lighting:
+    ambient_color: "#1a1410"
+    ambient_energy: 0.18
+    fog_enabled: true
+    fog_color: "#100c08"
+    fog_density: 0.03
+    volumetric: false
+    volumetric_density: 0.0

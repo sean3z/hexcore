@@ -54,6 +54,38 @@ void seed_class_resources(Actor& actor) {
   if (actor.has_feature("ki")) {
     actor.ki_remaining = actor.level;
   }
+  if (actor.has_feature("font_of_magic")) {
+    actor.sorcery_points = actor.level;
+  }
+  if (actor.has_feature("channel_divinity")) {
+    const std::string klass = lower_copy(actor.class_name);
+    const bool cleric = klass.find("cleric") != std::string::npos;
+    actor.channel_divinity_remaining =
+        cleric && actor.level >= 18 ? 3 : (cleric && actor.level >= 6 ? 2 : 1);
+  }
+  if (actor.has_feature("indomitable")) {
+    actor.indomitable_remaining = actor.level >= 17 ? 3 : (actor.level >= 13 ? 2 : 1);
+  }
+  actor.divine_intervention_available = actor.has_feature("divine_intervention");
+  actor.wholeness_available = actor.has_feature("wholeness_of_body");
+  actor.dark_ones_luck_available = actor.has_feature("dark_ones_own_luck");
+  actor.divine_strike_used = false;
+  actor.empowered_spell_armed = false;
+  actor.countercharm_active = false;
+  if (actor.has_feature("fiendish_resilience") && actor.chosen_resistance.empty()) {
+    actor.chosen_resistance = "fire";
+  }
+  if (actor.has_feature("purity_of_body") || actor.has_feature("natures_ward")) {
+    if (!has_damage_type(actor.defenses.immunities, DamageType::Poison)) {
+      actor.defenses.immunities.push_back(DamageType::Poison);
+    }
+  }
+  if (actor.has_feature("fiendish_resilience") && !actor.chosen_resistance.empty()) {
+    const DamageType chosen = parse_damage_type(actor.chosen_resistance);
+    if (!has_damage_type(actor.defenses.resistances, chosen)) {
+      actor.defenses.resistances.push_back(chosen);
+    }
+  }
   if (actor.has_feature("lay_on_hands")) {
     actor.lay_on_hands_remaining = actor.level * 5;
   }

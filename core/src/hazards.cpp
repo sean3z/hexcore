@@ -140,6 +140,11 @@ void Encounter::apply_save_effect(Actor& target, const std::string& save, int dc
   request.proficient = target.proficient_in_save(ability);
   request.source_id = target.id;
   CheckResult rolled = saving_throw(dice_, request, bus_);
+  apply_save_auras(target, rolled);
+  target.last_save_failed = !rolled.success;
+  target.last_save_natural = rolled.natural;
+  target.last_save_total = rolled.total;
+  target.last_save_dc = rolled.dc;
   apply_legendary_resistance(target, rolled);
   log_line(target.name + " " + ability_name(ability) + " save vs DC " + std::to_string(dc) +
            ": " + std::to_string(rolled.total) + (rolled.success ? " success" : " failure"));

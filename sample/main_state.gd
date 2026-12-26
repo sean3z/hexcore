@@ -2496,6 +2496,10 @@ func _play_mothwick_to_ending() -> bool:
 		[117.5, 32.5, "cistern_deep"],
 		[77.5, 27.5, "spire_approach"],
 		[77.5, 27.5, "unlit_spire"],
+		[77.5, 27.5, "oath_road"],
+		[77.5, 27.5, "ash_watch"],
+		[77.5, 27.5, "drowned_mill"],
+		[77.5, 27.5, "oath_keep"],
 	]
 	for hop in hops:
 		_ensure_living_leader()
@@ -2519,6 +2523,21 @@ func _play_mothwick_to_ending() -> bool:
 			if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
 				if not _resolve_combat_for_smoke():
 					print("MOTHWICK_STEP_FAIL boss_combat")
+					return false
+		if str(hop[2]) == "oath_road" and not _mothwick_talk("mara", "accept"):
+			print("MOTHWICK_STEP_FAIL mara")
+			return false
+		if str(hop[2]) in ["oath_road", "ash_watch", "drowned_mill", "oath_keep"]:
+			_ensure_living_leader()
+			encounter.submit_explore_move(str(state.get("leader", "fighter")), player_id, 52.5, 32.5)
+			for _i in 48:
+				encounter.advance_exploration(0.3)
+				state = encounter.get_state()
+				if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+					break
+			if str(state.get("mode", "")) == "combat" or bool(state.get("combat_active", false)):
+				if not _resolve_combat_for_smoke():
+					print("MOTHWICK_STEP_FAIL ", hop[2], "_combat")
 					return false
 	_refresh(false)
 	_refresh(false)
@@ -4446,6 +4465,55 @@ func _run_theme_sheet_shot() -> void:
 		if log_panel != null and log_panel.has_method("scroll_to_end"):
 			await log_panel.scroll_to_end()
 		await _save_theme_shot("hud_combat")
+		return
+	if theme_shot_kind == "initiative-popups":
+		shot_hold = true
+		_enter_combat_for_layout()
+		_refresh(false)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await _save_theme_shot("initiative_popups")
+		return
+	if theme_shot_kind == "level-feature":
+		shot_hold = true
+		_enter_combat_for_layout()
+		_refresh(false)
+		var guard := 0
+		while str(state.get("current", "")) != "wizard" and guard < 12:
+			var current := str(state.get("current", ""))
+			if current != "":
+				encounter.submit_simple(current, "end_turn")
+			_refresh(false)
+			guard += 1
+		var foe_id := ""
+		for actor in state.get("actors", []):
+			if str(actor.get("side", "")) != "party" and int(actor.get("hp", 0)) > 0:
+				foe_id = str(actor.get("id", ""))
+				break
+		if foe_id != "" and encounter != null:
+			var foe := _actor_in(state, foe_id)
+			var cast: Dictionary = encounter.submit_cast_slot("wizard", "srd51.fireball", foe_id, int(foe.get("x", 0)), int(foe.get("y", 0)), 3)
+			_refresh(false)
+		await get_tree().process_frame
+		await _save_theme_shot("level_feature_combat")
+		return
+	if theme_shot_kind == "oath-road":
+		campaign_pack_path = _game_root().path_join("examples").path_join("mothwick_vale")
+		_prepare_campaign_pack()
+		var started: Dictionary = encounter.start_encounter(_data_root(), "srd51/encounters/oath_road.yaml", 7)
+		if not bool(started.get("ok", false)):
+			started = encounter.start_encounter(campaign_pack_path, "encounters/oath_road.yaml", 7)
+		if not bool(started.get("ok", false)):
+			push_error("oath road shot failed " + str(started.get("error", "")))
+		state = encounter.get_state()
+		await _ensure_world()
+		_refresh(false)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if read_aloud_screen != null and read_aloud_screen.has_method("hide_text"):
+			read_aloud_screen.hide_text()
+		await get_tree().process_frame
+		await _save_theme_shot("oath_road")
 		return
 	if theme_shot_kind == "dice-attack" or theme_shot_kind == "dice-advantage" or theme_shot_kind == "log-expanded":
 		shot_hold = true

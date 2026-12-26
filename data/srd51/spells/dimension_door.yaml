@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.dimension_door
+name: Dimension Door
+level: 4
+school: conjuration
+casting_time: 1 action
+range: 500 feet
+range_feet: 500
+components: V
+duration: Instantaneous
+description: You teleport yourself from your current location to any other spot within range. You arrive at exactly the spot desired.
+resolution: teleport
+concentration: false
+ritual: false

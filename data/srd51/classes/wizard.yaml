@@ -130,9 +130,16 @@ spell_list:
     - srd51.remove_curse
     - srd51.dispel_magic
   4:
+    - srd51.banishment
+    - srd51.wall_of_fire
+    - srd51.greater_invisibility
+    - srd51.stoneskin
+    - srd51.dimension_door
     - srd51.blight
     - srd51.ice_storm
     - srd51.fire_shield
   5:
+    - srd51.hold_monster
+    - srd51.cloudkill
     - srd51.cone_of_cold
     - srd51.flame_strike

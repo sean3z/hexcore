@@ -34,6 +34,8 @@ func present(entries: Array, anchor: Vector2, stack: int) -> void:
 		box.add_child(outcome_label)
 	await get_tree().process_frame
 	_place(anchor)
+	await get_tree().process_frame
+	_place(anchor)
 	modulate.a = 0.0
 	var tween := create_tween()
 	tween.tween_property(self, "modulate:a", 1.0, 0.12)
@@ -56,8 +58,32 @@ func _place(anchor: Vector2) -> void:
 	var popup_size := get_combined_minimum_size()
 	if popup_size.x < 8.0:
 		popup_size = size
-	var x := clampf(anchor.x - popup_size.x * 0.5, 8.0, maxf(8.0, view.x - popup_size.x - 8.0))
-	var y := clampf(anchor.y - popup_size.y - 52.0 - float(stack_index) * (popup_size.y + 8.0), 8.0, maxf(8.0, view.y - popup_size.y - 8.0))
+	var gap := float(get_theme_constant(&"separation", &"VBoxContainer"))
+	if gap < 4.0:
+		gap = 8.0
+	var lane_top := 148.0 if view.y >= 900.0 else 132.0
+	var lane_left := 108.0
+	var lane_right := view.x - (300.0 if view.x < 1500.0 else 380.0)
+	var lane_bottom := view.y - (220.0 if view.y < 820.0 else 240.0)
+	var x := anchor.x - popup_size.x * 0.5
+	var y := anchor.y - popup_size.y - 52.0
+	if anchor.x < lane_left or anchor.y < lane_top:
+		x = lane_left + float(stack_index % 2) * (popup_size.x + gap)
+		y = lane_top + float(stack_index) * (popup_size.y + gap)
+	else:
+		x += float(stack_index % 3) * gap
+		y -= float(stack_index) * (popup_size.y + gap)
+	var log_left := view.x - (292.0 if view.x < 1500.0 else 372.0)
+	var log_top := view.y - (250.0 if view.y < 820.0 else 280.0)
+	if x + popup_size.x > log_left - 8.0 and y + popup_size.y > log_top:
+		x = log_left - popup_size.x - gap - 12.0
+		y = minf(y, log_top - popup_size.y - gap)
+	if x + popup_size.x > lane_right:
+		x = lane_right - popup_size.x
+	if y + popup_size.y > lane_bottom:
+		y = minf(y, lane_bottom - popup_size.y)
+	x = clampf(x, lane_left, maxf(lane_left, view.x - popup_size.x - 8.0))
+	y = clampf(y, lane_top, maxf(lane_top, view.y - popup_size.y - 8.0))
 	position = Vector2(x, y)
 
 func _row_for(entry: Dictionary) -> Control:

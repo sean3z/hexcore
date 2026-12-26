@@ -40,3 +40,5 @@ stages:
       - {id: kill_warden, kind: kill, target: lantern-warden, text: Defeat the Lantern Warden}
     effects:
       - {type: award_xp, amount: 1500, each: true}
+      - {type: open_door, key: spire_to_road}
+      - {type: set_flag, key: spire_cleared, value: "true"}

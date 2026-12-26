@@ -110,4 +110,8 @@ spell_list:
     - srd51.vampiric_touch
     - srd51.remove_curse
   4:
+    - srd51.banishment
+    - srd51.dimension_door
     - srd51.blight
+  5:
+    - srd51.hold_monster

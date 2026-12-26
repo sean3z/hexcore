@@ -44,6 +44,7 @@ struct PathQuery {
   int movement_remaining = 0;
   int speed = 30;
   bool prone = false;
+  bool ignore_difficult = false;
   bool ignore_goal_occupancy = false;
   std::vector<GridPos> occupied;          // cannot pass through or end on
   std::vector<GridPos> ally_occupied;     // can pass through, cannot end on
@@ -57,7 +58,7 @@ struct PathResult {
 };
 
 // Cost to enter `to` from an adjacent square.
-int step_cost_feet(const GridMap& map, GridPos to, bool prone);
+int step_cost_feet(const GridMap& map, GridPos to, bool prone, bool ignore_difficult = false);
 
 PathResult find_path(const GridMap& map, const PathQuery& query);
 std::vector<std::pair<GridPos, int>> reachable_cells(const GridMap& map,

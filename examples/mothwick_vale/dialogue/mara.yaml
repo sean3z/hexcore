@@ -1,0 +1,24 @@
+schema_version: 1
+id: mothwick.dialogue.mara
+start: greet
+nodes:
+  - id: greet
+    speaker: Mara Venn
+    text: "The lantern is quiet, but the oath road is not. Veterans hold the east watch, and the keep still flies a dead banner. Will you carry the vale further?"
+    effects:
+      - type: start_quest
+        key: mothwick.quest.oath_road
+    responses:
+      - id: accept
+        text: "We will take the oath road."
+        next: brief
+      - id: leave
+        text: "Not yet."
+        next: end
+  - id: brief
+    speaker: Mara Venn
+    text: "Go east from the spire. Rest by the hearths if the fighting runs long. The keep is the last door."
+    responses:
+      - id: go
+        text: "We will start on the road."
+        next: end

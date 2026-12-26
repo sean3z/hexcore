@@ -119,7 +119,15 @@ spell_list:
     - srd51.slow
     - srd51.fear
   4:
+    - srd51.banishment
+    - srd51.wall_of_fire
+    - srd51.greater_invisibility
+    - srd51.stoneskin
+    - srd51.dimension_door
     - srd51.blight
     - srd51.ice_storm
   5:
+    - srd51.hold_monster
+    - srd51.cloudkill
+    - srd51.insect_plague
     - srd51.cone_of_cold

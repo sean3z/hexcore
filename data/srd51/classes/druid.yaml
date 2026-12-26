@@ -102,9 +102,12 @@ spell_list:
     - srd51.call_lightning
     - srd51.protection_from_energy
   4:
+    - srd51.stoneskin
     - srd51.blight
     - srd51.ice_storm
     - srd51.freedom_of_movement
   5:
+    - srd51.insect_plague
+    - srd51.cloudkill
     - srd51.cone_of_cold
     - srd51.mass_cure_wounds

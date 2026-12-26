@@ -74,10 +74,10 @@ std::vector<GridPos> neighbors8(GridPos pos) {
   return out;
 }
 
-int step_cost_feet(const GridMap& map, GridPos to, bool prone) {
+int step_cost_feet(const GridMap& map, GridPos to, bool prone, bool ignore_difficult) {
   int cost = kFeetPerSquare;
   // Difficult terrain and crawling each add 1 extra foot per foot moved.
-  if (map.is_difficult(to)) {
+  if (!ignore_difficult && map.is_difficult(to)) {
     cost += kFeetPerSquare;
   }
   if (prone) {
@@ -149,7 +149,7 @@ PathResult find_path(const GridMap& map, const PathQuery& query) {
           continue;
         }
       }
-      const int step = step_cost_feet(map, next, query.prone);
+      const int step = step_cost_feet(map, next, query.prone, query.ignore_difficult);
       const int next_cost = current.cost + step;
       if (next_cost > query.movement_remaining) {
         continue;
@@ -227,7 +227,7 @@ std::vector<std::pair<GridPos, int>> reachable_cells(const GridMap& map,
           continue;
         }
       }
-      const int next_cost = current.cost + step_cost_feet(map, next, query.prone);
+      const int next_cost = current.cost + step_cost_feet(map, next, query.prone, query.ignore_difficult);
       if (next_cost > query.movement_remaining) {
         continue;
       }

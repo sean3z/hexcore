@@ -21,6 +21,9 @@ std::vector<InitiativeEntry> roll_initiative(DiceEngine& dice,
     DiceExpr expr;
     expr.count = 1;
     expr.sides = 20;
+    if (combatant.advantage) {
+      expr.mode = RollMode::Advantage;
+    }
     dice.begin_roll_group(combatant.id);
     dice.set_roll_label("Initiative");
     const RollResult rolled = dice.roll(expr);

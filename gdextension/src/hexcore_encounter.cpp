@@ -1101,6 +1101,7 @@ Dictionary HexcoreEncounter::submit_simple(const String& actor_id, const String&
     hexcore::Intent intent;
     intent.type = hexcore::parse_intent_type(std::string(action.utf8().get_data()));
     intent.actor_id = std::string(actor_id.utf8().get_data());
+    intent.action_id = std::string(action.utf8().get_data());
     Dictionary result = result_dict(campaign_ ? campaign_->submit(intent) : encounter_->submit(intent));
     result["state"] = get_state();
     return result;

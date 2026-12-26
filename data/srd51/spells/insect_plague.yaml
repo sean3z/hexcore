@@ -1,0 +1,21 @@
+schema_version: 1
+id: srd51.insect_plague
+name: Insect Plague
+level: 5
+school: conjuration
+casting_time: 1 action
+range: 300 feet
+range_feet: 300
+components: V, S, M
+duration: Concentration, up to 10 minutes
+description: Swarming, biting locusts fill a 20-foot-radius sphere centered on a point you choose within range. When the swarm appears, each creature in it must make a Constitution saving throw. A creature takes 4d10 piercing damage on a failed save, or half as much damage on a successful one.
+damage: 4d10
+damage_type: piercing
+resolution: save
+save_ability: con
+half_on_save: true
+area: sphere
+area_size_feet: 20
+concentration: true
+upcast_damage: 1d10
+ritual: false

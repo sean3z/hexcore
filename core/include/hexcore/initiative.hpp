@@ -12,6 +12,7 @@ namespace hexcore {
 struct Combatant {
   std::string id;
   int dexterity = 10;
+  bool advantage = false;
 };
 
 struct InitiativeEntry {

@@ -1,0 +1,42 @@
+schema_version: 1
+id: mothwick.quest.oath_road
+name: The Oath Road
+summary: Carry Mothwick past the spire, through the watch, the drowned mill, and the oath keep.
+stages:
+  - id: speak
+    description: Speak with Mara Venn.
+    objectives:
+      - {id: talk_mara, kind: talk, target: mara, text: Talk to Mara Venn}
+  - id: road
+    description: Clear the oath road.
+    objectives:
+      - {id: kill_veteran, kind: kill, target: oath-veteran, text: Defeat the oath veteran}
+    effects:
+      - {type: set_flag, key: oath_road_cleared, value: "true"}
+      - {type: open_door, key: road_to_watch}
+      - {type: open_door, key: watch_to_road}
+      - {type: award_xp, amount: 14000, each: true}
+  - id: watch
+    description: Break the ash watch.
+    objectives:
+      - {id: kill_wight, kind: kill, target: ash-wight, text: Defeat the ash wight}
+    effects:
+      - {type: set_flag, key: ash_watch_cleared, value: "true"}
+      - {type: open_door, key: watch_to_mill}
+      - {type: open_door, key: mill_to_watch}
+      - {type: award_xp, amount: 15000, each: true}
+  - id: mill
+    description: Drive the drowned mill hunter out.
+    objectives:
+      - {id: kill_wolf, kind: kill, target: mill-wolf, text: Defeat the mill hunter}
+    effects:
+      - {type: set_flag, key: drowned_mill_cleared, value: "true"}
+      - {type: open_door, key: mill_to_keep}
+      - {type: open_door, key: keep_to_mill}
+      - {type: award_xp, amount: 14000, each: true}
+  - id: keep
+    description: Take the oath keep.
+    objectives:
+      - {id: kill_captain, kind: kill, target: oath-captain, text: Defeat the oath captain}
+    effects:
+      - {type: award_xp, amount: 16000, each: true}

@@ -35,3 +35,20 @@ func apply(actor: Dictionary, active: bool, _color: Color) -> void:
 		mark.text = caption.substr(0, 1).to_upper()
 	theme_type_variation = &"InitiativeChipActive" if active else &"InitiativeChip"
 	modulate = Color(1, 1, 1, 1) if active else Color(0.86, 0.84, 0.80, 1)
+	if active:
+		custom_minimum_size.x = maxf(custom_minimum_size.x, caption_width())
+
+func caption_width() -> float:
+	if name_label == null:
+		return custom_minimum_size.x
+	var font := name_label.get_theme_font(&"font")
+	var font_size := name_label.get_theme_font_size(&"font_size")
+	var text_w := 0.0
+	if font != null:
+		text_w = font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pad := 0.0
+	var panel := get_theme_stylebox(&"panel")
+	if panel != null:
+		pad = panel.get_margin(SIDE_LEFT) + panel.get_margin(SIDE_RIGHT)
+	var gap := float(get_theme_constant(&"separation", &"HBoxContainer"))
+	return ceilf(text_w + pad + gap * 2.0)

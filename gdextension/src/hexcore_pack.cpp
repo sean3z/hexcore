@@ -63,6 +63,8 @@ void HexcorePack::_bind_methods() {
   ClassDB::bind_method(D_METHOD("discover", "search_dirs"), &HexcorePack::discover);
   ClassDB::bind_method(D_METHOD("read_pack", "pack_path"), &HexcorePack::read_pack);
   ClassDB::bind_method(D_METHOD("mount", "game_root", "pack_path", "cache_dir"), &HexcorePack::mount);
+  ClassDB::bind_method(D_METHOD("load_content", "game_root", "data_root", "cache_dir"),
+                       &HexcorePack::load_content);
   ClassDB::bind_method(D_METHOD("lint_pack", "game_root", "pack_path"), &HexcorePack::lint_pack);
   ClassDB::bind_method(D_METHOD("set_active", "pack_path"), &HexcorePack::set_active);
   ClassDB::bind_method(D_METHOD("get_active"), &HexcorePack::get_active);
@@ -115,6 +117,19 @@ Dictionary HexcorePack::mount(const String& game_root, const String& pack_path,
     return mount_dict(mounted);
   } catch (const std::exception& ex) {
     hexcore::set_active_campaign_pack("");
+    UtilityFunctions::push_error(String("HexcorePack: ") + ex.what());
+    return fail(String(ex.what()));
+  }
+}
+
+Dictionary HexcorePack::load_content(const String& game_root, const String& data_root,
+                                     const String& cache_dir) {
+  try {
+    hexcore::set_active_campaign_pack("");
+    const hexcore::MountedPack mounted =
+        hexcore::load_plain_content(utf8(game_root), utf8(data_root), utf8(cache_dir));
+    return mount_dict(mounted);
+  } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcorePack: ") + ex.what());
     return fail(String(ex.what()));
   }

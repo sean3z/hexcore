@@ -568,7 +568,10 @@ void load_pack(LoadedPack& pack, DiagnosticBag& bag) {
     });
   }
 
-  const fs::path rules_path = layout.repo_root / "examples" / "rules.yaml";
+  fs::path rules_path = layout.data_root / "rules.yaml";
+  if (!fs::exists(rules_path)) {
+    rules_path = layout.repo_root / "examples" / "rules.yaml";
+  }
   if (fs::exists(rules_path)) {
     catch_load(bag, relative_to(layout.input, rules_path), [&] {
       load_rules_file(rules_path.string(), schema + "/rules.schema.yaml");

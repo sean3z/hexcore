@@ -161,7 +161,7 @@ Dictionary HexcoreEncounter::start_encounter(const String& data_root, const Stri
     }
     const std::filesystem::path root(data_root_);
     const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
-    const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
+    const std::string rules_path = hexcore::resolve_rules_path(data_root_);
     catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
     catalog_loaded_ = true;
     if (live_) {
@@ -207,7 +207,7 @@ Dictionary HexcoreEncounter::continue_game(const String& data_root, const String
                                   std::string(resolved.utf8().get_data()));
     const std::filesystem::path root(data_root_);
     const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
-    const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
+    const std::string rules_path = hexcore::resolve_rules_path(data_root_);
     catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
     catalog_loaded_ = true;
     if (live_) {
@@ -373,7 +373,7 @@ Dictionary HexcoreEncounter::start_combat_sample(const String& data_root, int64_
     encounter_->set_prompt_reactions(true);
     const std::filesystem::path root(data_root_);
     const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
-    const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
+    const std::string rules_path = hexcore::resolve_rules_path(data_root_);
     catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
     catalog_loaded_ = true;
     if (live_) {

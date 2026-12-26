@@ -139,7 +139,7 @@ Dictionary HexcoreCreator::load_catalog(const String& data_root, int64_t seed) {
     const std::string play_root = hexcore::play_data_root(utf8(data_root));
     const std::filesystem::path root(play_root);
     const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
-    const std::string rules_path = (root.parent_path() / "examples" / "rules.yaml").string();
+    const std::string rules_path = hexcore::resolve_rules_path(play_root);
     catalog_ = hexcore::load_creation_catalog(play_root, schema_root, rules_path);
     if (live_) {
       hexcore::live_runtime().reseed(static_cast<std::uint64_t>(seed));

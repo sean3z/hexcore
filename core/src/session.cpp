@@ -48,8 +48,7 @@ void HostSession::start_exploration(const std::string& data_root,
   encounter_->load_from_data_root(data_root_, encounter_relative);
   const std::string schema_root =
       (std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string();
-  const std::string rules_path =
-      (std::filesystem::path(data_root_).parent_path() / "examples" / "rules.yaml").string();
+  const std::string rules_path = resolve_rules_path(data_root_);
   catalog_ = load_creation_catalog(data_root_, schema_root, rules_path);
   campaign_.reset();
   encounter_->start_exploration();
@@ -67,8 +66,7 @@ void HostSession::start_campaign(const std::string& data_root, const std::string
   campaign_->start(data_root_, campaign_relative);
   const std::string schema_root =
       (std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string();
-  const std::string rules_path =
-      (std::filesystem::path(data_root_).parent_path() / "examples" / "rules.yaml").string();
+  const std::string rules_path = resolve_rules_path(data_root_);
   catalog_ = load_creation_catalog(data_root_, schema_root, rules_path);
   finish_lobby_setup(max_players);
 }

@@ -14,7 +14,11 @@ Briarwatch Manor and Goblin Den live in `tests/fixtures/`.
 - C++ rules, combat, grid, saves, and networking.
 - SRD 5.1 data. Model and art fields in that data are ids only.
 - Versioned YAML schemas and `hexcore-lint`.
-- An optional `.hxpak` mod loader with signing and a Modded flag.
+- Plain YAML content from a data root: `rules.yaml` plus content folders.
+  The default play path does not need an `.hxpak`.
+- An optional `.hxpak` mod loader with signing and a Modded flag. Mounting a
+  signed pack, or loading an unsigned pack flagged Modded, is opt-in through
+  `Hexcore.packs`.
 - A single `Hexcore` engine singleton with sub-objects:
   `dice`, `rules`, `content`, `party`, `combat`, `areas`, `saves`, `net`,
   `packs`, and `assets`.

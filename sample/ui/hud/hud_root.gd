@@ -3,11 +3,11 @@ extends Control
 @export var layout_config := "res://ui/hud_layout.yaml"
 
 const SAFE := 16.0
-const HOTBAR_MAX := 1280.0
-const LOG_MAX := 420.0
-const LOG_MIN := 260.0
-const PARTY_WIDE := 124.0
-const PARTY_NARROW := 96.0
+const HOTBAR_MAX := 1360.0
+const LOG_MAX := 500.0
+const LOG_MIN := 300.0
+const PARTY_WIDE := 168.0
+const PARTY_NARROW := 132.0
 
 var slots: Dictionary = {}
 var palette: Dictionary = {}
@@ -45,7 +45,7 @@ func _apply_saved_ui_scale() -> void:
 	var value := float(cfg.get_value("settings", "text_scale", 1.0))
 	get_tree().root.content_scale_factor = value
 	if theme != null:
-		theme.default_font_size = int(round(18.0 * value))
+		theme.default_font_size = int(round(24.0 * value))
 
 func slot(id: String) -> Node:
 	return slots.get(id)
@@ -97,6 +97,7 @@ func _layout_hud() -> void:
 	_place_initiative(party_w, log_w)
 	_place_log(log_w, short, narrow)
 	_place_hotbar(view, short)
+	_place_turn_banner()
 	_place_center_panel(slots.get("reaction"), 440.0, 160.0)
 	_place_center_panel(slots.get("lobby"), 560.0, 420.0)
 	if slots.get("party_select") is Control:
@@ -109,9 +110,9 @@ func _place_status() -> void:
 		return
 	status.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	status.offset_left = SAFE
-	status.offset_top = 10.0
-	status.offset_right = SAFE + 196.0
-	status.offset_bottom = 50.0
+	status.offset_top = 12.0
+	status.offset_right = SAFE + 220.0
+	status.offset_bottom = 56.0
 	status.grow_horizontal = Control.GROW_DIRECTION_END
 	status.grow_vertical = Control.GROW_DIRECTION_END
 
@@ -125,9 +126,9 @@ func _place_party(party_w: float, short: bool) -> void:
 	party.anchor_top = 0.0
 	party.anchor_bottom = 1.0
 	party.offset_left = SAFE
-	party.offset_top = 64.0 if not short else 52.0
+	party.offset_top = 68.0 if not short else 56.0
 	party.offset_right = SAFE + party_w
-	party.offset_bottom = -168.0 if not short else -148.0
+	party.offset_bottom = -188.0 if not short else -164.0
 	party.grow_horizontal = Control.GROW_DIRECTION_END
 	party.grow_vertical = Control.GROW_DIRECTION_BOTH
 	if party.has_method("fit_available"):
@@ -147,8 +148,8 @@ func _place_initiative(party_w: float, log_w: float) -> void:
 	bar.anchor_bottom = 0.0
 	bar.offset_left = SAFE + party_w + 12.0
 	bar.offset_right = -(SAFE + log_w + 12.0)
-	bar.offset_top = 10.0
-	bar.offset_bottom = 132.0 if view.y >= 820.0 else 112.0
+	bar.offset_top = 12.0
+	bar.offset_bottom = 196.0 if view.y >= 820.0 else 176.0
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	if bar.has_method("fit_available"):
 		bar.fit_available(maxf(view.x - party_w - log_w - SAFE * 4.0, 240.0))
@@ -164,8 +165,8 @@ func _place_log(log_w: float, short: bool, narrow: bool) -> void:
 	log_panel.anchor_bottom = 1.0
 	log_panel.offset_left = -(SAFE + log_w)
 	log_panel.offset_right = -SAFE
-	log_panel.offset_top = 148.0 if not short else 124.0
-	log_panel.offset_bottom = -168.0 if not short else -148.0
+	log_panel.offset_top = 272.0 if not short else 244.0
+	log_panel.offset_bottom = -188.0 if not short else -164.0
 	log_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	log_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	if log_panel.has_method("fit_available"):
@@ -176,7 +177,7 @@ func _place_hotbar(view: Vector2, short: bool) -> void:
 	if hotbar == null:
 		return
 	var width := minf(HOTBAR_MAX, view.x - SAFE * 2.0)
-	var height := 152.0 if not short else 136.0
+	var height := 176.0 if not short else 156.0
 	hotbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hotbar.anchor_left = 0.5
 	hotbar.anchor_right = 0.5
@@ -191,6 +192,32 @@ func _place_hotbar(view: Vector2, short: bool) -> void:
 	hotbar.custom_minimum_size = Vector2(minf(width, 720.0), height)
 	if hotbar.has_method("fit_available"):
 		hotbar.fit_available(width, short)
+
+func ribbon_bottom() -> float:
+	var bar := slots.get("initiative") as Control
+	if bar == null:
+		return 196.0
+	var rect := bar.get_global_rect()
+	if rect.size.y > 1.0:
+		return rect.end.y
+	return bar.offset_bottom
+
+func _place_turn_banner() -> void:
+	var banner := get_node_or_null("TurnBanner") as Control
+	if banner == null and get_parent() != null:
+		banner = get_parent().get_node_or_null("TurnBanner") as Control
+	if banner == null:
+		return
+	var top := ribbon_bottom() + 12.0
+	banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	banner.anchor_left = 0.5
+	banner.anchor_right = 0.5
+	banner.anchor_top = 0.0
+	banner.anchor_bottom = 0.0
+	banner.offset_left = -280.0
+	banner.offset_right = 280.0
+	banner.offset_top = top
+	banner.offset_bottom = top + 52.0
 
 func _place_center_panel(node: Variant, max_w: float, max_h: float) -> void:
 	if not (node is Control):

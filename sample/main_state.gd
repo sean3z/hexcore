@@ -9510,6 +9510,18 @@ func _on_party_bar_member(actor_id: String) -> void:
 		player_id = str(_actor_in(state, actor_id).get("player_id", player_id))
 
 
+func _place_turn_banner() -> void:
+	if turn_banner == null:
+		return
+	var top := 208.0
+	if hud_root != null and hud_root.has_method("ribbon_bottom"):
+		top = float(hud_root.ribbon_bottom()) + 12.0
+	turn_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	turn_banner.offset_left = -280
+	turn_banner.offset_right = 280
+	turn_banner.offset_top = top
+	turn_banner.offset_bottom = top + 52.0
+
 func _maybe_turn_banner() -> void:
 	if str(state.get("mode", "")) != "combat":
 		last_banner_turn = ""
@@ -9530,16 +9542,18 @@ func _maybe_turn_banner() -> void:
 		turn_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 		turn_banner.offset_left = -280
 		turn_banner.offset_right = 280
-		turn_banner.offset_top = 212
-		turn_banner.offset_bottom = 262
 		turn_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hud.add_child(turn_banner)
+	_place_turn_banner()
 	turn_banner.text = _actor_display_name(current)
 	turn_banner.visible = true
 	turn_banner.modulate.a = 0.0
 	var tween := create_tween()
 	tween.tween_property(turn_banner, "modulate:a", 1.0, 0.14)
-	tween.tween_interval(0.7)
+	if theme_shot_kind == "hud":
+		tween.tween_interval(8.0)
+	else:
+		tween.tween_interval(0.7)
 	tween.tween_property(turn_banner, "modulate:a", 0.0, 0.18)
 
 

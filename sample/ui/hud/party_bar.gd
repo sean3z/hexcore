@@ -28,7 +28,7 @@ func fit_available(width: float, height: float, short: bool) -> void:
 	for actor in last_actors:
 		if str(actor.get("side", "")) == "party":
 			members += 1
-	compact = short or (members > 0 and height < float(members) * 128.0)
+	compact = short or (members > 0 and height < float(members) * 168.0)
 	if not last_actors.is_empty():
 		_rebuild()
 
@@ -41,7 +41,7 @@ func _rebuild() -> void:
 			continue
 		var card := PanelContainer.new()
 		card.theme_type_variation = &"PortraitFrame"
-		card.custom_minimum_size = Vector2(card_width, 96.0 if compact else 128.0)
+		card.custom_minimum_size = Vector2(card_width, 112.0 if compact else 164.0)
 		var box := VBoxContainer.new()
 		card.add_child(box)
 		var crest := TextureRect.new()

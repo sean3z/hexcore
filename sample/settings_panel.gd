@@ -136,7 +136,7 @@ func _apply_scale(value: float) -> void:
 	get_tree().root.content_scale_factor = value
 	var theme_res: Theme = theme
 	if theme_res != null:
-		theme_res.default_font_size = int(round(18.0 * value))
+		theme_res.default_font_size = int(round(24.0 * value))
 	var viewport := get_viewport()
 	if viewport != null:
 		viewport.size_changed.emit()

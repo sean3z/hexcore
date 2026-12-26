@@ -57,7 +57,7 @@ func _place(anchor: Vector2) -> void:
 	if popup_size.x < 8.0:
 		popup_size = size
 	var x := clampf(anchor.x - popup_size.x * 0.5, 8.0, maxf(8.0, view.x - popup_size.x - 8.0))
-	var y := clampf(anchor.y - popup_size.y - 12.0 - float(stack_index) * (popup_size.y + 8.0), 8.0, maxf(8.0, view.y - popup_size.y - 8.0))
+	var y := clampf(anchor.y - popup_size.y - 52.0 - float(stack_index) * (popup_size.y + 8.0), 8.0, maxf(8.0, view.y - popup_size.y - 8.0))
 	position = Vector2(x, y)
 
 func _row_for(entry: Dictionary) -> Control:

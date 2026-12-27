@@ -1,4 +1,5 @@
 enable_language(C)
+find_package(Python3 3.4 REQUIRED)
 
 add_library(hexcore_tweetnacl STATIC
   third_party/tweetnacl/tweetnacl.c
@@ -37,8 +38,40 @@ else()
   set_source_files_properties(src/glibc_compat.c PROPERTIES COMPILE_FLAGS "-std=gnu17")
 endif()
 
+set(HEXCORE_EMBEDDED_SCHEMAS ${CMAKE_CURRENT_BINARY_DIR}/embedded_schemas.cpp)
+add_custom_command(
+  OUTPUT ${HEXCORE_EMBEDDED_SCHEMAS}
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/embed_schemas.py
+          ${CMAKE_SOURCE_DIR}/schemas/v1 ${HEXCORE_EMBEDDED_SCHEMAS}
+  DEPENDS ${CMAKE_SOURCE_DIR}/tools/embed_schemas.py
+          ${CMAKE_SOURCE_DIR}/schemas/v1/assets.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/model_base.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/campaign.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/item.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/pack.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/background.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/character.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/class.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/creature.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/dialogue.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/encounter.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/light.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/loot.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/model_fallback.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/npc.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/quest.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/race.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/rules.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/shop.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/sounds.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/spell.schema.yaml
+  VERBATIM
+)
+
 add_library(hexcore STATIC
   src/glibc_compat.c
+  src/files.cpp
+  ${HEXCORE_EMBEDDED_SCHEMAS}
   src/ability.cpp
   src/actor.cpp
   src/check.cpp

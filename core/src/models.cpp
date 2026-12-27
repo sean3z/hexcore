@@ -2,6 +2,7 @@
 #include "hexcore/models.hpp"
 
 #include "hexcore/assets.hpp"
+#include "hexcore/files.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/inventory.hpp"
 #include "yaml_io.hpp"
@@ -221,7 +222,7 @@ ModelCatalog load_model_catalog(const std::string& pack_dir, const std::string& 
   const fs::path pack(pack_dir);
   const fs::path base_dir = pack / "model_bases";
   const std::string base_schema = schema_root + "/model_base.schema.yaml";
-  if (fs::exists(base_dir) && fs::is_directory(base_dir) && fs::exists(base_schema)) {
+  if (directory_exists(base_dir.generic_string()) && file_exists(base_schema)) {
     std::vector<fs::path> files;
     for (const auto& entry : fs::directory_iterator(base_dir)) {
       if (entry.is_regular_file() &&
@@ -237,7 +238,7 @@ ModelCatalog load_model_catalog(const std::string& pack_dir, const std::string& 
   }
   const fs::path fallback_path = pack / "model_fallbacks.yaml";
   const std::string fallback_schema = schema_root + "/model_fallback.schema.yaml";
-  if (fs::exists(fallback_path) && fs::exists(fallback_schema)) {
+  if (file_exists(fallback_path.generic_string()) && file_exists(fallback_schema)) {
     catalog.fallbacks = load_model_fallbacks_file(fallback_path.string(), fallback_schema);
     catalog.id_fallbacks = load_model_id_fallbacks_file(fallback_path.string(), fallback_schema);
   }
@@ -294,9 +295,12 @@ bool model_asset_exists(const ModelCatalog& catalog, const std::string& ref) {
       candidates.push_back(fs::path(root) / "extras" / after);
     }
   }
+  if (file_exists(resolved)) {
+    return true;
+  }
   for (const fs::path& candidate : candidates) {
     std::error_code ec;
-    if (!candidate.empty() && fs::exists(candidate, ec)) {
+    if (!candidate.empty() && (fs::exists(candidate, ec) || file_exists(candidate.generic_string()))) {
       return true;
     }
   }

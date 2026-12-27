@@ -2,6 +2,7 @@
 #include "hexcore/assets.hpp"
 
 #include "hexcore/content.hpp"
+#include "hexcore/files.hpp"
 #include "hexcore/models.hpp"
 #include "hexcore/sounds.hpp"
 #include "yaml_io.hpp"
@@ -237,6 +238,9 @@ bool asset_file_exists(const std::string& res_path) {
   if (res_path.empty()) {
     return false;
   }
+  if (file_exists(res_path)) {
+    return true;
+  }
   const std::string root = asset_root_path();
   if (root.empty()) {
     return false;
@@ -245,14 +249,13 @@ bool asset_file_exists(const std::string& res_path) {
   if (rest.rfind("res://", 0) == 0) {
     rest = rest.substr(6);
   }
-  const fs::path base(root);
-  if (fs::exists(base / rest)) {
+  if (file_exists(path_join(root, rest))) {
     return true;
   }
-  if (rest.rfind("assets/", 0) == 0 && fs::exists(base / rest.substr(7))) {
+  if (rest.rfind("assets/", 0) == 0 && file_exists(path_join(root, rest.substr(7)))) {
     return true;
   }
-  return fs::exists(fs::path(res_path));
+  return false;
 }
 
 ResolvedAsset resolve_asset(const std::string& id, AssetKind kind, const std::string& icon_kind) {

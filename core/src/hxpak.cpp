@@ -2,6 +2,7 @@
 #include "hexcore/hxpak.hpp"
 
 #include "hexcore/error.hpp"
+#include "hexcore/files.hpp"
 #include "hexcore/protocol.hpp"
 #include "hexcore/zip_io.hpp"
 #include "miniz.h"
@@ -26,11 +27,8 @@ std::vector<HandshakePack> g_handshake;
 bool g_modded = false;
 
 std::string read_bytes(const fs::path& path) {
-  std::ifstream in(path, std::ios::binary);
-  if (!in) {
-    throw Error("cannot read " + path.string());
-  }
-  return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  const auto bytes = read_binary_file(path.generic_string());
+  return std::string(bytes.begin(), bytes.end());
 }
 
 void write_bytes(const fs::path& path, const std::string& bytes) {
@@ -158,8 +156,9 @@ HxpakManifest parse_manifest(const std::string& bytes) {
 }
 
 std::string zip_entry(const std::string& zip_path, const std::string& name) {
+  const auto pack_bytes = read_binary_file(zip_path);
   mz_zip_archive zip{};
-  if (!mz_zip_reader_init_file(&zip, zip_path.c_str(), 0)) {
+  if (!mz_zip_reader_init_mem(&zip, pack_bytes.data(), pack_bytes.size(), 0)) {
     throw Error("cannot open pack: " + zip_path);
   }
   std::size_t size = 0;
@@ -174,13 +173,18 @@ std::string zip_entry(const std::string& zip_path, const std::string& name) {
 }
 
 bool zip_has(const std::string& zip_path, const std::string& name) {
-  mz_zip_archive zip{};
-  if (!mz_zip_reader_init_file(&zip, zip_path.c_str(), 0)) {
+  try {
+    const auto pack_bytes = read_binary_file(zip_path);
+    mz_zip_archive zip{};
+    if (!mz_zip_reader_init_mem(&zip, pack_bytes.data(), pack_bytes.size(), 0)) {
+      return false;
+    }
+    const int index = mz_zip_reader_locate_file(&zip, name.c_str(), nullptr, 0);
+    mz_zip_reader_end(&zip);
+    return index >= 0;
+  } catch (const std::exception&) {
     return false;
   }
-  const int index = mz_zip_reader_locate_file(&zip, name.c_str(), nullptr, 0);
-  mz_zip_reader_end(&zip);
-  return index >= 0;
 }
 
 std::vector<unsigned char> official_key() {

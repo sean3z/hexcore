@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
+#include "hexcore/files.hpp"
 #include "hexcore/signals.hpp"
 
 #include "hexcore/content.hpp"
@@ -162,7 +163,7 @@ void Encounter::spawn_encounter_enemies(const std::string& encounter_ref) {
     }
   }
   const std::string schema_root =
-      (std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string();
+      resolve_runtime_schema_root(data_root_);
   const EncounterDef extra =
       load_encounter_file(join_path(data_root_, relative), join_path(schema_root, "encounter.schema.yaml"));
   const std::string creature_schema = join_path(schema_root, "creature.schema.yaml");

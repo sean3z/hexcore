@@ -10,6 +10,8 @@
 - SDK-only release zips for Linux x86_64 and Windows x86_64.
 - Leftover all-in-one game tests, player docs, and sample export paths removed.
 - 0.x API names cleaned up, with deprecated aliases listed in `docs/api.md`.
+- Player builds mount `.hxpak` packs with no environment variables. Schemas
+  are embedded, and runtime reads go through Godot `res://` paths.
 
 ## v0.1.3
 

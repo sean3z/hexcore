@@ -4,6 +4,7 @@
 #include "hexcore/assets.hpp"
 #include "hexcore/hxpak.hpp"
 #include "hexcore/pack.hpp"
+#include "hexcore/files.hpp"
 #include "hexcore/protocol.hpp"
 
 #include <godot_cpp/core/class_db.hpp>
@@ -216,16 +217,13 @@ bool HexcorePack::load_sound_map(const String& data_root) {
   try {
     const std::filesystem::path root(hexcore::play_data_root(utf8(data_root)));
     const std::filesystem::path sounds = root / "srd51" / "sounds.yaml";
-    std::filesystem::path schema = root.parent_path() / "schemas" / "v1" / "sounds.schema.yaml";
-    if (const char* schema_root = std::getenv("HEXCORE_SCHEMA_ROOT")) {
-      if (schema_root[0] != '\0') {
-        schema = std::filesystem::path(schema_root) / "sounds.schema.yaml";
-      }
-    }
-    if (!std::filesystem::exists(sounds) || !std::filesystem::exists(schema)) {
+    const std::string schema =
+        hexcore::schema_file_path(hexcore::resolve_runtime_schema_root(root.generic_string()),
+                                  "sounds.schema.yaml");
+    if (!std::filesystem::exists(sounds) || !hexcore::file_exists(schema)) {
       return false;
     }
-    sound_map_ = hexcore::load_sound_map_file(sounds.string(), schema.string());
+    sound_map_ = hexcore::load_sound_map_file(sounds.string(), schema);
     return true;
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcorePack: ") + ex.what());

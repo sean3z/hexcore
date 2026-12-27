@@ -68,6 +68,8 @@ Briarwatch Manor and Goblin Den live in `tests/fixtures/`.
 - Optional native helpers, such as a camera rig, with no styling.
 - A blank starter template in `templates/starter/`. The API is 0.x and
   unstable.
+- Player builds load `res://` content through Godot and `.hxpak` packs from
+  beside the executable or `res://packs`. Runtime schemas are embedded.
 - SDK-only releases. `tools/package_release.sh` writes one zip per
   platform with the GDExtension, lint and pack tools, schemas, SRD data,
   the starter template, docs, and licenses. See

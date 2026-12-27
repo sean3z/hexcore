@@ -18,6 +18,7 @@
 #include "hexcore/campaign.hpp"
 #include "hexcore/areas.hpp"
 #include "hexcore/runtime.hpp"
+#include "hexcore/files.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -175,7 +176,7 @@ Dictionary HexcoreEncounter::start_encounter(const String& data_root, const Stri
       campaign_->start_single_encounter(data_root_, relative);
     }
     const std::filesystem::path root(data_root_);
-    const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
+    const std::string schema_root = hexcore::resolve_runtime_schema_root(data_root_);
     const std::string rules_path = hexcore::resolve_rules_path(data_root_);
     catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
     catalog_loaded_ = true;
@@ -221,7 +222,7 @@ Dictionary HexcoreEncounter::continue_game(const String& data_root, const String
     campaign_->continue_from_save(data_root_, mount.campaign_relative,
                                   std::string(resolved.utf8().get_data()));
     const std::filesystem::path root(data_root_);
-    const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
+    const std::string schema_root = hexcore::resolve_runtime_schema_root(data_root_);
     const std::string rules_path = hexcore::resolve_rules_path(data_root_);
     catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
     catalog_loaded_ = true;
@@ -391,7 +392,7 @@ Dictionary HexcoreEncounter::start_default_combat(const String& data_root, int64
     encounter_->start();
     encounter_->set_prompt_reactions(true);
     const std::filesystem::path root(data_root_);
-    const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
+    const std::string schema_root = hexcore::resolve_runtime_schema_root(data_root_);
     const std::string rules_path = hexcore::resolve_rules_path(data_root_);
     catalog_ = hexcore::load_creation_catalog(data_root_, schema_root, rules_path);
     catalog_loaded_ = true;

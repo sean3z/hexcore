@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/session.hpp"
+#include "hexcore/files.hpp"
 
 #include "hexcore/campaign.hpp"
 #include "hexcore/narrative.hpp"
@@ -47,7 +48,7 @@ void HostSession::start_exploration(const std::string& data_root,
   encounter_ = std::make_unique<Encounter>(*dice_);
   encounter_->load_from_data_root(data_root_, encounter_relative);
   const std::string schema_root =
-      (std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string();
+      resolve_runtime_schema_root(data_root_);
   const std::string rules_path = resolve_rules_path(data_root_);
   catalog_ = load_creation_catalog(data_root_, schema_root, rules_path);
   campaign_.reset();
@@ -65,7 +66,7 @@ void HostSession::start_campaign(const std::string& data_root, const std::string
   campaign_ = std::make_unique<CampaignSession>(*dice_, *encounter_);
   campaign_->start(data_root_, campaign_relative);
   const std::string schema_root =
-      (std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string();
+      resolve_runtime_schema_root(data_root_);
   const std::string rules_path = resolve_rules_path(data_root_);
   catalog_ = load_creation_catalog(data_root_, schema_root, rules_path);
   finish_lobby_setup(max_players);

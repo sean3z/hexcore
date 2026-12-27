@@ -2,6 +2,7 @@
 #include "hexcore/zip_io.hpp"
 
 #include "hexcore/error.hpp"
+#include "hexcore/files.hpp"
 
 #include "miniz.h"
 
@@ -58,8 +59,9 @@ void write_file(const fs::path& path, const void* data, std::size_t size) {
 }  // namespace
 
 void extract_zip_archive(const std::string& zip_path, const std::string& dest_dir) {
+  const auto pack_bytes = read_binary_file(zip_path);
   mz_zip_archive zip{};
-  if (!mz_zip_reader_init_file(&zip, zip_path.c_str(), 0)) {
+  if (!mz_zip_reader_init_mem(&zip, pack_bytes.data(), pack_bytes.size(), 0)) {
     throw Error("failed to open zip pack: " + zip_path);
   }
   try {

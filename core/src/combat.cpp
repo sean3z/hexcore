@@ -926,7 +926,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
         std::filesystem::path(load_root) / "srd51" / "sounds.yaml";
     const std::filesystem::path sounds_schema =
         std::filesystem::path(schema_root) / "sounds.schema.yaml";
-    if (std::filesystem::exists(sounds_path) && file_exists(sounds_schema)) {
+    if (std::filesystem::exists(sounds_path) && file_exists(sounds_schema.string())) {
       sound_map_ = load_sound_map_file(sounds_path.string(), sounds_schema.string());
     }
   }

@@ -856,6 +856,11 @@ CampaignSave campaign_save_from_json(const std::string& json) {
 }
 
 void save_campaign_file(const CampaignSave& save, const std::string& path) {
+  const std::filesystem::path parent = std::filesystem::path(path).parent_path();
+  if (!parent.empty()) {
+    std::error_code ec;
+    std::filesystem::create_directories(parent, ec);
+  }
   std::ofstream out(path);
   if (!out) {
     throw Error("failed to write campaign save: " + path);

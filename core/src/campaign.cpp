@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/campaign.hpp"
+#include "hexcore/files.hpp"
 
 #include "hexcore/assets.hpp"
 #include "hexcore/check.hpp"
@@ -1103,7 +1104,7 @@ void CampaignSession::continue_from_save(const std::string& data_root,
   const CampaignSave save = load_campaign_save_file(save_path);
   data_root_ = play_root;
   const std::string schema_root =
-      (std::filesystem::path(play_root).parent_path() / "schemas" / "v1").string();
+      resolve_runtime_schema_root(play_root);
   std::string campaign_path = join_path(play_root, campaign_relative);
   if (!std::filesystem::exists(campaign_path)) {
     const MountedPack mount = active_mount();
@@ -1117,7 +1118,7 @@ void CampaignSession::continue_from_save(const std::string& data_root,
   }
   campaign_ = load_campaign_file(
       campaign_path,
-      join_path((std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string(),
+      join_path(resolve_runtime_schema_root(data_root_),
                 "campaign.schema.yaml"));
   campaign_active_ = true;
   doors_.clear();
@@ -1144,7 +1145,7 @@ void CampaignSession::start(const std::string& data_root, const std::string& cam
   }
   data_root_ = play_root;
   const std::string schema_root =
-      (std::filesystem::path(play_root).parent_path() / "schemas" / "v1").string();
+      resolve_runtime_schema_root(play_root);
   std::string campaign_path = join_path(play_root, campaign_relative);
   if (!std::filesystem::exists(campaign_path)) {
     const MountedPack mount = active_mount();
@@ -1159,7 +1160,7 @@ void CampaignSession::start(const std::string& data_root, const std::string& cam
     }
   }
   campaign_ = load_campaign_file(campaign_path,
-                                 join_path((std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string(),
+                                 join_path(resolve_runtime_schema_root(data_root_),
                                            "campaign.schema.yaml"));
   campaign_active_ = true;
   doors_.clear();

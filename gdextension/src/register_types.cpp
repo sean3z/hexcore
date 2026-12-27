@@ -9,6 +9,8 @@
 #include "hexcore_engine.h"
 #include "hexcore_pack.h"
 #include "hexcore_session.h"
+#include "godot_file_access.h"
+#include "hexcore/files.hpp"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/classes/engine.hpp>
@@ -25,6 +27,7 @@ void initialize_hexcore_module(ModuleInitializationLevel level) {
   if (level != MODULE_INITIALIZATION_LEVEL_SCENE) {
     return;
   }
+  hexcore::install_godot_file_access();
   GDREGISTER_CLASS(HexcoreDice);
   GDREGISTER_CLASS(HexcoreEncounter);
   GDREGISTER_CLASS(HexcoreSession);
@@ -52,6 +55,7 @@ void uninitialize_hexcore_module(ModuleInitializationLevel level) {
     memdelete(hexcore_singleton);
     hexcore_singleton = nullptr;
   }
+  hexcore::set_file_access(nullptr);
 }
 
 extern "C" {

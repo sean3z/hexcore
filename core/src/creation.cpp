@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/creation.hpp"
+#include "hexcore/files.hpp"
 
 #include "hexcore/actor.hpp"
 #include "hexcore/class_features.hpp"
@@ -759,7 +760,7 @@ CreationCatalog load_creation_catalog(const std::string& data_root, const std::s
   const std::string play_root = play_data_root(data_root);
   const std::string play_schema =
       schema_root.empty()
-          ? (std::filesystem::path(play_root).parent_path() / "schemas" / "v1").string()
+          ? resolve_runtime_schema_root(play_root)
           : schema_root;
   const std::string play_rules = rules_path.empty() ? resolve_rules_path(play_root) : rules_path;
   CreationCatalog catalog;

@@ -84,3 +84,14 @@ Put consumer art under the `Hexcore.assets` convention, or override a path
 in `assets.yaml`. The starter ships placeholder files only.
 
 See [api.md](api.md) for every `Hexcore` sub-object method and signal.
+
+## Player build
+
+A player build contains the game executable, its libraries, the `.pck`, and
+optional `.hxpak` packs. Hexcore reads `res://` content through Godot and
+loads `packs/srd51.hxpak` from beside the executable or from `res://packs`.
+Schemas are embedded in the GDExtension, so a player build does not need a
+loose `schemas/` or `data/` folder and does not need `HEXCORE_SCHEMA_ROOT`,
+`HEXCORE_DATA_ROOT`, `HEXCORE_GAME_ROOT`, or `HEXCORE_ASSET_ROOT`.
+`HEXCORE_EXTRAS_DIR` is only for optional paid extras. Editor runs still
+read the project folder.

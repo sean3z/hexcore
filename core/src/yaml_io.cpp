@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "yaml_io.hpp"
 
+#include "hexcore/files.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -409,22 +411,14 @@ void reject_unsafe_input(std::string_view text, const std::string& path) {
 }
 
 std::string read_file(const std::string& path) {
-  std::ifstream in(path, std::ios::binary);
-  if (!in) {
+  std::string text;
+  try {
+    text = read_text_file(path);
+  } catch (const std::exception&) {
     throw Error(path, 1, 1, {}, "failed to open file: " + path);
   }
-  in.seekg(0, std::ios::end);
-  const auto size = in.tellg();
-  if (size < 0) {
-    throw Error(path, 1, 1, {}, "failed to read file: " + path);
-  }
-  if (static_cast<std::uint64_t>(size) > kMaxYamlBytes) {
+  if (text.size() > kMaxYamlBytes) {
     throw Error(path, 1, 1, {}, "YAML input exceeds size cap");
-  }
-  in.seekg(0, std::ios::beg);
-  std::string text(static_cast<std::size_t>(size), '\0');
-  if (size > 0) {
-    in.read(text.data(), size);
   }
   reject_unsafe_input(text, path);
   return text;

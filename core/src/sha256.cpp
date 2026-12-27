@@ -2,6 +2,7 @@
 #include "hexcore/hxpak.hpp"
 
 #include "hexcore/error.hpp"
+#include "hexcore/files.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -97,21 +98,12 @@ std::string sha256_hex(const std::string& bytes) {
 }
 
 std::string sha256_file(const std::string& path) {
-  std::FILE* file = std::fopen(path.c_str(), "rb");
-  if (file == nullptr) {
+  try {
+    const auto bytes = read_binary_file(path);
+    return sha256_bytes(bytes.data(), bytes.size());
+  } catch (const std::exception&) {
     throw Error("cannot hash file: " + path);
   }
-  std::string bytes;
-  char buffer[4096];
-  while (true) {
-    const std::size_t got = std::fread(buffer, 1, sizeof(buffer), file);
-    if (got == 0) {
-      break;
-    }
-    bytes.append(buffer, got);
-  }
-  std::fclose(file);
-  return sha256_hex(bytes);
 }
 
 }  // namespace hexcore

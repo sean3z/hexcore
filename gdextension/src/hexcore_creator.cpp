@@ -5,6 +5,7 @@
 #include "hexcore/error.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/runtime.hpp"
+#include "hexcore/files.hpp"
 
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -138,7 +139,7 @@ Dictionary HexcoreCreator::load_catalog(const String& data_root, int64_t seed) {
   try {
     const std::string play_root = hexcore::play_data_root(utf8(data_root));
     const std::filesystem::path root(play_root);
-    const std::string schema_root = (root.parent_path() / "schemas" / "v1").string();
+    const std::string schema_root = hexcore::resolve_runtime_schema_root(play_root);
     const std::string rules_path = hexcore::resolve_rules_path(play_root);
     catalog_ = hexcore::load_creation_catalog(play_root, schema_root, rules_path);
     if (live_) {

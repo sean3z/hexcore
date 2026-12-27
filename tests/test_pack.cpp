@@ -6,8 +6,11 @@
 #include "hexcore/dice.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/lint.hpp"
+#include "hexcore/hxpak.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/zip_io.hpp"
+
+#include <cstdlib>
 
 #include <filesystem>
 #include <fstream>
@@ -303,4 +306,51 @@ void test_pack() {
   const MountedPack remount =
       mount_campaign_pack(root, root + "/tests/fixtures/briarwatch_manor", cache.string());
   CHECK(std::filesystem::exists(remount.data_root + "/srd51/campaigns/briarwatch_manor.yaml"));
+
+  // Player-style layout: packs next to the game, no data/ dir, no env roots.
+  const auto player = make_temp("player-packs");
+  std::filesystem::create_directories(player / "packs");
+  const auto srd_src = make_temp("player-srd-src");
+  std::filesystem::copy(root + "/data/srd51", srd_src,
+                        std::filesystem::copy_options::recursive);
+  write_text(srd_src / "pack.yaml",
+             "schema_version: 1\nid: srd51\nname: SRD 5.1\nversion: 0.1.0\ncampaign: campaigns/none.yaml\n");
+  hexcore::build_hxpak(srd_src.string(), (player / "packs" / "srd51.hxpak").string());
+  hexcore::build_hxpak(root + "/tests/fixtures/goblin_den",
+                       (player / "packs" / "goblin_den.hxpak").string());
+  const char* saved_schema = std::getenv("HEXCORE_SCHEMA_ROOT");
+  const char* saved_data = std::getenv("HEXCORE_DATA_ROOT");
+  const char* saved_game = std::getenv("HEXCORE_GAME_ROOT");
+  const std::string saved_schema_text = saved_schema == nullptr ? "" : saved_schema;
+  const std::string saved_data_text = saved_data == nullptr ? "" : saved_data;
+  const std::string saved_game_text = saved_game == nullptr ? "" : saved_game;
+  unsetenv("HEXCORE_SCHEMA_ROOT");
+  unsetenv("HEXCORE_DATA_ROOT");
+  unsetenv("HEXCORE_GAME_ROOT");
+  unsetenv("HEXCORE_ASSET_ROOT");
+  set_active_campaign_pack("");
+  const auto player_cache = make_temp("player-packs-cache");
+  const MountedPack player_mount = mount_campaign_pack(
+      player.string(), (player / "packs" / "goblin_den.hxpak").string(), player_cache.string());
+  CHECK(std::filesystem::exists(player_mount.data_root + "/srd51/creatures/goblin.yaml"));
+  CHECK(std::filesystem::exists(player_mount.data_root + "/srd51/campaigns/goblin_den.yaml"));
+  CHECK(std::filesystem::exists(std::filesystem::path(player_mount.data_root).parent_path() /
+                                "schemas" / "v1" / "campaign.schema.yaml"));
+  DiceEngine player_dice(11);
+  Encounter player_encounter(player_dice);
+  player_encounter.load_from_data_root(player_mount.data_root,
+                                       "srd51/encounters/sample_skirmish.yaml");
+  player_encounter.start();
+  CHECK(player_encounter.started());
+  if (!saved_schema_text.empty()) {
+    setenv("HEXCORE_SCHEMA_ROOT", saved_schema_text.c_str(), 1);
+  }
+  if (!saved_data_text.empty()) {
+    setenv("HEXCORE_DATA_ROOT", saved_data_text.c_str(), 1);
+  }
+  if (!saved_game_text.empty()) {
+    setenv("HEXCORE_GAME_ROOT", saved_game_text.c_str(), 1);
+  }
+  set_active_campaign_pack(root + "/tests/fixtures/briarwatch_manor");
+  mount_campaign_pack(root, root + "/tests/fixtures/briarwatch_manor", cache.string());
 }

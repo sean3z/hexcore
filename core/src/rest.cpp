@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
+#include "hexcore/files.hpp"
 #include "hexcore/signals.hpp"
 
 #include "hexcore/content.hpp"
@@ -210,7 +211,7 @@ void Encounter::spawn_interrupt_encounter(const std::string& encounter_ref) {
     return;
   }
   const std::string schema_root =
-      (std::filesystem::path(data_root_).parent_path() / "schemas" / "v1").string();
+      resolve_runtime_schema_root(data_root_);
   const EncounterDef def =
       load_encounter_file(path.string(),
                           (std::filesystem::path(schema_root) / "encounter.schema.yaml").string());

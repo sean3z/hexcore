@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
+#include "hexcore/files.hpp"
 #include "hexcore/signals.hpp"
 
 #include "hexcore/class_features.hpp"
@@ -903,7 +904,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
                                    const std::string& encounter_relative) {
   std::string load_root = play_data_root(data_root);
   const std::string schema_root =
-      (std::filesystem::path(load_root).parent_path() / "schemas" / "v1").string();
+      resolve_runtime_schema_root(load_root);
   const EncounterDef def = load_encounter_file(
       join_path(load_root, encounter_relative),
       join_path(schema_root, "encounter.schema.yaml"));
@@ -925,7 +926,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
         std::filesystem::path(load_root) / "srd51" / "sounds.yaml";
     const std::filesystem::path sounds_schema =
         std::filesystem::path(schema_root) / "sounds.schema.yaml";
-    if (std::filesystem::exists(sounds_path) && std::filesystem::exists(sounds_schema)) {
+    if (std::filesystem::exists(sounds_path) && file_exists(sounds_schema)) {
       sound_map_ = load_sound_map_file(sounds_path.string(), sounds_schema.string());
     }
   }
@@ -1030,7 +1031,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
   classes_.clear();
   const std::string class_schema = join_path(schema_root, "class.schema.yaml");
   const std::filesystem::path class_dir = std::filesystem::path(load_root) / "srd51" / "classes";
-  if (std::filesystem::exists(class_schema) && std::filesystem::exists(class_dir)) {
+  if (file_exists(class_schema) && std::filesystem::exists(class_dir)) {
     for (const auto& entry : std::filesystem::directory_iterator(class_dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".yaml") {
         continue;
@@ -1061,7 +1062,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
   races_.clear();
   const std::string race_schema = join_path(schema_root, "race.schema.yaml");
   const std::filesystem::path race_dir = std::filesystem::path(load_root) / "srd51" / "races";
-  if (std::filesystem::exists(race_schema) && std::filesystem::exists(race_dir)) {
+  if (file_exists(race_schema) && std::filesystem::exists(race_dir)) {
     for (const auto& entry : std::filesystem::directory_iterator(race_dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".yaml") {
         continue;
@@ -1130,7 +1131,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
       light_file = "srd51/lights/" + source.kind + ".yaml";
     }
     const std::string light_path = join_path(load_root, light_file);
-    if (std::filesystem::exists(light_path) && std::filesystem::exists(light_schema)) {
+    if (std::filesystem::exists(light_path) && file_exists(light_schema)) {
       const LightDef catalog = load_light_file(light_path, light_schema);
       if (source.bright_feet <= 0) {
         source.bright_feet = catalog.bright_feet;

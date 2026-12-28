@@ -48,6 +48,7 @@ struct CampaignDoor {
   int perception_dc = 15;
   std::string name;
   std::vector<std::pair<int, int>> cells;
+  int travel_hours = 0;
 };
 
 struct CampaignEndingVariant {
@@ -182,6 +183,8 @@ class CampaignSession {
   void apply_party_progress_from_actors();
   // Development helper: jump straight to a room's start entry.
   void dev_enter_room(const std::string& room_id);
+  // Advances the rest clock of the live encounter.
+  void advance_time(int hours) { encounter_.advance_time(hours); }
 
  private:
   const CampaignRoom* find_room(const std::string& id) const;

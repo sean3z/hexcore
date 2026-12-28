@@ -122,7 +122,9 @@ spawn points, and doors with cells plus closed or locked state.
 `tests/fixtures/briarwatch_manor/campaigns/briarwatch_manor.yaml` connects the entry hall,
 dining hall, west gallery, servants hall, chapel, crypt, and sanctum.
 Walking onto an open door cell out of initiative loads the next map and
-carries the party over. Transitions are refused during initiative. The
+carries the party over. Transitions are refused during initiative. A door can set an optional
+`travel_hours`; walking through it then advances the rest clock by that many
+hours. The
 dining hall west door starts locked; Pell's quest unlocks it into the west
 gallery. The chapel north door is hidden until a Perception check finds it.
 

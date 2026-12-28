@@ -72,6 +72,7 @@ class HexcoreEncounter : public RefCounted {
   void set_formation(const String& formation);
   Dictionary submit_select_leader(const String& actor_id, const String& player_id);
   Dictionary submit_claim(const String& actor_id, const String& player_id);
+  Dictionary advance_time(int64_t hours);
   Dictionary advance_exploration(double seconds);
   Dictionary run_ai();
   Array get_combat_log() const;

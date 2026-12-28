@@ -186,8 +186,9 @@ void test_vision() {
   CHECK(notice.mode() == PlayMode::Combat);
   CHECK(order_contains(notice, "fighter"));
   CHECK(order_contains(notice, "goblin-1"));
-  CHECK(!order_contains(notice, "wizard"));
-  CHECK(!notice.find_actor("wizard")->in_combat);
+  // Single-player followers catch up and join when the leader starts combat.
+  CHECK(order_contains(notice, "wizard"));
+  CHECK(notice.find_actor("wizard")->in_combat);
   CHECK(notice.find_actor("fighter")->in_combat);
 
   DiceEngine dice_hide(19);
@@ -412,4 +413,57 @@ void test_vision() {
   CHECK(split.vision_owner_of(*split.find_actor("cleric")).empty());
   split.set_shared_party_vision(true);
   CHECK(split.player_can_see_actor("player-2", *split.find_actor("goblin-1")));
+}
+
+void test_single_player_follower_joins() {
+  using namespace hexcore;
+
+  // Single player: the wizard is picked as leader, then leadership goes back
+  // to the fighter. The wizard must follow the fighter again and join the
+  // Captain-style fight even when it is outside the join radius.
+  DiceEngine dice(3);
+  Encounter solo(dice);
+  solo.load_from_data_root(data_root(), "srd51/encounters/sample_exploration.yaml");
+  solo.start_exploration();
+  solo.setup_single_player("player-1", "fighter");
+  CHECK(solo.submit(intent(IntentType::SelectLeader, "wizard")).ok);
+  CHECK(solo.submit(intent(IntentType::SelectLeader, "fighter")).ok);
+  CHECK_EQ(solo.leader_id(), "fighter");
+  CHECK(!solo.find_actor("wizard")->control.is_player());
+  CHECK_EQ(solo.find_actor("wizard")->follow_target_id, "fighter");
+  solo.set_world_for_test("fighter", cell_center_feet(GridPos{20, 6}));
+  solo.set_world_for_test("wizard", cell_center_feet(GridPos{1, 3}));
+  solo.set_world_for_test("cleric", cell_center_feet(GridPos{19, 7}));
+  solo.set_world_for_test("goblin-1", cell_center_feet(GridPos{21, 6}));
+  solo.set_world_for_test("goblin-2", cell_center_feet(GridPos{22, 12}));
+  solo.set_world_for_test("wolf", cell_center_feet(GridPos{22, 1}));
+  solo.set_world_for_test("skeleton", cell_center_feet(GridPos{23, 12}));
+  CHECK(solo.evaluate_notice());
+  CHECK(solo.mode() == PlayMode::Combat);
+  CHECK(solo.find_actor("wizard")->in_combat);
+  CHECK(order_contains(solo, "wizard"));
+  CHECK(solo.find_actor("cleric")->in_combat);
+
+  // Co-op: a player-controlled wizard outside the bubble stays in free roam.
+  DiceEngine coop_dice(21);
+  Encounter coop(coop_dice);
+  coop.load_from_data_root(data_root(), "srd51/encounters/sample_exploration.yaml");
+  coop.start_exploration();
+  coop.set_connected_players({"player-a", "player-b"}, "player-a");
+  Intent claim_f = intent(IntentType::ClaimControl, "fighter");
+  claim_f.player_id = "player-a";
+  Intent claim_w = intent(IntentType::ClaimControl, "wizard");
+  claim_w.player_id = "player-b";
+  CHECK(coop.submit(claim_f).ok);
+  CHECK(coop.submit(claim_w).ok);
+  coop.set_world_for_test("fighter", cell_center_feet(GridPos{20, 6}));
+  coop.set_world_for_test("wizard", cell_center_feet(GridPos{1, 3}));
+  coop.set_world_for_test("cleric", cell_center_feet(GridPos{19, 7}));
+  coop.set_world_for_test("goblin-1", cell_center_feet(GridPos{21, 6}));
+  coop.set_world_for_test("goblin-2", cell_center_feet(GridPos{22, 12}));
+  coop.set_world_for_test("wolf", cell_center_feet(GridPos{22, 11}));
+  coop.set_world_for_test("skeleton", cell_center_feet(GridPos{23, 12}));
+  CHECK(coop.evaluate_notice());
+  CHECK(coop.find_actor("fighter")->in_combat);
+  CHECK(!coop.find_actor("wizard")->in_combat);
 }

@@ -51,6 +51,7 @@ void test_modifiers();
 void test_content();
 void test_combat();
 void test_vision();
+void test_single_player_follower_joins();
 void test_rules_depth();
 void test_protocol();
 void test_session();

@@ -164,6 +164,32 @@ IntentResult Encounter::resolve_claim_control(const Intent& intent) {
   return result;
 }
 
+namespace {
+
+// Single player means at most one connected player and no two party members
+// claimed by different players.
+bool single_player_party(const std::vector<Actor>& actors,
+                         const std::vector<std::string>& connected) {
+  if (connected.size() > 1) {
+    return false;
+  }
+  std::string owner;
+  for (const Actor& actor : actors) {
+    if (actor.side != Side::Party || !actor.control.is_player() ||
+        actor.control.player_id.empty()) {
+      continue;
+    }
+    if (owner.empty()) {
+      owner = actor.control.player_id;
+    } else if (owner != actor.control.player_id) {
+      return false;
+    }
+  }
+  return true;
+}
+
+}  // namespace
+
 IntentResult Encounter::resolve_select_leader(const Intent& intent) {
   Actor* actor = find_actor(intent.actor_id);
   if (actor == nullptr || actor->side != Side::Party || !actor->conscious()) {
@@ -174,12 +200,19 @@ IntentResult Encounter::resolve_select_leader(const Intent& intent) {
     actor->control = player_owner(intent.player_id);
   }
   actor->follow_target_id.clear();
+  // Single player: a member picked as leader earlier stays player-controlled.
+  // Hand it back to the AI so it follows the new leader again. In co-op a
+  // player-controlled member belongs to another player and keeps its control.
+  const bool single_player = single_player_party(actors_, connected_players_);
   for (Actor& other : actors_) {
     if (other.side != Side::Party || other.id == actor->id) {
       continue;
     }
     if (other.control.kind == ControlKind::Player) {
-      continue;
+      if (!single_player) {
+        continue;
+      }
+      other.control = ai_owner();
     }
     other.follow_target_id = leader_id_;
     other.control = ai_owner();
@@ -1321,6 +1354,25 @@ void Encounter::enter_combat(const std::string& reason) {
 
   // Pull anyone already inside the radius of a seed combatant.
   try_join_from_roam();
+
+  // Single-player followers who fell behind catch up and join when the leader
+  // starts combat. A co-op player outside the bubble stays in free roam.
+  if (single_player_party(actors_, connected_players_)) {
+    for (Actor& actor : actors_) {
+      if (actor.side != Side::Party || actor.in_combat || !actor.conscious() ||
+          !actor.follows() || actor.control.kind == ControlKind::Player) {
+        continue;
+      }
+      const Actor* target = find_actor(actor.follow_target_id);
+      if (target == nullptr || !target->in_combat) {
+        continue;
+      }
+      const WorldPos slot = follow_slot(actor, *target);
+      actor.world = slot;
+      sync_grid_from_world(actor);
+      join_combatant(actor, "caught up to the leader");
+    }
+  }
 
   std::vector<Combatant> combatants;
   for (const Actor& actor : actors_) {

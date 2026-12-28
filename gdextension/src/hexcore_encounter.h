@@ -119,6 +119,11 @@ class HexcoreEncounter : public RefCounted {
   bool last_econ_reaction_ = false;
   int last_econ_move_ = -1;
   int last_econ_speed_ = -1;
+  mutable const hexcore::Encounter* cached_fog_encounter_ = nullptr;
+  mutable std::uint64_t cached_fog_revision_ = 0;
+  mutable std::string cached_fog_room_;
+  mutable std::string cached_fog_encounter_id_;
+  mutable Array cached_fog_;
 };
 
 }  // namespace godot

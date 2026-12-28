@@ -639,20 +639,33 @@ Dictionary HexcoreEncounter::get_state() const {
   }
   state["lights"] = lights;
 
-  Array fog;
-  for (int y = 0; y < encounter_->map().height; ++y) {
-    for (int x = 0; x < encounter_->map().width; ++x) {
-      Dictionary cell;
-      cell["x"] = x;
-      cell["y"] = y;
-      const hexcore::FogState fog_state = encounter_->party_fog_at(hexcore::GridPos{x, y});
-      cell["state"] = fog_state == hexcore::FogState::Visible
-                          ? "visible"
-                          : (fog_state == hexcore::FogState::Explored ? "explored" : "unseen");
-      fog.push_back(cell);
+  const std::uint64_t fog_rev = encounter_->fog_revision();
+  const std::string cur_room = campaign_ ? campaign_->current_room() : std::string();
+  const std::string cur_enc_id = encounter_->encounter_id();
+  if (cached_fog_encounter_ != encounter_.get() || cached_fog_revision_ != fog_rev ||
+      cached_fog_room_ != cur_room || cached_fog_encounter_id_ != cur_enc_id ||
+      cached_fog_.is_empty()) {
+    Array fog;
+    for (int y = 0; y < encounter_->map().height; ++y) {
+      for (int x = 0; x < encounter_->map().width; ++x) {
+        Dictionary cell;
+        cell["x"] = x;
+        cell["y"] = y;
+        const hexcore::FogState fog_state = encounter_->party_fog_at(hexcore::GridPos{x, y});
+        cell["state"] = fog_state == hexcore::FogState::Visible
+                            ? "visible"
+                            : (fog_state == hexcore::FogState::Explored ? "explored" : "unseen");
+        fog.push_back(cell);
+      }
     }
+    cached_fog_ = fog;
+    cached_fog_encounter_ = encounter_.get();
+    cached_fog_revision_ = fog_rev;
+    cached_fog_room_ = cur_room;
+    cached_fog_encounter_id_ = cur_enc_id;
   }
-  state["fog"] = fog;
+  state["fog_revision"] = static_cast<int64_t>(fog_rev);
+  state["fog"] = cached_fog_;
 
   Array anchors;
   for (const hexcore::WorldPos& anchor : encounter_->combat_zone_anchors()) {

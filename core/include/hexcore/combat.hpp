@@ -359,6 +359,7 @@ class Encounter {
   LightLevel perceived_light_of(const Actor& viewer, const Actor& target) const;
   bool party_can_see_actor(const Actor& target) const;
   FogState party_fog_at(GridPos cell) const;
+  std::uint64_t fog_revision() const;
   bool shared_party_vision() const { return rules_.shared_party_vision; }
   void set_shared_party_vision(bool enabled) { rules_.shared_party_vision = enabled; }
   std::string vision_owner_of(const Actor& actor) const;
@@ -657,6 +658,14 @@ class Encounter {
   void sync_dice_sound_events() const;
   std::vector<LightSource> lights_;
   std::vector<char> party_explored_;
+  mutable std::vector<FogState> party_fog_cache_;
+  mutable std::uint64_t party_fog_key_ = 0;
+  mutable bool party_fog_valid_ = false;
+  std::uint64_t party_explored_key_ = 0;
+  bool party_explored_valid_ = false;
+  mutable std::uint64_t fog_revision_ = 0;
+  std::uint64_t compute_fog_key() const;
+  void ensure_party_fog_cache() const;
   std::unordered_map<std::string, std::vector<char>> player_explored_;
   std::vector<std::string> deferred_join_ids_;
   std::vector<std::string> pending_round_joins_;

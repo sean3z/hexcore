@@ -805,25 +805,97 @@ bool Encounter::player_can_see_actor(const std::string& player_id,
   return false;
 }
 
+std::uint64_t Encounter::compute_fog_key() const {
+  std::uint64_t h = 14695981039346656037ULL;
+  auto mix = [&](std::uint64_t v) {
+    h ^= v;
+    h *= 1099511628211ULL;
+  };
+  mix(static_cast<std::uint64_t>(map_.width));
+  mix(static_cast<std::uint64_t>(map_.height));
+  mix(static_cast<std::uint64_t>(ambient_));
+  mix(rules_.shared_party_vision ? 1ULL : 0ULL);
+  mix(party_explored_.size());
+  for (char b : map_.blocked) {
+    mix(static_cast<std::uint64_t>(static_cast<unsigned char>(b)));
+  }
+  for (const Actor& actor : actors_) {
+    if (actor.side != Side::Party) {
+      continue;
+    }
+    mix(actor.conscious() ? 1ULL : 0ULL);
+    mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(std::lround(actor.world.x * 2.0f))));
+    mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(std::lround(actor.world.y * 2.0f))));
+    mix(static_cast<std::uint64_t>(actor.darkvision_feet));
+    mix(static_cast<std::uint64_t>(actor.view_distance_feet));
+  }
+  for (const AreaDoorRuntime& door : area_doors_) {
+    mix(door.closed ? 1ULL : 0ULL);
+    mix(door.revealed ? 1ULL : 0ULL);
+  }
+  for (const LightSource& light : lights_) {
+    mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(std::lround(light.position.x * 2.0f))));
+    mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(std::lround(light.position.y * 2.0f))));
+    mix(static_cast<std::uint64_t>(light.bright_feet));
+    mix(static_cast<std::uint64_t>(light.dim_feet));
+  }
+  return h;
+}
+
+void Encounter::ensure_party_fog_cache() const {
+  const std::size_t cells = static_cast<std::size_t>(std::max(0, map_.width * map_.height));
+  const std::uint64_t key = compute_fog_key();
+  if (party_explored_valid_ && party_explored_key_ == key && party_fog_valid_ &&
+      party_fog_key_ == key && party_fog_cache_.size() == cells) {
+    return;
+  }
+  std::vector<FogState> next(cells, FogState::Unseen);
+  for (int y = 0; y < map_.height; ++y) {
+    for (int x = 0; x < map_.width; ++x) {
+      const GridPos cell{x, y};
+      const std::size_t idx = static_cast<std::size_t>(map_.index(cell));
+      if (cell_hidden_by_closed_door(cell)) {
+        next[idx] = FogState::Unseen;
+        continue;
+      }
+      const WorldPos point = cell_center_feet(cell);
+      bool visible = false;
+      for (const Actor& actor : actors_) {
+        if (actor.side == Side::Party && actor.conscious() && can_see_point(actor, point)) {
+          visible = true;
+          break;
+        }
+      }
+      if (visible) {
+        next[idx] = FogState::Visible;
+      } else if (idx < party_explored_.size() && party_explored_[idx] != 0) {
+        next[idx] = FogState::Explored;
+      }
+    }
+  }
+  if (!party_fog_valid_ || next != party_fog_cache_) {
+    ++fog_revision_;
+  }
+  party_fog_cache_ = std::move(next);
+  party_fog_key_ = key;
+  party_fog_valid_ = true;
+}
+
+std::uint64_t Encounter::fog_revision() const {
+  ensure_party_fog_cache();
+  return fog_revision_;
+}
+
 FogState Encounter::party_fog_at(GridPos cell) const {
   if (!map_.in_bounds(cell)) {
     return FogState::Unseen;
   }
-  if (cell_hidden_by_closed_door(cell)) {
+  ensure_party_fog_cache();
+  const int index = map_.index(cell);
+  if (index < 0 || static_cast<std::size_t>(index) >= party_fog_cache_.size()) {
     return FogState::Unseen;
   }
-  const WorldPos point = cell_center_feet(cell);
-  for (const Actor& actor : actors_) {
-    if (actor.side == Side::Party && actor.conscious() && can_see_point(actor, point)) {
-      return FogState::Visible;
-    }
-  }
-  const int index = map_.index(cell);
-  if (index >= 0 && static_cast<std::size_t>(index) < party_explored_.size() &&
-      party_explored_[static_cast<std::size_t>(index)] != 0) {
-    return FogState::Explored;
-  }
-  return FogState::Unseen;
+  return party_fog_cache_[static_cast<std::size_t>(index)];
 }
 
 FogState Encounter::player_fog_at(const std::string& player_id, GridPos cell) const {
@@ -873,16 +945,19 @@ void Encounter::restore_player_control(const std::string& actor_id,
 }
 
 void Encounter::update_party_fog() {
-  const std::size_t cells = static_cast<std::size_t>(map_.width * map_.height);
+  const std::size_t cells = static_cast<std::size_t>(std::max(0, map_.width * map_.height));
   if (party_explored_.size() != cells) {
     party_explored_.assign(cells, 0);
+    party_fog_valid_ = false;
   }
-  for (int y = 0; y < map_.height; ++y) {
-    for (int x = 0; x < map_.width; ++x) {
-      const GridPos cell{x, y};
-      if (party_fog_at(cell) == FogState::Visible) {
-        party_explored_[static_cast<std::size_t>(map_.index(cell))] = 1;
-      }
+  const std::uint64_t key = compute_fog_key();
+  if (party_fog_valid_ && party_fog_key_ == key && party_fog_cache_.size() == cells) {
+    return;
+  }
+  ensure_party_fog_cache();
+  for (std::size_t i = 0; i < cells; ++i) {
+    if (party_fog_cache_[i] == FogState::Visible) {
+      party_explored_[i] = 1;
     }
   }
   std::unordered_set<std::string> owners;
@@ -897,11 +972,19 @@ void Encounter::update_party_fog() {
     if (explored.size() != cells) {
       explored.assign(cells, 0);
     }
-    for (int y = 0; y < map_.height; ++y) {
-      for (int x = 0; x < map_.width; ++x) {
-        const GridPos cell{x, y};
-        if (player_fog_at(owner, cell) == FogState::Visible) {
-          explored[static_cast<std::size_t>(map_.index(cell))] = 1;
+    if (rules_.shared_party_vision) {
+      for (std::size_t i = 0; i < cells; ++i) {
+        if (party_fog_cache_[i] == FogState::Visible) {
+          explored[i] = 1;
+        }
+      }
+    } else {
+      for (int y = 0; y < map_.height; ++y) {
+        for (int x = 0; x < map_.width; ++x) {
+          const GridPos cell{x, y};
+          if (player_fog_at(owner, cell) == FogState::Visible) {
+            explored[static_cast<std::size_t>(map_.index(cell))] = 1;
+          }
         }
       }
     }
@@ -915,6 +998,8 @@ void Encounter::update_party_fog() {
         actor.darkvision_feet > 0 && light_at_actor(actor) == LightLevel::Darkness &&
         perceived != LightLevel::Darkness;
   }
+  party_explored_key_ = key;
+  party_explored_valid_ = true;
 }
 
 int Encounter::effective_notice_radius_feet() const {

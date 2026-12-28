@@ -156,6 +156,14 @@ void test_campaign() {
     session.advance_exploration(0.35f);
   }
   CHECK_EQ(session.current_room(), "dining_hall");
+  CHECK(!session.current_room_name().empty());
+
+  // Runtime blocked cells block movement in the core map without blocking occupied cells.
+  const GridPos wall_cell{6, 6};
+  const GridPos fighter_cell = encounter.find_actor("fighter")->position;
+  session.add_blocked_cells({wall_cell, fighter_cell});
+  CHECK(encounter.map().is_blocked(wall_cell));
+  CHECK(!encounter.map().is_blocked(fighter_cell));
 
   const std::string save_path =
       (std::filesystem::temp_directory_path() / "hexcore_campaign_roundtrip.json").string();

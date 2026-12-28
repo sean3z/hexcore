@@ -11,13 +11,30 @@ bool contains_cell(const std::vector<GridPos>& cells, GridPos pos) {
   return std::find(cells.begin(), cells.end(), pos) != cells.end();
 }
 
+bool walkable_with_clearance(const GridMap& map, WorldPos pos, float radius) {
+  if (!walkable_feet(map, pos)) {
+    return false;
+  }
+  const float offsets[4][2] = {{radius, 0.0f}, {-radius, 0.0f}, {0.0f, radius}, {0.0f, -radius}};
+  for (const auto& off : offsets) {
+    if (!walkable_feet(map, WorldPos{pos.x + off[0], pos.y + off[1]})) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool segment_walkable(const GridMap& map, WorldPos a, WorldPos b) {
   const float dist = distance_feet(a, b);
   const int steps = std::max(1, static_cast<int>(std::ceil(dist * 2.0f)));
   for (int i = 0; i <= steps; ++i) {
     const float t = static_cast<float>(i) / static_cast<float>(steps);
     const WorldPos point{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
-    if (!walkable_feet(map, point)) {
+    if (i == 0 || i == steps) {
+      if (!walkable_feet(map, point)) {
+        return false;
+      }
+    } else if (!walkable_with_clearance(map, point, 0.85f)) {
       return false;
     }
   }

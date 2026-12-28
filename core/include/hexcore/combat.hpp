@@ -196,6 +196,7 @@ class Encounter {
   bool evaluate_notice();
 
   const GridMap& map() const { return map_; }
+  void add_blocked_cells(const std::vector<GridPos>& cells);
   const std::vector<Actor>& actors() const { return actors_; }
   const std::vector<std::string>& turn_order() const { return turn_order_; }
   const std::vector<CombatLogLine>& combat_log() const { return combat_log_; }

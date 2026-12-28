@@ -396,41 +396,91 @@ IntentResult Encounter::resolve_explore_move(Actor& actor, const Intent& intent)
   return result;
 }
 
+void Encounter::add_blocked_cells(const std::vector<GridPos>& cells) {
+  for (const GridPos& cell : cells) {
+    if (!map_.in_bounds(cell)) {
+      continue;
+    }
+    bool protected_cell = false;
+    for (const Actor& actor : actors_) {
+      if (!actor.alive()) {
+        continue;
+      }
+      if (actor.position == cell || feet_to_cell(actor.world) == cell) {
+        protected_cell = true;
+        break;
+      }
+    }
+    if (!protected_cell && area_door_at(cell) != nullptr) {
+      protected_cell = true;
+    }
+    if (!protected_cell) {
+      map_.set_blocked(cell, true);
+    }
+  }
+}
+
 void Encounter::move_along_path(Actor& actor, float feet) {
+  auto hits_body = [&](WorldPos candidate, WorldPos from) {
+    for (const Actor& other : actors_) {
+      if (other.id == actor.id || !other.conscious()) {
+        continue;
+      }
+      const float new_d = distance_feet(candidate, other.world);
+      const float old_d = distance_feet(from, other.world);
+      if (new_d < 1.5f && new_d + 0.02f < old_d) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   float remaining = feet;
   while (remaining > 0.001f && !actor.explore_path.empty()) {
     WorldPos& next = actor.explore_path.front();
     const float dist = distance_feet(actor.world, next);
-    if (dist <= remaining) {
-      if (dist > 0.001f) {
-        actor.facing_x = (next.x - actor.world.x) / dist;
-        actor.facing_y = (next.y - actor.world.y) / dist;
-        actor.facing_yaw = static_cast<int>(std::lround(std::atan2(actor.facing_x, actor.facing_y) * 180.0 / 3.141592653589793));
-      }
-      bool blocked_by_body = false;
-      for (const Actor& other : actors_) {
-        if (other.id == actor.id || !other.conscious()) {
-          continue;
-        }
-        if (distance_feet(next, other.world) < 1.4f &&
-            distance_feet(next, other.world) + 0.05f < distance_feet(actor.world, other.world)) {
-          blocked_by_body = true;
-          break;
-        }
-      }
-      if (blocked_by_body) {
-        break;
-      }
-      actor.world = next;
-      remaining -= dist;
+    if (dist <= 0.001f) {
       actor.explore_path.erase(actor.explore_path.begin());
-    } else {
-      actor.facing_x = (next.x - actor.world.x) / dist;
-      actor.facing_y = (next.y - actor.world.y) / dist;
-      actor.facing_yaw = static_cast<int>(std::lround(std::atan2(actor.facing_x, actor.facing_y) * 180.0 / 3.141592653589793));
-      actor.world.x += actor.facing_x * remaining;
-      actor.world.y += actor.facing_y * remaining;
-      remaining = 0.0f;
+      continue;
+    }
+    actor.facing_x = (next.x - actor.world.x) / dist;
+    actor.facing_y = (next.y - actor.world.y) / dist;
+    actor.facing_yaw = static_cast<int>(
+        std::lround(std::atan2(actor.facing_x, actor.facing_y) * 180.0 / 3.141592653589793));
+
+    const float step = std::min({remaining, dist, 0.5f});
+    const WorldPos candidate =
+        (step >= dist - 0.001f)
+            ? next
+            : WorldPos{actor.world.x + actor.facing_x * step,
+                       actor.world.y + actor.facing_y * step};
+
+    if (!walkable_feet(map_, candidate)) {
+      actor.explore_path.clear();
+      break;
+    }
+    if (hits_body(candidate, actor.world)) {
+      // Try a gentle perpendicular slide around the blocking actor.
+      const WorldPos left{actor.world.x - actor.facing_y * step,
+                          actor.world.y + actor.facing_x * step};
+      const WorldPos right{actor.world.x + actor.facing_y * step,
+                           actor.world.y - actor.facing_x * step};
+      if (walkable_feet(map_, left) && !hits_body(left, actor.world)) {
+        actor.world = left;
+        remaining -= step;
+        continue;
+      }
+      if (walkable_feet(map_, right) && !hits_body(right, actor.world)) {
+        actor.world = right;
+        remaining -= step;
+        continue;
+      }
+      break;
+    }
+    actor.world = candidate;
+    remaining -= step;
+    if (step >= dist - 0.001f) {
+      actor.explore_path.erase(actor.explore_path.begin());
     }
   }
   sync_grid_from_world(actor);

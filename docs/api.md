@@ -100,6 +100,7 @@ Methods:
 - `request_transition(link_id, target_area)`
 - `start_in_place_combat(reason, radius_feet)`
 - `derive_grid(min_x, min_z, max_x, max_z)`
+- `add_blocked_cells(cells)`
 - `start_sample(data_root, seed)`
 - `start_encounter(data_root, encounter_path, seed)`
 - `start_campaign(data_root, campaign_path, seed)`
@@ -148,6 +149,8 @@ Signals:
 - `door_closed`
 - `dialogue_started`
 - `transition_requested`
+- `room_changed`
+- `action_economy_changed`
 
 ## Hexcore.packs and Hexcore.content
 

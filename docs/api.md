@@ -102,6 +102,10 @@ Methods:
 - `derive_grid(min_x, min_z, max_x, max_z)`
 - `add_blocked_cells(cells)`
 - `add_elevation_cells(cells)`
+- `register_sub_area(area)`
+- `get_location()`
+- `get_active_chunks(chunk_size_feet, radius_chunks)`
+- `set_formation(formation)`
 - `preview_move(actor_id, x, y)`
 - `preview_attack(actor_id, target_id, attack_name)`
 - `submit_shove(actor_id, target_id)`
@@ -162,6 +166,9 @@ Signals:
 - `surface_created`
 - `surface_changed`
 - `surface_cleared`
+- `location_changed`
+- `interior_entered`
+- `interior_exited`
 
 ## Hexcore.packs and Hexcore.content
 

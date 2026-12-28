@@ -64,6 +64,10 @@ class HexcoreEncounter : public RefCounted {
   Dictionary submit_shove(const String& actor_id, const String& target_id);
   Dictionary submit_jump(const String& actor_id, int x, int y);
   void add_elevation_cells(const Array& cells);
+  void register_sub_area(const Dictionary& area);
+  Dictionary get_location() const;
+  Array get_active_chunks(double chunk_size_feet, int radius_chunks) const;
+  void set_formation(const String& formation);
   Dictionary submit_select_leader(const String& actor_id, const String& player_id);
   Dictionary submit_claim(const String& actor_id, const String& player_id);
   Dictionary advance_exploration(double seconds);
@@ -102,6 +106,8 @@ class HexcoreEncounter : public RefCounted {
   bool catalog_loaded_ = false;
   void emit_live_signals();
   std::string last_emitted_room_;
+  std::string last_emitted_sub_area_;
+  bool last_emitted_interior_ = false;
   std::string last_econ_actor_;
   bool last_econ_action_ = false;
   bool last_econ_bonus_ = false;

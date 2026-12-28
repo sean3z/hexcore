@@ -20,6 +20,22 @@ required:
   party: seq
   enemies: seq
 optional:
+  region: string
+  sub_areas:
+    type: seq
+    items:
+      type: map
+      required:
+        id: string
+        name: string
+        min_x: float
+        min_z: float
+        max_x: float
+        max_z: float
+      optional:
+        interior: bool
+        roof_group: string
+        ambient: string
   ambient: string
   rest: string
   rest_interrupt:

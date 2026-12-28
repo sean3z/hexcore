@@ -45,4 +45,17 @@ GridMap derive_combat_grid(float min_x, float min_z, float max_x, float max_z,
 
 GridPos snap_feet_to_cell(float x_feet, float z_feet);
 
+struct ChunkCoord {
+  int cx = 0;
+  int cz = 0;
+  float min_x = 0.0f;
+  float min_z = 0.0f;
+  float max_x = 0.0f;
+  float max_z = 0.0f;
+};
+
+std::vector<ChunkCoord> active_chunks_around(float x_feet, float z_feet,
+                                             float chunk_size_feet = 80.0f,
+                                             int radius_chunks = 1);
+
 }  // namespace hexcore

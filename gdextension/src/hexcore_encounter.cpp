@@ -53,6 +53,13 @@ void HexcoreEncounter::_bind_methods() {
                         PropertyInfo(Variant::STRING, "detail")));
   ADD_SIGNAL(MethodInfo("surface_cleared", PropertyInfo(Variant::STRING, "subject"),
                         PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("location_changed", PropertyInfo(Variant::STRING, "region_name"),
+                        PropertyInfo(Variant::STRING, "sub_area_name"),
+                        PropertyInfo(Variant::BOOL, "is_interior")));
+  ADD_SIGNAL(MethodInfo("interior_entered", PropertyInfo(Variant::STRING, "sub_area_id"),
+                        PropertyInfo(Variant::STRING, "roof_group")));
+  ADD_SIGNAL(MethodInfo("interior_exited", PropertyInfo(Variant::STRING, "sub_area_id"),
+                        PropertyInfo(Variant::STRING, "roof_group")));
   ADD_SIGNAL(MethodInfo("action_economy_changed", PropertyInfo(Variant::STRING, "actor_id"),
                         PropertyInfo(Variant::BOOL, "action_available"),
                         PropertyInfo(Variant::BOOL, "bonus_available"),
@@ -73,6 +80,13 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::add_blocked_cells);
   ClassDB::bind_method(D_METHOD("add_elevation_cells", "cells"),
                        &HexcoreEncounter::add_elevation_cells);
+  ClassDB::bind_method(D_METHOD("register_sub_area", "area"),
+                       &HexcoreEncounter::register_sub_area);
+  ClassDB::bind_method(D_METHOD("get_location"), &HexcoreEncounter::get_location);
+  ClassDB::bind_method(D_METHOD("get_active_chunks", "chunk_size_feet", "radius_chunks"),
+                       &HexcoreEncounter::get_active_chunks);
+  ClassDB::bind_method(D_METHOD("set_formation", "formation"),
+                       &HexcoreEncounter::set_formation);
   ClassDB::bind_method(D_METHOD("preview_move", "actor_id", "x", "y"),
                        &HexcoreEncounter::preview_move);
   ClassDB::bind_method(D_METHOD("preview_attack", "actor_id", "target_id", "attack_name"),
@@ -507,6 +521,18 @@ Dictionary HexcoreEncounter::get_state() const {
   state["surfaces"] = get_surfaces();
   state["campaign_id"] = campaign_ ? String(campaign_->campaign_id().c_str()) : String();
   state["current_room_name"] = campaign_ ? String(campaign_->current_room_name().c_str()) : String();
+  state["region_name"] = String(encounter_->region_name().c_str());
+  state["sub_area_id"] = String(encounter_->current_sub_area_id().c_str());
+  state["sub_area_name"] = String(encounter_->current_sub_area_name().c_str());
+  state["in_interior"] = encounter_->in_interior();
+  state["formation"] = String(encounter_->formation().c_str());
+  {
+    Array roofs;
+    for (const std::string& rg : encounter_->active_roof_groups()) {
+      roofs.push_back(String(rg.c_str()));
+    }
+    state["active_roof_groups"] = roofs;
+  }
   Array doors;
   if (campaign_) {
     auto room_display_name = [&](const std::string& room_id) -> std::string {
@@ -1736,6 +1762,22 @@ void HexcoreEncounter::emit_live_signals() {
                   String(campaign_->current_room_name().c_str()));
     }
   }
+  {
+    const std::string sa_name = encounter_->current_sub_area_name();
+    const bool interior = encounter_->in_interior();
+    const std::string region =
+        !encounter_->region_name().empty()
+            ? encounter_->region_name()
+            : (campaign_ && campaign_->active() ? campaign_->current_room_name()
+                                                : encounter_->encounter_name());
+    const std::string key = region + "|" + sa_name;
+    if (!region.empty() && (key != last_emitted_sub_area_ || interior != last_emitted_interior_)) {
+      last_emitted_sub_area_ = key;
+      last_emitted_interior_ = interior;
+      emit_signal("location_changed", String(region.c_str()),
+                  String(sa_name.c_str()), interior);
+    }
+  }
   const hexcore::Actor* active = nullptr;
   if (encounter_->mode() == hexcore::PlayMode::Combat) {
     active = encounter_->current_actor();
@@ -1879,4 +1921,81 @@ void HexcoreEncounter::add_elevation_cells(const Array& cells) {
     }
   }
   encounter_->add_elevation_cells(parsed);
+}
+
+void HexcoreEncounter::register_sub_area(const Dictionary& area) {
+  if (!live_ || !encounter_) {
+    return;
+  }
+  hexcore::SubAreaDef sa;
+  sa.id = std::string(String(area.get("id", "")).utf8().get_data());
+  sa.name = std::string(String(area.get("name", sa.id.c_str())).utf8().get_data());
+  sa.min_x = static_cast<float>(double(area.get("min_x", 0.0)));
+  sa.min_z = static_cast<float>(double(area.get("min_z", 0.0)));
+  sa.max_x = static_cast<float>(double(area.get("max_x", 0.0)));
+  sa.max_z = static_cast<float>(double(area.get("max_z", 0.0)));
+  if (sa.max_x < sa.min_x) std::swap(sa.min_x, sa.max_x);
+  if (sa.max_z < sa.min_z) std::swap(sa.min_z, sa.max_z);
+  sa.interior = bool(area.get("interior", false));
+  sa.roof_group = std::string(
+      String(area.get("roof_group", sa.interior ? sa.id.c_str() : "")).utf8().get_data());
+  sa.ambient = std::string(String(area.get("ambient", "")).utf8().get_data());
+  if (!sa.id.empty()) {
+    encounter_->register_sub_area(sa);
+    emit_live_signals();
+  }
+}
+
+Dictionary HexcoreEncounter::get_location() const {
+  Dictionary out;
+  if (!encounter_) {
+    return out;
+  }
+  const std::string region =
+      !encounter_->region_name().empty()
+          ? encounter_->region_name()
+          : (campaign_ && campaign_->active() ? campaign_->current_room_name()
+                                              : encounter_->encounter_name());
+  out["region_name"] = String(region.c_str());
+  out["sub_area_id"] = String(encounter_->current_sub_area_id().c_str());
+  out["sub_area_name"] = String(encounter_->current_sub_area_name().c_str());
+  out["in_interior"] = encounter_->in_interior();
+  Array roofs;
+  for (const std::string& rg : encounter_->active_roof_groups()) {
+    roofs.push_back(String(rg.c_str()));
+  }
+  out["active_roof_groups"] = roofs;
+  return out;
+}
+
+Array HexcoreEncounter::get_active_chunks(double chunk_size_feet, int radius_chunks) const {
+  Array out;
+  if (!encounter_) {
+    return out;
+  }
+  float lx = 0.0f;
+  float lz = 0.0f;
+  if (const hexcore::Actor* leader = encounter_->find_actor(encounter_->leader_id())) {
+    lx = leader->world.x;
+    lz = leader->world.y;
+  }
+  for (const hexcore::ChunkCoord& c : hexcore::active_chunks_around(
+           lx, lz, static_cast<float>(chunk_size_feet), radius_chunks)) {
+    Dictionary row;
+    row["cx"] = c.cx;
+    row["cz"] = c.cz;
+    row["min_x"] = c.min_x;
+    row["min_z"] = c.min_z;
+    row["max_x"] = c.max_x;
+    row["max_z"] = c.max_z;
+    out.push_back(row);
+  }
+  return out;
+}
+
+void HexcoreEncounter::set_formation(const String& formation) {
+  if (!live_ || !encounter_) {
+    return;
+  }
+  encounter_->set_formation(std::string(formation.utf8().get_data()));
 }

@@ -406,11 +406,25 @@ struct RestInterrupt {
   int chance = 0;
 };
 
+struct SubAreaDef {
+  std::string id;
+  std::string name;
+  float min_x = 0.0f;
+  float min_z = 0.0f;
+  float max_x = 0.0f;
+  float max_z = 0.0f;
+  bool interior = false;
+  std::string roof_group;
+  std::string ambient;
+};
+
 struct EncounterDef {
   int schema_version = 0;
   std::string id;
   std::string name;
+  std::string region;
   std::string map_scene;
+  std::vector<SubAreaDef> sub_areas;
   int width = 0;
   int height = 0;
   AmbientLight ambient = AmbientLight::Bright;

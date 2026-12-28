@@ -1120,26 +1120,22 @@ GridPos snap_cell_keep_distance(const GridMap& map, WorldPos from,
     }
     return true;
   };
-  // Already standing in an open cell: snap to that cell's center.
-  if (usable(preferred) || opponents.empty()) {
+  if (opponents.empty()) {
     return nearest_open_cell(map, preferred, occupied);
   }
-  const WorldPos* nearest = nullptr;
-  float old_dist = 0.0f;
+  // A candidate keeps distance when its center is no closer than the actor's
+  // current spot to any opponent. Among those, take the smallest move; on a
+  // tie, the one farthest from the opponents.
+  std::vector<float> old_dist;
   for (const WorldPos& opponent : opponents) {
-    const float d = distance_feet(from, opponent);
-    if (nearest == nullptr || d < old_dist) {
-      nearest = &opponent;
-      old_dist = d;
-    }
+    old_dist.push_back(distance_feet(from, opponent));
   }
   bool found = false;
   GridPos best = preferred;
-  float best_error = 0.0f;
   float best_move = 0.0f;
-  bool best_toward = true;
+  float best_away = 0.0f;
   const int max_radius = std::max(map.width, map.height);
-  for (int radius = 1; radius <= max_radius; ++radius) {
+  for (int radius = 0; radius <= max_radius; ++radius) {
     for (int dy = -radius; dy <= radius; ++dy) {
       for (int dx = -radius; dx <= radius; ++dx) {
         if (std::max(std::abs(dx), std::abs(dy)) != radius) {
@@ -1150,34 +1146,33 @@ GridPos snap_cell_keep_distance(const GridMap& map, WorldPos from,
           continue;
         }
         const WorldPos center = cell_center_feet(cell);
-        const float new_dist = nearest == nullptr ? old_dist : distance_feet(center, *nearest);
-        bool toward = new_dist + 0.05f < old_dist;
-        if (nearest != nullptr) {
-          const float dx_move = center.x - from.x;
-          const float dy_move = center.y - from.y;
-          const float dx_opp = nearest->x - from.x;
-          const float dy_opp = nearest->y - from.y;
-          if (dx_move * dx_opp + dy_move * dy_opp > 0.05f) {
-            toward = true;
+        bool keeps = true;
+        float away = 0.0f;
+        for (std::size_t i = 0; i < opponents.size(); ++i) {
+          const float d = distance_feet(center, opponents[i]);
+          if (d + 0.001f < old_dist[i]) {
+            keeps = false;
+            break;
           }
+          away += d - old_dist[i];
         }
-        const float error = std::fabs(new_dist - old_dist);
+        if (!keeps) {
+          continue;
+        }
         const float move = distance_feet(from, center);
-        const bool better = !found || (best_toward && !toward) ||
-                            (best_toward == toward && (error < best_error - 0.01f ||
-                             (std::fabs(error - best_error) <= 0.01f && move < best_move)));
+        const bool better = !found || move < best_move - 0.01f ||
+                            (std::fabs(move - best_move) <= 0.01f && away > best_away);
         if (better) {
           found = true;
           best = cell;
-          best_error = error;
           best_move = move;
-          best_toward = toward;
+          best_away = away;
         }
       }
     }
-    // Finish the ring where a non-approaching cell first appears, plus one ring,
-    // so the snap stays local.
-    if (found && !best_toward && radius >= 1) {
+    // Candidates farther out move at least (radius - 1) cells, so once a
+    // keeping cell is found, one more ring is enough.
+    if (found && radius >= 1) {
       break;
     }
   }

@@ -190,3 +190,54 @@ void test_rest_clock() {
   std::filesystem::remove(copy);
 
 }
+
+void test_rest_interrupt_spawns_near_party() {
+  using namespace hexcore;
+
+  // The interrupt encounter is authored for a 16x12 map, but the party rests on
+  // a 52x36 region. Its wolves must appear near the resting party and inside
+  // the combat zone, and a distant pack must not be pulled into initiative.
+  DiceEngine dice(3);
+  Encounter rest(dice);
+  rest.load_from_data_root(data_root(), "srd51/encounters/rest_interrupt_host.yaml");
+  rest.start_exploration();
+  RestInterrupt interrupt;
+  interrupt.encounter = "srd51/encounters/rest_interrupt_pack.yaml";
+  interrupt.chance = 100;
+  rest.apply_rest_overlay("long", interrupt);
+  CHECK(rest.submit(intent(IntentType::LongRest, "fighter")).ok);
+  CHECK(rest.mode() == PlayMode::Combat);
+
+  float px = 0.0f;
+  float py = 0.0f;
+  int n = 0;
+  for (const Actor& member : rest.party_members()) {
+    px += member.world.x;
+    py += member.world.y;
+    ++n;
+  }
+  CHECK(n > 0);
+  px /= static_cast<float>(std::max(1, n));
+  py /= static_cast<float>(std::max(1, n));
+  for (const char* id : {"camp-wolf-1", "camp-wolf-2"}) {
+    const Actor* wolf = rest.find_actor(id);
+    CHECK(wolf != nullptr);
+    if (wolf == nullptr) {
+      continue;
+    }
+    CHECK(wolf->in_combat);
+    CHECK(rest.party_can_see_actor(*wolf));
+    CHECK(distance_feet(wolf->world, WorldPos{px, py}) <=
+          static_cast<float>(rest.join_radius_feet()) + 0.01f);
+    bool in_order = false;
+    for (const std::string& turn : rest.turn_order()) {
+      in_order = in_order || turn == id;
+    }
+    CHECK(in_order);
+  }
+  const Actor* far = rest.find_actor("far-wolf");
+  CHECK(far != nullptr);
+  if (far != nullptr) {
+    CHECK(!far->in_combat);
+  }
+}

@@ -605,7 +605,45 @@ void Encounter::advance_exploration(float seconds) {
     }
     const float speed_fps =
         static_cast<float>(std::max(actor.speed, 20)) / kExploreWalkSecondsPerRound;
+    const WorldPos before = actor.world;
     move_along_path(actor, speed_fps * seconds);
+    if (!actor.follows() || mode_ == PlayMode::Combat) {
+      actor.follow_stuck_seconds = 0.0f;
+      continue;
+    }
+    const Actor* target = find_actor(actor.follow_target_id);
+    if (target == nullptr || !target->conscious()) {
+      actor.follow_stuck_seconds = 0.0f;
+      continue;
+    }
+    const float gap = distance_feet(actor.world, actor_world(*target));
+    const float moved = distance_feet(before, actor.world);
+    if (gap > 12.0f && moved < 0.05f) {
+      actor.follow_stuck_seconds += seconds;
+    } else {
+      actor.follow_stuck_seconds = 0.0f;
+    }
+    if (actor.follow_stuck_seconds < 3.0f && !(gap > 28.0f && actor.follow_stuck_seconds >= 1.5f)) {
+      continue;
+    }
+    // Path step clipped a blocked cell and the follower stopped. Catch up beside the leader.
+    std::vector<GridPos> occupied;
+    for (const Actor& other : actors_) {
+      if (other.id != actor.id && other.alive()) {
+        occupied.push_back(feet_to_cell(other.world));
+      }
+    }
+    const WorldPos slot = follow_slot(actor, *target);
+    GridPos dest = feet_to_cell(slot);
+    if (!map_.in_bounds(dest) || map_.is_blocked(dest)) {
+      dest = feet_to_cell(actor_world(*target));
+    }
+    dest = nearest_open_cell(map_, dest, occupied);
+    actor.position = dest;
+    sync_world_from_grid(actor);
+    actor.explore_path.clear();
+    actor.follow_stuck_seconds = 0.0f;
+    log_line(actor.name + " catches up to " + target->name);
   }
   update_party_fog();
   for (Actor& actor : actors_) {
@@ -1066,6 +1104,99 @@ void Encounter::insert_initiative(Actor& actor) {
   }
 }
 
+
+GridPos snap_cell_keep_distance(const GridMap& map, WorldPos from,
+                               const std::vector<WorldPos>& opponents,
+                               const std::vector<GridPos>& occupied) {
+  const GridPos preferred = feet_to_cell(from);
+  auto usable = [&](GridPos cell) {
+    if (!map.in_bounds(cell) || map.is_blocked(cell)) {
+      return false;
+    }
+    for (GridPos taken : occupied) {
+      if (taken == cell) {
+        return false;
+      }
+    }
+    return true;
+  };
+  // Already standing in an open cell: snap to that cell's center.
+  if (usable(preferred) || opponents.empty()) {
+    return nearest_open_cell(map, preferred, occupied);
+  }
+  const WorldPos* nearest = nullptr;
+  float old_dist = 0.0f;
+  for (const WorldPos& opponent : opponents) {
+    const float d = distance_feet(from, opponent);
+    if (nearest == nullptr || d < old_dist) {
+      nearest = &opponent;
+      old_dist = d;
+    }
+  }
+  bool found = false;
+  GridPos best = preferred;
+  float best_error = 0.0f;
+  float best_move = 0.0f;
+  bool best_toward = true;
+  const int max_radius = std::max(map.width, map.height);
+  for (int radius = 1; radius <= max_radius; ++radius) {
+    for (int dy = -radius; dy <= radius; ++dy) {
+      for (int dx = -radius; dx <= radius; ++dx) {
+        if (std::max(std::abs(dx), std::abs(dy)) != radius) {
+          continue;
+        }
+        const GridPos cell{preferred.x + dx, preferred.y + dy};
+        if (!usable(cell)) {
+          continue;
+        }
+        const WorldPos center = cell_center_feet(cell);
+        const float new_dist = nearest == nullptr ? old_dist : distance_feet(center, *nearest);
+        bool toward = new_dist + 0.05f < old_dist;
+        if (nearest != nullptr) {
+          const float dx_move = center.x - from.x;
+          const float dy_move = center.y - from.y;
+          const float dx_opp = nearest->x - from.x;
+          const float dy_opp = nearest->y - from.y;
+          if (dx_move * dx_opp + dy_move * dy_opp > 0.05f) {
+            toward = true;
+          }
+        }
+        const float error = std::fabs(new_dist - old_dist);
+        const float move = distance_feet(from, center);
+        const bool better = !found || (best_toward && !toward) ||
+                            (best_toward == toward && (error < best_error - 0.01f ||
+                             (std::fabs(error - best_error) <= 0.01f && move < best_move)));
+        if (better) {
+          found = true;
+          best = cell;
+          best_error = error;
+          best_move = move;
+          best_toward = toward;
+        }
+      }
+    }
+    // Finish the ring where a non-approaching cell first appears, plus one ring,
+    // so the snap stays local.
+    if (found && !best_toward && radius >= 1) {
+      break;
+    }
+  }
+  return found ? best : nearest_open_cell(map, preferred, occupied);
+}
+
+std::vector<WorldPos> opposing_worlds(const std::vector<Actor>& actors, const Actor& actor,
+                                     const Encounter& encounter) {
+  std::vector<WorldPos> out;
+  for (const Actor& other : actors) {
+    if (other.id == actor.id || !other.alive() || other.side == actor.side ||
+        other.side == Side::Neutral || actor.side == Side::Neutral) {
+      continue;
+    }
+    out.push_back(other.world);
+  }
+  return out;
+}
+
 void Encounter::join_combatant(Actor& actor, const std::string& reason) {
   if (actor.in_combat || !actor.alive()) {
     return;
@@ -1076,8 +1207,7 @@ void Encounter::join_combatant(Actor& actor, const std::string& reason) {
       occupied.push_back(other.position);
     }
   }
-  GridPos preferred = feet_to_cell(actor.world);
-  actor.position = nearest_open_cell(map_, preferred, occupied);
+  actor.position = snap_cell_keep_distance(map_, actor.world, opposing_worlds(actors_, actor, *this), occupied);
   sync_world_from_grid(actor);
   actor.explore_path.clear();
   actor.in_combat = true;
@@ -1187,8 +1317,7 @@ void Encounter::enter_combat(const std::string& reason) {
 
   std::vector<GridPos> occupied;
   for (Actor* actor : seeds) {
-    GridPos preferred = feet_to_cell(actor->world);
-    actor->position = nearest_open_cell(map_, preferred, occupied);
+    actor->position = snap_cell_keep_distance(map_, actor->world, opposing_worlds(actors_, *actor, *this), occupied);
     occupied.push_back(actor->position);
     sync_world_from_grid(*actor);
     actor->explore_path.clear();

@@ -365,6 +365,7 @@ struct EncounterTrigger {
   int y = 0;
   int width = 0;
   int height = 0;
+  int radius_feet = 0;
 };
 
 struct EncounterContainer {
@@ -429,6 +430,7 @@ struct EncounterDef {
   int height = 0;
   AmbientLight ambient = AmbientLight::Bright;
   int join_radius_feet = -1;  // <0 means use campaign rules / default 30
+  int notice_radius_feet = -1;  // <0 means use campaign rules / default 35
   struct ElevationCell {
     int x = 0;
     int y = 0;

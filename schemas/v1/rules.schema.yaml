@@ -17,6 +17,7 @@ required:
       high_ground_bonus: int
 optional:
   combat_join_radius_feet: int
+  notice_radius_feet: int
   max_players: int
   shared_party_vision: bool
   reaction_timeout_ms: int

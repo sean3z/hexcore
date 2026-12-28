@@ -1051,11 +1051,13 @@ void Encounter::load_from_data_root(const std::string& data_root,
 
   ambient_ = def.ambient;
   join_radius_feet_ = 30;
+  notice_radius_feet_ = 35;
   const std::string rules_path = resolve_rules_path(load_root);
   const std::string rules_schema = join_path(schema_root, "rules.schema.yaml");
   if (std::filesystem::exists(rules_path)) {
     rules_ = load_rules_file(rules_path, rules_schema);
     join_radius_feet_ = rules_.combat_join_radius_feet;
+    notice_radius_feet_ = rules_.notice_radius_feet;
   }
   classes_.clear();
   const std::string class_schema = join_path(schema_root, "class.schema.yaml");
@@ -1141,6 +1143,9 @@ void Encounter::load_from_data_root(const std::string& data_root,
   }
   if (def.join_radius_feet >= 0) {
     join_radius_feet_ = def.join_radius_feet;
+  }
+  if (def.notice_radius_feet >= 0) {
+    notice_radius_feet_ = def.notice_radius_feet;
   }
   load_hazards(def);
   load_area_doors(def);
@@ -2714,6 +2719,9 @@ IntentResult Encounter::resolve_attack(Actor& actor, const Intent& intent,
   if (attack == nullptr) {
     return reject("unknown attack");
   }
+  if (cover_from_obstacles(map_, actor.position, target->position) == Cover::Total) {
+    return reject("target has total cover (no line of sight)");
+  }
   const int dist = grid_distance_feet(actor.position, target->position);
   const bool melee = attack->kind == "melee" ||
                      (attack->kind == "melee_or_ranged" && dist <= attack->reach_feet);
@@ -3094,6 +3102,10 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     }
     if (grid_distance_feet(actor.position, target->position) > range_feet) {
       return reject("target is out of spell range");
+    }
+    if (!spell->ignore_cover &&
+        cover_from_obstacles(map_, actor.position, target->position) == Cover::Total) {
+      return reject("target has total cover (no line of sight)");
     }
     emit_cast_start({target->id});
     WeaponAttack dummy;

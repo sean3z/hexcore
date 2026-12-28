@@ -950,6 +950,13 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
   if (encounter.join_radius_feet < -1) {
     throw Error("join_radius_feet must be non-negative");
   }
+  encounter.notice_radius_feet = yaml_io::optional_int(root, "notice_radius_feet", -1);
+  if (yaml_io::has_child(map, "notice_radius_feet")) {
+    encounter.notice_radius_feet = yaml_io::optional_int(map, "notice_radius_feet", -1);
+  }
+  if (encounter.notice_radius_feet < -1) {
+    throw Error("notice_radius_feet must be non-negative");
+  }
   if (yaml_io::has_child(map, "difficult")) {
     encounter.difficult = read_cell_seq(map["difficult"]);
   }
@@ -1086,6 +1093,10 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       trigger.y = yaml_io::optional_int(child, "y", 0);
       trigger.width = yaml_io::optional_int(child, "width", 0);
       trigger.height = yaml_io::optional_int(child, "height", 0);
+      trigger.radius_feet = yaml_io::optional_int(child, "radius_feet", 0);
+      if (trigger.radius_feet < 0) {
+        throw Error("trigger radius_feet must be non-negative");
+      }
       if (trigger.kind == "region") {
         if (trigger.width <= 0 || trigger.height <= 0) {
           throw Error("region trigger needs positive width and height");

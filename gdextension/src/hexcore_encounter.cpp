@@ -149,6 +149,8 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::submit_reaction);
   ClassDB::bind_method(D_METHOD("get_cover", "attacker_id", "target_id"),
                        &HexcoreEncounter::get_cover);
+  ClassDB::bind_method(D_METHOD("has_line_of_sight", "attacker_id", "target_id"),
+                       &HexcoreEncounter::has_line_of_sight);
   ClassDB::bind_method(D_METHOD("run_ai"), &HexcoreEncounter::run_ai);
   ClassDB::bind_method(D_METHOD("get_combat_log"), &HexcoreEncounter::get_combat_log);
   ClassDB::bind_method(D_METHOD("get_dice_log"), &HexcoreEncounter::get_dice_log);
@@ -1222,6 +1224,15 @@ Dictionary HexcoreEncounter::submit_reaction(const String& actor_id, bool accept
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return fail(String(ex.what()));
   }
+}
+
+bool HexcoreEncounter::has_line_of_sight(const String& attacker_id, const String& target_id) const {
+  if (!encounter_) {
+    return false;
+  }
+  return encounter_->has_line_of_sight(
+      std::string(attacker_id.utf8().get_data()),
+      std::string(target_id.utf8().get_data()));
 }
 
 Dictionary HexcoreEncounter::get_cover(const String& attacker_id, const String& target_id) const {

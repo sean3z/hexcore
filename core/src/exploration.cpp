@@ -846,11 +846,41 @@ void Encounter::update_party_fog() {
   }
 }
 
+int Encounter::effective_notice_radius_feet() const {
+  for (const EncounterTrigger& trigger : triggers_) {
+    if (trigger.kind == "notice" && trigger.radius_feet > 0) {
+      return trigger.radius_feet;
+    }
+  }
+  return notice_radius_feet_;
+}
+
+bool Encounter::has_line_of_sight(const std::string& attacker_id,
+                                  const std::string& target_id) const {
+  const Actor* attacker = find_actor(attacker_id);
+  const Actor* target = find_actor(target_id);
+  if (attacker == nullptr || target == nullptr) {
+    return false;
+  }
+  return line_of_sight(map_, actor_world(*attacker), actor_world(*target)) &&
+         cover_from_obstacles(map_, attacker->position, target->position) != Cover::Total;
+}
+
 NoticeResult Encounter::notice_check(const Actor& observer, Actor& subject) {
   NoticeResult result;
   result.observer_id = observer.id;
   result.subject_id = subject.id;
   if (!observer.conscious() || !subject.conscious() || !hostile(observer, subject)) {
+    return result;
+  }
+  const int notice_radius = effective_notice_radius_feet();
+  if (notice_radius > 0 &&
+      distance_feet(actor_world(observer), actor_world(subject)) >
+          static_cast<float>(notice_radius) + 0.01f) {
+    return result;
+  }
+  if (!line_of_sight(map_, actor_world(observer), actor_world(subject)) ||
+      cover_from_obstacles(map_, observer.position, subject.position) == Cover::Total) {
     return result;
   }
   if (!can_see_point(observer, actor_world(subject))) {
@@ -1108,9 +1138,11 @@ void Encounter::enter_combat(const std::string& reason) {
       if (!hostile(actor, other) || !other.conscious()) {
         continue;
       }
+      const int seed_radius = std::max(
+          join_radius_feet_, reason == "notice" ? effective_notice_radius_feet() : 0);
       const bool in_radius =
           distance_feet(actor.world, other.world) <=
-              static_cast<float>(join_radius_feet_) + 0.01f &&
+              static_cast<float>(seed_radius) + 0.01f &&
           line_of_sight(map_, actor.world, other.world);
       if (in_radius) {
         seeds.push_back(&actor);

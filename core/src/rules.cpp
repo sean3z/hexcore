@@ -47,6 +47,11 @@ RulesConfig load_rules_yaml(const std::string& yaml, const std::string& schema_y
   if (rules.combat_join_radius_feet < 0) {
     throw Error("combat_join_radius_feet must be non-negative");
   }
+  rules.notice_radius_feet =
+      yaml_io::optional_int(root, "notice_radius_feet", 35);
+  if (rules.notice_radius_feet < 0) {
+    throw Error("notice_radius_feet must be non-negative");
+  }
   rules.max_players = yaml_io::optional_int(root, "max_players", kMaxPartySize);
   if (rules.max_players < 1 || rules.max_players > kMaxPartySize) {
     throw Error("max_players must be between 1 and 6");

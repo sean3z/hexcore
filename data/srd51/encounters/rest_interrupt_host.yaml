@@ -1,0 +1,14 @@
+schema_version: 1
+id: srd51.encounter.rest_interrupt_host
+name: Rest Interrupt Host
+rest: long
+map:
+  scene: res://maps/sample_exploration.tscn
+  width: 52
+  height: 36
+party:
+  - {file: characters/fighter.yaml, id: fighter, x: 40, y: 7}
+  - {file: characters/wizard.yaml, id: wizard, x: 39, y: 6}
+  - {file: characters/cleric.yaml, id: cleric, x: 39, y: 7}
+enemies:
+  - {file: creatures/wolf.yaml, id: far-wolf, x: 39, y: 19}

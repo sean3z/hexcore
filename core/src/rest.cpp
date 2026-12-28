@@ -6,8 +6,11 @@
 #include "hexcore/content.hpp"
 #include "hexcore/error.hpp"
 #include "hexcore/models.hpp"
+#include "hexcore/world.hpp"
+#include "hexcore/vision.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 
 namespace hexcore {
@@ -228,7 +231,46 @@ void Encounter::spawn_interrupt_encounter(const std::string& encounter_ref) {
                           (std::filesystem::path(schema_root) / "encounter.schema.yaml").string());
   const std::string creature_schema =
       (std::filesystem::path(schema_root) / "creature.schema.yaml").string();
+  // An interrupt encounter can be authored for a smaller map than the one the
+  // party is resting on (the Mothwick campsite was merged into the 52x36 Vale
+  // Outskirts). In that case its coordinates are laid out around the resting
+  // party instead of being used as absolute cells, and kept inside the join
+  // radius so the ambushers start inside the combat zone.
+  const bool remap = def.width > 0 && def.height > 0 &&
+                     (def.width != map_.width || def.height != map_.height);
+  float anchor_x = static_cast<float>(def.width) * 0.5f;
+  float anchor_y = static_cast<float>(def.height) * 0.5f;
+  if (!def.party.empty()) {
+    anchor_x = 0.0f;
+    anchor_y = 0.0f;
+    for (const EncounterSpawn& member : def.party) {
+      anchor_x += static_cast<float>(member.x);
+      anchor_y += static_cast<float>(member.y);
+    }
+    anchor_x /= static_cast<float>(def.party.size());
+    anchor_y /= static_cast<float>(def.party.size());
+  }
+  float party_x = 0.0f;
+  float party_y = 0.0f;
+  int party_n = 0;
+  std::vector<GridPos> occupied;
+  for (const Actor& actor : actors_) {
+    occupied.push_back(actor.position);
+    if (actor.side == Side::Party && actor.conscious()) {
+      party_x += static_cast<float>(actor.position.x);
+      party_y += static_cast<float>(actor.position.y);
+      ++party_n;
+    }
+  }
+  if (party_n > 0) {
+    party_x /= static_cast<float>(party_n);
+    party_y /= static_cast<float>(party_n);
+  }
+  const bool place_near_party = remap && party_n > 0;
+  const float max_feet = std::max(10.0f, static_cast<float>(join_radius_feet_) - 5.0f);
+
   int spawned = 0;
+  std::vector<std::string> interrupt_ids;
   for (const EncounterSpawn& spawn : def.enemies) {
     if (find_actor(spawn.instance_id) != nullptr) {
       continue;
@@ -236,14 +278,183 @@ void Encounter::spawn_interrupt_encounter(const std::string& encounter_ref) {
     Creature creature = load_creature_file(
         (std::filesystem::path(data_root_) / "srd51" / spawn.file).string(), creature_schema);
     resolve_creature_model(creature, models_);
-    const int x = std::clamp(spawn.x, 0, std::max(0, map_.width - 1));
-    const int y = std::clamp(spawn.y, 0, std::max(0, map_.height - 1));
-    actors_.push_back(actor_from_creature(creature, spawn.instance_id, GridPos{x, y}));
+    float fx = static_cast<float>(spawn.x);
+    float fy = static_cast<float>(spawn.y);
+    if (place_near_party) {
+      float dx = fx - anchor_x;
+      float dy = fy - anchor_y;
+      const float dist_feet = std::sqrt(dx * dx + dy * dy) * 5.0f;
+      if (dist_feet > max_feet) {
+        dx *= max_feet / dist_feet;
+        dy *= max_feet / dist_feet;
+      }
+      fx = party_x + dx;
+      fy = party_y + dy;
+    }
+    const int x = std::clamp(static_cast<int>(std::lround(fx)), 0, std::max(0, map_.width - 1));
+    const int y = std::clamp(static_cast<int>(std::lround(fy)), 0, std::max(0, map_.height - 1));
+    GridPos cell = nearest_open_cell(map_, GridPos{x, y}, occupied);
+    if (place_near_party) {
+      // Trees and fences around a campsite can block sight to the authored
+      // side, which left an ambusher in initiative but unseen until it moved.
+      // Pick the open cell inside the join radius, seen by a party member,
+      // closest to the authored spot.
+      const WorldPos want = cell_center_feet(GridPos{x, y});
+      auto seen_by_party = [&](GridPos candidate) {
+        const WorldPos point = cell_center_feet(candidate);
+        for (const Actor& member : actors_) {
+          if (member.side == Side::Party && member.conscious() &&
+              line_of_sight(map_, member.world, point)) {
+            return true;
+          }
+        }
+        return false;
+      };
+      auto taken = [&](GridPos candidate) {
+        for (GridPos other : occupied) {
+          if (other == candidate) {
+            return true;
+          }
+        }
+        return false;
+      };
+      const GridPos center{static_cast<int>(std::lround(party_x)),
+                           static_cast<int>(std::lround(party_y))};
+      const int reach = std::max(1, join_radius_feet_ / 5);
+      bool found = false;
+      float best = 0.0f;
+      GridPos best_cell = cell;
+      for (int dy = -reach; dy <= reach; ++dy) {
+        for (int dx = -reach; dx <= reach; ++dx) {
+          const GridPos candidate{center.x + dx, center.y + dy};
+          if (!map_.in_bounds(candidate) || map_.is_blocked(candidate) || taken(candidate)) {
+            continue;
+          }
+          const WorldPos point = cell_center_feet(candidate);
+          const float from_party =
+              std::sqrt((static_cast<float>(candidate.x) - party_x) *
+                            (static_cast<float>(candidate.x) - party_x) +
+                        (static_cast<float>(candidate.y) - party_y) *
+                            (static_cast<float>(candidate.y) - party_y)) *
+              5.0f;
+          if (from_party > static_cast<float>(join_radius_feet_) - 5.0f || from_party < 9.9f) {
+            continue;
+          }
+          if (!seen_by_party(candidate)) {
+            continue;
+          }
+          const float score = distance_feet(point, want);
+          if (!found || score < best) {
+            found = true;
+            best = score;
+            best_cell = candidate;
+          }
+        }
+      }
+      if (found) {
+        cell = best_cell;
+      }
+    }
+    occupied.push_back(cell);
+    actors_.push_back(actor_from_creature(creature, spawn.instance_id, cell));
+    interrupt_ids.push_back(actors_.back().id);
     ++spawned;
   }
   if (spawned > 0) {
     log_line("The rest is interrupted");
     enter_combat("rest interrupt");
+    if (place_near_party) {
+      // Combat start snaps combatants onto the grid and can shift the party,
+      // which can leave an ambusher behind trees or fences, in initiative but
+      // unseen. Move any ambusher the party cannot see to the nearest open
+      // cell inside the join radius that a party member can see.
+      for (const std::string& id : interrupt_ids) {
+        Actor* wolf = find_actor(id);
+        if (wolf == nullptr) {
+          continue;
+        }
+        std::vector<GridPos> taken;
+        for (const Actor& other : actors_) {
+          if (other.id != id && other.alive()) {
+            taken.push_back(other.position);
+          }
+        }
+        float cx = 0.0f;
+        float cy = 0.0f;
+        int cn = 0;
+        for (const Actor& member : actors_) {
+          if (member.side == Side::Party && member.conscious()) {
+            cx += static_cast<float>(member.position.x);
+            cy += static_cast<float>(member.position.y);
+            ++cn;
+          }
+        }
+        if (cn == 0) {
+          continue;
+        }
+        cx /= static_cast<float>(cn);
+        cy /= static_cast<float>(cn);
+        // North of the party is the tree line and sits under the initiative
+        // bar, so an ambusher there is easy to miss. Keep ambushers level with
+        // the party or south of it, on open ground the party can see.
+        if (party_can_see_actor(*wolf) &&
+            static_cast<float>(wolf->position.y) >= cy - 1.0f) {
+          continue;
+        }
+        const GridPos center{static_cast<int>(std::lround(cx)), static_cast<int>(std::lround(cy))};
+        const int reach = std::max(1, join_radius_feet_ / 5);
+        bool found = false;
+        float best = 0.0f;
+        GridPos best_cell = wolf->position;
+        for (int dy = -reach; dy <= reach; ++dy) {
+          for (int dx = -reach; dx <= reach; ++dx) {
+            const GridPos candidate{center.x + dx, center.y + dy};
+            if (!map_.in_bounds(candidate) || map_.is_blocked(candidate)) {
+              continue;
+            }
+            bool occupied_cell = false;
+            for (GridPos other : taken) {
+              occupied_cell = occupied_cell || other == candidate;
+            }
+            if (occupied_cell) {
+              continue;
+            }
+            const float from_party =
+                std::sqrt((static_cast<float>(candidate.x) - cx) * (static_cast<float>(candidate.x) - cx) +
+                          (static_cast<float>(candidate.y) - cy) * (static_cast<float>(candidate.y) - cy)) *
+                5.0f;
+            if (from_party > static_cast<float>(join_radius_feet_) + 0.01f || from_party < 9.9f) {
+              continue;
+            }
+            if (static_cast<float>(candidate.y) < cy - 1.0f) {
+              continue;
+            }
+            const WorldPos point = cell_center_feet(candidate);
+            bool seen = false;
+            for (const Actor& member : actors_) {
+              if (member.side == Side::Party && member.conscious() &&
+                  line_of_sight(map_, member.world, point)) {
+                seen = true;
+                break;
+              }
+            }
+            if (!seen) {
+              continue;
+            }
+            const float score = distance_feet(point, wolf->world);
+            if (!found || score < best) {
+              found = true;
+              best = score;
+              best_cell = candidate;
+            }
+          }
+        }
+        if (found) {
+          wolf->position = best_cell;
+          sync_world_from_grid(*wolf);
+        }
+      }
+    }
   }
 }
 

@@ -67,6 +67,7 @@ class HexcoreEncounter : public RefCounted {
   void add_elevation_cells(const Array& cells);
   void register_sub_area(const Dictionary& area);
   Dictionary get_location() const;
+  Dictionary dev_enter_room(const String& room_id);
   Array get_active_chunks(double chunk_size_feet, int radius_chunks) const;
   void set_formation(const String& formation);
   Dictionary submit_select_leader(const String& actor_id, const String& player_id);

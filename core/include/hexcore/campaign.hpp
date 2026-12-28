@@ -180,6 +180,8 @@ class CampaignSession {
 
   void remember_party_sheet(const std::string& actor_id, const std::string& sheet_json);
   void apply_party_progress_from_actors();
+  // Development helper: jump straight to a room's start entry.
+  void dev_enter_room(const std::string& room_id);
 
  private:
   const CampaignRoom* find_room(const std::string& id) const;

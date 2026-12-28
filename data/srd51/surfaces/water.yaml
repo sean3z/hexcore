@@ -1,0 +1,11 @@
+schema_version: 1
+id: water
+name: Water
+duration_rounds: 10
+color: "#2e7ab8"
+interactions:
+  - incoming: ice
+    result: ice
+    propagate: true
+  - incoming: fire
+    result: steam

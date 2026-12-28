@@ -444,6 +444,7 @@ void Encounter::close_legendary_window_and_advance() {
     round_ += 1;
     lair_used_this_round_ = false;
     tick_linger_zones();
+    tick_surfaces();
     for (const std::string& id : pending_round_joins_) {
       if (Actor* joining = find_actor(id)) {
         insert_initiative(*joining);

@@ -65,6 +65,7 @@ add_custom_command(
           ${CMAKE_SOURCE_DIR}/schemas/v1/shop.schema.yaml
           ${CMAKE_SOURCE_DIR}/schemas/v1/sounds.schema.yaml
           ${CMAKE_SOURCE_DIR}/schemas/v1/spell.schema.yaml
+          ${CMAKE_SOURCE_DIR}/schemas/v1/surface.schema.yaml
   VERBATIM
 )
 
@@ -116,6 +117,7 @@ add_library(hexcore STATIC
   src/areas.cpp
   src/immersion.cpp
   src/sounds.cpp
+  src/surface.cpp
   src/spell_vfx.cpp
   src/pack.cpp
   src/map_scene.cpp

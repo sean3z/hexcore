@@ -1,0 +1,17 @@
+schema_version: 1
+id: grease
+name: Grease
+difficult_terrain: true
+duration_rounds: 10
+save_ability: dexterity
+save_dc: 12
+condition_on_fail: prone
+color: "#5b4a2b"
+interactions:
+  - incoming: fire
+    result: fire
+    propagate: true
+    burst_damage: "2d4"
+    burst_damage_type: fire
+    burst_save_ability: dexterity
+    burst_save_dc: 12

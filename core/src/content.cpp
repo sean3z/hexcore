@@ -950,6 +950,25 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       encounter.elevation.push_back(ec);
     }
   }
+  if (yaml_io::has_child(map, "surfaces")) {
+    const auto surf_seq = map["surfaces"];
+    if (!surf_seq.is_seq()) {
+      yaml_io::fail(surf_seq, "map.surfaces", "surfaces must be a sequence");
+    }
+    for (ryml::ConstNodeRef child : surf_seq.children()) {
+      if (!child.is_map()) {
+        yaml_io::fail(child, "map.surfaces", "each surface entry must be a map");
+      }
+      EncounterDef::InitialSurface s;
+      s.id = yaml_io::require_string(child, "id");
+      s.duration_rounds = yaml_io::optional_int(child, "duration", 0);
+      s.save_dc = yaml_io::optional_int(child, "save_dc", 0);
+      if (yaml_io::has_child(child, "cells")) {
+        s.cells = read_cell_seq(child["cells"]);
+      }
+      encounter.surfaces.push_back(std::move(s));
+    }
+  }
   if (yaml_io::has_child(root, "party")) {
     encounter.party = read_spawns(root["party"]);
   } else if (yaml_io::has_child(root, "spawn_points")) {

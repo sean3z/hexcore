@@ -31,6 +31,7 @@ add_executable(hexcore_tests
   test_runtime.cpp
   test_assets.cpp
   test_areas.cpp
+  test_surfaces.cpp
 )
 
 target_link_libraries(hexcore_tests PRIVATE hexcore::core)

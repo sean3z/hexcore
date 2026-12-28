@@ -16,6 +16,7 @@ required:
       blocked: seq
       difficult: seq
       elevation: seq
+      surfaces: seq
   party: seq
   enemies: seq
 optional:

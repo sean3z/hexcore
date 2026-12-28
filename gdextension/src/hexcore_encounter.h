@@ -73,6 +73,10 @@ class HexcoreEncounter : public RefCounted {
   Array get_gameplay_events() const;
   Array get_spell_events() const;
   Array get_linger_zones() const;
+  Array get_surfaces() const;
+  void create_surface(const String& surface_id, const Array& cells,
+                      int duration_rounds, int save_dc);
+  void clear_surface(const Array& cells);
   Dictionary resolve_spell_vfx(const String& spell_id) const;
   Array spell_area_cells(const String& spell_id, int origin_x, int origin_y, int aim_x, int aim_y) const;
   Dictionary resolve_sound(const Dictionary& event) const;

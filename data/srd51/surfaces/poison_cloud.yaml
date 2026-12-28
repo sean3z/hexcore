@@ -1,0 +1,12 @@
+schema_version: 1
+id: poison_cloud
+name: Poison Cloud
+obscured: true
+duration_rounds: 4
+damage: "1d6"
+damage_type: poison
+save_ability: constitution
+save_dc: 13
+half_on_save: true
+condition_on_fail: poisoned
+color: "#4da843"

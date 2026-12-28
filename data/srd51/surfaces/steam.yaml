@@ -1,0 +1,6 @@
+schema_version: 1
+id: steam
+name: Steam Cloud
+obscured: true
+duration_rounds: 2
+color: "#c8d6df"

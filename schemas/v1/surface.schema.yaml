@@ -1,0 +1,30 @@
+schema_version: 1
+kind: surface
+required:
+  schema_version: int
+  id: string
+  name: string
+optional:
+  difficult_terrain: bool
+  obscured: bool
+  duration_rounds: int
+  damage: string
+  damage_type: string
+  save_ability: string
+  save_dc: int
+  half_on_save: bool
+  condition_on_fail: string
+  color: string
+  interactions:
+    type: seq
+    items:
+      type: map
+      required:
+        incoming: string
+        result: string
+      optional:
+        propagate: bool
+        burst_damage: string
+        burst_damage_type: string
+        burst_save_ability: string
+        burst_save_dc: int

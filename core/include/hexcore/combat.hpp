@@ -17,6 +17,7 @@
 #include "hexcore/rules.hpp"
 #include "hexcore/sounds.hpp"
 #include "hexcore/spell_vfx.hpp"
+#include "hexcore/surface.hpp"
 #include "hexcore/vision.hpp"
 
 #include <cstdint>
@@ -247,6 +248,13 @@ class Encounter {
   const std::vector<GameplayEvent>& gameplay_events() const;
   const std::vector<SpellEvent>& spell_events() const { return spell_events_; }
   const std::vector<LingerZone>& linger_zones() const { return linger_zones_; }
+  const SurfaceLayer& surfaces() const { return surfaces_; }
+  void create_surface(const std::string& surface_id, const std::vector<GridPos>& cells,
+                      int duration_rounds = 0, int save_dc = 0,
+                      const std::string& source_id = {});
+  void clear_surface(const std::vector<GridPos>& cells);
+  void tick_surfaces();
+  void apply_surface_effect_to(Actor& actor);
   const SoundMap& sound_map() const { return sound_map_; }
   void emit_gameplay(GameplayEvent event) const;
   ResolvedSpellVfx spell_vfx_for(const std::string& spell_id) const;
@@ -621,6 +629,8 @@ class Encounter {
   mutable std::vector<GameplayEvent> gameplay_events_;
   std::vector<SpellEvent> spell_events_;
   std::vector<LingerZone> linger_zones_;
+  SurfaceLayer surfaces_;
+  std::vector<char> base_difficult_;
   int next_linger_id_ = 1;
   SoundMap sound_map_;
   mutable std::size_t dice_sound_seen_ = 0;

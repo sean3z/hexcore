@@ -20,6 +20,7 @@ void test_rules_batch();
 void test_runtime();
 void test_assets();
 void test_areas();
+void test_surfaces();
 
 int main() {
   const std::string root = HEXCORE_SOURCE_DIR;
@@ -59,6 +60,7 @@ int main() {
   test_runtime();
   test_assets();
   test_areas();
+  test_surfaces();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";
   return g_failures == 0 ? 0 : 1;

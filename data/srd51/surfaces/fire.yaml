@@ -1,0 +1,12 @@
+schema_version: 1
+id: fire
+name: Fire
+duration_rounds: 3
+damage: "1d4"
+damage_type: fire
+color: "#e65c1e"
+interactions:
+  - incoming: water
+    result: steam
+  - incoming: ice
+    result: water

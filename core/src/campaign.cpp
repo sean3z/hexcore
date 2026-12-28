@@ -1096,7 +1096,7 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
   encounter_.note_room_entered(room_id);
   encounter_.setup_single_player(player_id_, leader_id_);
   encounter_.set_prompt_reactions(true);
-  door_rearm_cooldown_ = 0.6f;
+  door_rearm_cooldown_ = 1.0f;
   arrival_door_id_.clear();
   if (const Actor* leader = encounter_.find_actor(encounter_.leader_id())) {
     const GridPos cell = feet_to_cell(leader->world);
@@ -1104,6 +1104,42 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
       arrival_door_id_ = door->id;
     }
   }
+  GameplayEvent entered;
+  entered.key = "room_entered";
+  entered.source_id = room->id;
+  entered.target_id = room->name.empty() ? room->id : room->name;
+  encounter_.emit_gameplay(std::move(entered));
+}
+
+std::string CampaignSession::current_room_name() const {
+  if (const CampaignRoom* room = find_room(current_room_)) {
+    return room->name.empty() ? room->id : room->name;
+  }
+  return current_room_;
+}
+
+void CampaignSession::add_blocked_cells(const std::vector<GridPos>& cells) {
+  std::vector<GridPos> filtered;
+  filtered.reserve(cells.size());
+  const CampaignRoom* room = find_room(current_room_);
+  for (const GridPos& cell : cells) {
+    bool protect = false;
+    if (door_at(current_room_, cell.x, cell.y) != nullptr) {
+      protect = true;
+    }
+    if (!protect && room != nullptr) {
+      for (const CampaignEntry& entry : room->entries) {
+        if (std::abs(entry.x - cell.x) <= 1 && std::abs(entry.y - cell.y) <= 1) {
+          protect = true;
+          break;
+        }
+      }
+    }
+    if (!protect) {
+      filtered.push_back(cell);
+    }
+  }
+  encounter_.add_blocked_cells(filtered);
 }
 
 void CampaignSession::continue_from_save(const std::string& data_root,

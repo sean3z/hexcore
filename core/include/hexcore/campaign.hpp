@@ -162,6 +162,8 @@ class CampaignSession {
 
   bool active() const { return campaign_active_; }
   const std::string& current_room() const { return current_room_; }
+  std::string current_room_name() const;
+  void add_blocked_cells(const std::vector<GridPos>& cells);
   const std::string& campaign_id() const { return campaign_.id; }
   const CampaignDef& campaign() const { return campaign_; }
   ImmersionDef current_immersion() const;

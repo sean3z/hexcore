@@ -77,6 +77,7 @@ class HexcoreEncounter : public RefCounted {
   void request_transition(const String& link_id, const String& target_area);
   Dictionary start_in_place_combat(const String& reason, int radius_feet);
   Dictionary derive_grid(double min_x, double min_z, double max_x, double max_z);
+  void add_blocked_cells(const Array& cells);
 
  private:
   Dictionary result_dict(const hexcore::IntentResult& result) const;
@@ -89,6 +90,13 @@ class HexcoreEncounter : public RefCounted {
   bool live_ = false;
   std::string data_root_;
   bool catalog_loaded_ = false;
+  void emit_live_signals();
+  std::string last_emitted_room_;
+  std::string last_econ_actor_;
+  bool last_econ_action_ = false;
+  bool last_econ_bonus_ = false;
+  int last_econ_move_ = -1;
+  int last_econ_speed_ = -1;
 };
 
 }  // namespace godot

@@ -45,6 +45,13 @@ void HexcoreEncounter::_bind_methods() {
                         PropertyInfo(Variant::STRING, "detail")));
   ADD_SIGNAL(MethodInfo("transition_requested", PropertyInfo(Variant::STRING, "subject"),
                         PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("room_changed", PropertyInfo(Variant::STRING, "room_id"),
+                        PropertyInfo(Variant::STRING, "room_name")));
+  ADD_SIGNAL(MethodInfo("action_economy_changed", PropertyInfo(Variant::STRING, "actor_id"),
+                        PropertyInfo(Variant::BOOL, "action_available"),
+                        PropertyInfo(Variant::BOOL, "bonus_available"),
+                        PropertyInfo(Variant::INT, "movement_remaining"),
+                        PropertyInfo(Variant::INT, "speed")));
   ClassDB::bind_method(D_METHOD("registered_areas"), &HexcoreEncounter::registered_areas);
   ClassDB::bind_method(D_METHOD("fire_trigger", "trigger_id", "detail"), &HexcoreEncounter::fire_trigger);
   ClassDB::bind_method(D_METHOD("open_door", "door_id"), &HexcoreEncounter::open_door);
@@ -55,6 +62,8 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::start_in_place_combat);
   ClassDB::bind_method(D_METHOD("derive_grid", "min_x", "min_z", "max_x", "max_z"),
                        &HexcoreEncounter::derive_grid);
+  ClassDB::bind_method(D_METHOD("add_blocked_cells", "cells"),
+                       &HexcoreEncounter::add_blocked_cells);
   ClassDB::bind_method(D_METHOD("start_sample", "data_root", "seed"),
                        &HexcoreEncounter::start_sample);
   ClassDB::bind_method(D_METHOD("start_encounter", "data_root", "encounter_path", "seed"),
@@ -475,22 +484,37 @@ Dictionary HexcoreEncounter::get_state() const {
   state["spell_events"] = get_spell_events();
   state["linger_zones"] = get_linger_zones();
   state["campaign_id"] = campaign_ ? String(campaign_->campaign_id().c_str()) : String();
+  state["current_room_name"] = campaign_ ? String(campaign_->current_room_name().c_str()) : String();
   Array doors;
   if (campaign_) {
-    for (const auto& door : campaign_->door_states()) {
+    auto room_display_name = [&](const std::string& room_id) -> std::string {
+      for (const hexcore::CampaignRoom& r : campaign_->campaign().rooms) {
+        if (r.id == room_id) {
+          return r.name.empty() ? r.id : r.name;
+        }
+      }
+      return room_id;
+    };
+    for (const hexcore::CampaignDoor& def : campaign_->campaign().doors) {
+      if (def.from_room != campaign_->current_room()) {
+        continue;
+      }
+      auto it = campaign_->door_states().find(def.id);
+      const bool closed = it != campaign_->door_states().end() ? it->second.closed : def.closed;
+      const bool locked = it != campaign_->door_states().end() ? it->second.locked : def.locked;
+      const bool revealed = it != campaign_->door_states().end() ? it->second.revealed : !def.hidden;
       Dictionary entry;
-      entry["id"] = String(door.first.c_str());
-      entry["closed"] = door.second.closed;
-      entry["locked"] = door.second.locked;
+      entry["id"] = String(def.id.c_str());
+      entry["closed"] = closed;
+      entry["locked"] = locked;
+      entry["revealed"] = revealed;
+      entry["to_room"] = String(def.to_room.c_str());
+      const std::string dest_name = room_display_name(def.to_room);
+      entry["to_room_name"] = String(dest_name.c_str());
+      entry["name"] = String(def.name.empty() ? dest_name.c_str() : def.name.c_str());
       Array cells;
-      for (const hexcore::CampaignDoor& def : campaign_->campaign().doors) {
-        if (def.id != door.first || def.from_room != campaign_->current_room()) {
-          continue;
-        }
-        entry["name"] = String(def.name.empty() ? def.id.c_str() : def.name.c_str());
-        for (const auto& cell : def.cells) {
-          cells.push_back(Vector2i(cell.first, cell.second));
-        }
+      for (const auto& cell : def.cells) {
+        cells.push_back(Vector2i(cell.first, cell.second));
       }
       entry["cells"] = cells;
       doors.push_back(entry);
@@ -1066,6 +1090,7 @@ Dictionary HexcoreEncounter::advance_exploration(double seconds) {
     } else {
       encounter_->advance_exploration(static_cast<float>(seconds));
     }
+    emit_live_signals();
     Dictionary result;
     result["ok"] = true;
     result["state"] = get_state();
@@ -1087,7 +1112,9 @@ Dictionary HexcoreEncounter::submit_attack(const String& actor_id, const String&
     intent.actor_id = std::string(actor_id.utf8().get_data());
     intent.target_id = std::string(target_id.utf8().get_data());
     intent.action_id = std::string(attack_name.utf8().get_data());
-    return result_dict(campaign_ ? campaign_->submit(intent) : encounter_->submit(intent));
+    Dictionary out = result_dict(campaign_ ? campaign_->submit(intent) : encounter_->submit(intent));
+    emit_live_signals();
+    return out;
   } catch (const std::exception& ex) {
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return fail(String(ex.what()));
@@ -1178,6 +1205,7 @@ Dictionary HexcoreEncounter::submit_simple(const String& actor_id, const String&
     intent.actor_id = std::string(actor_id.utf8().get_data());
     intent.action_id = std::string(action.utf8().get_data());
     Dictionary result = result_dict(campaign_ ? campaign_->submit(intent) : encounter_->submit(intent));
+    emit_live_signals();
     result["state"] = get_state();
     return result;
   } catch (const std::exception& ex) {
@@ -1574,4 +1602,65 @@ Dictionary HexcoreEncounter::derive_grid(double min_x, double min_z, double max_
   out["width"] = grid.width;
   out["height"] = grid.height;
   return out;
+}
+
+void HexcoreEncounter::add_blocked_cells(const Array& cells) {
+  if (!encounter_) {
+    return;
+  }
+  std::vector<hexcore::GridPos> blocked;
+  blocked.reserve(static_cast<std::size_t>(cells.size()));
+  for (int i = 0; i < cells.size(); ++i) {
+    const Variant item = cells[i];
+    if (item.get_type() == Variant::VECTOR2I) {
+      const Vector2i v = item;
+      blocked.push_back(hexcore::GridPos{v.x, v.y});
+    } else if (item.get_type() == Variant::ARRAY) {
+      const Array pair = item;
+      if (pair.size() >= 2) {
+        blocked.push_back(hexcore::GridPos{int(pair[0]), int(pair[1])});
+      }
+    }
+  }
+  if (campaign_ && campaign_->active()) {
+    campaign_->add_blocked_cells(blocked);
+  } else {
+    encounter_->add_blocked_cells(blocked);
+  }
+}
+
+void HexcoreEncounter::emit_live_signals() {
+  if (!encounter_) {
+    return;
+  }
+  if (campaign_ && campaign_->active()) {
+    const std::string room_id = campaign_->current_room();
+    if (!room_id.empty() && room_id != last_emitted_room_) {
+      last_emitted_room_ = room_id;
+      emit_signal("room_changed", String(room_id.c_str()),
+                  String(campaign_->current_room_name().c_str()));
+    }
+  }
+  const hexcore::Actor* active = nullptr;
+  if (encounter_->mode() == hexcore::PlayMode::Combat) {
+    active = encounter_->current_actor();
+  } else {
+    active = encounter_->find_actor(encounter_->leader_id());
+  }
+  if (active != nullptr) {
+    if (active->id != last_econ_actor_ ||
+        active->action_available != last_econ_action_ ||
+        active->bonus_available != last_econ_bonus_ ||
+        active->movement_remaining != last_econ_move_ ||
+        active->speed != last_econ_speed_) {
+      last_econ_actor_ = active->id;
+      last_econ_action_ = active->action_available;
+      last_econ_bonus_ = active->bonus_available;
+      last_econ_move_ = active->movement_remaining;
+      last_econ_speed_ = active->speed;
+      emit_signal("action_economy_changed", String(active->id.c_str()),
+                  active->action_available, active->bonus_available,
+                  active->movement_remaining, active->speed);
+    }
+  }
 }

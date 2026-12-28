@@ -925,6 +925,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
   rest_interrupt_ = def.rest_interrupt;
   rest_ = RestState{};
   triggers_ = def.triggers;
+  fired_region_triggers_.clear();
   pending_xp_share_ = 0;
   xp_ready_ = false;
   items_ = load_item_catalog(load_root, schema_root);
@@ -1495,8 +1496,14 @@ void Encounter::evaluate_region_triggers() {
   if (mode_ == PlayMode::Combat || triggers_.empty()) {
     return;
   }
-  for (const EncounterTrigger& trigger : triggers_) {
+  for (std::size_t idx = 0; idx < triggers_.size(); ++idx) {
+    const EncounterTrigger& trigger = triggers_[idx];
     if (trigger.kind != "region") {
+      continue;
+    }
+    const std::string key =
+        trigger.id.empty() ? ("region:" + std::to_string(idx)) : trigger.id;
+    if (fired_region_triggers_.count(key) > 0) {
       continue;
     }
     for (const Actor& actor : actors_) {
@@ -1506,6 +1513,7 @@ void Encounter::evaluate_region_triggers() {
       const GridPos cell = actor.in_combat ? actor.position : feet_to_cell(actor.world);
       if (cell.x >= trigger.x && cell.y >= trigger.y && cell.x < trigger.x + trigger.width &&
           cell.y < trigger.y + trigger.height) {
+        fired_region_triggers_.insert(key);
         log_line("A party member crosses " + (trigger.id.empty() ? trigger.kind : trigger.id));
         emit_runtime_signal("areas.trigger_fired", trigger.id.empty() ? trigger.kind : trigger.id);
         enter_combat("region");

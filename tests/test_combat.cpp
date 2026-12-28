@@ -408,5 +408,15 @@ void test_combat() {
     notice_enc.add_blocked_cells({{3, 1}, {3, 0}, {3, 2}});
     NoticeResult walled_notice = notice_enc.notice_check(*n_goblin, *n_fighter);
     CHECK(!walled_notice.noticed);
+    // Calling evaluate_notice with all enemies behind a wall must NOT pull them into combat.
+    for (const Actor& a : notice_enc.actors()) {
+      if (a.side == Side::Enemy) {
+        Actor* e = notice_enc.find_actor(a.id);
+        e->position = GridPos{13, 1};
+        e->world = WorldPos{67.5f, 7.5f};
+      }
+    }
+    CHECK(!notice_enc.evaluate_notice());
+    CHECK(notice_enc.mode() == PlayMode::Exploration);
   }
 }

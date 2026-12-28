@@ -862,8 +862,10 @@ bool Encounter::has_line_of_sight(const std::string& attacker_id,
   if (attacker == nullptr || target == nullptr) {
     return false;
   }
-  return line_of_sight(map_, actor_world(*attacker), actor_world(*target)) &&
-         cover_from_obstacles(map_, attacker->position, target->position) != Cover::Total;
+  const WorldPos from = actor_world(*attacker);
+  const WorldPos to = actor_world(*target);
+  return line_of_sight(map_, from, to) &&
+         cover_from_obstacles(map_, feet_to_cell(from), feet_to_cell(to)) != Cover::Total;
 }
 
 NoticeResult Encounter::notice_check(const Actor& observer, Actor& subject) {
@@ -879,8 +881,10 @@ NoticeResult Encounter::notice_check(const Actor& observer, Actor& subject) {
           static_cast<float>(notice_radius) + 0.01f) {
     return result;
   }
-  if (!line_of_sight(map_, actor_world(observer), actor_world(subject)) ||
-      cover_from_obstacles(map_, observer.position, subject.position) == Cover::Total) {
+  const WorldPos from = actor_world(observer);
+  const WorldPos to = actor_world(subject);
+  if (!line_of_sight(map_, from, to) ||
+      cover_from_obstacles(map_, feet_to_cell(from), feet_to_cell(to)) == Cover::Total) {
     return result;
   }
   if (!can_see_point(observer, actor_world(subject))) {
@@ -1117,20 +1121,12 @@ void Encounter::enter_combat(const std::string& reason) {
     try_join_from_roam();
     return;
   }
-  mode_ = PlayMode::Combat;
-  combat_from_exploration_ = true;
-  for (Actor& actor : actors_) {
-    actor.legendary_remaining = actor.legendary_max;
-  }
-  lair_used_this_round_ = false;
-  legendary_window_open_ = false;
-  legendary_window_ended_id_.clear();
-  log_line("Combat starts (" + reason + ")");
-  emit_runtime_signal("combat.started", reason);
+  const bool passive_trigger = (reason == "notice" || reason == "region");
+  const int seed_radius = std::max(
+      join_radius_feet_, reason == "notice" ? effective_notice_radius_feet() : 0);
 
   std::vector<Actor*> seeds;
   for (Actor& actor : actors_) {
-    actor.in_combat = false;
     if (!actor.conscious()) {
       continue;
     }
@@ -1138,12 +1134,11 @@ void Encounter::enter_combat(const std::string& reason) {
       if (!hostile(actor, other) || !other.conscious()) {
         continue;
       }
-      const int seed_radius = std::max(
-          join_radius_feet_, reason == "notice" ? effective_notice_radius_feet() : 0);
+      const WorldPos aw = actor_world(actor);
+      const WorldPos ow = actor_world(other);
       const bool in_radius =
-          distance_feet(actor.world, other.world) <=
-              static_cast<float>(seed_radius) + 0.01f &&
-          line_of_sight(map_, actor.world, other.world);
+          distance_feet(aw, ow) <= static_cast<float>(seed_radius) + 0.01f &&
+          line_of_sight(map_, aw, ow);
       if (in_radius) {
         seeds.push_back(&actor);
         break;
@@ -1151,12 +1146,44 @@ void Encounter::enter_combat(const std::string& reason) {
     }
   }
   if (seeds.empty()) {
+    // Secondary pass: line-of-sight combatants only (never pull distant occluded packs).
+    for (Actor& actor : actors_) {
+      if (!actor.conscious()) {
+        continue;
+      }
+      for (Actor& other : actors_) {
+        if (!hostile(actor, other) || !other.conscious()) {
+          continue;
+        }
+        if (line_of_sight(map_, actor_world(actor), actor_world(other))) {
+          seeds.push_back(&actor);
+          break;
+        }
+      }
+    }
+  }
+  if (seeds.empty()) {
+    if (passive_trigger) {
+      return;
+    }
     for (Actor& actor : actors_) {
       if (actor.conscious()) {
         seeds.push_back(&actor);
       }
     }
   }
+
+  mode_ = PlayMode::Combat;
+  combat_from_exploration_ = true;
+  for (Actor& actor : actors_) {
+    actor.in_combat = false;
+    actor.legendary_remaining = actor.legendary_max;
+  }
+  lair_used_this_round_ = false;
+  legendary_window_open_ = false;
+  legendary_window_ended_id_.clear();
+  log_line("Combat starts (" + reason + ")");
+  emit_runtime_signal("combat.started", reason);
 
   std::vector<GridPos> occupied;
   for (Actor* actor : seeds) {

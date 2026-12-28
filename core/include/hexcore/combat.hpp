@@ -25,6 +25,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <unordered_set>
 #include <vector>
 
 namespace hexcore {
@@ -686,6 +687,7 @@ class Encounter {
   std::unordered_map<std::string, NpcDef> npc_defs_;
   bool advancing_quests_ = false;
   std::vector<EncounterTrigger> triggers_;
+  std::unordered_set<std::string> fired_region_triggers_;
   int pending_xp_share_ = 0;
   bool xp_ready_ = false;
   std::vector<TrapRuntime> traps_;

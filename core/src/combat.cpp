@@ -212,6 +212,8 @@ const char* intent_type_name(IntentType type) {
       return "breath_weapon";
     case IntentType::UseFeature:
       return "use_feature";
+    case IntentType::Throw:
+      return "throw";
     case IntentType::SmokeClear:
       return "smoke_clear";
   }
@@ -411,6 +413,9 @@ IntentType parse_intent_type(std::string_view text) {
   }
   if (key == "shove") {
     return IntentType::Shove;
+  }
+  if (key == "throw") {
+    return IntentType::Throw;
   }
   if (key == "grapple") {
     return IntentType::Grapple;
@@ -1042,6 +1047,8 @@ void Encounter::load_from_data_root(const std::string& data_root,
     container.scene_node = placed.scene_node;
     container.x = placed.x;
     container.y = placed.y;
+    container.throwable = placed.throwable;
+    container.item = placed.item;
     containers_.push_back(std::move(container));
   }
   for (Actor& actor : actors_) {
@@ -1706,6 +1713,7 @@ IntentResult Encounter::submit(const Intent& intent) {
         return resolve_search(*actor, intent);
       case IntentType::DisarmTrap:
         return resolve_disarm_trap(*actor, intent);
+      case IntentType::Throw:
       case IntentType::Attack:
       case IntentType::CastSpell: {
         // BG3 starts combat for hostile actions only. A heal, buff, or other
@@ -1742,10 +1750,10 @@ IntentResult Encounter::submit(const Intent& intent) {
           }
         }
         if (mode_ != PlayMode::Combat) {
-          enter_combat(intent.type == IntentType::Attack ? "attack" : "spell");
+          enter_combat(intent.type == IntentType::Throw ? "throw" : intent.type == IntentType::Attack ? "attack" : "spell");
         }
         if (!actor->in_combat) {
-          join_combatant(*actor, intent.type == IntentType::Attack ? "attack" : "spell");
+          join_combatant(*actor, intent.type == IntentType::Throw ? "throw" : intent.type == IntentType::Attack ? "attack" : "spell");
         }
         if (!intent.target_id.empty()) {
           Actor* target = find_actor(intent.target_id);
@@ -1755,6 +1763,9 @@ IntentResult Encounter::submit(const Intent& intent) {
         }
         if (actor->in_combat && current_actor() != nullptr &&
             current_actor()->id == actor->id) {
+          if (intent.type == IntentType::Throw) {
+            return resolve_throw(*actor, intent);
+          }
           if (intent.type == IntentType::Attack) {
             return resolve_attack(*actor, intent, false);
           }
@@ -1833,6 +1844,8 @@ IntentResult Encounter::submit(const Intent& intent) {
       return resolve_ready(*actor);
     case IntentType::Shove:
       return resolve_shove(*actor, intent);
+    case IntentType::Throw:
+      return resolve_throw(*actor, intent);
     case IntentType::Grapple:
       return resolve_grapple(*actor, intent);
     case IntentType::OffhandAttack:

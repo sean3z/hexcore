@@ -63,6 +63,8 @@ class HexcoreEncounter : public RefCounted {
   Dictionary preview_attack(const String& actor_id, const String& target_id,
                             const String& attack_name) const;
   Dictionary submit_shove(const String& actor_id, const String& target_id);
+  Dictionary submit_throw(const String& actor_id, const String& target_id, const String& item_ref);
+  Dictionary preview_throw(const String& actor_id, const String& target_id, const String& item_ref) const;
   Dictionary submit_jump(const String& actor_id, int x, int y);
   void add_elevation_cells(const Array& cells);
   void register_sub_area(const Dictionary& area);

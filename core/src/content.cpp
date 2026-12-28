@@ -1121,6 +1121,8 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       container.scene_node = yaml_io::optional_string(child, "scene_node");
       container.x = yaml_io::require_int(child, "x");
       container.y = yaml_io::require_int(child, "y");
+      container.throwable = yaml_io::optional_bool(child, "throwable", false);
+      container.item = yaml_io::optional_string(child, "item");
       in_bounds(child, container.x, container.y, "container");
       encounter.containers.push_back(std::move(container));
     }

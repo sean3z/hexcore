@@ -7,6 +7,7 @@
 #include "hexcore/damage.hpp"
 #include "hexcore/dice.hpp"
 #include "hexcore/grid.hpp"
+#include "hexcore/world.hpp"
 
 #include <string>
 
@@ -516,4 +517,93 @@ void test_enemy_ai_paths_around_wall() {
   CHECK(after != before);
   // The party is west of the wall, so reaching them means crossing to x < 6.
   CHECK(after.x < 6);
+}
+
+
+void test_throw_action() {
+  using namespace hexcore;
+  DiceEngine dice(5);
+  Encounter encounter(dice);
+  encounter.load_from_data_root(data_root());
+  encounter.start();
+  force_turn(encounter, "wizard");
+  Actor* wizard = encounter.find_actor("wizard");
+  Actor* goblin = encounter.find_actor("goblin-1");
+  wizard->position = GridPos{4, 4};
+  wizard->world = cell_center_feet(wizard->position);
+  goblin->position = GridPos{6, 4};
+  goblin->world = cell_center_feet(goblin->position);
+  const ItemStack* dagger = find_stack_by_item(wizard->inventory, "dagger");
+  CHECK(dagger != nullptr);
+  const std::string dagger_instance = dagger == nullptr ? std::string() : dagger->instance_id;
+  const std::size_t drops_before = encounter.drops().size();
+
+  Intent toss = make_intent(IntentType::Throw, "wizard");
+  toss.target_id = "goblin-1";
+  toss.item_instance = dagger_instance;
+  const AttackPreview preview = encounter.preview_throw("wizard", "goblin-1", dagger_instance);
+  CHECK(preview.ok);
+  CHECK(preview.in_range);
+  CHECK(encounter.submit(toss).ok);
+  CHECK(find_stack_by_item(encounter.find_actor("wizard")->inventory, "dagger") == nullptr);
+  CHECK(encounter.drops().size() == drops_before + 1);
+  bool landed = false;
+  for (const WorldDrop& drop : encounter.drops()) {
+    for (const ItemStack& item : drop.items) {
+      if (item.item_id == "dagger") {
+        landed = true;
+      }
+    }
+  }
+  CHECK(landed);
+
+  // Beyond long range is invalid, and the item stays in the pack.
+  DiceEngine dice_far(5);
+  Encounter far(dice_far);
+  far.load_from_data_root(data_root());
+  far.start();
+  force_turn(far, "wizard");
+  Actor* far_wizard = far.find_actor("wizard");
+  Actor* far_goblin = far.find_actor("goblin-1");
+  far_wizard->position = GridPos{1, 1};
+  far_wizard->world = cell_center_feet(far_wizard->position);
+  far_goblin->position = GridPos{15, 11};
+  far_goblin->world = cell_center_feet(far_goblin->position);
+  const ItemStack* far_dagger = find_stack_by_item(far_wizard->inventory, "dagger");
+  Intent far_toss = make_intent(IntentType::Throw, "wizard");
+  far_toss.target_id = "goblin-1";
+  far_toss.item_instance = far_dagger == nullptr ? std::string() : far_dagger->instance_id;
+  CHECK(!far.submit(far_toss).ok);
+  CHECK(find_stack_by_item(far.find_actor("wizard")->inventory, "dagger") != nullptr);
+
+  DiceEngine dice_obj(8);
+  Encounter improvised(dice_obj);
+  improvised.load_from_data_root(data_root());
+  improvised.start();
+  force_turn(improvised, "wizard");
+  Actor* thrower = improvised.find_actor("wizard");
+  Actor* victim = improvised.find_actor("goblin-1");
+  thrower->position = GridPos{4, 4};
+  thrower->world = cell_center_feet(thrower->position);
+  victim->position = GridPos{6, 4};
+  victim->world = cell_center_feet(victim->position);
+  add_item(thrower->inventory, improvised.items(), "holy_water", 1);
+  const ItemStack* water = find_stack_by_item(thrower->inventory, "holy_water");
+  CHECK(water != nullptr);
+  Intent flask = make_intent(IntentType::Throw, "wizard");
+  flask.target_id = "goblin-1";
+  flask.item_instance = water == nullptr ? std::string() : water->instance_id;
+  const AttackPreview flask_preview = improvised.preview_throw("wizard", "goblin-1", flask.item_instance);
+  CHECK(flask_preview.ok);
+  CHECK(improvised.submit(flask).ok);
+  CHECK(find_stack_by_item(improvised.find_actor("wizard")->inventory, "holy_water") == nullptr);
+  bool flask_landed = false;
+  for (const WorldDrop& drop : improvised.drops()) {
+    for (const ItemStack& item : drop.items) {
+      if (item.item_id == "holy_water") {
+        flask_landed = true;
+      }
+    }
+  }
+  CHECK(flask_landed);
 }

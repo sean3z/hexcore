@@ -21,8 +21,8 @@ rooms:
         x: 14
         y: 10
       - id: from_gallery
-        x: 1
-        y: 6
+        x: 8
+        y: 5
   - id: west_gallery
     name: West Gallery
     encounter: srd51/encounters/manor_west_gallery.yaml
@@ -31,7 +31,7 @@ rooms:
         x: 14
         y: 6
       - id: from_servants
-        x: 1
+        x: 12
         y: 6
   - id: servants_hall
     name: Servants Hall
@@ -41,7 +41,7 @@ rooms:
         x: 14
         y: 6
       - id: from_chapel
-        x: 1
+        x: 11
         y: 6
   - id: chapel
     name: Chapel
@@ -52,7 +52,7 @@ rooms:
         y: 6
       - id: from_crypt
         x: 8
-        y: 1
+        y: 5
   - id: crypt
     name: Crypt
     encounter: srd51/encounters/manor_crypt.yaml

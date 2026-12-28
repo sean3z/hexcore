@@ -415,8 +415,14 @@ struct EncounterDef {
   int height = 0;
   AmbientLight ambient = AmbientLight::Bright;
   int join_radius_feet = -1;  // <0 means use campaign rules / default 30
+  struct ElevationCell {
+    int x = 0;
+    int y = 0;
+    int feet = 0;
+  };
   std::vector<std::pair<int, int>> difficult;
   std::vector<std::pair<int, int>> blocked;
+  std::vector<ElevationCell> elevation;
   std::vector<EncounterSpawn> party;
   std::vector<EncounterSpawn> enemies;
   std::vector<EncounterLight> lights;

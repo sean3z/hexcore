@@ -58,6 +58,12 @@ class HexcoreEncounter : public RefCounted {
   void set_connected_players(const PackedStringArray& players, const String& host_player_id);
   Dictionary submit_reaction(const String& actor_id, bool accept);
   Dictionary get_cover(const String& attacker_id, const String& target_id) const;
+  Dictionary preview_move(const String& actor_id, int x, int y) const;
+  Dictionary preview_attack(const String& actor_id, const String& target_id,
+                            const String& attack_name) const;
+  Dictionary submit_shove(const String& actor_id, const String& target_id);
+  Dictionary submit_jump(const String& actor_id, int x, int y);
+  void add_elevation_cells(const Array& cells);
   Dictionary submit_select_leader(const String& actor_id, const String& player_id);
   Dictionary submit_claim(const String& actor_id, const String& player_id);
   Dictionary advance_exploration(double seconds);
@@ -95,6 +101,7 @@ class HexcoreEncounter : public RefCounted {
   std::string last_econ_actor_;
   bool last_econ_action_ = false;
   bool last_econ_bonus_ = false;
+  bool last_econ_reaction_ = false;
   int last_econ_move_ = -1;
   int last_econ_speed_ = -1;
 };

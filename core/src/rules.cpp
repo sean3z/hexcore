@@ -36,6 +36,11 @@ RulesConfig load_rules_yaml(const std::string& yaml, const std::string& schema_y
     rules.inspiration = yaml_io::optional_bool(optional, "inspiration", true);
     rules.trap_crit_fail_springs =
         yaml_io::optional_bool(optional, "trap_crit_fail_springs", false);
+    rules.high_ground_bonus =
+        yaml_io::optional_int(optional, "high_ground_bonus", 2);
+    if (rules.high_ground_bonus < 0 || rules.high_ground_bonus > 10) {
+      throw Error("high_ground_bonus must be between 0 and 10");
+    }
   }
   rules.combat_join_radius_feet =
       yaml_io::optional_int(root, "combat_join_radius_feet", 30);

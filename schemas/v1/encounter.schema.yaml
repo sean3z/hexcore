@@ -15,6 +15,7 @@ required:
       join_radius_feet: int
       blocked: seq
       difficult: seq
+      elevation: seq
   party: seq
   enemies: seq
 optional:

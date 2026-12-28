@@ -51,7 +51,8 @@ void HexcoreEncounter::_bind_methods() {
                         PropertyInfo(Variant::BOOL, "action_available"),
                         PropertyInfo(Variant::BOOL, "bonus_available"),
                         PropertyInfo(Variant::INT, "movement_remaining"),
-                        PropertyInfo(Variant::INT, "speed")));
+                        PropertyInfo(Variant::INT, "speed"),
+                        PropertyInfo(Variant::BOOL, "reaction_available")));
   ClassDB::bind_method(D_METHOD("registered_areas"), &HexcoreEncounter::registered_areas);
   ClassDB::bind_method(D_METHOD("fire_trigger", "trigger_id", "detail"), &HexcoreEncounter::fire_trigger);
   ClassDB::bind_method(D_METHOD("open_door", "door_id"), &HexcoreEncounter::open_door);
@@ -64,6 +65,16 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::derive_grid);
   ClassDB::bind_method(D_METHOD("add_blocked_cells", "cells"),
                        &HexcoreEncounter::add_blocked_cells);
+  ClassDB::bind_method(D_METHOD("add_elevation_cells", "cells"),
+                       &HexcoreEncounter::add_elevation_cells);
+  ClassDB::bind_method(D_METHOD("preview_move", "actor_id", "x", "y"),
+                       &HexcoreEncounter::preview_move);
+  ClassDB::bind_method(D_METHOD("preview_attack", "actor_id", "target_id", "attack_name"),
+                       &HexcoreEncounter::preview_attack);
+  ClassDB::bind_method(D_METHOD("submit_shove", "actor_id", "target_id"),
+                       &HexcoreEncounter::submit_shove);
+  ClassDB::bind_method(D_METHOD("submit_jump", "actor_id", "x", "y"),
+                       &HexcoreEncounter::submit_jump);
   ClassDB::bind_method(D_METHOD("start_sample", "data_root", "seed"),
                        &HexcoreEncounter::start_sample);
   ClassDB::bind_method(D_METHOD("start_encounter", "data_root", "encounter_path", "seed"),
@@ -1651,16 +1662,137 @@ void HexcoreEncounter::emit_live_signals() {
     if (active->id != last_econ_actor_ ||
         active->action_available != last_econ_action_ ||
         active->bonus_available != last_econ_bonus_ ||
+        active->reaction_available != last_econ_reaction_ ||
         active->movement_remaining != last_econ_move_ ||
         active->speed != last_econ_speed_) {
       last_econ_actor_ = active->id;
       last_econ_action_ = active->action_available;
       last_econ_bonus_ = active->bonus_available;
+      last_econ_reaction_ = active->reaction_available;
       last_econ_move_ = active->movement_remaining;
       last_econ_speed_ = active->speed;
       emit_signal("action_economy_changed", String(active->id.c_str()),
                   active->action_available, active->bonus_available,
-                  active->movement_remaining, active->speed);
+                  active->movement_remaining, active->speed,
+                  active->reaction_available);
     }
   }
+}
+
+Dictionary HexcoreEncounter::preview_move(const String& actor_id, int x, int y) const {
+  Dictionary out;
+  out["ok"] = false;
+  if (!live_ || !encounter_) {
+    out["error"] = "no encounter running";
+    return out;
+  }
+  const hexcore::MovePreview preview = encounter_->preview_move(
+      std::string(actor_id.utf8().get_data()), hexcore::GridPos{x, y});
+  out["ok"] = preview.ok;
+  out["cost_feet"] = preview.cost_feet;
+  out["movement_remaining"] = preview.movement_remaining;
+  out["in_range"] = preview.in_range;
+  out["dash_reachable"] = preview.dash_reachable;
+  out["dash_available"] = preview.dash_available;
+  out["out_of_range"] = preview.out_of_range;
+  out["provokes_oa"] = preview.provokes_oa;
+  out["error"] = String(preview.error.c_str());
+  Array steps;
+  for (const hexcore::GridPos& step : preview.steps) {
+    Dictionary cell;
+    cell["x"] = step.x;
+    cell["y"] = step.y;
+    steps.push_back(cell);
+  }
+  out["steps"] = steps;
+  Array reactors;
+  for (const std::string& rid : preview.oa_reactors) {
+    reactors.push_back(String(rid.c_str()));
+  }
+  out["oa_reactors"] = reactors;
+  return out;
+}
+
+Dictionary HexcoreEncounter::preview_attack(const String& actor_id, const String& target_id,
+                                            const String& attack_name) const {
+  Dictionary out;
+  out["ok"] = false;
+  if (!live_ || !encounter_) {
+    out["error"] = "no encounter running";
+    return out;
+  }
+  const hexcore::AttackPreview preview = encounter_->preview_attack(
+      std::string(actor_id.utf8().get_data()),
+      std::string(target_id.utf8().get_data()),
+      std::string(attack_name.utf8().get_data()));
+  out["ok"] = preview.ok;
+  out["in_range"] = preview.in_range;
+  out["is_save"] = preview.is_save;
+  out["distance_feet"] = preview.distance_feet;
+  out["range_feet"] = preview.range_feet;
+  out["hit_chance"] = preview.hit_chance;
+  out["crit_chance"] = preview.crit_chance;
+  out["attack_bonus"] = preview.attack_bonus;
+  out["target_ac"] = preview.target_ac;
+  out["min_damage"] = preview.min_damage;
+  out["max_damage"] = preview.max_damage;
+  out["damage_dice"] = String(preview.damage_dice.c_str());
+  out["damage_type"] = String(preview.damage_type.c_str());
+  out["cover"] = String(preview.cover.c_str());
+  out["cover_ac_bonus"] = preview.cover_ac_bonus;
+  out["high_ground_bonus"] = preview.high_ground_bonus;
+  out["advantage"] = preview.advantage;
+  out["disadvantage"] = preview.disadvantage;
+  out["save_ability"] = String(preview.save_ability.c_str());
+  out["save_dc"] = preview.save_dc;
+  out["error"] = String(preview.error.c_str());
+  Array reasons;
+  for (const std::string& reason : preview.reasons) {
+    reasons.push_back(String(reason.c_str()));
+  }
+  out["reasons"] = reasons;
+  return out;
+}
+
+Dictionary HexcoreEncounter::submit_shove(const String& actor_id, const String& target_id) {
+  if (!live_ || !encounter_) {
+    return fail("no encounter running");
+  }
+  hexcore::Intent intent;
+  intent.type = hexcore::IntentType::Shove;
+  intent.actor_id = std::string(actor_id.utf8().get_data());
+  intent.target_id = std::string(target_id.utf8().get_data());
+  return result_dict(encounter_->submit(intent));
+}
+
+Dictionary HexcoreEncounter::submit_jump(const String& actor_id, int x, int y) {
+  if (!live_ || !encounter_) {
+    return fail("no encounter running");
+  }
+  hexcore::Intent intent;
+  intent.type = hexcore::IntentType::Jump;
+  intent.actor_id = std::string(actor_id.utf8().get_data());
+  intent.destination = hexcore::GridPos{x, y};
+  return result_dict(encounter_->submit(intent));
+}
+
+void HexcoreEncounter::add_elevation_cells(const Array& cells) {
+  if (!live_ || !encounter_) {
+    return;
+  }
+  std::vector<std::tuple<int, int, int>> parsed;
+  parsed.reserve(static_cast<std::size_t>(cells.size()));
+  for (int i = 0; i < cells.size(); ++i) {
+    Variant v = cells[i];
+    if (v.get_type() == Variant::ARRAY) {
+      Array row = v;
+      if (row.size() >= 3) {
+        parsed.emplace_back(int(row[0]), int(row[1]), int(row[2]));
+      }
+    } else if (v.get_type() == Variant::DICTIONARY) {
+      Dictionary row = v;
+      parsed.emplace_back(int(row.get("x", 0)), int(row.get("y", 0)), int(row.get("feet", 0)));
+    }
+  }
+  encounter_->add_elevation_cells(parsed);
 }

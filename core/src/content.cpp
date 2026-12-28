@@ -931,6 +931,25 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
   if (yaml_io::has_child(map, "blocked")) {
     encounter.blocked = read_cell_seq(map["blocked"]);
   }
+  if (yaml_io::has_child(map, "elevation")) {
+    const auto elev_seq = map["elevation"];
+    if (!elev_seq.is_seq()) {
+      yaml_io::fail(elev_seq, "map.elevation", "elevation must be a sequence");
+    }
+    for (ryml::ConstNodeRef cell : elev_seq.children()) {
+      if (!cell.is_seq() || cell.num_children() != 3) {
+        yaml_io::fail(cell, "map.elevation", "each elevation entry must be [x, y, feet]");
+      }
+      EncounterDef::ElevationCell ec;
+      ec.x = yaml_io::parse_int_text(yaml_io::as_string(cell[0].val()), "elevation.x");
+      ec.y = yaml_io::parse_int_text(yaml_io::as_string(cell[1].val()), "elevation.y");
+      ec.feet = yaml_io::parse_int_text(yaml_io::as_string(cell[2].val()), "elevation.feet");
+      if (ec.x < 0 || ec.y < 0 || ec.x >= encounter.width || ec.y >= encounter.height) {
+        yaml_io::fail(cell, "map.elevation", "elevation cell is outside the map");
+      }
+      encounter.elevation.push_back(ec);
+    }
+  }
   if (yaml_io::has_child(root, "party")) {
     encounter.party = read_spawns(root["party"]);
   } else if (yaml_io::has_child(root, "spawn_points")) {

@@ -101,6 +101,11 @@ Methods:
 - `start_in_place_combat(reason, radius_feet)`
 - `derive_grid(min_x, min_z, max_x, max_z)`
 - `add_blocked_cells(cells)`
+- `add_elevation_cells(cells)`
+- `preview_move(actor_id, x, y)`
+- `preview_attack(actor_id, target_id, attack_name)`
+- `submit_shove(actor_id, target_id)`
+- `submit_jump(actor_id, x, y)`
 - `start_sample(data_root, seed)`
 - `start_encounter(data_root, encounter_path, seed)`
 - `start_campaign(data_root, campaign_path, seed)`

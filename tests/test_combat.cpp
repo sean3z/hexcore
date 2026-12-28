@@ -303,4 +303,60 @@ void test_combat() {
 
   CHECK(parse_condition("frightened") == Condition::Frightened);
   CHECK_EQ(std::string(condition_name(Condition::Poisoned)), "poisoned");
+
+  // High ground modifier, attack preview, and move preview (BG3 combat readability).
+  DiceEngine dice_bg3(11);
+  Encounter bg3(dice_bg3);
+  bg3.load_from_data_root(data_root());
+  bg3.start();
+  force_turn(bg3, "fighter");
+  bg3.find_actor("fighter")->position = GridPos{4, 4};
+  bg3.find_actor("goblin-1")->position = GridPos{5, 4};
+  bg3.find_actor("goblin-1")->reaction_available = true;
+
+  MovePreview mp_oa = bg3.preview_move("fighter", GridPos{2, 4});
+  CHECK(mp_oa.ok);
+  CHECK(mp_oa.in_range);
+  CHECK(!mp_oa.dash_reachable);
+  CHECK(mp_oa.provokes_oa);
+  CHECK(!mp_oa.oa_reactors.empty());
+
+  CHECK(bg3.submit(make_intent(IntentType::Disengage, "fighter")).ok);
+  MovePreview mp_safe = bg3.preview_move("fighter", GridPos{2, 4});
+  CHECK(mp_safe.ok);
+  CHECK(mp_safe.in_range);
+  CHECK(!mp_safe.provokes_oa);
+
+  DiceEngine dice_dash(12);
+  Encounter dash_enc(dice_dash);
+  dash_enc.load_from_data_root(data_root());
+  dash_enc.start();
+  force_turn(dash_enc, "fighter");
+  dash_enc.find_actor("fighter")->position = GridPos{1, 1};
+  dash_enc.find_actor("goblin-1")->position = GridPos{12, 10};
+  MovePreview mp_dash = dash_enc.preview_move("fighter", GridPos{9, 1});
+  CHECK(mp_dash.ok);
+  CHECK(!mp_dash.in_range);
+  CHECK(mp_dash.dash_reachable);
+  CHECK(mp_dash.cost_feet == 40);
+
+  AttackPreview ap_flat = bg3.preview_attack("fighter", "goblin-1", "");
+  CHECK(ap_flat.ok);
+  CHECK(ap_flat.in_range);
+  CHECK(ap_flat.high_ground_bonus == 0);
+  CHECK(ap_flat.hit_chance > 0 && ap_flat.hit_chance <= 100);
+  CHECK(ap_flat.min_damage > 0 && ap_flat.max_damage >= ap_flat.min_damage);
+
+  bg3.add_elevation_cells({{4, 4, 10}});
+  AttackPreview ap_high = bg3.preview_attack("fighter", "goblin-1", "");
+  CHECK(ap_high.ok);
+  CHECK(ap_high.high_ground_bonus == 2);
+  CHECK(ap_high.attack_bonus == ap_flat.attack_bonus + 2);
+  CHECK(ap_high.hit_chance >= ap_flat.hit_chance);
+
+  bg3.add_elevation_cells({{4, 4, 0}, {5, 4, 10}});
+  AttackPreview ap_low = bg3.preview_attack("fighter", "goblin-1", "");
+  CHECK(ap_low.ok);
+  CHECK(ap_low.high_ground_bonus == -2);
+  CHECK(ap_low.attack_bonus == ap_flat.attack_bonus - 2);
 }

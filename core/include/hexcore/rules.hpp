@@ -17,6 +17,7 @@ struct RulesConfig {
   bool massive_damage = false;
   bool inspiration = true;
   bool trap_crit_fail_springs = false;
+  int high_ground_bonus = 2;
   int combat_join_radius_feet = 30;
   int max_players = 6;
   bool shared_party_vision = false;

@@ -60,6 +60,25 @@ void GridMap::set_difficult(GridPos pos, bool value) {
   difficult[static_cast<std::size_t>(index(pos))] = value ? 1 : 0;
 }
 
+int GridMap::elevation_at(GridPos pos) const {
+  if (!in_bounds(pos) || elevation.empty()) {
+    return 0;
+  }
+  const std::size_t idx = static_cast<std::size_t>(index(pos));
+  return idx < elevation.size() ? elevation[idx] : 0;
+}
+
+void GridMap::set_elevation(GridPos pos, int feet) {
+  if (!in_bounds(pos)) {
+    throw Error("elevation cell is out of bounds");
+  }
+  const std::size_t total = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+  if (elevation.size() != total) {
+    elevation.assign(total, 0);
+  }
+  elevation[static_cast<std::size_t>(index(pos))] = feet;
+}
+
 std::vector<GridPos> neighbors8(GridPos pos) {
   std::vector<GridPos> out;
   out.reserve(8);

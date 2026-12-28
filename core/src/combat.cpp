@@ -19,6 +19,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <tuple>
 #include <filesystem>
 #include <unordered_set>
 
@@ -943,11 +945,15 @@ void Encounter::load_from_data_root(const std::string& data_root,
       static_cast<std::size_t>(def.width) * static_cast<std::size_t>(def.height);
   map_.blocked.assign(cell_count, 0);
   map_.difficult.assign(cell_count, 0);
+  map_.elevation.assign(cell_count, 0);
   for (const auto& cell : def.blocked) {
     map_.set_blocked(GridPos{cell.first, cell.second}, true);
   }
   for (const auto& cell : def.difficult) {
     map_.set_difficult(GridPos{cell.first, cell.second}, true);
+  }
+  for (const auto& cell : def.elevation) {
+    map_.set_elevation(GridPos{cell.x, cell.y}, cell.feet);
   }
 
   actors_.clear();
@@ -2437,7 +2443,8 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
       return;
     }
   }
-  const int bonus = weapon_attack_bonus(attacker, attack);
+  const int hg_mod = high_ground_modifier(attacker, target);
+  const int bonus = weapon_attack_bonus(attacker, attack) + hg_mod;
   RollMode mode = attack_roll_mode(attacker, target, attack, false);
   if (protection_disadvantage) {
     mode = combine_mode(mode == RollMode::Advantage, true);
@@ -2495,6 +2502,11 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
                            target.name + " with " + attack.name + ": d20=" +
                            std::to_string(natural) + "+" + std::to_string(bonus) + "=" +
                            std::to_string(total) + " vs AC " + std::to_string(ac);
+  if (hg_mod > 0) {
+    attack_log += " (+" + std::to_string(hg_mod) + " high ground)";
+  } else if (hg_mod < 0) {
+    attack_log += " (" + std::to_string(hg_mod) + " low ground)";
+  }
   if (mode == RollMode::Advantage) {
     attack_log += " (adv)";
   } else if (mode == RollMode::Disadvantage) {
@@ -3062,10 +3074,11 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     dummy.range_long = range_feet;
     const RollMode mode = attack_roll_mode(actor, *target, dummy, true);
     actor.mockery_disadvantage = false;
+    const int hg_mod = high_ground_modifier(actor, *target);
     DiceExpr expr;
     expr.count = 1;
     expr.sides = 20;
-    expr.modifier = actor.spellcasting.attack_bonus;
+    expr.modifier = actor.spellcasting.attack_bonus + hg_mod;
     expr.mode = mode;
     dice_.begin_roll_group(actor.id);
     dice_.set_roll_label("Spell attack");
@@ -3089,9 +3102,16 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     const bool crit = natural == 20;
     const int ac = effective_armor_class(actor, *target, spell->ignore_cover);
     const bool hit = natural != 1 && (crit || total >= ac);
+    std::string hg_note;
+    if (hg_mod > 0) {
+      hg_note = " (+" + std::to_string(hg_mod) + " high ground)";
+    } else if (hg_mod < 0) {
+      hg_note = " (" + std::to_string(hg_mod) + " low ground)";
+    }
     log_line(actor.name + " casts " + spell->name + " at " + target->name + ": d20=" +
-             std::to_string(natural) + "+" + std::to_string(actor.spellcasting.attack_bonus) +
-             "=" + std::to_string(total) + " vs AC " + std::to_string(ac) +
+             std::to_string(natural) + "+" +
+             std::to_string(actor.spellcasting.attack_bonus + hg_mod) +
+             "=" + std::to_string(total) + " vs AC " + std::to_string(ac) + hg_note +
              (hit ? " HIT" : " MISS"));
     dice_.tag_group(crit && hit ? "Critical!" : (hit ? "Hit vs AC " + std::to_string(ac) : "Miss"));
     {
@@ -4262,6 +4282,280 @@ IntentResult Encounter::resolve_feature(Actor& actor, const Intent& intent) {
   IntentResult result;
   result.ok = true;
   return result;
+}
+
+
+void Encounter::add_elevation_cells(const std::vector<std::tuple<int, int, int>>& cells) {
+  for (const auto& [x, y, feet] : cells) {
+    GridPos pos{x, y};
+    if (map_.in_bounds(pos)) {
+      map_.set_elevation(pos, feet);
+    }
+  }
+}
+
+int Encounter::high_ground_modifier(const Actor& attacker, const Actor& target) const {
+  if (rules_.high_ground_bonus <= 0) {
+    return 0;
+  }
+  const int diff = map_.elevation_at(attacker.position) - map_.elevation_at(target.position);
+  if (diff >= 5) {
+    return rules_.high_ground_bonus;
+  }
+  if (diff <= -5) {
+    return -rules_.high_ground_bonus;
+  }
+  return 0;
+}
+
+MovePreview Encounter::preview_move(const std::string& actor_id, GridPos goal) const {
+  MovePreview out;
+  const Actor* actor = find_actor(actor_id);
+  if (actor == nullptr || !actor->alive()) {
+    out.error = "unknown or dead actor";
+    return out;
+  }
+  out.movement_remaining = actor->movement_remaining;
+  out.dash_available =
+      actor->action_available ||
+      (actor->bonus_available && actor->has_feature("cunning_action"));
+  if (!map_.in_bounds(goal) || map_.is_blocked(goal)) {
+    out.error = "destination is blocked";
+    return out;
+  }
+  if (goal == actor->position) {
+    out.ok = true;
+    out.in_range = true;
+    return out;
+  }
+  PathQuery query = path_query_for(*actor, goal);
+  const int dash_budget = actor->movement_remaining + actor->speed;
+  query.movement_remaining = std::max(dash_budget, map_.width * map_.height * kFeetPerSquare);
+  PathResult path = find_path(map_, query);
+  if (!path.ok) {
+    out.error = "no path to destination";
+    return out;
+  }
+  out.ok = true;
+  out.steps = path.steps;
+  out.cost_feet = path.cost_feet;
+  out.in_range = path.cost_feet <= actor->movement_remaining;
+  out.dash_reachable = !out.in_range && out.dash_available && path.cost_feet <= dash_budget;
+  out.out_of_range = !out.in_range && !out.dash_reachable;
+
+  if (!actor->disengaged && !out.steps.empty()) {
+    GridPos prev = actor->position;
+    for (const GridPos& step : out.steps) {
+      for (const Actor& other : actors_) {
+        if (other.id == actor->id || !other.conscious() || !hostile(*actor, other) ||
+            !other.reaction_available || other.surprised) {
+          continue;
+        }
+        int reach = 5;
+        for (const WeaponAttack& atk : other.attacks) {
+          if (atk.kind != "ranged" && atk.reach_feet > reach) {
+            reach = atk.reach_feet;
+          }
+        }
+        if (grid_distance_feet(other.position, prev) <= reach &&
+            grid_distance_feet(other.position, step) > reach) {
+          out.provokes_oa = true;
+          if (std::find(out.oa_reactors.begin(), out.oa_reactors.end(), other.id) ==
+              out.oa_reactors.end()) {
+            out.oa_reactors.push_back(other.id);
+          }
+        }
+      }
+      prev = step;
+    }
+  }
+  return out;
+}
+
+AttackPreview Encounter::preview_attack(const std::string& actor_id,
+                                        const std::string& target_id,
+                                        const std::string& attack_name) const {
+  AttackPreview out;
+  const Actor* attacker = find_actor(actor_id);
+  const Actor* target = find_actor(target_id);
+  if (attacker == nullptr || target == nullptr || !attacker->alive() || !target->alive()) {
+    out.error = "invalid attacker or target";
+    return out;
+  }
+  out.distance_feet = grid_distance_feet(attacker->position, target->position);
+  const Cover cov = cover_from_obstacles(map_, attacker->position, target->position);
+  out.cover = cover_name(cov);
+  out.cover_ac_bonus = cover_ac_bonus(cov);
+  out.high_ground_bonus = high_ground_modifier(*attacker, *target);
+
+  auto calc_hit_pct = [](int bonus, int ac, int crit_on, RollMode mode) -> std::pair<int, int> {
+    int hits = 0;
+    int crits = 0;
+    for (int face = 1; face <= 20; ++face) {
+      if (face == 1) {
+        continue;
+      }
+      const bool is_crit = face >= crit_on;
+      if (is_crit) {
+        crits += 1;
+      }
+      if (is_crit || face + bonus >= ac) {
+        hits += 1;
+      }
+    }
+    const double p = static_cast<double>(hits) / 20.0;
+    const double pc = static_cast<double>(crits) / 20.0;
+    double eff_p = p;
+    double eff_pc = pc;
+    if (mode == RollMode::Advantage) {
+      eff_p = 1.0 - (1.0 - p) * (1.0 - p);
+      eff_pc = 1.0 - (1.0 - pc) * (1.0 - pc);
+    } else if (mode == RollMode::Disadvantage) {
+      eff_p = p * p;
+      eff_pc = pc * pc;
+    }
+    return {static_cast<int>(std::lround(eff_p * 100.0)),
+            static_cast<int>(std::lround(eff_pc * 100.0))};
+  };
+
+  auto fill_damage_range = [&](const std::string& notation, int flat_extra) {
+    out.damage_dice = notation;
+    if (notation.empty()) {
+      return;
+    }
+    try {
+      const DiceExpr expr = parse_dice(notation);
+      out.min_damage = std::max(0, expr.count + expr.modifier + flat_extra);
+      out.max_damage = std::max(0, expr.count * expr.sides + expr.modifier + flat_extra);
+    } catch (...) {
+    }
+  };
+
+  // Check if attack_name refers to a known spell first.
+  auto spell_it = spells_.find(attack_name);
+  if (spell_it != spells_.end()) {
+    const Spell& spell = spell_it->second;
+    out.ok = true;
+    out.range_feet = spell.range_feet > 0 ? spell.range_feet : 5;
+    out.in_range = out.distance_feet <= out.range_feet;
+    if (!out.in_range) {
+      out.reasons.push_back("Out of range");
+    }
+    const std::string dmg = current_spell_damage(*attacker, spell, spell.level);
+    fill_damage_range(dmg, 0);
+    out.damage_type = spell.damage_type;
+    if (spell.resolution == "save") {
+      out.is_save = true;
+      out.save_ability = spell.save_ability;
+      out.save_dc = attacker->spellcasting.save_dc;
+      Ability ab = Ability::Dexterity;
+      try {
+        ab = parse_ability(spell.save_ability);
+      } catch (...) {
+      }
+      int save_mod = target->abilities.modifier(ab);
+      if (target->proficient_in_save(ab)) {
+        save_mod += proficiency_bonus(target->level);
+      }
+      if (!spell.ignore_cover && ab == Ability::Dexterity) {
+        save_mod += cover_save_bonus(cov);
+      }
+      int fails = 0;
+      for (int face = 1; face <= 20; ++face) {
+        if (face + save_mod < out.save_dc) {
+          fails += 1;
+        }
+      }
+      out.hit_chance = static_cast<int>(std::lround((static_cast<double>(fails) / 20.0) * 100.0));
+      out.crit_chance = 0;
+      return out;
+    }
+    if (spell.resolution == "auto" || spell.resolution == "heal" || spell.resolution == "buff") {
+      out.hit_chance = 100;
+      out.crit_chance = 0;
+      return out;
+    }
+    WeaponAttack dummy;
+    dummy.kind = spell.attack_kind.empty() ? "ranged" : spell.attack_kind;
+    dummy.range_normal = out.range_feet;
+    dummy.range_long = out.range_feet;
+    const RollMode mode = attack_roll_mode(*attacker, *target, dummy, true);
+    out.advantage = mode == RollMode::Advantage;
+    out.disadvantage = mode == RollMode::Disadvantage;
+    out.attack_bonus = attacker->spellcasting.attack_bonus + out.high_ground_bonus;
+    out.target_ac = effective_armor_class(*attacker, *target, spell.ignore_cover);
+    if (cov == Cover::Total && !spell.ignore_cover) {
+      out.hit_chance = 0;
+      out.in_range = false;
+      out.reasons.push_back("Total Cover");
+      return out;
+    }
+    auto [hp, cp] = calc_hit_pct(out.attack_bonus, out.target_ac, 20, mode);
+    out.hit_chance = hp;
+    out.crit_chance = cp;
+    if (out.high_ground_bonus > 0) {
+      out.reasons.push_back("+" + std::to_string(out.high_ground_bonus) + " High Ground");
+    } else if (out.high_ground_bonus < 0) {
+      out.reasons.push_back(std::to_string(out.high_ground_bonus) + " Low Ground");
+    }
+    if (!spell.ignore_cover && out.cover_ac_bonus > 0) {
+      out.reasons.push_back(std::string(cov == Cover::Half ? "Half Cover (+2 AC)" : "3/4 Cover (+5 AC)"));
+    }
+    if (out.advantage) out.reasons.push_back("Advantage");
+    if (out.disadvantage) out.reasons.push_back("Disadvantage");
+    return out;
+  }
+
+  // Otherwise resolve weapon attack.
+  const WeaponAttack* chosen = nullptr;
+  for (const WeaponAttack& atk : attacker->attacks) {
+    if (attack_name.empty() || atk.name == attack_name) {
+      chosen = &atk;
+      break;
+    }
+  }
+  if (chosen == nullptr) {
+    out.error = "unknown attack";
+    return out;
+  }
+  out.ok = true;
+  out.range_feet = chosen->kind == "ranged"
+                       ? (chosen->range_long > 0 ? chosen->range_long : chosen->range_normal)
+                       : (chosen->reach_feet > 0 ? chosen->reach_feet : 5);
+  out.in_range = out.distance_feet <= out.range_feet;
+  if (!out.in_range) {
+    out.reasons.push_back("Out of range");
+  }
+  if (cov == Cover::Total) {
+    out.in_range = false;
+    out.hit_chance = 0;
+    out.reasons.push_back("Total Cover");
+    return out;
+  }
+  const RollMode mode = attack_roll_mode(*attacker, *target, *chosen, false);
+  out.advantage = mode == RollMode::Advantage;
+  out.disadvantage = mode == RollMode::Disadvantage;
+  out.attack_bonus = weapon_attack_bonus(*attacker, *chosen) + out.high_ground_bonus;
+  out.target_ac = effective_armor_class(*attacker, *target, false);
+  const int crit_on = attacker->has_feature("improved_critical") ? 19 : 20;
+  auto [hp, cp] = calc_hit_pct(out.attack_bonus, out.target_ac, crit_on, mode);
+  out.hit_chance = hp;
+  out.crit_chance = cp;
+  const int extra_dmg = rage_damage_bonus(*attacker) + favored_enemy_bonus(*attacker, *target);
+  fill_damage_range(chosen->damage, extra_dmg);
+  out.damage_type = damage_type_name(chosen->damage_type);
+
+  if (out.high_ground_bonus > 0) {
+    out.reasons.push_back("+" + std::to_string(out.high_ground_bonus) + " High Ground");
+  } else if (out.high_ground_bonus < 0) {
+    out.reasons.push_back(std::to_string(out.high_ground_bonus) + " Low Ground");
+  }
+  if (out.cover_ac_bonus > 0) {
+    out.reasons.push_back(std::string(cov == Cover::Half ? "Half Cover (+2 AC)" : "3/4 Cover (+5 AC)"));
+  }
+  if (out.advantage) out.reasons.push_back("Advantage");
+  if (out.disadvantage) out.reasons.push_back("Disadvantage");
+  return out;
 }
 
 }  // namespace hexcore

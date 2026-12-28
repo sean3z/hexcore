@@ -29,13 +29,16 @@ struct GridMap {
   int height = 0;
   std::vector<char> blocked;     // 1 = impassable
   std::vector<char> difficult;   // 1 = difficult terrain
+  std::vector<int> elevation;    // elevation in feet (default 0)
 
   int index(GridPos pos) const { return pos.y * width + pos.x; }
   bool in_bounds(GridPos pos) const;
   bool is_blocked(GridPos pos) const;
   bool is_difficult(GridPos pos) const;
+  int elevation_at(GridPos pos) const;
   void set_blocked(GridPos pos, bool value);
   void set_difficult(GridPos pos, bool value);
+  void set_elevation(GridPos pos, int feet);
 };
 
 struct PathQuery {

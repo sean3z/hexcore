@@ -14,6 +14,7 @@ required:
       massive_damage: bool
       inspiration: bool
       trap_crit_fail_springs: bool
+      high_ground_bonus: int
 optional:
   combat_join_radius_feet: int
   max_players: int

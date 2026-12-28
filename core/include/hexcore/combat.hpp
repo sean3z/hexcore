@@ -175,6 +175,45 @@ struct NoticeResult {
   std::string subject_id;
 };
 
+struct MovePreview {
+  bool ok = false;
+  std::vector<GridPos> steps;
+  int cost_feet = 0;
+  int movement_remaining = 0;
+  bool in_range = false;
+  bool dash_reachable = false;
+  bool dash_available = false;
+  bool out_of_range = false;
+  bool provokes_oa = false;
+  std::vector<std::string> oa_reactors;
+  std::string error;
+};
+
+struct AttackPreview {
+  bool ok = false;
+  bool in_range = false;
+  bool is_save = false;
+  int distance_feet = 0;
+  int range_feet = 5;
+  int hit_chance = 0;
+  int crit_chance = 5;
+  int attack_bonus = 0;
+  int target_ac = 10;
+  int min_damage = 0;
+  int max_damage = 0;
+  std::string damage_dice;
+  std::string damage_type;
+  std::string cover = "none";
+  int cover_ac_bonus = 0;
+  int high_ground_bonus = 0;
+  bool advantage = false;
+  bool disadvantage = false;
+  std::string save_ability;
+  int save_dc = 0;
+  std::vector<std::string> reasons;
+  std::string error;
+};
+
 // Host-authoritative encounter. Networking is not implemented; clients would
 // submit Intent values and the host would resolve them.
 class Encounter {
@@ -197,6 +236,11 @@ class Encounter {
 
   const GridMap& map() const { return map_; }
   void add_blocked_cells(const std::vector<GridPos>& cells);
+  void add_elevation_cells(const std::vector<std::tuple<int, int, int>>& cells);
+  int high_ground_modifier(const Actor& attacker, const Actor& target) const;
+  MovePreview preview_move(const std::string& actor_id, GridPos goal) const;
+  AttackPreview preview_attack(const std::string& actor_id, const std::string& target_id,
+                               const std::string& attack_name = {}) const;
   const std::vector<Actor>& actors() const { return actors_; }
   const std::vector<std::string>& turn_order() const { return turn_order_; }
   const std::vector<CombatLogLine>& combat_log() const { return combat_log_; }

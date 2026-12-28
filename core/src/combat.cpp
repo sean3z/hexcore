@@ -1708,6 +1708,39 @@ IntentResult Encounter::submit(const Intent& intent) {
         return resolve_disarm_trap(*actor, intent);
       case IntentType::Attack:
       case IntentType::CastSpell: {
+        // BG3 starts combat for hostile actions only. A heal, buff, or other
+        // non-hostile cast out of combat resolves without pulling anyone in.
+        if (intent.type == IntentType::CastSpell && mode_ != PlayMode::Combat) {
+          const Spell* spell = find_spell(intent.action_id);
+          bool hostile_cast = false;
+          if (spell != nullptr) {
+            std::vector<std::string> targets;
+            if (!intent.target_id.empty()) targets.push_back(intent.target_id);
+            for (const std::string& id : intent.missile_targets) targets.push_back(id);
+            for (const std::string& id : intent.bless_targets) targets.push_back(id);
+            bool saw_target = false;
+            for (const std::string& id : targets) {
+              const Actor* target = find_actor(id);
+              if (target == nullptr) continue;
+              saw_target = true;
+              if (hostile(*actor, *target)) hostile_cast = true;
+            }
+            if (!saw_target) {
+              const std::string resolution = lower_copy(spell->resolution);
+              hostile_cast = !spell->damage.empty() || resolution == "spell_attack" ||
+                             resolution == "save" || resolution == "auto";
+            }
+          }
+          if (!hostile_cast) {
+            const bool action_before = actor->action_available;
+            const bool bonus_before = actor->bonus_available;
+            IntentResult cast = resolve_cast(*actor, intent);
+            // Exploration is not turn-based, so a friendly cast must not spend the next combat action.
+            actor->action_available = action_before;
+            actor->bonus_available = bonus_before;
+            return cast;
+          }
+        }
         if (mode_ != PlayMode::Combat) {
           enter_combat(intent.type == IntentType::Attack ? "attack" : "spell");
         }

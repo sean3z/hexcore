@@ -39,6 +39,7 @@ int main() {
   test_models();
   test_combat();
   test_vision();
+  test_single_player_follower_joins();
   test_rules_depth();
   test_protocol();
   test_session();

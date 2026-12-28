@@ -13,6 +13,7 @@ required:
       scene: string
       ambient: string
       join_radius_feet: int
+      notice_radius_feet: int
       blocked: seq
       difficult: seq
       elevation: seq
@@ -44,6 +45,7 @@ optional:
       encounter: string
       chance: int
   join_radius_feet: int
+  notice_radius_feet: int
   lights: seq
   triggers: seq
   containers: seq

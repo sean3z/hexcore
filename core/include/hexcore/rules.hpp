@@ -19,6 +19,7 @@ struct RulesConfig {
   bool trap_crit_fail_springs = false;
   int high_ground_bonus = 2;
   int combat_join_radius_feet = 30;
+  int notice_radius_feet = 35;
   int max_players = 6;
   bool shared_party_vision = false;
   int reaction_timeout_ms = 15000;

@@ -266,6 +266,9 @@ class Encounter {
   const std::string& leader_id() const { return leader_id_; }
   const std::vector<std::string>& deferred_join_ids() const { return deferred_join_ids_; }
   int join_radius_feet() const { return join_radius_feet_; }
+  int notice_radius_feet() const { return notice_radius_feet_; }
+  int effective_notice_radius_feet() const;
+  bool has_line_of_sight(const std::string& attacker_id, const std::string& target_id) const;
   const std::string& encounter_id() const { return encounter_id_; }
   const std::string& encounter_name() const { return encounter_name_; }
   const std::string& region_name() const { return region_name_; }
@@ -655,6 +658,7 @@ class Encounter {
   std::string leader_id_;
   bool combat_from_exploration_ = false;
   int join_radius_feet_ = 30;
+  int notice_radius_feet_ = 35;
   std::string encounter_id_;
   std::string encounter_name_;
   std::string region_name_;

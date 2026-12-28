@@ -138,6 +138,7 @@ Methods:
 - `set_connected_players(players, host_player_id)`
 - `submit_reaction(actor_id, accept)`
 - `get_cover(attacker_id, target_id)`
+- `has_line_of_sight(attacker_id, target_id)`
 - `run_ai()`
 - `get_combat_log()`
 - `get_dice_log()`

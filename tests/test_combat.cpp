@@ -359,4 +359,54 @@ void test_combat() {
   CHECK(ap_low.ok);
   CHECK(ap_low.high_ground_bonus == -2);
   CHECK(ap_low.attack_bonus == ap_flat.attack_bonus - 2);
+
+  // Line of sight + total cover enforcement.
+  DiceEngine dice_los(13);
+  Encounter los_enc(dice_los);
+  los_enc.load_from_data_root(data_root());
+  los_enc.start();
+  force_turn(los_enc, "fighter");
+  los_enc.find_actor("fighter")->position = GridPos{2, 4};
+  los_enc.find_actor("goblin-1")->position = GridPos{6, 4};
+  CHECK(los_enc.has_line_of_sight("fighter", "goblin-1"));
+  los_enc.add_blocked_cells({{4, 4}, {4, 3}, {4, 5}});
+  CHECK(!los_enc.has_line_of_sight("fighter", "goblin-1"));
+  Intent blocked_atk = make_intent(IntentType::Attack, "fighter");
+  blocked_atk.target_id = "goblin-1";
+  blocked_atk.action_id = "Longbow";
+  CHECK(!los_enc.submit(blocked_atk).ok);
+
+  // Notice radius + LOS prevents distant enemies from starting combat on frame 1.
+  DiceEngine dice_notice(14);
+  Encounter notice_enc(dice_notice);
+  notice_enc.load_from_data_root(data_root(), "srd51/encounters/sample_exploration.yaml");
+  notice_enc.start_exploration();
+  CHECK(notice_enc.mode() == PlayMode::Exploration);
+  CHECK(notice_enc.effective_notice_radius_feet() == 35);
+  Actor* n_fighter = notice_enc.find_actor("fighter");
+  Actor* n_goblin = nullptr;
+  for (const Actor& a : notice_enc.actors()) {
+    if (a.side == Side::Enemy) {
+      n_goblin = notice_enc.find_actor(a.id);
+      break;
+    }
+  }
+  if (n_fighter != nullptr && n_goblin != nullptr) {
+    // Move enemy 60 ft away (> 35 ft notice radius): should NOT notice.
+    n_fighter->position = GridPos{1, 1};
+    n_fighter->world = WorldPos{7.5f, 7.5f};
+    n_goblin->position = GridPos{13, 1};
+    n_goblin->world = WorldPos{67.5f, 7.5f};
+    NoticeResult far_notice = notice_enc.notice_check(*n_goblin, *n_fighter);
+    CHECK(!far_notice.noticed);
+    // Move enemy 20 ft away (< 35 ft) with clear LOS: SHOULD notice.
+    n_goblin->position = GridPos{5, 1};
+    n_goblin->world = WorldPos{27.5f, 7.5f};
+    NoticeResult near_notice = notice_enc.notice_check(*n_goblin, *n_fighter);
+    CHECK(near_notice.noticed);
+    // Place blocking wall between them: should NOT notice.
+    notice_enc.add_blocked_cells({{3, 1}, {3, 0}, {3, 2}});
+    NoticeResult walled_notice = notice_enc.notice_check(*n_goblin, *n_fighter);
+    CHECK(!walled_notice.noticed);
+  }
 }

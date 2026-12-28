@@ -983,7 +983,9 @@ DiagnosticBag lint_campaign_pack(const std::string& game_root, const std::string
     if (options.asset_root.empty()) {
       options.check_assets = false;
     }
-    options.schema_root = configured_schema_root();
+    // Player builds have no HEXCORE_SCHEMA_ROOT. Fall back to the schemas
+    // beside the mounted data, in res://, or embedded in the library.
+    options.schema_root = resolve_runtime_schema_root(mount.data_root);
     options.data_root = configured_data_root();
     auto result = lint_path(mount.data_root, options);
     if (!result) {

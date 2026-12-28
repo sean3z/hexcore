@@ -1096,6 +1096,14 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
   encounter_.note_room_entered(room_id);
   encounter_.setup_single_player(player_id_, leader_id_);
   encounter_.set_prompt_reactions(true);
+  door_rearm_cooldown_ = 0.6f;
+  arrival_door_id_.clear();
+  if (const Actor* leader = encounter_.find_actor(encounter_.leader_id())) {
+    const GridPos cell = feet_to_cell(leader->world);
+    if (const CampaignDoor* door = door_at(current_room_, cell.x, cell.y)) {
+      arrival_door_id_ = door->id;
+    }
+  }
 }
 
 void CampaignSession::continue_from_save(const std::string& data_root,
@@ -1254,6 +1262,13 @@ bool CampaignSession::try_door_transition() {
   const GridPos cell = feet_to_cell(leader->world);
   const CampaignDoor* door = door_at(current_room_, cell.x, cell.y);
   if (door == nullptr) {
+    arrival_door_id_.clear();
+    return false;
+  }
+  if (!arrival_door_id_.empty() && door->id == arrival_door_id_) {
+    return false;
+  }
+  if (door_rearm_cooldown_ > 0.0f) {
     return false;
   }
   const DoorState state = doors_[door->id];
@@ -1277,6 +1292,9 @@ bool CampaignSession::try_door_transition() {
 }
 
 void CampaignSession::advance_exploration(float seconds) {
+  if (door_rearm_cooldown_ > 0.0f && seconds > 0.0f) {
+    door_rearm_cooldown_ = std::max(0.0f, door_rearm_cooldown_ - seconds);
+  }
   encounter_.advance_exploration(seconds);
   reveal_hidden_doors(false, nullptr);
   maybe_complete_ending();

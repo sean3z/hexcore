@@ -224,6 +224,8 @@ class CampaignSession {
   std::string ending_outcome_;
   std::string ending_title_;
   std::string ending_epilogue_;
+  float door_rearm_cooldown_ = 0.0f;
+  std::string arrival_door_id_;
 };
 
 }  // namespace hexcore

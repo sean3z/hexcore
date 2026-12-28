@@ -420,3 +420,100 @@ void test_combat() {
     CHECK(notice_enc.mode() == PlayMode::Exploration);
   }
 }
+
+
+namespace {
+
+hexcore::GridMap wall_with_gap() {
+  hexcore::GridMap map;
+  map.width = 16;
+  map.height = 12;
+  map.blocked.assign(16 * 12, 0);
+  map.difficult.assign(16 * 12, 0);
+  map.elevation.assign(16 * 12, 0);
+  for (int y = 0; y <= 8; ++y) {
+    map.set_blocked(hexcore::GridPos{6, y}, true);
+  }
+  return map;
+}
+
+}  // namespace
+
+void test_magic_missile_total_cover() {
+  using namespace hexcore;
+  DiceEngine dice(7);
+  Encounter encounter(dice);
+  encounter.load_from_data_root(data_root());
+  encounter.start();
+  encounter.apply_combat_grid(wall_with_gap());
+  force_turn(encounter, "wizard");
+  Actor* wizard = encounter.find_actor("wizard");
+  Actor* goblin = encounter.find_actor("goblin-1");
+  wizard->position = GridPos{4, 4};
+  wizard->world = cell_center_feet(wizard->position);
+  goblin->position = GridPos{8, 4};
+  goblin->world = cell_center_feet(goblin->position);
+  const int hp = goblin->hp;
+  Intent missiles = make_intent(IntentType::CastSpell, "wizard");
+  missiles.action_id = "srd51.magic_missile";
+  missiles.target_id = "goblin-1";
+  const IntentResult blocked = encounter.submit(missiles);
+  CHECK(!blocked.ok);
+  CHECK_EQ(encounter.find_actor("goblin-1")->hp, hp);
+
+  // The same cast is legal when the target is seen through the gap.
+  wizard->action_available = true;
+  wizard->position = GridPos{6, 10};
+  wizard->world = cell_center_feet(wizard->position);
+  goblin->position = GridPos{8, 10};
+  goblin->world = cell_center_feet(goblin->position);
+  const int open_hp = goblin->hp;
+  Intent open = make_intent(IntentType::CastSpell, "wizard");
+  open.action_id = "srd51.magic_missile";
+  open.target_id = "goblin-1";
+  CHECK(encounter.submit(open).ok);
+  CHECK(encounter.find_actor("goblin-1")->hp < open_hp);
+}
+
+void test_enemy_ai_paths_around_wall() {
+  using namespace hexcore;
+  DiceEngine dice(11);
+  Encounter encounter(dice);
+  encounter.load_from_data_root(data_root());
+  encounter.start();
+  encounter.apply_combat_grid(wall_with_gap());
+  for (const char* id : {"fighter", "wizard", "cleric"}) {
+    if (Actor* actor = encounter.find_actor(id)) {
+      actor->position = GridPos{4, 4};
+      actor->world = cell_center_feet(actor->position);
+    }
+  }
+  Actor* goblin = encounter.find_actor("goblin-1");
+  goblin->position = GridPos{8, 4};
+  goblin->world = cell_center_feet(goblin->position);
+  if (Actor* other = encounter.find_actor("goblin-2")) {
+    other->hp = 0;
+  }
+  force_turn(encounter, "goblin-1");
+  const GridPos before = encounter.find_actor("goblin-1")->position;
+  CHECK(encounter.run_ai_if_needed());
+  for (int round = 0; round < 8; ++round) {
+    for (int step = 0; step < 16; ++step) {
+      const Actor* cur = encounter.current_actor();
+      if (!cur) break;
+      if (cur->id == "goblin-1") break;
+      if (!encounter.run_ai_if_needed()) {
+        encounter.submit(make_intent(IntentType::EndTurn, cur->id));
+      }
+    }
+    if (encounter.current_actor() && encounter.current_actor()->id == "goblin-1") encounter.run_ai_if_needed();
+    const Actor* g = encounter.find_actor("goblin-1");
+    if (encounter.current_actor() && encounter.current_actor()->id == "goblin-1") {
+      encounter.submit(make_intent(IntentType::EndTurn, "goblin-1"));
+    }
+  }
+  const GridPos after = encounter.find_actor("goblin-1")->position;
+  CHECK(after != before);
+  // The party is west of the wall, so reaching them means crossing to x < 6.
+  CHECK(after.x < 6);
+}

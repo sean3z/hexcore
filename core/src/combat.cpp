@@ -3266,6 +3266,12 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       if (grid_distance_feet(actor.position, target->position) > range_feet) {
         return reject("Magic Missile target is out of range");
       }
+      // Magic Missile must hit a creature the caster can see. Total cover
+      // blocks that, the same way it blocks weapon attacks and spell attacks.
+      if (!spell->ignore_cover &&
+          cover_from_obstacles(map_, actor.position, target->position) == Cover::Total) {
+        return reject("target has total cover (no line of sight)");
+      }
     }
     emit_cast_start(targets);
     std::unordered_map<std::string, int> damage_by_target;
@@ -3657,6 +3663,41 @@ bool Encounter::run_ai_if_needed() {
       if (dist < best_dist) {
         best = cell.first;
         best_dist = dist;
+      }
+    }
+    if (best == actor->position && target != nullptr) {
+      // No reachable cell is closer in a straight line. A wall can sit between
+      // the actor and the target, so follow a path around it instead of holding.
+      PathQuery route = path_query_for(*actor, target->position);
+      const int budget = actor->movement_remaining;
+      route.movement_remaining = 100000;
+      PathResult path;
+      int best_cost = 0;
+      bool found = false;
+      for (GridPos adj : neighbors8(target->position)) {
+        if (!map_.in_bounds(adj) || map_.is_blocked(adj) || adj == actor->position) {
+          continue;
+        }
+        route.goal = adj;
+        PathResult candidate = find_path(map_, route);
+        if (!candidate.ok || candidate.steps.empty()) {
+          continue;
+        }
+        if (!found || candidate.cost_feet < best_cost) {
+          found = true;
+          best_cost = candidate.cost_feet;
+          path = std::move(candidate);
+        }
+      }
+      if (found) {
+        int spent = 0;
+        for (GridPos step : path.steps) {
+          spent += step_cost_feet(map_, step, route.prone, route.ignore_difficult);
+          if (spent > budget) {
+            break;
+          }
+          best = step;
+        }
       }
     }
     if (best != actor->position) {

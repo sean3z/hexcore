@@ -95,6 +95,7 @@ struct Actor {
 
   ControlOwner control;
   std::string follow_target_id;  // empty = moves independently
+  float follow_stuck_seconds = 0.0f;
   std::vector<WorldPos> explore_path;
   float facing_x = 1.0f;
   float facing_y = 0.0f;

@@ -21,6 +21,10 @@ class FileAccessBackend {
 };
 
 void set_file_access(FileAccessBackend* backend);
+
+// Releases the YAML source texts kept for error locations. Called when the
+// GDExtension module shuts down, while the allocator is still valid.
+void clear_yaml_sources();
 FileAccessBackend& file_access();
 
 bool is_virtual_path(const std::string& path);

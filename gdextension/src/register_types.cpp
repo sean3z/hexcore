@@ -56,6 +56,7 @@ void uninitialize_hexcore_module(ModuleInitializationLevel level) {
     hexcore_singleton = nullptr;
   }
   hexcore::set_file_access(nullptr);
+  hexcore::clear_yaml_sources();
 }
 
 extern "C" {

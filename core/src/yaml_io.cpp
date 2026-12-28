@@ -25,9 +25,27 @@ struct LiveSource {
   std::shared_ptr<std::string> text;
 };
 
-thread_local std::string g_path = "<yaml>";
-thread_local std::shared_ptr<std::string> g_text;
-thread_local std::vector<LiveSource> g_sources;
+// Plain statics, not thread_local: thread_local destructors run at DLL detach on
+// Windows, after the state they release is gone, which crashed on exit.
+std::string& g_path_ref() {
+  static std::string value = "<yaml>";
+  return value;
+}
+std::shared_ptr<std::string>& g_text_ref() {
+  static std::shared_ptr<std::string> value;
+  return value;
+}
+bool& g_sealed_ref() {
+  static bool value = false;
+  return value;
+}
+std::vector<LiveSource>& g_sources_ref() {
+  static std::vector<LiveSource> value;
+  return value;
+}
+#define g_path g_path_ref()
+#define g_text g_text_ref()
+#define g_sources g_sources_ref()
 
 std::string current_path() { return g_path.empty() ? "<yaml>" : g_path; }
 
@@ -299,7 +317,9 @@ SourceScope::SourceScope(std::string path, std::string text)
     : previous_path_(g_path), previous_text_(g_text) {
   g_path = std::move(path);
   g_text = std::make_shared<std::string>(std::move(text));
-  g_sources.clear();
+  if (!g_sealed_ref()) {
+    g_sources.clear();
+  }
 }
 
 SourceScope::~SourceScope() {
@@ -582,7 +602,9 @@ ParsedYaml parse_yaml(std::string yaml, const std::string& path) {
   parsed.storage = std::make_shared<std::string>(std::move(yaml));
   g_path = resolved;
   g_text = parsed.storage;
-  g_sources.push_back(LiveSource{resolved, parsed.storage});
+  if (!g_sealed_ref()) {
+    g_sources.push_back(LiveSource{resolved, parsed.storage});
+  }
   if (g_sources.size() > 32) {
     g_sources.erase(g_sources.begin());
   }
@@ -688,4 +710,14 @@ void require_finite_positive(ryml::ConstNodeRef node, const char* key, float val
 }
 
 }  // namespace yaml_io
+}  // namespace hexcore
+
+namespace hexcore {
+void clear_yaml_sources() {
+  yaml_io::g_sealed_ref() = true;
+  yaml_io::g_sources_ref().clear();
+  std::vector<yaml_io::LiveSource>().swap(yaml_io::g_sources_ref());
+  yaml_io::g_text_ref().reset();
+  yaml_io::g_path_ref() = "<yaml>";
+}
 }  // namespace hexcore

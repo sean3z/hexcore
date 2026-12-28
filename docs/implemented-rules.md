@@ -222,6 +222,15 @@ This page lists the SRD 5.1 rules Hexcore currently implements in the C++ core.
 - Search
 - Use an Object
 - Shove
+- Throw
+
+Throw is an attack action. `item_ref` is an inventory instance id or item id, a ground drop id, or a container id. An empty `item_ref` throws the main-hand item.
+
+A weapon with the thrown property uses its listed normal and long range. The attack and damage use Strength, or Dexterity when the weapon is finesse and Dexterity is higher. A throw past normal range has disadvantage, and a throw past long range is rejected.
+
+An improvised throw uses an item with `throwable: true`, or a loose container with `throwable: true` and an `item` id. Range is 20/60. Damage is 1d4 plus Strength, with no proficiency unless the thrower has `improvised_weapons` or `tavern_brawler`.
+
+Total cover and line of sight block a throw the same way they block a weapon attack. The thrown item leaves the thrower, the ground, or the loose object and lands as a pickup-able drop on an open cell next to the target, or on the target cell if no adjacent cell is open.
 - Grapple
 - Two-Weapon Fighting
 - Opportunity Attack

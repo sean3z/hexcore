@@ -98,7 +98,8 @@ enum class IntentType {
   Fall,
   BreathWeapon,
   UseFeature,
-  SmokeClear
+  SmokeClear,
+  Throw
 };
 
 // Client-submitted intent. The host validates and resolves it.
@@ -241,6 +242,8 @@ class Encounter {
   void add_elevation_cells(const std::vector<std::tuple<int, int, int>>& cells);
   int high_ground_modifier(const Actor& attacker, const Actor& target) const;
   MovePreview preview_move(const std::string& actor_id, GridPos goal) const;
+  AttackPreview preview_throw(const std::string& actor_id, const std::string& target_id,
+                              const std::string& item_ref) const;
   AttackPreview preview_attack(const std::string& actor_id, const std::string& target_id,
                                const std::string& attack_name = {}) const;
   const std::vector<Actor>& actors() const { return actors_; }
@@ -520,6 +523,7 @@ class Encounter {
   IntentResult resolve_help(Actor& actor, const Intent& intent);
   IntentResult resolve_ready(Actor& actor);
   IntentResult resolve_shove(Actor& actor, const Intent& intent);
+  IntentResult resolve_throw(Actor& actor, const Intent& intent);
   IntentResult resolve_grapple(Actor& actor, const Intent& intent);
   IntentResult resolve_offhand(Actor& actor, const Intent& intent);
   IntentResult resolve_attune(Actor& actor, const Intent& intent);

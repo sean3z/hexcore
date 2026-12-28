@@ -42,6 +42,7 @@ struct ItemDef {
   int magic_bonus = 0;
   int cost_copper = 0;
   int weight = 1;
+  bool throwable = false;
   std::string model;
   float model_scale = 1.0f;
 };
@@ -98,6 +99,8 @@ struct ContainerState {
   int x = 0;
   int y = 0;
   bool opened = false;
+  bool throwable = false;
+  std::string item;
   std::vector<ItemStack> contents;
   int gold_copper = 0;
 };

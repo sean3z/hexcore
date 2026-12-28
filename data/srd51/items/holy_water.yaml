@@ -5,3 +5,5 @@ kind: consumable
 cost:
   gp: 25
 weight: 2
+
+throwable: true

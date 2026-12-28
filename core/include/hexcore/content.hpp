@@ -375,6 +375,8 @@ struct EncounterContainer {
   std::string scene_node;
   int x = 0;
   int y = 0;
+  bool throwable = false;
+  std::string item;  // item dropped when this loose object is thrown
 };
 
 // Campaigns react to a room door opening through these YAML effects.

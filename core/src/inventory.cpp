@@ -101,6 +101,7 @@ ItemDef item_from_tree(ryml::ConstNodeRef root) {
   item.default_quantity = yaml_io::optional_int(root, "quantity", 1);
   item.magic_bonus = yaml_io::optional_int(root, "magic_bonus", 0);
   item.weight = yaml_io::optional_int(root, "weight", 1);
+  item.throwable = yaml_io::optional_bool(root, "throwable", false);
   if (item.weight < 0) {
     throw Error("item weight cannot be negative");
   }

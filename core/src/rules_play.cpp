@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
+#include "hexcore/class_features.hpp"
 
 #include "hexcore/condition.hpp"
 #include "hexcore/damage.hpp"
@@ -570,6 +571,328 @@ IntentResult Encounter::resolve_attune(Actor& actor, const Intent& intent) {
   IntentResult result;
   result.ok = true;
   return result;
+}
+
+
+namespace {
+
+struct ThrowChoice {
+  bool ok = false;
+  std::string error;
+  std::string item_id;
+  std::string source;  // inventory, drop, container
+  std::string source_id;
+  bool weapon = false;
+};
+
+bool item_can_throw(const ItemDef& item) {
+  return item_has_property(item, "thrown") || item.throwable;
+}
+
+ThrowChoice choose_throw(const Encounter& encounter, const Actor& actor, const std::string& item_ref,
+                         const ItemCatalog& items, const std::vector<WorldDrop>& drops,
+                         const std::vector<ContainerState>& containers) {
+  ThrowChoice choice;
+  auto from_item = [&](const std::string& item_id, const std::string& source, const std::string& source_id) {
+    const ItemDef* def = find_item(items, item_id);
+    if (def == nullptr) {
+      choice.error = "unknown item";
+      return;
+    }
+    if (!item_can_throw(*def) && source != "container") {
+      choice.error = "item cannot be thrown";
+      return;
+    }
+    choice.ok = true;
+    choice.item_id = def->id;
+    choice.source = source;
+    choice.source_id = source_id;
+    choice.weapon = item_has_property(*def, "thrown");
+  };
+
+  if (item_ref.empty()) {
+    const ItemStack* held = find_stack(actor.inventory, actor.inventory.equipped.main_hand);
+    if (held == nullptr) {
+      choice.error = "nothing to throw";
+      return choice;
+    }
+    from_item(held->item_id, "inventory", held->instance_id);
+    return choice;
+  }
+
+  if (const ItemStack* stack = find_stack(actor.inventory, item_ref)) {
+    from_item(stack->item_id, "inventory", stack->instance_id);
+    return choice;
+  }
+  if (const ItemStack* stack = find_stack_by_item(actor.inventory, item_ref)) {
+    from_item(stack->item_id, "inventory", stack->instance_id);
+    return choice;
+  }
+  for (const WorldDrop& drop : drops) {
+    if (drop.id != item_ref || drop.items.empty()) {
+      continue;
+    }
+    if (grid_distance_feet(actor.position, GridPos{drop.x, drop.y}) > 5) {
+      choice.error = "loose object is too far away";
+      return choice;
+    }
+    from_item(drop.items.front().item_id, "drop", drop.id);
+    return choice;
+  }
+  for (const ContainerState& container : containers) {
+    if (container.id != item_ref) {
+      continue;
+    }
+    if (!container.throwable) {
+      choice.error = "object is not throwable";
+      return choice;
+    }
+    if (grid_distance_feet(actor.position, GridPos{container.x, container.y}) > 5) {
+      choice.error = "loose object is too far away";
+      return choice;
+    }
+    const std::string item_id = container.item.empty() ? container.id : container.item;
+    const ItemDef* def = find_item(items, item_id);
+    if (def == nullptr) {
+      choice.error = "throwable object has no item";
+      return choice;
+    }
+    choice.ok = true;
+    choice.item_id = def->id;
+    choice.source = "container";
+    choice.source_id = container.id;
+    choice.weapon = item_has_property(*def, "thrown");
+    return choice;
+  }
+  choice.error = "nothing to throw";
+  (void)encounter;
+  return choice;
+}
+
+WeaponAttack throw_attack(const Actor& actor, const ItemDef& item, bool weapon) {
+  if (weapon) {
+    WeaponAttack attack = attack_from_weapon(actor, item, false);
+    attack.kind = "ranged";
+    if (attack.range_normal <= 0) {
+      attack.range_normal = 20;
+    }
+    if (attack.range_long <= 0) {
+      attack.range_long = 60;
+    }
+    return attack;
+  }
+  WeaponAttack attack;
+  attack.name = item.name;
+  attack.kind = "ranged";
+  attack.ability = Ability::Strength;
+  attack.ability_set = true;
+  attack.proficient = actor.has_feature("improvised_weapons") || actor.has_feature("tavern_brawler");
+  const int mod = actor.abilities.modifier(Ability::Strength);
+  attack.bonus = mod + (attack.proficient ? actor.proficiency() : 0);
+  attack.bonus_set = true;
+  attack.range_normal = 20;
+  attack.range_long = 60;
+  attack.damage = "1d4" + std::string(mod >= 0 ? "+" : "") + std::to_string(mod);
+  attack.damage_type = DamageType::Bludgeoning;
+  return attack;
+}
+
+}  // namespace
+
+IntentResult Encounter::resolve_throw(Actor& actor, const Intent& intent) {
+  if (!actor.action_available && actor.attacks_remaining <= 0) {
+    return reject("no action remaining");
+  }
+  Actor* target = find_actor(intent.target_id);
+  if (target == nullptr || !target->alive()) {
+    return reject("invalid target");
+  }
+  if (!hostile(actor, *target)) {
+    return reject("target is not hostile");
+  }
+  const std::string item_ref = intent.item_instance.empty() ? intent.action_id : intent.item_instance;
+  ThrowChoice choice = choose_throw(*this, actor, item_ref, items_, drops_, containers_);
+  if (!choice.ok) {
+    return reject(choice.error.empty() ? "nothing to throw" : choice.error);
+  }
+  const ItemDef* item = find_item(items_, choice.item_id);
+  if (item == nullptr) {
+    return reject("unknown item");
+  }
+  if (cover_from_obstacles(map_, actor.position, target->position) == Cover::Total ||
+      !has_line_of_sight(actor.id, target->id)) {
+    return reject("target has total cover (no line of sight)");
+  }
+  WeaponAttack attack = throw_attack(actor, *item, choice.weapon);
+  const int dist = grid_distance_feet(actor.position, target->position);
+  const int max_range = attack.range_long > 0 ? attack.range_long : attack.range_normal;
+  if (dist > max_range) {
+    return reject("target is out of range");
+  }
+
+  if (actor.attacks_remaining <= 0) {
+    actor.attacks_remaining = attacks_per_action(actor);
+  }
+  actor.attacks_remaining -= 1;
+  if (actor.attacks_remaining <= 0) {
+    actor.action_available = false;
+  }
+
+  if (choice.source == "inventory") {
+    ItemStack* stack = find_stack_mut(actor.inventory, choice.source_id);
+    if (stack != nullptr) {
+      if (actor.inventory.equipped.main_hand == stack->instance_id && stack->quantity <= 1) {
+        actor.inventory.equipped.main_hand.clear();
+      }
+      if (actor.inventory.equipped.off_hand == stack->instance_id && stack->quantity <= 1) {
+        actor.inventory.equipped.off_hand.clear();
+      }
+      stack->quantity -= 1;
+      if (stack->quantity <= 0) {
+        const std::string gone = stack->instance_id;
+        actor.inventory.items.erase(
+            std::remove_if(actor.inventory.items.begin(), actor.inventory.items.end(),
+                           [&](const ItemStack& entry) { return entry.instance_id == gone; }),
+            actor.inventory.items.end());
+      }
+      recompute_loadout(actor, items_, bus_);
+    }
+  } else if (choice.source == "drop") {
+    auto it = std::find_if(drops_.begin(), drops_.end(),
+                           [&](const WorldDrop& drop) { return drop.id == choice.source_id; });
+    if (it != drops_.end()) {
+      if (!it->items.empty()) {
+        it->items.front().quantity -= 1;
+        if (it->items.front().quantity <= 0) {
+          it->items.erase(it->items.begin());
+        }
+      }
+      if (it->items.empty() && it->gold_copper <= 0) {
+        drops_.erase(it);
+      }
+    }
+  } else if (choice.source == "container") {
+    containers_.erase(std::remove_if(containers_.begin(), containers_.end(),
+                                     [&](const ContainerState& container) {
+                                       return container.id == choice.source_id;
+                                     }),
+                      containers_.end());
+  }
+
+  log_line(actor.name + " throws " + item->name + " at " + target->name);
+  resolve_weapon_hit(actor, *target, attack, false);
+
+  GridPos land = target->position;
+  bool placed = false;
+  for (GridPos adj : neighbors8(target->position)) {
+    if (!map_.in_bounds(adj) || map_.is_blocked(adj)) {
+      continue;
+    }
+    bool occupied = false;
+    for (const Actor& other : actors_) {
+      if (other.alive() && other.position == adj) {
+        occupied = true;
+        break;
+      }
+    }
+    if (!occupied) {
+      land = adj;
+      placed = true;
+      break;
+    }
+  }
+  if (!placed && map_.is_blocked(land)) {
+    land = target->position;
+  }
+  WorldDrop drop;
+  drop.id = "drop-" + std::to_string(next_drop_++);
+  drop.source_id = actor.id;
+  drop.x = land.x;
+  drop.y = land.y;
+  ItemStack landed;
+  landed.item_id = item->id;
+  landed.quantity = 1;
+  landed.instance_id = drop.id;
+  drop.items.push_back(landed);
+  drops_.push_back(std::move(drop));
+  log_line(item->name + " lands at (" + std::to_string(land.x) + "," + std::to_string(land.y) + ")");
+
+  if (combat_from_exploration_ && !target->in_combat) {
+    join_combatant(*target, "targeted");
+  }
+  check_finished();
+  IntentResult result;
+  result.ok = true;
+  return result;
+}
+
+AttackPreview Encounter::preview_throw(const std::string& actor_id, const std::string& target_id,
+                                       const std::string& item_ref) const {
+  AttackPreview out;
+  const Actor* actor = find_actor(actor_id);
+  const Actor* target = find_actor(target_id);
+  if (actor == nullptr || target == nullptr || !actor->alive() || !target->alive()) {
+    out.error = "invalid attacker or target";
+    return out;
+  }
+  ThrowChoice choice = choose_throw(*this, *actor, item_ref, items_, drops_, containers_);
+  if (!choice.ok) {
+    out.error = choice.error.empty() ? "nothing to throw" : choice.error;
+    return out;
+  }
+  const ItemDef* item = find_item(items_, choice.item_id);
+  if (item == nullptr) {
+    out.error = "unknown item";
+    return out;
+  }
+  WeaponAttack attack = throw_attack(*actor, *item, choice.weapon);
+  out.ok = true;
+  out.distance_feet = grid_distance_feet(actor->position, target->position);
+  out.range_feet = attack.range_long;
+  out.in_range = out.distance_feet <= attack.range_long;
+  if (!out.in_range) {
+    out.reasons.push_back("Out of range");
+  }
+  const Cover cov = cover_from_obstacles(map_, actor->position, target->position);
+  out.cover = cover_name(cov);
+  out.cover_ac_bonus = cover_ac_bonus(cov);
+  if (cov == Cover::Total || !has_line_of_sight(actor->id, target->id)) {
+    out.hit_chance = 0;
+    out.in_range = false;
+    out.reasons.push_back("Total Cover");
+    return out;
+  }
+  const RollMode mode = attack_roll_mode(*actor, *target, attack, false);
+  out.advantage = mode == RollMode::Advantage;
+  out.disadvantage = mode == RollMode::Disadvantage;
+  out.attack_bonus = attack.bonus + high_ground_modifier(*actor, *target);
+  out.target_ac = effective_armor_class(*actor, *target, false);
+  out.damage_dice = attack.damage;
+  out.damage_type = damage_type_name(attack.damage_type);
+  if (out.distance_feet > attack.range_normal) {
+    out.reasons.push_back("Long range");
+  }
+  int hits = 0;
+  for (int face = 1; face <= 20; ++face) {
+    if (face == 1) {
+      continue;
+    }
+    if (face == 20 || face + out.attack_bonus >= out.target_ac) {
+      hits += 1;
+    }
+  }
+  out.hit_chance = hits * 5;
+  if (mode == RollMode::Disadvantage) {
+    out.hit_chance = out.hit_chance * out.hit_chance / 100;
+  } else if (mode == RollMode::Advantage) {
+    const int miss = 100 - out.hit_chance;
+    out.hit_chance = 100 - miss * miss / 100;
+  }
+  if (!out.in_range) {
+    out.hit_chance = 0;
+  }
+  out.crit_chance = mode == RollMode::Advantage ? 10 : 5;
+  return out;
 }
 
 }  // namespace hexcore

@@ -368,6 +368,9 @@ std::string campaign_save_to_json(const CampaignSave& save) {
       out += ",\"y\":" + std::to_string(container.y);
       out += ",\"opened\":";
       out += container.opened ? "true" : "false";
+      out += ",\"throwable\":";
+      out += container.throwable ? "true" : "false";
+      out += ",\"item\":" + json_escape(container.item);
       out += ",\"contents\":" + inventory_to_json(Inventory{container.contents, {}, 1});
       out += "}";
     }
@@ -718,6 +721,8 @@ CampaignSave campaign_save_from_json(const std::string& json) {
           container.x = yaml_io::optional_int(child, "x", 0);
           container.y = yaml_io::optional_int(child, "y", 0);
           container.opened = yaml_io::optional_bool(child, "opened", false);
+          container.throwable = yaml_io::optional_bool(child, "throwable", false);
+          container.item = yaml_io::optional_string(child, "item");
           if (yaml_io::has_child(child, "contents")) {
             container.contents = read_contents(child["contents"]);
           }

@@ -38,6 +38,7 @@ int main() {
   test_content();
   test_models();
   test_combat();
+  test_throw_action();
   test_magic_missile_total_cover();
   test_enemy_ai_paths_around_wall();
   test_vision();

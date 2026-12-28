@@ -110,6 +110,8 @@ Methods:
 - `preview_move(actor_id, x, y)`
 - `preview_attack(actor_id, target_id, attack_name)`
 - `submit_shove(actor_id, target_id)`
+- `submit_throw(actor_id, target_id, item_ref)`
+- `preview_throw(actor_id, target_id, item_ref)`
 - `submit_jump(actor_id, x, y)`
 - `start_sample(data_root, seed)`
 - `start_encounter(data_root, encounter_path, seed)`

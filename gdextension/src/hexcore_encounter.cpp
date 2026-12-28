@@ -93,6 +93,10 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::preview_attack);
   ClassDB::bind_method(D_METHOD("submit_shove", "actor_id", "target_id"),
                        &HexcoreEncounter::submit_shove);
+  ClassDB::bind_method(D_METHOD("submit_throw", "actor_id", "target_id", "item_ref"),
+                       &HexcoreEncounter::submit_throw);
+  ClassDB::bind_method(D_METHOD("preview_throw", "actor_id", "target_id", "item_ref"),
+                       &HexcoreEncounter::preview_throw);
   ClassDB::bind_method(D_METHOD("submit_jump", "actor_id", "x", "y"),
                        &HexcoreEncounter::submit_jump);
   ClassDB::bind_method(D_METHOD("start_sample", "data_root", "seed"),
@@ -1885,6 +1889,54 @@ Dictionary HexcoreEncounter::preview_attack(const String& actor_id, const String
   out["disadvantage"] = preview.disadvantage;
   out["save_ability"] = String(preview.save_ability.c_str());
   out["save_dc"] = preview.save_dc;
+  out["error"] = String(preview.error.c_str());
+  Array reasons;
+  for (const std::string& reason : preview.reasons) {
+    reasons.push_back(String(reason.c_str()));
+  }
+  out["reasons"] = reasons;
+  return out;
+}
+
+Dictionary HexcoreEncounter::submit_throw(const String& actor_id, const String& target_id,
+                                         const String& item_ref) {
+  if (!live_ || !encounter_) {
+    return fail("no encounter running");
+  }
+  hexcore::Intent intent;
+  intent.type = hexcore::IntentType::Throw;
+  intent.actor_id = std::string(actor_id.utf8().get_data());
+  intent.target_id = std::string(target_id.utf8().get_data());
+  intent.item_instance = std::string(item_ref.utf8().get_data());
+  return result_dict(encounter_->submit(intent));
+}
+
+Dictionary HexcoreEncounter::preview_throw(const String& actor_id, const String& target_id,
+                                          const String& item_ref) const {
+  Dictionary out;
+  out["ok"] = false;
+  if (!live_ || !encounter_) {
+    out["error"] = "no encounter running";
+    return out;
+  }
+  const hexcore::AttackPreview preview = encounter_->preview_throw(
+      std::string(actor_id.utf8().get_data()),
+      std::string(target_id.utf8().get_data()),
+      std::string(item_ref.utf8().get_data()));
+  out["ok"] = preview.ok;
+  out["in_range"] = preview.in_range;
+  out["distance_feet"] = preview.distance_feet;
+  out["range_feet"] = preview.range_feet;
+  out["hit_chance"] = preview.hit_chance;
+  out["crit_chance"] = preview.crit_chance;
+  out["attack_bonus"] = preview.attack_bonus;
+  out["target_ac"] = preview.target_ac;
+  out["damage_dice"] = String(preview.damage_dice.c_str());
+  out["damage_type"] = String(preview.damage_type.c_str());
+  out["cover"] = String(preview.cover.c_str());
+  out["cover_ac_bonus"] = preview.cover_ac_bonus;
+  out["advantage"] = preview.advantage;
+  out["disadvantage"] = preview.disadvantage;
   out["error"] = String(preview.error.c_str());
   Array reasons;
   for (const std::string& reason : preview.reasons) {

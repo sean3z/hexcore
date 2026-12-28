@@ -1061,6 +1061,10 @@ void CampaignSession::carry_party_to_entry(const std::vector<Actor>& party, Grid
   encounter_.install_carried_party(party, anchor);
 }
 
+void CampaignSession::dev_enter_room(const std::string& room_id) {
+  load_room(room_id, "start", {});
+}
+
 void CampaignSession::load_room(const std::string& room_id, const std::string& entry_id,
                                 const std::vector<Actor>& carried_party) {
   const CampaignRoom* room = find_room(room_id);

@@ -151,6 +151,8 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::get_cover);
   ClassDB::bind_method(D_METHOD("has_line_of_sight", "attacker_id", "target_id"),
                        &HexcoreEncounter::has_line_of_sight);
+  ClassDB::bind_method(D_METHOD("dev_enter_room", "room_id"),
+                       &HexcoreEncounter::dev_enter_room);
   ClassDB::bind_method(D_METHOD("run_ai"), &HexcoreEncounter::run_ai);
   ClassDB::bind_method(D_METHOD("get_combat_log"), &HexcoreEncounter::get_combat_log);
   ClassDB::bind_method(D_METHOD("get_dice_log"), &HexcoreEncounter::get_dice_log);
@@ -1932,6 +1934,21 @@ void HexcoreEncounter::add_elevation_cells(const Array& cells) {
     }
   }
   encounter_->add_elevation_cells(parsed);
+}
+
+Dictionary HexcoreEncounter::dev_enter_room(const String& room_id) {
+  if (!live_ || !campaign_) {
+    return fail("no campaign running");
+  }
+  try {
+    campaign_->dev_enter_room(std::string(room_id.utf8().get_data()));
+  } catch (const std::exception& ex) {
+    return fail(String(ex.what()));
+  }
+  Dictionary result;
+  result["ok"] = true;
+  result["state"] = get_state();
+  return result;
 }
 
 void HexcoreEncounter::register_sub_area(const Dictionary& area) {

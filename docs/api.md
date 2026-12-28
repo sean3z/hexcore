@@ -139,6 +139,7 @@ Methods:
 - `submit_reaction(actor_id, accept)`
 - `get_cover(attacker_id, target_id)`
 - `has_line_of_sight(attacker_id, target_id)`
+- `dev_enter_room(room_id)` (development only: load a campaign room at its start entry)
 - `run_ai()`
 - `get_combat_log()`
 - `get_dice_log()`

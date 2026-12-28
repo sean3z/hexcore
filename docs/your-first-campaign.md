@@ -186,6 +186,14 @@ host rolls each die plus Constitution, then recharges short-rest features.
 A long rest follows SRD limits: once per 24 in-game hours, and the
 character must have at least 1 hit point.
 
+The rest clock counts the hours since the last long rest started. A short
+rest adds 1 hour and a long rest adds 8 hours. Nothing else moves the clock
+unless the game advances it: call `advance_time(hours)` on the combat
+object, or set an optional `travel_hours` on a campaign door so walking
+through that door advances the clock by that many hours. `advance_time`
+emits the `time_advanced` signal on `Hexcore.party`, with the hours added as
+`subject` and the new clock value as `detail`.
+
 Rooms and encounters can set rest permissions:
 
 ```yaml

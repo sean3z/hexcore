@@ -127,6 +127,7 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::submit_select_leader);
   ClassDB::bind_method(D_METHOD("submit_claim", "actor_id", "player_id"),
                        &HexcoreEncounter::submit_claim);
+  ClassDB::bind_method(D_METHOD("advance_time", "hours"), &HexcoreEncounter::advance_time);
   ClassDB::bind_method(D_METHOD("advance_exploration", "seconds"),
                        &HexcoreEncounter::advance_exploration);
   ClassDB::bind_method(D_METHOD("submit_attack", "actor_id", "target_id", "attack_name"),
@@ -1947,6 +1948,18 @@ Dictionary HexcoreEncounter::dev_enter_room(const String& room_id) {
   }
   Dictionary result;
   result["ok"] = true;
+  result["state"] = get_state();
+  return result;
+}
+
+Dictionary HexcoreEncounter::advance_time(int64_t hours) {
+  if (!encounter_) {
+    return fail("encounter not started");
+  }
+  encounter_->advance_time(static_cast<int>(hours));
+  Dictionary result;
+  result["ok"] = true;
+  result["hours_since_long_rest"] = encounter_->hours_since_long_rest();
   result["state"] = get_state();
   return result;
 }

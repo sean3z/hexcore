@@ -88,6 +88,7 @@ Signals:
 - `quest_completed`
 - `rest_started`
 - `rest_completed`
+- `time_advanced`
 
 ## Hexcore.combat, Hexcore.areas, and Hexcore.saves
 
@@ -129,6 +130,7 @@ Methods:
 - `submit_select_leader(actor_id, player_id)`
 - `submit_claim(actor_id, player_id)`
 - `advance_exploration(seconds)`
+- `advance_time(hours)`
 - `submit_attack(actor_id, target_id, attack_name)`
 - `submit_cast(actor_id, spell_id, target_id, aim_x, aim_y)`
 - `submit_cast_slot(actor_id, spell_id, target_id, aim_x, aim_y, slot_level)`

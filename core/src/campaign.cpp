@@ -160,6 +160,10 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
     if (door.cells.empty()) {
       throw Error("door needs at least one cell");
     }
+    door.travel_hours = yaml_io::optional_int(child, "travel_hours", 0);
+    if (door.travel_hours < 0) {
+      yaml_io::fail(child, "doors.travel_hours", "travel_hours must not be negative");
+    }
     campaign.doors.push_back(std::move(door));
   }
 
@@ -1324,6 +1328,9 @@ bool CampaignSession::try_door_transition() {
   snapshot_current_room();
   const std::vector<Actor> party = copy_party();
   load_room(door->to_room, door->to_entry, party);
+  if (door->travel_hours > 0) {
+    encounter_.advance_time(door->travel_hours);
+  }
   GameplayEvent event;
   event.key = "door_open";
   event.source_id = door->id;

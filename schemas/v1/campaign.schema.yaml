@@ -60,6 +60,7 @@ required:
         locked: bool
         hidden: bool
         perception_dc: int
+        travel_hours: int
 optional:
   theme: string
   palette: string

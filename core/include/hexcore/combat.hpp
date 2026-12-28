@@ -293,6 +293,8 @@ class Encounter {
   const std::string& rest_permission() const { return rest_permission_; }
   int hours_since_long_rest() const { return hours_since_long_rest_; }
   void set_hours_since_long_rest(int hours) { hours_since_long_rest_ = hours; }
+  // Advances the in-game rest clock. Hours at or below zero are ignored.
+  void advance_time(int hours);
   void set_rest_permission_for_test(const std::string& rest) { rest_permission_ = rest; }
   int pending_xp_share() const { return pending_xp_share_; }
   bool xp_ready() const { return xp_ready_; }

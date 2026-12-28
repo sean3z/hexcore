@@ -78,6 +78,8 @@ void HexcoreCreator::_bind_methods() {
                         PropertyInfo(Variant::STRING, "detail")));
   ADD_SIGNAL(MethodInfo("rest_completed", PropertyInfo(Variant::STRING, "subject"),
                         PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("time_advanced", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
   ClassDB::bind_method(D_METHOD("load_catalog", "data_root", "seed"), &HexcoreCreator::load_catalog);
   ClassDB::bind_method(D_METHOD("list_races"), &HexcoreCreator::list_races);
   ClassDB::bind_method(D_METHOD("list_classes"), &HexcoreCreator::list_classes);

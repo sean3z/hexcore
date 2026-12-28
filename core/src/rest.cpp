@@ -145,6 +145,15 @@ IntentResult Encounter::begin_rest() {
   return finish_long_rest();
 }
 
+void Encounter::advance_time(int hours) {
+  if (hours <= 0) {
+    return;
+  }
+  hours_since_long_rest_ += hours;
+  emit_runtime_signal("party.time_advanced", std::to_string(hours),
+                      std::to_string(hours_since_long_rest_));
+}
+
 IntentResult Encounter::finish_short_rest() {
   for (Actor& member : actors_) {
     if (member.side != Side::Party || !member.alive() || member.hp < 1) {
@@ -185,7 +194,9 @@ IntentResult Encounter::finish_long_rest() {
     }
     recharge_long_rest(member);
   }
-  hours_since_long_rest_ = 0;
+  // The gate counts from the start of the last long rest, and a long rest takes
+  // 8 hours, so the clock reads 8 when the rest ends.
+  hours_since_long_rest_ = 8;
   log_line("The party finishes a long rest");
   emit_runtime_signal("party.rest_completed", "long");
   maybe_interrupt_rest();

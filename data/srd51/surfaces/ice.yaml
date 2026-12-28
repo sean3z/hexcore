@@ -1,0 +1,13 @@
+schema_version: 1
+id: ice
+name: Ice
+difficult_terrain: true
+duration_rounds: 5
+save_ability: dexterity
+save_dc: 12
+condition_on_fail: prone
+color: "#9fd8f5"
+interactions:
+  - incoming: fire
+    result: water
+    propagate: true

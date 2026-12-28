@@ -955,6 +955,23 @@ void Encounter::load_from_data_root(const std::string& data_root,
   for (const auto& cell : def.elevation) {
     map_.set_elevation(GridPos{cell.x, cell.y}, cell.feet);
   }
+  base_difficult_ = map_.difficult;
+  surfaces_.clear();
+  {
+    const std::string surf_schema = join_path(schema_root, "surface.schema.yaml");
+    auto loaded_defs = load_surfaces_dir(join_path(load_root, "srd51/surfaces"), surf_schema);
+    if (loaded_defs.empty()) {
+      loaded_defs = default_surface_defs();
+    }
+    surfaces_.set_definitions(std::move(loaded_defs));
+    for (const auto& s : def.surfaces) {
+      std::vector<GridPos> scells;
+      for (const auto& p : s.cells) {
+        scells.push_back(GridPos{p.first, p.second});
+      }
+      create_surface(s.id, scells, s.duration_rounds, s.save_dc, {});
+    }
+  }
 
   actors_.clear();
   creature_loot_.clear();
@@ -1271,6 +1288,11 @@ void Encounter::begin_turn() {
 
   if (!actor->alive()) {
     log_line(actor->name + " is dead and skips the turn");
+    end_turn();
+    return;
+  }
+  apply_surface_effect_to(*actor);
+  if (!actor->alive()) {
     end_turn();
     return;
   }
@@ -4556,6 +4578,139 @@ AttackPreview Encounter::preview_attack(const std::string& actor_id,
   if (out.advantage) out.reasons.push_back("Advantage");
   if (out.disadvantage) out.reasons.push_back("Disadvantage");
   return out;
+}
+
+
+void Encounter::create_surface(const std::string& surface_id, const std::vector<GridPos>& cells,
+                               int duration_rounds, int save_dc, const std::string& source_id) {
+  if (surfaces_.definitions().empty()) {
+    surfaces_.set_definitions(default_surface_defs());
+  }
+  SurfaceChangeResult res =
+      surfaces_.apply_surface(map_, surface_id, cells, duration_rounds, save_dc, source_id);
+  auto sync_diff = [&](GridPos pos) {
+    if (!map_.in_bounds(pos)) return;
+    const std::size_t i = static_cast<std::size_t>(map_.index(pos));
+    const bool base = i < base_difficult_.size() && base_difficult_[i] != 0;
+    map_.set_difficult(pos, base || surfaces_.is_difficult(pos));
+  };
+  for (const ActiveSurfaceCell& c : res.created) {
+    sync_diff({c.x, c.y});
+    emit_runtime_signal("combat.surface_created", c.surface_id,
+                        std::to_string(c.x) + "," + std::to_string(c.y));
+  }
+  for (const ActiveSurfaceCell& c : res.changed) {
+    sync_diff({c.x, c.y});
+    emit_runtime_signal("combat.surface_changed", c.surface_id,
+                        std::to_string(c.x) + "," + std::to_string(c.y));
+  }
+  for (const GridPos& pos : res.cleared) {
+    sync_diff(pos);
+    emit_runtime_signal("combat.surface_cleared", "",
+                        std::to_string(pos.x) + "," + std::to_string(pos.y));
+  }
+  for (const SurfaceBurst& burst : res.bursts) {
+    for (Actor& actor : actors_) {
+      if (!actor.alive() || actor.position != burst.pos) {
+        continue;
+      }
+      int dmg = dice_.roll(burst.damage).total;
+      if (!burst.save_ability.empty()) {
+        CheckRequest req;
+        req.scores = actor.abilities;
+        req.ability = parse_ability(burst.save_ability);
+        req.dc = burst.save_dc;
+        req.level = actor.level;
+        req.proficient = actor.proficient_in_save(req.ability);
+        CheckResult save = saving_throw(dice_, req, bus_);
+        if (save.success) {
+          dmg /= 2;
+        }
+      }
+      if (dmg > 0) {
+        DamageType dt = DamageType::Fire;
+        try {
+          dt = parse_damage_type(burst.damage_type);
+        } catch (...) {
+        }
+        apply_damage(actor, dmg, dt, false, burst.source_id);
+      }
+    }
+  }
+  check_finished();
+}
+
+void Encounter::clear_surface(const std::vector<GridPos>& cells) {
+  auto removed = surfaces_.clear_cells(cells);
+  for (const GridPos& pos : removed) {
+    if (map_.in_bounds(pos)) {
+      const std::size_t i = static_cast<std::size_t>(map_.index(pos));
+      const bool base = i < base_difficult_.size() && base_difficult_[i] != 0;
+      map_.set_difficult(pos, base);
+    }
+    emit_runtime_signal("combat.surface_cleared", "",
+                        std::to_string(pos.x) + "," + std::to_string(pos.y));
+  }
+}
+
+void Encounter::tick_surfaces() {
+  auto expired = surfaces_.tick_round();
+  for (const GridPos& pos : expired) {
+    if (map_.in_bounds(pos)) {
+      const std::size_t i = static_cast<std::size_t>(map_.index(pos));
+      const bool base = i < base_difficult_.size() && base_difficult_[i] != 0;
+      map_.set_difficult(pos, base);
+    }
+    emit_runtime_signal("combat.surface_cleared", "",
+                        std::to_string(pos.x) + "," + std::to_string(pos.y));
+  }
+}
+
+void Encounter::apply_surface_effect_to(Actor& actor) {
+  if (!actor.alive()) {
+    return;
+  }
+  const ActiveSurfaceCell* cell = surfaces_.at(actor.position);
+  if (cell == nullptr) {
+    return;
+  }
+  const SurfaceDef* def = surfaces_.find_def(cell->surface_id);
+  if (def == nullptr) {
+    return;
+  }
+  bool saved = false;
+  if (!def->save_ability.empty()) {
+    CheckRequest req;
+    req.scores = actor.abilities;
+    req.ability = parse_ability(def->save_ability);
+    req.dc = cell->save_dc > 0 ? cell->save_dc : def->save_dc;
+    req.level = actor.level;
+    req.proficient = actor.proficient_in_save(req.ability);
+    CheckResult save = saving_throw(dice_, req, bus_);
+    saved = save.success;
+    log_line(actor.name + (saved ? " succeeds on " : " fails ") + def->name + " save");
+    if (!saved && !def->condition_on_fail.empty()) {
+      try {
+        add_condition(actor.conditions, parse_condition(def->condition_on_fail));
+        log_line(actor.name + " becomes " + def->condition_on_fail + " from " + def->name);
+      } catch (...) {
+      }
+    }
+  }
+  if (!def->damage.empty()) {
+    int dmg = dice_.roll(def->damage).total;
+    if (saved) {
+      dmg = def->half_on_save ? (dmg / 2) : 0;
+    }
+    if (dmg > 0) {
+      DamageType dt = DamageType::Fire;
+      try {
+        dt = parse_damage_type(def->damage_type);
+      } catch (...) {
+      }
+      apply_damage(actor, dmg, dt, false, cell->source_id);
+    }
+  }
 }
 
 }  // namespace hexcore

@@ -47,6 +47,12 @@ void HexcoreEncounter::_bind_methods() {
                         PropertyInfo(Variant::STRING, "detail")));
   ADD_SIGNAL(MethodInfo("room_changed", PropertyInfo(Variant::STRING, "room_id"),
                         PropertyInfo(Variant::STRING, "room_name")));
+  ADD_SIGNAL(MethodInfo("surface_created", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("surface_changed", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
+  ADD_SIGNAL(MethodInfo("surface_cleared", PropertyInfo(Variant::STRING, "subject"),
+                        PropertyInfo(Variant::STRING, "detail")));
   ADD_SIGNAL(MethodInfo("action_economy_changed", PropertyInfo(Variant::STRING, "actor_id"),
                         PropertyInfo(Variant::BOOL, "action_available"),
                         PropertyInfo(Variant::BOOL, "bonus_available"),
@@ -135,6 +141,10 @@ void HexcoreEncounter::_bind_methods() {
   ClassDB::bind_method(D_METHOD("get_gameplay_events"), &HexcoreEncounter::get_gameplay_events);
   ClassDB::bind_method(D_METHOD("get_spell_events"), &HexcoreEncounter::get_spell_events);
   ClassDB::bind_method(D_METHOD("get_linger_zones"), &HexcoreEncounter::get_linger_zones);
+  ClassDB::bind_method(D_METHOD("get_surfaces"), &HexcoreEncounter::get_surfaces);
+  ClassDB::bind_method(D_METHOD("create_surface", "surface_id", "cells", "duration_rounds", "save_dc"),
+                       &HexcoreEncounter::create_surface);
+  ClassDB::bind_method(D_METHOD("clear_surface", "cells"), &HexcoreEncounter::clear_surface);
   ClassDB::bind_method(D_METHOD("resolve_spell_vfx", "spell_id"), &HexcoreEncounter::resolve_spell_vfx);
   ClassDB::bind_method(D_METHOD("spell_area_cells", "spell_id", "origin_x", "origin_y", "aim_x", "aim_y"),
                        &HexcoreEncounter::spell_area_cells);
@@ -494,6 +504,7 @@ Dictionary HexcoreEncounter::get_state() const {
   }
   state["spell_events"] = get_spell_events();
   state["linger_zones"] = get_linger_zones();
+  state["surfaces"] = get_surfaces();
   state["campaign_id"] = campaign_ ? String(campaign_->campaign_id().c_str()) : String();
   state["current_room_name"] = campaign_ ? String(campaign_->current_room_name().c_str()) : String();
   Array doors;
@@ -1424,6 +1435,79 @@ Array HexcoreEncounter::get_spell_events() const {
     UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
     return events;
   }
+}
+
+Array HexcoreEncounter::get_surfaces() const {
+  Array out;
+  if (!encounter_) {
+    return out;
+  }
+  for (const hexcore::ActiveSurfaceCell& cell : encounter_->surfaces().all_cells()) {
+    Dictionary row;
+    row["x"] = cell.x;
+    row["y"] = cell.y;
+    row["id"] = String(cell.surface_id.c_str());
+    row["rounds_remaining"] = cell.rounds_remaining;
+    row["save_dc"] = cell.save_dc;
+    const hexcore::SurfaceDef* def = encounter_->surfaces().find_def(cell.surface_id);
+    if (def != nullptr) {
+      row["name"] = String(def->name.c_str());
+      row["color"] = String(def->color.c_str());
+      row["difficult_terrain"] = def->difficult_terrain;
+      row["obscured"] = def->obscured;
+    }
+    out.push_back(row);
+  }
+  return out;
+}
+
+void HexcoreEncounter::create_surface(const String& surface_id, const Array& cells,
+                                      int duration_rounds, int save_dc) {
+  if (!live_ || !encounter_) {
+    return;
+  }
+  std::vector<hexcore::GridPos> parsed;
+  parsed.reserve(static_cast<std::size_t>(cells.size()));
+  for (int i = 0; i < cells.size(); ++i) {
+    Variant v = cells[i];
+    if (v.get_type() == Variant::ARRAY) {
+      Array row = v;
+      if (row.size() >= 2) {
+        parsed.push_back(hexcore::GridPos{int(row[0]), int(row[1])});
+      }
+    } else if (v.get_type() == Variant::DICTIONARY) {
+      Dictionary row = v;
+      parsed.push_back(hexcore::GridPos{int(row.get("x", 0)), int(row.get("y", 0))});
+    } else if (v.get_type() == Variant::VECTOR2I) {
+      Vector2i p = v;
+      parsed.push_back(hexcore::GridPos{p.x, p.y});
+    }
+  }
+  encounter_->create_surface(std::string(surface_id.utf8().get_data()), parsed,
+                             duration_rounds, save_dc, {});
+}
+
+void HexcoreEncounter::clear_surface(const Array& cells) {
+  if (!live_ || !encounter_) {
+    return;
+  }
+  std::vector<hexcore::GridPos> parsed;
+  for (int i = 0; i < cells.size(); ++i) {
+    Variant v = cells[i];
+    if (v.get_type() == Variant::ARRAY) {
+      Array row = v;
+      if (row.size() >= 2) {
+        parsed.push_back(hexcore::GridPos{int(row[0]), int(row[1])});
+      }
+    } else if (v.get_type() == Variant::DICTIONARY) {
+      Dictionary row = v;
+      parsed.push_back(hexcore::GridPos{int(row.get("x", 0)), int(row.get("y", 0))});
+    } else if (v.get_type() == Variant::VECTOR2I) {
+      Vector2i p = v;
+      parsed.push_back(hexcore::GridPos{p.x, p.y});
+    }
+  }
+  encounter_->clear_surface(parsed);
 }
 
 Array HexcoreEncounter::get_linger_zones() const {

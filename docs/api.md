@@ -140,6 +140,9 @@ Methods:
 - `get_gameplay_events()`
 - `get_spell_events()`
 - `get_linger_zones()`
+- `get_surfaces()`
+- `create_surface(surface_id, cells, duration_rounds, save_dc)`
+- `clear_surface(cells)`
 - `resolve_spell_vfx(spell_id)`
 - `spell_area_cells(spell_id, origin_x, origin_y, aim_x, aim_y)`
 - `resolve_sound(event)`
@@ -156,6 +159,9 @@ Signals:
 - `transition_requested`
 - `room_changed`
 - `action_economy_changed`
+- `surface_created`
+- `surface_changed`
+- `surface_cleared`
 
 ## Hexcore.packs and Hexcore.content
 

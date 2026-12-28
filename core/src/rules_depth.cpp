@@ -421,6 +421,7 @@ void Encounter::continue_paused_move() {
            " ft");
   sync_world_from_grid(*actor);
   trigger_traps_at(*actor);
+  apply_surface_effect_to(*actor);
   paused_move_.active = false;
   check_finished();
 }

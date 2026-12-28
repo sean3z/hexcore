@@ -420,9 +420,16 @@ struct EncounterDef {
     int y = 0;
     int feet = 0;
   };
+  struct InitialSurface {
+    std::string id;
+    std::vector<std::pair<int, int>> cells;
+    int duration_rounds = 0;
+    int save_dc = 0;
+  };
   std::vector<std::pair<int, int>> difficult;
   std::vector<std::pair<int, int>> blocked;
   std::vector<ElevationCell> elevation;
+  std::vector<InitialSurface> surfaces;
   std::vector<EncounterSpawn> party;
   std::vector<EncounterSpawn> enemies;
   std::vector<EncounterLight> lights;

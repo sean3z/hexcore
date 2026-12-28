@@ -913,6 +913,12 @@ void Encounter::load_from_data_root(const std::string& data_root,
 
   encounter_id_ = def.id;
   encounter_name_ = def.name;
+  region_name_ = def.region.empty() ? def.name : def.region;
+  sub_areas_ = def.sub_areas;
+  current_sub_area_id_.clear();
+  current_sub_area_name_.clear();
+  in_interior_ = false;
+  active_roof_groups_.clear();
   map_scene_ = def.map_scene;
   immersion_ = def.immersion;
   rest_permission_ = def.rest.empty() ? "short" : def.rest;

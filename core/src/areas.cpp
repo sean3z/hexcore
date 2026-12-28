@@ -92,4 +92,28 @@ GridPos snap_feet_to_cell(float x_feet, float z_feet) {
                  static_cast<int>(std::floor(z_feet / kFeetPerSquare))};
 }
 
+std::vector<ChunkCoord> active_chunks_around(float x_feet, float z_feet,
+                                             float chunk_size_feet,
+                                             int radius_chunks) {
+  const float size = chunk_size_feet > 5.0f ? chunk_size_feet : 80.0f;
+  const int rad = std::clamp(radius_chunks, 0, 8);
+  const int base_x = static_cast<int>(std::floor(x_feet / size));
+  const int base_z = static_cast<int>(std::floor(z_feet / size));
+  std::vector<ChunkCoord> out;
+  out.reserve(static_cast<std::size_t>((2 * rad + 1) * (2 * rad + 1)));
+  for (int dz = -rad; dz <= rad; ++dz) {
+    for (int dx = -rad; dx <= rad; ++dx) {
+      ChunkCoord c;
+      c.cx = base_x + dx;
+      c.cz = base_z + dz;
+      c.min_x = static_cast<float>(c.cx) * size;
+      c.min_z = static_cast<float>(c.cz) * size;
+      c.max_x = c.min_x + size;
+      c.max_z = c.min_z + size;
+      out.push_back(c);
+    }
+  }
+  return out;
+}
+
 }  // namespace hexcore

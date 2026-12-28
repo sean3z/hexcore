@@ -278,6 +278,94 @@ IntentResult Encounter::resolve_hide(Actor& actor, bool hide) {
   return result;
 }
 
+void Encounter::set_formation(const std::string& formation) {
+  if (formation == "wedge" || formation == "column" || formation == "spread") {
+    formation_ = formation;
+  }
+}
+
+void Encounter::register_sub_area(const SubAreaDef& area) {
+  for (SubAreaDef& existing : sub_areas_) {
+    if (existing.id == area.id) {
+      existing = area;
+      evaluate_sub_areas();
+      return;
+    }
+  }
+  sub_areas_.push_back(area);
+  evaluate_sub_areas();
+}
+
+void Encounter::evaluate_sub_areas() {
+  const Actor* leader = find_actor(leader_id_);
+  if (leader == nullptr) {
+    for (const Actor& a : actors_) {
+      if (a.side == Side::Party && a.conscious()) {
+        leader = &a;
+        break;
+      }
+    }
+  }
+  auto contains = [](const SubAreaDef& sa, WorldPos p) {
+    return p.x >= sa.min_x && p.x <= sa.max_x && p.y >= sa.min_z && p.y <= sa.max_z;
+  };
+  const SubAreaDef* best = nullptr;
+  float best_area = 0.0f;
+  if (leader != nullptr) {
+    const WorldPos lp = actor_world(*leader);
+    for (const SubAreaDef& sa : sub_areas_) {
+      if (contains(sa, lp)) {
+        const float area = (sa.max_x - sa.min_x) * (sa.max_z - sa.min_z);
+        if (best == nullptr || area < best_area) {
+          best = &sa;
+          best_area = area;
+        }
+      }
+    }
+  }
+  const std::string next_id = best != nullptr ? best->id : "";
+  const std::string next_name = best != nullptr ? best->name : "";
+  const bool next_interior = best != nullptr && best->interior;
+  if (next_id != current_sub_area_id_ || next_name != current_sub_area_name_ ||
+      next_interior != in_interior_) {
+    current_sub_area_id_ = next_id;
+    current_sub_area_name_ = next_name;
+    in_interior_ = next_interior;
+    emit_runtime_signal("areas.location_changed", region_name_,
+                        next_name.empty() ? encounter_name_ : next_name);
+  }
+  // Track all roof groups for interiors containing any conscious party member.
+  std::vector<std::string> next_roofs;
+  for (const SubAreaDef& sa : sub_areas_) {
+    if (!sa.interior || sa.roof_group.empty()) {
+      continue;
+    }
+    bool occupied = false;
+    for (const Actor& a : actors_) {
+      if (a.side == Side::Party && a.conscious() && contains(sa, actor_world(a))) {
+        occupied = true;
+        break;
+      }
+    }
+    if (occupied &&
+        std::find(next_roofs.begin(), next_roofs.end(), sa.roof_group) == next_roofs.end()) {
+      next_roofs.push_back(sa.roof_group);
+    }
+  }
+  for (const std::string& g : next_roofs) {
+    if (std::find(active_roof_groups_.begin(), active_roof_groups_.end(), g) ==
+        active_roof_groups_.end()) {
+      emit_runtime_signal("areas.interior_entered", current_sub_area_id_, g);
+    }
+  }
+  for (const std::string& g : active_roof_groups_) {
+    if (std::find(next_roofs.begin(), next_roofs.end(), g) == next_roofs.end()) {
+      emit_runtime_signal("areas.interior_exited", current_sub_area_id_, g);
+    }
+  }
+  active_roof_groups_ = std::move(next_roofs);
+}
+
 WorldPos Encounter::follow_slot(const Actor& follower, const Actor& target) const {
   int index = 0;
   for (const Actor& other : actors_) {
@@ -288,12 +376,32 @@ WorldPos Encounter::follow_slot(const Actor& follower, const Actor& target) cons
       ++index;
     }
   }
-  const float side = (index % 2 == 0) ? -1.0f : 1.0f;
-  const float back = 4.0f + static_cast<float>(index / 2) * 3.0f;
-  WorldPos slot = actor_world(target);
-  slot.x += -target.facing_x * back + -target.facing_y * side * 3.5f;
-  slot.y += -target.facing_y * back + target.facing_x * side * 3.5f;
-  return clamp_to_map(map_, slot);
+  float side = (index % 2 == 0) ? -1.0f : 1.0f;
+  float back = 4.0f + static_cast<float>(index / 2) * 3.0f;
+  float lateral = 3.5f;
+  if (formation_ == "column") {
+    back = 3.5f * static_cast<float>(index + 1);
+    lateral = 0.0f;
+  } else if (formation_ == "spread") {
+    back = 4.5f + static_cast<float>(index / 2) * 4.0f;
+    lateral = 5.5f;
+  }
+  const WorldPos base = actor_world(target);
+  WorldPos slot = base;
+  slot.x += -target.facing_x * back + -target.facing_y * side * lateral;
+  slot.y += -target.facing_y * back + target.facing_x * side * lateral;
+  slot = clamp_to_map(map_, slot);
+  // Obstacle-safe fallback: pull toward leader if formation slot is blocked.
+  if (map_.is_blocked(feet_to_cell(slot))) {
+    for (float t = 0.75f; t >= 0.0f; t -= 0.25f) {
+      WorldPos candidate{base.x + (slot.x - base.x) * t, base.y + (slot.y - base.y) * t};
+      candidate = clamp_to_map(map_, candidate);
+      if (!map_.is_blocked(feet_to_cell(candidate))) {
+        return candidate;
+      }
+    }
+  }
+  return slot;
 }
 
 void Encounter::refresh_follow_targets() {
@@ -506,6 +614,7 @@ void Encounter::advance_exploration(float seconds) {
     }
   }
   detect_traps_passive();
+  evaluate_sub_areas();
   evaluate_region_triggers();
   evaluate_notice();
   try_join_from_roam();

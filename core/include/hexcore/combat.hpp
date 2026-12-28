@@ -268,6 +268,16 @@ class Encounter {
   int join_radius_feet() const { return join_radius_feet_; }
   const std::string& encounter_id() const { return encounter_id_; }
   const std::string& encounter_name() const { return encounter_name_; }
+  const std::string& region_name() const { return region_name_; }
+  const std::string& current_sub_area_id() const { return current_sub_area_id_; }
+  const std::string& current_sub_area_name() const { return current_sub_area_name_; }
+  bool in_interior() const { return in_interior_; }
+  const std::vector<std::string>& active_roof_groups() const { return active_roof_groups_; }
+  const std::vector<SubAreaDef>& sub_areas() const { return sub_areas_; }
+  void register_sub_area(const SubAreaDef& area);
+  void evaluate_sub_areas();
+  const std::string& formation() const { return formation_; }
+  void set_formation(const std::string& formation);
   const std::string& map_scene() const { return map_scene_; }
   const ImmersionDef& immersion() const { return immersion_; }
   void apply_immersion_overlay(const ImmersionDef& overlay);
@@ -647,6 +657,13 @@ class Encounter {
   int join_radius_feet_ = 30;
   std::string encounter_id_;
   std::string encounter_name_;
+  std::string region_name_;
+  std::string current_sub_area_id_;
+  std::string current_sub_area_name_;
+  bool in_interior_ = false;
+  std::vector<std::string> active_roof_groups_;
+  std::vector<SubAreaDef> sub_areas_;
+  std::string formation_ = "wedge";
   std::string map_scene_;
   ImmersionDef immersion_;
   std::string rest_permission_ = "short";

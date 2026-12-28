@@ -902,6 +902,31 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
   encounter.schema_version = yaml_io::require_int(root, "schema_version");
   encounter.id = yaml_io::require_string(root, "id");
   encounter.name = yaml_io::require_string(root, "name");
+  encounter.region = yaml_io::optional_string(root, "region");
+  if (yaml_io::has_child(root, "sub_areas")) {
+    const auto sa_seq = root["sub_areas"];
+    if (!sa_seq.is_seq()) {
+      yaml_io::fail(sa_seq, "sub_areas", "sub_areas must be a sequence");
+    }
+    for (ryml::ConstNodeRef child : sa_seq.children()) {
+      if (!child.is_map()) {
+        yaml_io::fail(child, "sub_areas", "each sub_area must be a map");
+      }
+      SubAreaDef sa;
+      sa.id = yaml_io::require_string(child, "id");
+      sa.name = yaml_io::require_string(child, "name");
+      sa.min_x = yaml_io::optional_float(child, "min_x", 0.0f);
+      sa.min_z = yaml_io::optional_float(child, "min_z", 0.0f);
+      sa.max_x = yaml_io::optional_float(child, "max_x", 0.0f);
+      sa.max_z = yaml_io::optional_float(child, "max_z", 0.0f);
+      if (sa.max_x < sa.min_x) std::swap(sa.min_x, sa.max_x);
+      if (sa.max_z < sa.min_z) std::swap(sa.min_z, sa.max_z);
+      sa.interior = yaml_io::optional_bool(child, "interior", false);
+      sa.roof_group = yaml_io::optional_string(child, "roof_group", sa.interior ? sa.id : "");
+      sa.ambient = yaml_io::optional_string(child, "ambient");
+      encounter.sub_areas.push_back(std::move(sa));
+    }
+  }
   const auto map = yaml_io::require_child(root, "map");
   encounter.map_scene = yaml_io::optional_string(map, "scene");
   encounter.width = yaml_io::require_int(map, "width");

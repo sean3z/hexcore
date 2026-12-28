@@ -89,4 +89,70 @@ void test_areas() {
   CHECK(encounter.find_actor("fighter")->position.x >= 0);
 
   live_areas().clear();
+
+  // Seamless regions: chunk streaming, sub-areas, interior roof cutaway, and formations.
+  auto chunks = active_chunks_around(85.0f, 165.0f, 80.0f, 1);
+  CHECK_EQ(chunks.size(), static_cast<std::size_t>(9));
+  CHECK_EQ(chunks[4].cx, 1);
+  CHECK_EQ(chunks[4].cz, 2);
+
+  DiceEngine dice_r(21);
+  Encounter reg(dice_r);
+  reg.load_from_data_root(std::string(HEXCORE_SOURCE_DIR) + "/data");
+  reg.start_exploration();
+  reg.set_formation("column");
+  CHECK_EQ(reg.formation(), std::string("column"));
+  reg.set_formation("wedge");
+
+  std::vector<std::string> seen_signals;
+  int sub_id = runtime_signals().subscribe([&](const RuntimeSignal& sig) {
+    seen_signals.push_back(sig.name + ":" + sig.subject + ":" + sig.detail);
+  });
+
+  SubAreaDef square;
+  square.id = "village_square";
+  square.name = "Mothwick Square";
+  square.min_x = 0.0f;
+  square.min_z = 0.0f;
+  square.max_x = 80.0f;
+  square.max_z = 80.0f;
+  square.interior = false;
+  reg.register_sub_area(square);
+
+  SubAreaDef tavern;
+  tavern.id = "mothwick_inn";
+  tavern.name = "The Hearth & Lantern";
+  tavern.min_x = 20.0f;
+  tavern.min_z = 20.0f;
+  tavern.max_x = 40.0f;
+  tavern.max_z = 40.0f;
+  tavern.interior = true;
+  tavern.roof_group = "Roof_Tavern";
+  reg.register_sub_area(tavern);
+
+  Actor* leader = reg.find_actor(reg.leader_id());
+  CHECK(leader != nullptr);
+  leader->world = WorldPos{10.0f, 10.0f};
+  reg.evaluate_sub_areas();
+  CHECK_EQ(reg.current_sub_area_id(), std::string("village_square"));
+  CHECK(!reg.in_interior());
+  CHECK(reg.active_roof_groups().empty());
+
+  // Walk inside the tavern interior: nested volume takes precedence & roof group activates.
+  leader->world = WorldPos{30.0f, 30.0f};
+  reg.evaluate_sub_areas();
+  CHECK_EQ(reg.current_sub_area_id(), std::string("mothwick_inn"));
+  CHECK(reg.in_interior());
+  CHECK_EQ(reg.active_roof_groups().size(), static_cast<std::size_t>(1));
+  CHECK_EQ(reg.active_roof_groups()[0], std::string("Roof_Tavern"));
+
+  // Walk back out: roof group clears.
+  leader->world = WorldPos{10.0f, 10.0f};
+  reg.evaluate_sub_areas();
+  CHECK_EQ(reg.current_sub_area_id(), std::string("village_square"));
+  CHECK(!reg.in_interior());
+  CHECK(reg.active_roof_groups().empty());
+  CHECK(!seen_signals.empty());
+
+  runtime_signals().unsubscribe(sub_id);
 }

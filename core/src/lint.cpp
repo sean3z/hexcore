@@ -6,6 +6,7 @@
 #include "hexcore/content.hpp"
 #include "hexcore/creation.hpp"
 #include "hexcore/error.hpp"
+#include "hexcore/files.hpp"
 #include "hexcore/inventory.hpp"
 #include "hexcore/models.hpp"
 #include "hexcore/narrative.hpp"
@@ -1321,7 +1322,7 @@ DiagnosticBag lint_layout(const PackLayout& layout, const LintOptions& options) 
     bag.error(layout.input.string(), 1, 1, "content directory not found");
     return bag;
   }
-  if (!fs::exists(layout.schema_root)) {
+  if (!directory_exists(layout.schema_root.string())) {
     bag.error(layout.schema_root.string(), 1, 1, "schema directory not found");
     return bag;
   }

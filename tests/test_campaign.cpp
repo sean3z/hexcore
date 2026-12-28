@@ -151,6 +151,12 @@ void test_campaign() {
   CHECK_EQ(encounter.find_actor("fighter")->hp, 17);
   CHECK(!encounter.find_actor("fighter")->second_wind_available);
 
+  // Staying put after arriving in dining_hall must not bounce back to entry_hall.
+  for (int i = 0; i < 6; ++i) {
+    session.advance_exploration(0.35f);
+  }
+  CHECK_EQ(session.current_room(), "dining_hall");
+
   const std::string save_path =
       (std::filesystem::temp_directory_path() / "hexcore_campaign_roundtrip.json").string();
   session.save_to_file(save_path);

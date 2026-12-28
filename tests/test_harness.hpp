@@ -50,6 +50,8 @@ void test_initiative();
 void test_modifiers();
 void test_content();
 void test_combat();
+void test_magic_missile_total_cover();
+void test_enemy_ai_paths_around_wall();
 void test_vision();
 void test_single_player_follower_joins();
 void test_rules_depth();

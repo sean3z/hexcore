@@ -554,6 +554,7 @@ ViewState HostSession::snapshot_for(const std::string& player_id) const {
   view.dialogue.npc_name = dialogue.npc_name;
   view.dialogue.speaker = dialogue.speaker;
   view.dialogue.text = dialogue.text;
+  view.dialogue.presentation = dialogue.presentation;
   view.dialogue.node_id = dialogue.node_id;
   view.dialogue.initiator_player_id = dialogue.initiator_player_id;
   view.dialogue.initiator_actor_id = dialogue.initiator_actor_id;

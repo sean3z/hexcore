@@ -235,7 +235,18 @@ void Encounter::refresh_dialogue_view(const Actor& actor) {
   }
   view.npc_name = npc->name;
   view.speaker = node->speaker.empty() ? npc->name : node->speaker;
-  view.text = node->text;
+  view.presentation.markup = node->text;
+  view.presentation.voice = node->voice;
+  view.presentation.timing = graph->timing;
+  view.presentation.blip_pitch = 1.0f;
+  const auto pitch = graph->speaker_pitches.find(view.speaker);
+  if (pitch != graph->speaker_pitches.end()) {
+    view.presentation.blip_pitch = pitch->second;
+  }
+  if (node->blip_pitch > 0.0f) {
+    view.presentation.blip_pitch = node->blip_pitch;
+  }
+  view.text = parse_dialogue_text(node->text).text;
   view.responses.clear();
   for (const DialogueResponse& response : node->responses) {
     if (!evaluate_conditions(response.conditions, actor, narrative_, *this)) {

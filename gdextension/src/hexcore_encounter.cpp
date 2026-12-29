@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+#include "dialogue_presentation.h"
 #include "hexcore_encounter.h"
 
 #include "hexcore/actor.hpp"
@@ -916,6 +917,9 @@ Dictionary HexcoreEncounter::get_state() const {
   dialogue["speaker"] = String(talk.speaker.c_str());
   dialogue["text"] = String(talk.text.c_str());
   dialogue["node_id"] = String(talk.node_id.c_str());
+  if (talk.active) {
+    write_dialogue_presentation(dialogue, talk.presentation);
+  }
   dialogue["initiator_player_id"] = String(talk.initiator_player_id.c_str());
   dialogue["initiator_actor_id"] = String(talk.initiator_actor_id.c_str());
   dialogue["last_check"] = String(talk.last_check.c_str());

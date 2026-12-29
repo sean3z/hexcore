@@ -12,7 +12,7 @@
 
 namespace hexcore {
 
-inline constexpr std::uint16_t kProtocolVersion = 14;
+inline constexpr std::uint16_t kProtocolVersion = 15;
 inline constexpr char kProtocolMagic[4] = {'H', 'X', 'C', 'P'};
 inline constexpr const char* kGameVersion = "0.1.3";
 
@@ -254,6 +254,7 @@ struct ViewDialogueResponse {
 
 struct ViewDialogue {
   bool active = false;
+  DialoguePresentation presentation;
   std::string npc_id;
   std::string npc_name;
   std::string speaker;

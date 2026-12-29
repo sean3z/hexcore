@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+#include "dialogue_presentation.h"
 #include "hexcore_session.h"
 
 #include "hexcore/error.hpp"
@@ -387,6 +388,9 @@ Dictionary HexcoreSession::view_dict(const hexcore::ViewState& view) const {
   dialogue["speaker"] = String(view.dialogue.speaker.c_str());
   dialogue["text"] = String(view.dialogue.text.c_str());
   dialogue["node_id"] = String(view.dialogue.node_id.c_str());
+  if (view.dialogue.active) {
+    write_dialogue_presentation(dialogue, view.dialogue.presentation);
+  }
   dialogue["initiator_player_id"] = String(view.dialogue.initiator_player_id.c_str());
   dialogue["initiator_actor_id"] = String(view.dialogue.initiator_actor_id.c_str());
   dialogue["last_check"] = String(view.dialogue.last_check.c_str());

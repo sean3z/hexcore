@@ -100,6 +100,46 @@ instead.
 In co-op the host resolves every choice. Every player sees the dialogue.
 Only the initiating player can pick a response.
 
+### Dialogue presentation
+
+Dialogue text may use optional inline tags for rare emphasis:
+
+~~~yaml
+schema_version: 1
+id: campaign.dialogue.guide
+start: greet
+speaker_pitches:
+  Guide: 0.92
+timing:
+  chars_per_second: 75
+  comma_pause: 0.05
+  sentence_pause: 0.12
+nodes:
+  - id: greet
+    speaker: Guide
+    text: "The lantern [wave]drifts[/wave] above us. I heard [shake]something below[/shake]."
+    responses:
+      - id: next
+        text: "Go on."
+        next: recorded
+  - id: recorded
+    speaker: Guide
+    voice: res://assets/audio/voice/guide.ogg
+    text: "Welcome."
+~~~
+
+The core removes these tags from the dialogue view's text and exposes
+presentation data: per-character effects (0 none, 1 wave, 2 shake),
+per-character reveal times in seconds, chars_per_second, blip_pitch, and
+voice. These are available in Godot under dialogue.presentation. The consumer
+decides how to render and play this data. Other bracketed text remains literal.
+Malformed wave or shake tags are rejected when loading.
+
+speaker_pitches maps speaker names to pitch multipliers from 0.5 to 2.0
+(default 1.0). A node may override it with blip_pitch. Set a node's voice
+to an audio path to use a recorded line instead of blips. Timing values are
+optional: chars_per_second is 10 to 300 and each pause is 0 to 1 second.
+
 ## Quests
 
 Create `data/<pack>/quests/<id>.yaml`:

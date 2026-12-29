@@ -106,6 +106,7 @@ add_library(hexcore STATIC
   src/inventory.cpp
   src/shop.cpp
   src/shop_play.cpp
+  src/dialogue_text.cpp
   src/narrative.cpp
   src/narrative_play.cpp
   src/yaml_io.cpp

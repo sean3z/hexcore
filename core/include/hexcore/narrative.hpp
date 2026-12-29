@@ -3,6 +3,7 @@
 
 #include "hexcore/ability.hpp"
 #include "hexcore/content.hpp"
+#include "hexcore/dialogue_text.hpp"
 #include "hexcore/grid.hpp"
 
 #include <expected>
@@ -81,6 +82,8 @@ struct DialogueNode {
   std::string id;
   std::string speaker;
   std::string text;
+  std::string voice;
+  float blip_pitch = 0.0f;  // 0 means use the speaker's pitch
   std::vector<DialogueResponse> responses;
   std::vector<DialogueEffect> effects;
 };
@@ -90,6 +93,8 @@ struct DialogueDef {
   std::string id;
   std::string start;
   std::vector<DialogueNode> nodes;
+  std::unordered_map<std::string, float> speaker_pitches;
+  DialogueTiming timing;
 };
 
 struct QuestObjective {
@@ -140,6 +145,7 @@ struct DialogueViewResponse {
 
 struct DialogueView {
   bool active = false;
+  DialoguePresentation presentation;
   std::string npc_id;
   std::string npc_name;
   std::string speaker;

@@ -201,6 +201,40 @@ DialogueDef dialogue_from_tree(ryml::ConstNodeRef root) {
   if (!nodes.is_seq() || nodes.num_children() == 0) {
     throw Error("dialogue needs at least one node");
   }
+  if (yaml_io::has_child(root, "speaker_pitches")) {
+    const auto pitches = root["speaker_pitches"];
+    if (!pitches.is_map()) {
+      yaml_io::fail(root, "speaker_pitches", "speaker_pitches must be a map");
+    }
+    for (ryml::ConstNodeRef entry : pitches.children()) {
+      if (!entry.has_val()) {
+        yaml_io::fail(entry, "speaker_pitches", "speaker pitch must be a number");
+      }
+      const std::string speaker = yaml_io::as_string(entry.key());
+      const float pitch = yaml_io::parse_float_text(yaml_io::as_string(entry.val()), "speaker_pitches");
+      if (!(pitch >= 0.5f && pitch <= 2.0f)) {
+        yaml_io::fail(entry, "speaker_pitches", "speaker pitch must be between 0.5 and 2.0");
+      }
+      dialogue.speaker_pitches[speaker] = pitch;
+    }
+  }
+  if (yaml_io::has_child(root, "timing")) {
+    const auto timing = root["timing"];
+    if (timing.is_map()) {
+      dialogue.timing.chars_per_second = yaml_io::optional_float(timing, "chars_per_second", 75.0f);
+      dialogue.timing.comma_pause = yaml_io::optional_float(timing, "comma_pause", 0.05f);
+      dialogue.timing.sentence_pause = yaml_io::optional_float(timing, "sentence_pause", 0.12f);
+      if (!(dialogue.timing.chars_per_second >= 10.0f && dialogue.timing.chars_per_second <= 300.0f)) {
+        yaml_io::fail(timing, "timing", "chars_per_second must be between 10 and 300");
+      }
+      if (!(dialogue.timing.comma_pause >= 0.0f && dialogue.timing.comma_pause <= 1.0f) ||
+          !(dialogue.timing.sentence_pause >= 0.0f && dialogue.timing.sentence_pause <= 1.0f)) {
+        yaml_io::fail(timing, "timing", "dialogue pauses must be between 0 and 1 second");
+      }
+    } else {
+      yaml_io::fail(root, "timing", "timing must be a map");
+    }
+  }
   std::unordered_set<std::string> ids;
   for (ryml::ConstNodeRef child : nodes.children()) {
     DialogueNode node;
@@ -210,6 +244,18 @@ DialogueDef dialogue_from_tree(ryml::ConstNodeRef root) {
     }
     node.speaker = yaml_io::optional_string(child, "speaker");
     node.text = yaml_io::require_string(child, "text");
+    node.voice = yaml_io::optional_string(child, "voice");
+    if (yaml_io::has_child(child, "blip_pitch")) {
+      node.blip_pitch = yaml_io::optional_float(child, "blip_pitch", 1.0f);
+      if (!(node.blip_pitch >= 0.5f && node.blip_pitch <= 2.0f)) {
+        yaml_io::fail(child, "nodes.blip_pitch", "blip_pitch must be between 0.5 and 2.0");
+      }
+    }
+    try {
+      (void)parse_dialogue_text(node.text);
+    } catch (const Error& error) {
+      yaml_io::fail(child, "nodes.text", error.what());
+    }
     node.effects = read_effects(child, "effects");
     if (yaml_io::has_child(child, "responses")) {
       const auto responses = child["responses"];

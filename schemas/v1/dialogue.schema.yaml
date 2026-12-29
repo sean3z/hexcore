@@ -5,3 +5,10 @@ required:
   id: string
   start: string
   nodes: seq
+optional:
+  speaker_pitches: map
+  timing:
+    optional:
+      chars_per_second: float
+      comma_pause: float
+      sentence_pause: float

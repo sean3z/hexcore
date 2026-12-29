@@ -262,4 +262,23 @@ void test_dialogue() {
            xp_for_level(each_encounter.find_actor("fighter")->level) + 50);
   CHECK_EQ(each_encounter.find_actor("wizard")->xp,
            xp_for_level(each_encounter.find_actor("wizard")->level) + 50);
+
+  const std::string schema =
+      "schema_version: 1\nrequired:\n  schema_version: int\n  id: string\n  start: string\n  nodes: seq\noptional:\n  speaker_pitches: map\n  timing: map\n";
+  const DialogueDef presented = load_dialogue_yaml(
+      "schema_version: 1\nid: presented\nstart: greet\nspeaker_pitches:\n  Guide: 0.9\ntiming:\n  chars_per_second: 80\nnodes:\n  - id: greet\n    speaker: Guide\n    text: 'Hi, [wave]friend[/wave].'\n    voice: res://voice.ogg\n",
+      schema);
+  CHECK_EQ(presented.nodes[0].voice, "res://voice.ogg");
+  CHECK(presented.speaker_pitches.at("Guide") < 1.0f);
+  const ParsedDialogue parsed =
+      parse_dialogue_text(presented.nodes[0].text, presented.timing);
+  CHECK_EQ(parsed.text, "Hi, friend.");
+  CHECK_EQ(parsed.effects.size(), parsed.times.size());
+  CHECK_EQ(parsed.effects[0], 0);
+  CHECK_EQ(parsed.effects[4], 1);
+  CHECK(parsed.times[3] - parsed.times[2] > 0.05f);
+  const ParsedDialogue plain = parse_dialogue_text("[Note] Wait... yes");
+  CHECK_EQ(plain.text, "[Note] Wait... yes");
+  CHECK_THROWS(parse_dialogue_text("[shake]broken"));
+  CHECK_THROWS(parse_dialogue_text("[wave]wrong[/shake]"));
 }

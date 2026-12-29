@@ -480,6 +480,12 @@ void write_view(Writer& out, const ViewState& view) {
   out.str(view.dialogue.npc_name);
   out.str(view.dialogue.speaker);
   out.str(view.dialogue.text);
+  out.str(view.dialogue.presentation.markup);
+  out.str(view.dialogue.presentation.voice);
+  out.f32(view.dialogue.presentation.blip_pitch);
+  out.f32(view.dialogue.presentation.timing.chars_per_second);
+  out.f32(view.dialogue.presentation.timing.comma_pause);
+  out.f32(view.dialogue.presentation.timing.sentence_pause);
   out.str(view.dialogue.node_id);
   out.str(view.dialogue.initiator_player_id);
   out.str(view.dialogue.initiator_actor_id);
@@ -781,6 +787,12 @@ ViewState read_view(Reader& in) {
   view.dialogue.npc_name = in.str();
   view.dialogue.speaker = in.str();
   view.dialogue.text = in.str();
+  view.dialogue.presentation.markup = in.str();
+  view.dialogue.presentation.voice = in.str();
+  view.dialogue.presentation.blip_pitch = in.f32();
+  view.dialogue.presentation.timing.chars_per_second = in.f32();
+  view.dialogue.presentation.timing.comma_pause = in.f32();
+  view.dialogue.presentation.timing.sentence_pause = in.f32();
   view.dialogue.node_id = in.str();
   view.dialogue.initiator_player_id = in.str();
   view.dialogue.initiator_actor_id = in.str();

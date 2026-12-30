@@ -3288,7 +3288,7 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       }
     }
     dice_.end_roll_group();
-    emit_resolve(*target, hit ? "hit" : "miss", dealt, spell->damage_type);
+    emit_resolve(*target, hit ? (crit ? "crit" : "hit") : "miss", dealt, spell->damage_type);
   } else if (resolution == "auto") {
     std::vector<std::string> targets = intent.missile_targets;
     if (targets.empty() && !intent.target_id.empty()) {

@@ -152,7 +152,7 @@ void test_spell_vfx() {
     }
     if (event.kind == "resolve" && event.spell_id == "srd51.fire_bolt") {
       saw_resolve = true;
-      CHECK(event.outcome == "hit" || event.outcome == "miss");
+      CHECK(event.outcome == "hit" || event.outcome == "crit" || event.outcome == "miss");
     }
   }
   CHECK(saw_start);

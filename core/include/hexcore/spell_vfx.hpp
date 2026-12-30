@@ -33,7 +33,7 @@ struct SpellEvent {
   int area_size_feet = 0;
   std::vector<GridPos> cells;
   std::string target_id;
-  std::string outcome;  // hit, miss, save_success, save_fail, auto, heal
+  std::string outcome;  // hit, crit, miss, save_success, save_fail, auto, heal
   std::string damage_type;
   int amount = 0;
   std::string linger_id;

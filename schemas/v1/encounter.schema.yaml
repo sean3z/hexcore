@@ -136,3 +136,22 @@ optional:
             damage_type: string
             half_on_save: bool
             condition: string
+  procedural:
+    type: map
+    required:
+      generator: string
+    optional:
+      size: int
+      width: int
+      height: int
+      room_count: int
+      min_room_size: int
+      max_room_size: int
+      padding: int
+      corridor_width: int
+      extra_loops: int
+      seed: string
+      xp_budget: int
+      encounter_pool: seq
+      boss_pool: seq
+      loot_pool: seq

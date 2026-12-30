@@ -5,6 +5,7 @@
 #include "hexcore/condition.hpp"
 #include "hexcore/damage.hpp"
 #include "hexcore/immersion.hpp"
+#include "hexcore/procgen.hpp"
 #include "hexcore/vision.hpp"
 
 #include <string>
@@ -460,6 +461,7 @@ struct EncounterDef {
   ImmersionDef immersion;
   std::string rest = "short";  // none, short, long
   RestInterrupt rest_interrupt;
+  ProceduralConfig procedural;
 };
 
 inline constexpr const char* kSampleExplorationEncounter =

@@ -225,7 +225,8 @@ class Encounter {
 
   void load_from_data_root(const std::string& data_root);
   void load_from_data_root(const std::string& data_root,
-                           const std::string& encounter_relative);
+                           const std::string& encounter_relative,
+                           std::uint64_t procedural_seed = 0);
   void start();
   void start_exploration();
   void start_in_place_combat(const std::string& reason, int radius_feet = 0);
@@ -286,6 +287,7 @@ class Encounter {
   const std::string& formation() const { return formation_; }
   void set_formation(const std::string& formation);
   const std::string& map_scene() const { return map_scene_; }
+  const std::optional<GeneratedDungeon>& generated_dungeon() const { return generated_dungeon_; }
   const ImmersionDef& immersion() const { return immersion_; }
   void apply_immersion_overlay(const ImmersionDef& overlay);
   void apply_rest_overlay(const std::string& rest, const RestInterrupt& interrupt);
@@ -685,6 +687,7 @@ class Encounter {
   std::vector<SubAreaDef> sub_areas_;
   std::string formation_ = "wedge";
   std::string map_scene_;
+  std::optional<GeneratedDungeon> generated_dungeon_;
   ImmersionDef immersion_;
   std::string rest_permission_ = "short";
   RestInterrupt rest_interrupt_;

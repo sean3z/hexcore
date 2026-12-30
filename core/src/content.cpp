@@ -1293,6 +1293,59 @@ EncounterDef encounter_from_tree(ryml::ConstNodeRef root) {
       encounter.lair.actions.push_back(std::move(action));
     }
   }
+  if (yaml_io::has_child(root, "procedural")) {
+    const auto proc = root["procedural"];
+    if (!proc.is_map()) {
+      yaml_io::fail(proc, "procedural", "procedural must be a map");
+    }
+    encounter.procedural.enabled = true;
+    encounter.procedural.generator = yaml_io::require_string(proc, "generator");
+    if (encounter.procedural.generator != "bsp") {
+      yaml_io::fail(proc["generator"], "procedural.generator",
+                    "unknown procedural generator: " + encounter.procedural.generator);
+    }
+    encounter.procedural.size = yaml_io::optional_int(proc, "size", 0);
+    encounter.procedural.width = yaml_io::optional_int(proc, "width", encounter.procedural.size);
+    encounter.procedural.height = yaml_io::optional_int(proc, "height", encounter.procedural.size);
+    encounter.procedural.room_count = yaml_io::optional_int(proc, "room_count", 6);
+    encounter.procedural.min_room_size = yaml_io::optional_int(proc, "min_room_size", 5);
+    encounter.procedural.max_room_size = yaml_io::optional_int(proc, "max_room_size", 11);
+    encounter.procedural.padding = yaml_io::optional_int(proc, "padding", 2);
+    encounter.procedural.corridor_width = yaml_io::optional_int(proc, "corridor_width", 2);
+    encounter.procedural.extra_loops = yaml_io::optional_int(proc, "extra_loops", 2);
+    encounter.procedural.seed = yaml_io::optional_string(proc, "seed", "auto");
+    encounter.procedural.xp_budget = yaml_io::optional_int(proc, "xp_budget", 400);
+    yaml_io::require_range(proc, "room_count", encounter.procedural.room_count, 3, 16);
+    yaml_io::require_range(proc, "min_room_size", encounter.procedural.min_room_size, 4, 32);
+    yaml_io::require_range(proc, "max_room_size", encounter.procedural.max_room_size,
+                           encounter.procedural.min_room_size, 48);
+    yaml_io::require_range(proc, "padding", encounter.procedural.padding, 1, 4);
+    yaml_io::require_range(proc, "corridor_width", encounter.procedural.corridor_width, 1, 3);
+    yaml_io::require_range(proc, "extra_loops", encounter.procedural.extra_loops, 0, 8);
+    if (encounter.procedural.xp_budget < 0) {
+      yaml_io::fail(proc, "procedural.xp_budget", "xp_budget must be non-negative");
+    }
+    auto read_string_list = [](ryml::ConstNodeRef parent, const char* key) {
+      std::vector<std::string> items;
+      if (!yaml_io::has_child(parent, key)) {
+        return items;
+      }
+      const auto seq = parent[key];
+      if (!seq.is_seq()) {
+        yaml_io::fail(seq, std::string("procedural.") + key,
+                      std::string(key) + " must be a sequence");
+      }
+      for (ryml::ConstNodeRef child : seq.children()) {
+        if (child.has_val()) {
+          items.push_back(yaml_io::as_string(child.val()));
+        }
+      }
+      return items;
+    };
+    encounter.procedural.encounter_pool = read_string_list(proc, "encounter_pool");
+    encounter.procedural.boss_pool = read_string_list(proc, "boss_pool");
+    encounter.procedural.loot_pool = read_string_list(proc, "loot_pool");
+  }
   std::unordered_set<std::string> spawn_ids;
   auto remember_spawn_seq = [&](ryml::ConstNodeRef seq) {
     if (!seq.readable() || !seq.is_seq()) {

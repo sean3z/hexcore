@@ -22,6 +22,7 @@ void test_rules_batch();
 void test_runtime();
 void test_assets();
 void test_areas();
+void test_procgen();
 void test_surfaces();
 
 int main() {
@@ -68,6 +69,7 @@ int main() {
   test_runtime();
   test_assets();
   test_areas();
+  test_procgen();
   test_surfaces();
 
   std::cout << g_checks << " checks, " << g_failures << " failures\n";

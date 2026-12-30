@@ -116,6 +116,7 @@ add_library(hexcore STATIC
   src/hazards.cpp
   src/doors.cpp
   src/areas.cpp
+  src/procgen.cpp
   src/immersion.cpp
   src/sounds.cpp
   src/surface.cpp

@@ -485,6 +485,56 @@ Dictionary HexcoreEncounter::get_state() const {
   state["encounter_name"] = String(encounter_->encounter_name().c_str());
   state["map_scene"] = String(encounter_->map_scene().c_str());
   state["current_room"] = campaign_ ? String(campaign_->current_room().c_str()) : String();
+  if (campaign_) {
+    state["world_seed"] = static_cast<int64_t>(campaign_->world_seed());
+  }
+  if (encounter_->generated_dungeon().has_value()) {
+    const hexcore::GeneratedDungeon& gen = *encounter_->generated_dungeon();
+    Dictionary proc;
+    proc["seed"] = String(std::to_string(gen.seed).c_str());
+    proc["width"] = gen.width;
+    proc["height"] = gen.height;
+    proc["entrance"] = Vector2i(gen.entrance.x, gen.entrance.y);
+    proc["exit"] = Vector2i(gen.exit.x, gen.exit.y);
+    Array return_door;
+    for (const auto& cell : gen.return_door_cells) {
+      return_door.push_back(Vector2i(cell.first, cell.second));
+    }
+    proc["return_door"] = return_door;
+    Array rooms;
+    for (const hexcore::DungeonRoom& r : gen.rooms) {
+      Dictionary rd;
+      rd["id"] = r.id;
+      rd["x"] = r.x;
+      rd["y"] = r.y;
+      rd["width"] = r.width;
+      rd["height"] = r.height;
+      rd["role"] = String(hexcore::dungeon_room_role_name(r.role).c_str());
+      rd["name"] = String(r.name.c_str());
+      rooms.push_back(rd);
+    }
+    proc["rooms"] = rooms;
+    Array corridors;
+    for (const hexcore::DungeonCorridor& c : gen.corridors) {
+      Dictionary cd;
+      cd["from_room"] = c.from_room;
+      cd["to_room"] = c.to_room;
+      cd["is_loop"] = c.is_loop;
+      Array ccells;
+      for (const hexcore::GridPos& p : c.cells) {
+        ccells.push_back(Vector2i(p.x, p.y));
+      }
+      cd["cells"] = ccells;
+      corridors.push_back(cd);
+    }
+    proc["corridors"] = corridors;
+    Array doorways;
+    for (const hexcore::GridPos& p : gen.doorways) {
+      doorways.push_back(Vector2i(p.x, p.y));
+    }
+    proc["doorways"] = doorways;
+    state["procedural_dungeon"] = proc;
+  }
   {
     const hexcore::ImmersionDef immersion =
         campaign_ ? campaign_->current_immersion() : encounter_->immersion();

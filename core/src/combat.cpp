@@ -908,13 +908,40 @@ void Encounter::load_from_data_root(const std::string& data_root) {
 }
 
 void Encounter::load_from_data_root(const std::string& data_root,
-                                   const std::string& encounter_relative) {
+                                   const std::string& encounter_relative,
+                                   std::uint64_t procedural_seed) {
   std::string load_root = play_data_root(data_root);
   const std::string schema_root =
       resolve_runtime_schema_root(load_root);
-  const EncounterDef def = load_encounter_file(
+  EncounterDef def = load_encounter_file(
       join_path(load_root, encounter_relative),
       join_path(schema_root, "encounter.schema.yaml"));
+
+  generated_dungeon_.reset();
+  if (def.procedural.enabled) {
+    ProceduralConfig cfg = def.procedural;
+    if (cfg.width <= 0) {
+      cfg.width = def.width;
+    }
+    if (cfg.height <= 0) {
+      cfg.height = def.height;
+    }
+    const std::uint64_t base_seed = procedural_seed != 0 ? procedural_seed : dice_.seed();
+    const std::uint64_t resolved = resolve_procedural_seed(cfg, base_seed, def.id);
+    const std::string creature_schema = join_path(schema_root, "creature.schema.yaml");
+    std::vector<ProceduralCreatureEntry> pool;
+    for (const std::string& file : cfg.encounter_pool) {
+      const Creature c = load_creature_file(join_path(load_root, "srd51/" + file), creature_schema);
+      pool.push_back(ProceduralCreatureEntry{file, c.xp, false});
+    }
+    for (const std::string& file : cfg.boss_pool) {
+      const Creature c = load_creature_file(join_path(load_root, "srd51/" + file), creature_schema);
+      pool.push_back(ProceduralCreatureEntry{file, c.xp, true});
+    }
+    GeneratedDungeon dungeon = generate_bsp_dungeon(cfg, resolved, pool);
+    apply_generated_dungeon(def, dungeon);
+    generated_dungeon_ = std::move(dungeon);
+  }
 
   encounter_id_ = def.id;
   encounter_name_ = def.name;

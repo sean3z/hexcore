@@ -289,6 +289,22 @@ std::string campaign_save_to_json(const CampaignSave& save) {
   out += "\"modded\":";
   out += save.modded ? "true," : "false,";
   out += "\"campaign_id\":" + json_escape(save.campaign_id) + ",";
+  out += "\"world_seed\":" + json_escape(std::to_string(save.world_seed)) + ",";
+  out += "\"procedural_seeds\":{";
+  {
+    std::vector<std::pair<std::string, std::uint64_t>> sorted_seeds(
+        save.procedural_seeds.begin(), save.procedural_seeds.end());
+    std::sort(sorted_seeds.begin(), sorted_seeds.end(),
+              [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (std::size_t i = 0; i < sorted_seeds.size(); ++i) {
+      if (i != 0) {
+        out += ",";
+      }
+      out += json_escape(sorted_seeds[i].first) + ":" +
+             json_escape(std::to_string(sorted_seeds[i].second));
+    }
+  }
+  out += "},";
   out += "\"current_room\":" + json_escape(save.current_room) + ",";
   out += "\"cleared_encounters\":[";
   for (std::size_t i = 0; i < save.cleared_encounters.size(); ++i) {
@@ -858,6 +874,27 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       }
     }
   }
+  if (yaml_io::has_child(root, "world_seed")) {
+    const std::string ws = yaml_io::optional_string(root, "world_seed", "0");
+    try {
+      save.world_seed = std::stoull(ws);
+    } catch (...) {
+      save.world_seed = 0;
+    }
+  }
+  if (yaml_io::has_child(root, "procedural_seeds")) {
+    const auto pseeds = root["procedural_seeds"];
+    if (pseeds.is_map()) {
+      for (ryml::ConstNodeRef entry : pseeds.children()) {
+        const std::string rid = yaml_io::as_string(entry.key());
+        const std::string sval = entry.has_val() ? yaml_io::as_string(entry.val()) : "0";
+        try {
+          save.procedural_seeds[rid] = std::stoull(sval);
+        } catch (...) {
+        }
+      }
+    }
+  }
   if (save.version < kCampaignSaveVersion) {
     save.version = kCampaignSaveVersion;
   }
@@ -1081,14 +1118,31 @@ void CampaignSession::load_room(const std::string& room_id, const std::string& e
     throw Error("unknown campaign room: " + room_id);
   }
   const int hours = encounter_.hours_since_long_rest();
-  encounter_.load_from_data_root(data_root_, room->encounter);
+  std::uint64_t room_seed = world_seed_ != 0 ? world_seed_ : dice_.seed();
+  if (auto it = procedural_seeds_.find(room_id); it != procedural_seeds_.end() && it->second != 0) {
+    room_seed = it->second;
+  }
+  encounter_.load_from_data_root(data_root_, room->encounter, room_seed);
+  if (encounter_.generated_dungeon().has_value()) {
+    const GeneratedDungeon& gen = *encounter_.generated_dungeon();
+    procedural_seeds_[room_id] = gen.seed;
+    if (!gen.return_door_cells.empty()) {
+      for (CampaignDoor& door : campaign_.doors) {
+        if (door.from_room == room_id) {
+          door.cells = gen.return_door_cells;
+        }
+      }
+    }
+  }
   encounter_.set_hours_since_long_rest(hours);
   encounter_.apply_immersion_overlay(room->immersion);
   encounter_.apply_rest_overlay(room->rest, room->rest_interrupt);
   current_room_ = room_id;
   if (!carried_party.empty()) {
     GridPos anchor{1, 1};
-    if (!entry_id.empty()) {
+    if (encounter_.generated_dungeon().has_value()) {
+      anchor = encounter_.generated_dungeon()->entrance;
+    } else if (!entry_id.empty()) {
       const CampaignEntry* entry = find_entry(*room, entry_id);
       if (entry == nullptr) {
         throw Error("unknown room entry: " + entry_id);
@@ -1235,6 +1289,8 @@ void CampaignSession::start(const std::string& data_root, const std::string& cam
   room_drops_.clear();
   room_traps_.clear();
   room_area_doors_.clear();
+  world_seed_ = dice_.seed() != 0 ? dice_.seed() : 42ULL;
+  procedural_seeds_.clear();
   ending_complete_ = false;
   ending_outcome_.clear();
   encounter_.narrative() = NarrativeState{};
@@ -1596,6 +1652,8 @@ CampaignSave CampaignSession::capture_save() const {
   save.ending_outcome = ending_outcome_;
   save.shop_stock = encounter_.shop_stock();
   save.hours_since_long_rest = encounter_.hours_since_long_rest();
+  save.world_seed = world_seed_;
+  save.procedural_seeds = procedural_seeds_;
   return save;
 }
 
@@ -1661,6 +1719,8 @@ void CampaignSession::apply_save(const CampaignSave& save) {
   room_drops_ = save.room_drops;
   room_traps_ = save.room_traps;
   room_area_doors_ = save.room_area_doors;
+  world_seed_ = save.world_seed != 0 ? save.world_seed : (dice_.seed() != 0 ? dice_.seed() : 42ULL);
+  procedural_seeds_ = save.procedural_seeds;
   ending_complete_ = save.ending_complete;
   ending_outcome_ = save.ending_outcome;
   ending_title_ = campaign_.ending.title;

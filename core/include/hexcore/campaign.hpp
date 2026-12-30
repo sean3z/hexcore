@@ -129,6 +129,8 @@ struct CampaignSave {
   std::unordered_map<std::string, std::vector<ShopStockRuntime>> shop_stock;
   int hours_since_long_rest = 24;
   bool modded = false;
+  std::uint64_t world_seed = 0;
+  std::unordered_map<std::string, std::uint64_t> procedural_seeds;
 };
 
 CampaignDef load_campaign_file(const std::string& path, const std::string& schema_path);
@@ -166,6 +168,8 @@ class CampaignSession {
   std::string current_room_name() const;
   void add_blocked_cells(const std::vector<GridPos>& cells);
   const std::string& campaign_id() const { return campaign_.id; }
+  std::uint64_t world_seed() const { return world_seed_; }
+  const std::unordered_map<std::string, std::uint64_t>& procedural_seeds() const { return procedural_seeds_; }
   const CampaignDef& campaign() const { return campaign_; }
   ImmersionDef current_immersion() const;
   const std::unordered_map<std::string, DoorState>& door_states() const { return doors_; }
@@ -233,6 +237,8 @@ class CampaignSession {
   std::string ending_epilogue_;
   float door_rearm_cooldown_ = 0.0f;
   std::string arrival_door_id_;
+  std::uint64_t world_seed_ = 0;
+  std::unordered_map<std::string, std::uint64_t> procedural_seeds_;
 };
 
 }  // namespace hexcore

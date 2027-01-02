@@ -20,7 +20,7 @@ passive_perception: 10
 challenge: "2"
 xp: 450
 model: bandit
-model_scale: 0.55
+model_scale: 0.62
 model_width: 1.0
 actions:
   - name: Scimitar

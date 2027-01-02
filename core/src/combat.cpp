@@ -2310,9 +2310,11 @@ void Encounter::drop_to_zero(Actor& target, int leftover, bool critical) {
   if (leftover >= target.max_hp) {
     target.hp = 0;
     add_condition(target.conditions, Condition::Dead);
-    add_condition(target.conditions, Condition::Unconscious);
+    if (target.is_pc) {
+      add_condition(target.conditions, Condition::Unconscious);
+    }
     end_concentration(target, "died");
-    log_line(target.name + " dies from instant death");
+    log_line(target.name + (target.is_pc ? " dies from instant death" : " drops to 0 HP and dies"));
     GameplayEvent death;
     death.key = "death";
     death.target_id = target.id;

@@ -1682,6 +1682,18 @@ void Encounter::enter_exploration_after_combat() {
   for (Actor& actor : actors_) {
     actor.in_combat = false;
     actor.explore_path.clear();
+    const bool can_stand =
+        actor.side == Side::Party && actor.alive() && actor.conscious() && actor.hp > 0 &&
+        actor.speed > 0 &&
+        !has_condition(actor.conditions, Condition::Incapacitated) &&
+        !has_condition(actor.conditions, Condition::Paralyzed) &&
+        !has_condition(actor.conditions, Condition::Petrified) &&
+        !has_condition(actor.conditions, Condition::Stunned) &&
+        !has_condition(actor.conditions, Condition::Restrained);
+    if (can_stand && has_condition(actor.conditions, Condition::Prone)) {
+      remove_condition(actor.conditions, Condition::Prone);
+      log_line(actor.name + " stands up");
+    }
     sync_world_from_grid(actor);
   }
   refresh_follow_targets();

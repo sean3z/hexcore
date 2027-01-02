@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
+#include "enemy_names.hpp"
 #include "hexcore/files.hpp"
 #include "hexcore/signals.hpp"
 
@@ -1225,6 +1226,7 @@ void Encounter::load_from_data_root(const std::string& data_root,
 }
 
 void Encounter::start() {
+  number_duplicate_enemies(actors_);
   if (actors_.empty()) {
     throw Error("encounter has no actors");
   }

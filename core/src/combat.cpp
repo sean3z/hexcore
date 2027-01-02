@@ -4692,6 +4692,103 @@ MovePreview Encounter::preview_move(const std::string& actor_id, GridPos goal) c
   return out;
 }
 
+std::optional<GridPos> Encounter::spell_approach(const std::string& actor_id,
+                                                 const std::string& spell_id,
+                                                 const std::string& target_id) const {
+  if (mode_ != PlayMode::Combat || finished_ || pending_.active) {
+    return std::nullopt;
+  }
+  const Actor* actor = find_actor(actor_id);
+  const Actor* target = find_actor(target_id);
+  const Spell* spell = find_spell(spell_id);
+  if (actor == nullptr || target == nullptr || spell == nullptr || !actor->conscious() ||
+      !target->alive() || actor == target || !actor->armor_proficient ||
+      !knows_spell(*actor, spell->id)) {
+    return std::nullopt;
+  }
+  if (!spell->area.empty() && lower_copy(spell->area) != "none") {
+    return std::nullopt;
+  }
+  const bool bonus = is_bonus_casting(*spell);
+  if ((bonus && !actor->bonus_available) || (!bonus && !actor->action_available)) {
+    return std::nullopt;
+  }
+  if (spell->level > 0) {
+    const int slot = choose_slot_level(*actor, *spell, 0);
+    if (slot <= 0 || static_cast<std::size_t>(slot) >= actor->slots_remaining.size() ||
+        actor->slots_remaining[static_cast<std::size_t>(slot)] <= 0) {
+      return std::nullopt;
+    }
+  }
+  const int range = parse_range_feet(*spell);
+  if (range <= 0) {
+    return std::nullopt;
+  }
+  const std::string resolution = lower_copy(spell->resolution);
+  const bool needs_sight =
+      !spell->ignore_cover && (resolution == "spell_attack" || resolution == "auto");
+  const bool ranged = range > 5 && !(resolution == "spell_attack" && spell->attack_kind == "melee");
+  auto valid = [&](GridPos cell) {
+    if (grid_distance_feet(cell, target->position) > range) {
+      return false;
+    }
+    return !needs_sight || cover_from_obstacles(map_, cell, target->position) != Cover::Total;
+  };
+  if (valid(actor->position)) {
+    return std::nullopt;
+  }
+
+  auto cells = reachable(actor_id);
+  std::stable_sort(cells.begin(), cells.end(),
+                   [](const auto& a, const auto& b) { return a.second < b.second; });
+  std::optional<GridPos> best;
+  int best_score = std::numeric_limits<int>::max();
+  for (const auto& [cell, cost] : cells) {
+    if (cell == actor->position || cell == target->position || cost > actor->movement_remaining ||
+        cost >= best_score || !valid(cell)) {
+      continue;
+    }
+    bool blocked = false;
+    int penalty = 0;
+    for (const Actor& other : actors_) {
+      if (other.id != actor->id && other.alive() && other.position == cell) {
+        blocked = true;
+      }
+      if (ranged && other.conscious() && hostile(*actor, other) &&
+          grid_distance_feet(cell, other.position) <= 5) {
+        penalty = 20;
+      }
+    }
+    if (blocked || cost + penalty >= best_score) {
+      continue;
+    }
+    const MovePreview move = preview_move(actor_id, cell);
+    if (!move.ok || !move.in_range || move.provokes_oa) {
+      continue;
+    }
+    bool unsafe = false;
+    for (const GridPos& step : move.steps) {
+      if (surfaces_.at(step) != nullptr) {
+        unsafe = true;
+      }
+      for (const TrapRuntime& trap : traps_) {
+        if (trap.detected && !trap.disarmed && !trap.triggered) {
+          for (const auto& entry : trap.def.cells) {
+            if (entry.first == step.x && entry.second == step.y) {
+              unsafe = true;
+            }
+          }
+        }
+      }
+    }
+    if (!unsafe) {
+      best = cell;
+      best_score = cost + penalty;
+    }
+  }
+  return best;
+}
+
 AttackPreview Encounter::preview_attack(const std::string& actor_id,
                                         const std::string& target_id,
                                         const std::string& attack_name) const {

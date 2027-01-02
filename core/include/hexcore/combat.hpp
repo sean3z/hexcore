@@ -249,6 +249,8 @@ class Encounter {
                               const std::string& item_ref) const;
   AttackPreview preview_attack(const std::string& actor_id, const std::string& target_id,
                                const std::string& attack_name = {}) const;
+  std::optional<GridPos> spell_approach(const std::string& actor_id, const std::string& spell_id,
+                                        const std::string& target_id) const;
   const std::vector<Actor>& actors() const { return actors_; }
   const std::vector<std::string>& turn_order() const { return turn_order_; }
   const std::vector<CombatLogLine>& combat_log() const { return combat_log_; }

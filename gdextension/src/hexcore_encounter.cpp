@@ -153,6 +153,8 @@ void HexcoreEncounter::_bind_methods() {
                        &HexcoreEncounter::set_connected_players);
   ClassDB::bind_method(D_METHOD("submit_reaction", "actor_id", "accept"),
                        &HexcoreEncounter::submit_reaction);
+  ClassDB::bind_method(D_METHOD("spell_approach", "actor_id", "spell_id", "target_id"),
+                       &HexcoreEncounter::spell_approach);
   ClassDB::bind_method(D_METHOD("get_cover", "attacker_id", "target_id"),
                        &HexcoreEncounter::get_cover);
   ClassDB::bind_method(D_METHOD("has_line_of_sight", "attacker_id", "target_id"),
@@ -1307,6 +1309,28 @@ bool HexcoreEncounter::has_line_of_sight(const String& attacker_id, const String
   return encounter_->has_line_of_sight(
       std::string(attacker_id.utf8().get_data()),
       std::string(target_id.utf8().get_data()));
+}
+
+Dictionary HexcoreEncounter::spell_approach(const String& actor_id, const String& spell_id,
+                                            const String& target_id) const {
+  Dictionary out;
+  out["ok"] = false;
+  if (!encounter_) {
+    return out;
+  }
+  try {
+    const auto cell = encounter_->spell_approach(std::string(actor_id.utf8().get_data()),
+                                                 std::string(spell_id.utf8().get_data()),
+                                                 std::string(target_id.utf8().get_data()));
+    if (cell) {
+      out["ok"] = true;
+      out["x"] = cell->x;
+      out["y"] = cell->y;
+    }
+  } catch (const std::exception& ex) {
+    UtilityFunctions::push_error(String("HexcoreEncounter: ") + ex.what());
+  }
+  return out;
 }
 
 Dictionary HexcoreEncounter::get_cover(const String& attacker_id, const String& target_id) const {

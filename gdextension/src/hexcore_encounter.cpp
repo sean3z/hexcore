@@ -819,6 +819,7 @@ Dictionary HexcoreEncounter::get_state() const {
       const hexcore::ItemDef* def = hexcore::find_item(encounter_->items(), stack.item_id);
       item["name"] = def == nullptr ? String(stack.item_id.c_str()) : String(def->name.c_str());
       item["kind"] = def == nullptr ? String("gear") : String(hexcore::item_kind_name(def->kind));
+      item["weapon_kind"] = def == nullptr ? String() : String(def->weapon_kind.c_str());
       item["model"] = def == nullptr ? String() : String(def->model.c_str());
       item["model_scale"] = def == nullptr ? 1.0f : def->model_scale;
       pack.push_back(item);

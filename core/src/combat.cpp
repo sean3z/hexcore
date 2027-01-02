@@ -22,6 +22,8 @@
 #include <cctype>
 #include <cmath>
 #include <tuple>
+#include <cstdint>
+#include <unordered_map>
 #include <filesystem>
 #include <unordered_set>
 
@@ -1936,9 +1938,11 @@ IntentResult Encounter::submit(const Intent& intent) {
       return resolve_open_door(*actor, intent);
     case IntentType::CloseDoor:
       return resolve_close_door(*actor, intent);
+    case IntentType::EquipItem:
+      if (intent.slot == "weapon_set") return resolve_equip(*actor, intent);
+      return reject("inventory management is blocked during combat");
     case IntentType::OpenContainer:
     case IntentType::TakeItem:
-    case IntentType::EquipItem:
     case IntentType::UnequipItem:
     case IntentType::TransferItem:
     case IntentType::PickupDrop:
@@ -4350,6 +4354,78 @@ IntentResult Encounter::resolve_take_item(Actor& actor, const Intent& intent) {
 }
 
 IntentResult Encounter::resolve_equip(Actor& actor, const Intent& intent) {
+  if (intent.slot == "weapon_set") {
+    if (!actor.conscious() || actor.side != Side::Party) {
+      return reject("this character cannot switch weapons");
+    }
+    auto definition = [&](const std::string& instance) -> const ItemDef* {
+      const ItemStack* stack = find_stack(actor.inventory, instance);
+      return stack == nullptr ? nullptr : find_item(items_, stack->item_id);
+    };
+    const ItemDef* current = definition(actor.inventory.equipped.main_hand);
+    const bool current_ranged = current != nullptr && current->weapon_kind == "ranged";
+    std::string wanted = intent.action_id;
+    if (wanted != "melee" && wanted != "ranged") {
+      wanted = current_ranged ? "melee" : "ranged";
+    }
+    auto matches = [&](const ItemDef* def) {
+      if (def == nullptr || def->kind != ItemKind::Weapon) return false;
+      return wanted == "ranged" ? def->weapon_kind == "ranged" : def->weapon_kind != "ranged";
+    };
+    if (matches(current)) {
+      IntentResult result;
+      result.ok = true;
+      return result;
+    }
+    const ItemStack* chosen = nullptr;
+    const ItemDef* chosen_def = nullptr;
+    static thread_local std::unordered_map<std::string, std::pair<std::string, std::string>> previous;
+    const std::string key = std::to_string(reinterpret_cast<std::uintptr_t>(this)) + ":" + actor.id + ":";
+    const auto saved = previous.find(key + wanted);
+    if (saved != previous.end() && matches(definition(saved->second.first))) {
+      chosen = find_stack(actor.inventory, saved->second.first);
+      chosen_def = definition(saved->second.first);
+    }
+    if (chosen == nullptr) {
+      for (const ItemStack& stack : actor.inventory.items) {
+        const ItemDef* def = find_item(items_, stack.item_id);
+        if (!matches(def) || stack.instance_id == actor.inventory.equipped.off_hand) continue;
+        if (chosen == nullptr ||
+            (!proficient_with_weapon(actor, *chosen_def) && proficient_with_weapon(actor, *def))) {
+          chosen = &stack;
+          chosen_def = def;
+        }
+      }
+    }
+    if (chosen == nullptr) {
+      return reject("you are not carrying a " + wanted + " weapon");
+    }
+    const std::string chosen_id = chosen->instance_id;
+    std::string restore_off = saved != previous.end() ? saved->second.second : std::string();
+    previous[key + (current_ranged ? "ranged" : "melee")] =
+        {actor.inventory.equipped.main_hand, actor.inventory.equipped.off_hand};
+
+    std::string off = actor.inventory.equipped.off_hand;
+    if (!restore_off.empty() && find_stack(actor.inventory, restore_off) != nullptr && restore_off != chosen_id) {
+      off = restore_off;
+    } else if (wanted == "melee" && off.empty() && restore_off.empty() && saved == previous.end()) {
+      for (const ItemStack& stack : actor.inventory.items) {
+        const ItemDef* def = find_item(items_, stack.item_id);
+        if (def != nullptr && def->kind == ItemKind::Shield && proficient_with_shield(actor)) {
+          off = stack.instance_id;
+          break;
+        }
+      }
+    }
+    if (item_has_property(*chosen_def, "two_handed")) off.clear();
+    actor.inventory.equipped.main_hand = chosen_id;
+    actor.inventory.equipped.off_hand = off;
+    recompute_loadout(actor, items_, bus_);
+    log_line(actor.name + " switches to " + chosen_def->name);
+    IntentResult result;
+    result.ok = true;
+    return result;
+  }
   if (mode_ == PlayMode::Combat && actor.in_combat) {
     return reject("inventory management is blocked during combat");
   }

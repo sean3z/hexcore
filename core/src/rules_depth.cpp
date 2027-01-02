@@ -426,9 +426,7 @@ void Encounter::continue_paused_move() {
   if (actor->movement_remaining < 0) {
     actor->movement_remaining = 0;
   }
-  log_line(actor->name + " moves to (" + std::to_string(actor->position.x) + "," +
-           std::to_string(actor->position.y) + ") for " + std::to_string(paused_move_.cost_feet) +
-           " ft");
+  log_line(actor->name + " moves " + std::to_string(paused_move_.cost_feet) + " ft");
   sync_world_from_grid(*actor);
   trigger_traps_at(*actor);
   apply_surface_effect_to(*actor);

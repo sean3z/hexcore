@@ -3753,7 +3753,95 @@ bool Encounter::run_ai_if_needed() {
   if (!actor->conscious()) {
     return false;
   }
-  Actor* target = nearest_hostile(*actor);
+  auto cells = reachable(actor->id);
+  bool has_start = false;
+  for (const auto& cell : cells) {
+    if (cell.first == actor->position) has_start = true;
+  }
+  if (!has_start) cells.emplace_back(actor->position, 0);
+
+  auto threatened = [&](GridPos pos) {
+    for (const Actor& other : actors_) {
+      if (hostile(*actor, other) && other.conscious() &&
+          grid_distance_feet(pos, other.position) <= 5) return true;
+    }
+    return false;
+  };
+  auto melee_at = [&](GridPos pos, const Actor& victim) -> const WeaponAttack* {
+    const int dist = grid_distance_feet(pos, victim.position);
+    for (const WeaponAttack& attack : actor->attacks) {
+      if ((attack.kind == "melee" || attack.kind == "melee_or_ranged") &&
+          dist <= attack.reach_feet &&
+          cover_from_obstacles(map_, pos, victim.position) != Cover::Total) {
+        return &attack;
+      }
+    }
+    return nullptr;
+  };
+  auto ranged_at = [&](GridPos pos, const Actor& victim) -> const WeaponAttack* {
+    if (threatened(pos)) return nullptr;
+    const int dist = grid_distance_feet(pos, victim.position);
+    const WeaponAttack* result = nullptr;
+    for (const WeaponAttack& attack : actor->attacks) {
+      if (attack.kind == "ranged" || attack.kind == "melee_or_ranged") {
+        const int max_range = attack.range_long > 0 ? attack.range_long : attack.range_normal;
+        if (max_range > 0 && dist <= max_range &&
+            cover_from_obstacles(map_, pos, victim.position) != Cover::Total) {
+          result = &attack;
+          break;
+        }
+      }
+    }
+    return result;
+  };
+  auto vulnerability = [&](const Actor& victim) {
+    double score = (20 - victim.armor_class) * 3.0;
+    if (victim.max_hp > 0 && victim.hp < victim.max_hp) {
+      score += 10.0 + 30.0 * static_cast<double>(victim.max_hp - victim.hp) /
+                                 static_cast<double>(victim.max_hp);
+    }
+    if (victim.hp <= 5) score += 12.0;
+    if (!victim.concentrating_spell.empty()) score += 4.0;
+    return score;
+  };
+
+  Actor* target = nullptr;
+  double best_score = 0.0;
+  const bool engaged = threatened(actor->position);
+  for (Actor& other : actors_) {
+    if (!hostile(*actor, other) || !other.alive() || other.hp <= 0) continue;
+    int melee_cost = -1;
+    for (const auto& cell : cells) {
+      if (melee_at(cell.first, other) != nullptr &&
+          (melee_cost < 0 || cell.second < melee_cost)) {
+        melee_cost = cell.second;
+      }
+    }
+    const bool can_shoot = ranged_at(actor->position, other) != nullptr;
+    double score = vulnerability(other);
+    const int dist = grid_distance_feet(actor->position, other.position);
+    if (melee_cost >= 0) {
+      score += 200.0 - melee_cost * 0.6;
+    } else if (can_shoot) {
+      // Approach a target that can be shot now, retaining the existing advance.
+      score += 180.0 - dist * 0.6;
+    } else {
+      score -= dist * 0.6;
+    }
+    if (engaged && melee_at(actor->position, other) == nullptr) {
+      score -= 15.0;  // Leaving melee can provoke an opportunity attack.
+    }
+    if (!other.in_combat) score -= 100.0;
+    if (!can_see(*actor, other)) score -= 30.0;
+    if (target == nullptr || score > best_score + 0.001 ||
+        (std::fabs(score - best_score) <= 0.001 &&
+         (dist < grid_distance_feet(actor->position, target->position) ||
+          (dist == grid_distance_feet(actor->position, target->position) &&
+           other.id < target->id)))) {
+      target = &other;
+      best_score = score;
+    }
+  }
   if (target == nullptr) {
     Intent end;
     end.type = IntentType::EndTurn;
@@ -3813,26 +3901,41 @@ bool Encounter::run_ai_if_needed() {
       return true;
     }
   }
-  const WeaponAttack* chosen = nullptr;
-  for (const WeaponAttack& attack : actor->attacks) {
-    const int dist = grid_distance_feet(actor->position, target->position);
-    if ((attack.kind == "melee" || attack.kind == "melee_or_ranged") &&
-        dist <= attack.reach_feet) {
-      chosen = &attack;
-      break;
-    }
-  }
+  const WeaponAttack* chosen = melee_at(actor->position, *target);
   if (chosen == nullptr) {
-    auto cells = reachable(actor->id);
     GridPos best = actor->position;
-    int best_dist = grid_distance_feet(actor->position, target->position);
+    int best_cost = -1;
     for (const auto& cell : cells) {
-      const int dist = grid_distance_feet(cell.first, target->position);
-      if (dist < best_dist) {
+      if (melee_at(cell.first, *target) != nullptr &&
+          (best_cost < 0 || cell.second < best_cost)) {
         best = cell.first;
-        best_dist = dist;
+        best_cost = cell.second;
       }
     }
+    bool has_melee = false;
+    bool has_ranged = false;
+    for (const WeaponAttack& attack : actor->attacks) {
+      has_melee = has_melee || attack.kind == "melee" || attack.kind == "melee_or_ranged";
+      has_ranged = has_ranged || attack.kind == "ranged";
+    }
+    if (best_cost < 0 && !has_melee && has_ranged) {
+      for (const auto& cell : cells) {
+        if (ranged_at(cell.first, *target) != nullptr &&
+            (best_cost < 0 || cell.second < best_cost)) {
+          best = cell.first;
+          best_cost = cell.second;
+        }
+      }
+    }
+    if (best_cost < 0) {
+      int best_dist = grid_distance_feet(actor->position, target->position);
+      for (const auto& cell : cells) {
+        const int dist = grid_distance_feet(cell.first, target->position);
+        if (dist < best_dist) {
+          best = cell.first;
+          best_dist = dist;
+        }
+      }
     if (best == actor->position && target != nullptr) {
       // No reachable cell is closer in a straight line. A wall can sit between
       // the actor and the target, so follow a path around it instead of holding.
@@ -3868,6 +3971,7 @@ bool Encounter::run_ai_if_needed() {
         }
       }
     }
+    }
     if (best != actor->position) {
       Intent move;
       move.type = IntentType::Move;
@@ -3875,24 +3979,73 @@ bool Encounter::run_ai_if_needed() {
       move.destination = best;
       submit(move);
     }
-    target = nearest_hostile(*actor);
-    if (target != nullptr) {
-      for (const WeaponAttack& attack : actor->attacks) {
-        const int dist = grid_distance_feet(actor->position, target->position);
-        if ((attack.kind == "melee" || attack.kind == "melee_or_ranged") &&
-            dist <= attack.reach_feet) {
-          chosen = &attack;
-          break;
-        }
-        if (attack.kind == "ranged" || attack.kind == "melee_or_ranged") {
-          const int max_range =
-              attack.range_long > 0 ? attack.range_long : attack.range_normal;
-          if (max_range > 0 && dist <= max_range) {
-            chosen = &attack;
+  }
+
+  // After moving, strike an adjacent opponent rather than using a ranged weapon
+  // at disadvantage. Prefer the selected target when it can be hit in melee.
+  auto select_attack = [&]() {
+    if (target != nullptr && (!target->alive() || target->hp <= 0)) target = nullptr;
+    chosen = target != nullptr ? melee_at(actor->position, *target) : nullptr;
+    if (chosen != nullptr) return;
+    Actor* alternative = nullptr;
+    const WeaponAttack* alternative_attack = nullptr;
+    const bool close = threatened(actor->position);
+    for (Actor& other : actors_) {
+      if (!hostile(*actor, other) || !other.alive() || other.hp <= 0) continue;
+      const WeaponAttack* attack = melee_at(actor->position, other);
+      if (close && attack == nullptr) continue;
+      if (attack != nullptr &&
+          (alternative == nullptr ||
+           vulnerability(other) > vulnerability(*alternative))) {
+        alternative = &other;
+        alternative_attack = attack;
+      }
+    }
+    if (alternative != nullptr) {
+      target = alternative;
+      chosen = alternative_attack;
+      return;
+    }
+    if (close) {
+      // Ranged-only enemies retreat when movement is still available.
+      if (target != nullptr && actor->movement_remaining > 0 && actor->action_available) {
+        GridPos retreat = actor->position;
+        int retreat_cost = -1;
+        for (const auto& cell : reachable(actor->id)) {
+          if (ranged_at(cell.first, *target) != nullptr &&
+              (retreat_cost < 0 || cell.second < retreat_cost)) {
+            retreat = cell.first;
+            retreat_cost = cell.second;
           }
+        }
+        if (retreat != actor->position) {
+          Intent move;
+          move.type = IntentType::Move;
+          move.actor_id = actor->id;
+          move.destination = retreat;
+          submit(move);
+        }
+      }
+      if (threatened(actor->position)) return;
+    }
+    if (target != nullptr) chosen = ranged_at(actor->position, *target);
+    if (chosen == nullptr) {
+      for (Actor& other : actors_) {
+        if (!hostile(*actor, other) || !other.alive() || other.hp <= 0) continue;
+        const WeaponAttack* attack = ranged_at(actor->position, other);
+        if (attack != nullptr &&
+            (chosen == nullptr || target == nullptr ||
+             vulnerability(other) > vulnerability(*target))) {
+          target = &other;
+          chosen = attack;
         }
       }
     }
+  };
+  if (!pending_.active && !finished_ && actor->conscious()) {
+    select_attack();
+  } else {
+    chosen = nullptr;
   }
   if (chosen != nullptr && target != nullptr && actor->action_available &&
       actor->conscious()) {

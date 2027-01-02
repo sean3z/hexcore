@@ -153,6 +153,8 @@ struct TrapRuntime {
   bool detected = false;
   bool disarmed = false;
   bool triggered = false;
+  bool warned = false;
+  bool crossing_allowed = false;
 };
 
 struct AreaDoorRuntime {
@@ -600,6 +602,7 @@ class Encounter {
   bool player_controls(const Actor& actor, const std::string& player_id) const;
   WorldPos follow_slot(const Actor& follower, const Actor& target) const;
   void move_along_path(Actor& actor, float feet);
+  TrapRuntime* known_trap_at(const Actor& actor, GridPos cell);
   std::vector<Actor*> claimed_party_actors();
 
   DiceEngine& dice_;

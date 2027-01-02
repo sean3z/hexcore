@@ -190,7 +190,10 @@ void Encounter::detect_traps_passive() {
       }
       bool near = false;
       for (const auto& cell : trap.def.cells) {
-        if (chebyshev_feet(actor.position, GridPos{cell.first, cell.second}) <= 10) {
+        const GridPos trap_cell{cell.first, cell.second};
+        const int distance = chebyshev_feet(actor.position, trap_cell);
+        if (distance <= 10 ||
+            (distance <= 20 && can_see_point(actor, cell_center_feet(trap_cell)))) {
           near = true;
           break;
         }

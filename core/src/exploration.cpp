@@ -517,6 +517,48 @@ IntentResult Encounter::resolve_explore_move(Actor& actor, const Intent& intent)
     return reject("no walkable path to destination");
   }
   actor.explore_path = path.waypoints;
+  if (!traps_.empty() && actor.side == Side::Party) {
+    detect_traps_passive();
+    for (TrapRuntime& trap : traps_) {
+      trap.crossing_allowed = trap.warned;
+      if (TrapRuntime* chosen = known_trap_at(actor, feet_to_cell(dest)); chosen == &trap) {
+        trap.warned = true;
+        trap.crossing_allowed = true;
+      }
+    }
+    bool crosses = false;
+    WorldPos cursor = actor.world;
+    for (const WorldPos& point : actor.explore_path) {
+      const float length = distance_feet(cursor, point);
+      const int samples = std::max(1, static_cast<int>(std::ceil(length * 2.0f)));
+      for (int i = 1; i <= samples && !crosses; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(samples);
+        const WorldPos sample{cursor.x + (point.x - cursor.x) * t,
+                              cursor.y + (point.y - cursor.y) * t};
+        if (known_trap_at(actor, feet_to_cell(sample)) != nullptr) {
+          crosses = true;
+        }
+      }
+      cursor = point;
+    }
+    if (crosses && known_trap_at(actor, feet_to_cell(dest)) == nullptr) {
+      GridMap safe = map_;
+      for (const TrapRuntime& trap : traps_) {
+        if (trap.detected && !trap.disarmed && !trap.triggered) {
+          for (const auto& cell : trap.def.cells) {
+            const GridPos pos{cell.first, cell.second};
+            if (safe.in_bounds(pos) && pos != feet_to_cell(actor.world)) {
+              safe.set_blocked(pos, true);
+            }
+          }
+        }
+      }
+      const ContinuousPath detour = find_continuous_path(safe, actor.world, dest);
+      if (detour.ok) {
+        actor.explore_path = detour.waypoints;
+      }
+    }
+  }
   log_line(actor.name + " walks toward (" + std::to_string(dest.x) + ", " +
            std::to_string(dest.y) + ")");
   GameplayEvent step;
@@ -561,6 +603,23 @@ void Encounter::add_blocked_cells(const std::vector<GridPos>& cells) {
   }
 }
 
+TrapRuntime* Encounter::known_trap_at(const Actor& actor, GridPos cell) {
+  if (mode_ != PlayMode::Exploration || actor.side != Side::Party || actor.in_combat) {
+    return nullptr;
+  }
+  for (TrapRuntime& trap : traps_) {
+    if (!trap.detected || trap.disarmed || trap.triggered) {
+      continue;
+    }
+    for (const auto& entry : trap.def.cells) {
+      if (entry.first == cell.x && entry.second == cell.y) {
+        return &trap;
+      }
+    }
+  }
+  return nullptr;
+}
+
 void Encounter::move_along_path(Actor& actor, float feet) {
   auto hits_body = [&](WorldPos candidate, WorldPos from) {
     for (const Actor& other : actors_) {
@@ -577,6 +636,7 @@ void Encounter::move_along_path(Actor& actor, float feet) {
   };
 
   float remaining = feet;
+  int trap_detours = 0;
   while (remaining > 0.001f && !actor.explore_path.empty()) {
     WorldPos& next = actor.explore_path.front();
     const float dist = distance_feet(actor.world, next);
@@ -600,18 +660,85 @@ void Encounter::move_along_path(Actor& actor, float feet) {
       actor.explore_path.clear();
       break;
     }
+    if (!traps_.empty() && mode_ == PlayMode::Exploration && actor.side == Side::Party) {
+      const GridPos from_cell = feet_to_cell(actor.world);
+      const GridPos to_cell = feet_to_cell(candidate);
+      if (from_cell != to_cell) {
+        sync_grid_from_world(actor);
+        detect_traps_passive();
+        TrapRuntime* trap = known_trap_at(actor, to_cell);
+        if (trap != nullptr) {
+          const WorldPos goal = actor.explore_path.back();
+          bool deliberate = false;
+          for (const auto& cell : trap->def.cells) {
+            const GridPos target{cell.first, cell.second};
+            if (!actor.follows() && feet_to_cell(goal) == target) {
+              deliberate = true;
+            }
+          }
+          if (deliberate) {
+            trap->warned = true;
+            trap->crossing_allowed = true;
+          } else {
+            GridMap safe = map_;
+            for (const TrapRuntime& other : traps_) {
+              if (other.detected && !other.disarmed && !other.triggered) {
+                for (const auto& cell : other.def.cells) {
+                  const GridPos pos{cell.first, cell.second};
+                  if (safe.in_bounds(pos) && pos != from_cell) {
+                    safe.set_blocked(pos, true);
+                  }
+                }
+              }
+            }
+            const ContinuousPath detour = find_continuous_path(safe, actor.world, goal);
+            bool safe_first_step = true;
+            if (detour.ok && !detour.waypoints.empty()) {
+              const WorldPos first = detour.waypoints.front();
+              const float d = distance_feet(actor.world, first);
+              if (d > 0.001f) {
+                const float k = std::min(0.5f, d) / d;
+                const WorldPos probe{actor.world.x + (first.x - actor.world.x) * k,
+                                     actor.world.y + (first.y - actor.world.y) * k};
+                safe_first_step = known_trap_at(actor, feet_to_cell(probe)) == nullptr;
+              }
+            } else {
+              safe_first_step = false;
+            }
+            if (detour.ok && safe_first_step && trap_detours < 2) {
+              ++trap_detours;
+              actor.explore_path = detour.waypoints;
+              continue;
+            }
+            if (!trap->crossing_allowed) {
+              trap->warned = true;
+              log_line(actor.name + " stops before " + trap->def.name +
+                       ". Disarm it, or move again to cross it.");
+              for (Actor& member : actors_) {
+                if (member.side == Side::Party) {
+                  member.explore_path.clear();
+                }
+              }
+              break;
+            }
+          }
+        }
+      }
+    }
     if (hits_body(candidate, actor.world)) {
       // Try a gentle perpendicular slide around the blocking actor.
       const WorldPos left{actor.world.x - actor.facing_y * step,
                           actor.world.y + actor.facing_x * step};
       const WorldPos right{actor.world.x + actor.facing_y * step,
                            actor.world.y - actor.facing_x * step};
-      if (walkable_feet(map_, left) && !hits_body(left, actor.world)) {
+      if (walkable_feet(map_, left) && !hits_body(left, actor.world) &&
+          known_trap_at(actor, feet_to_cell(left)) == nullptr) {
         actor.world = left;
         remaining -= step;
         continue;
       }
-      if (walkable_feet(map_, right) && !hits_body(right, actor.world)) {
+      if (walkable_feet(map_, right) && !hits_body(right, actor.world) &&
+          known_trap_at(actor, feet_to_cell(right)) == nullptr) {
         actor.world = right;
         remaining -= step;
         continue;
@@ -671,6 +798,13 @@ void Encounter::advance_exploration(float seconds) {
     if (!map_.in_bounds(dest) || map_.is_blocked(dest)) {
       dest = feet_to_cell(actor_world(*target));
     }
+    for (const TrapRuntime& trap : traps_) {
+      if (trap.detected && !trap.disarmed && !trap.triggered && !trap.crossing_allowed) {
+        for (const auto& cell : trap.def.cells) {
+          occupied.push_back(GridPos{cell.first, cell.second});
+        }
+      }
+    }
     dest = nearest_open_cell(map_, dest, occupied);
     actor.position = dest;
     sync_world_from_grid(actor);
@@ -679,6 +813,7 @@ void Encounter::advance_exploration(float seconds) {
     log_line(actor.name + " catches up to " + target->name);
   }
   update_party_fog();
+  detect_traps_passive();
   for (Actor& actor : actors_) {
     if (actor.side == Side::Party && actor.conscious()) {
       trigger_traps_at(actor);

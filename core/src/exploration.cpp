@@ -62,6 +62,61 @@ void Encounter::snap_all_to_grid() {
   }
 }
 
+void separate_party_for_exploration(std::vector<Actor>& actors, const GridMap& map,
+                                    const std::string& leader_id) {
+  std::vector<GridPos> occupied;
+  for (const Actor& actor : actors) {
+    if (actor.alive() && actor.side != Side::Party) occupied.push_back(feet_to_cell(actor.world));
+  }
+  for (const Actor& actor : actors) {
+    if (actor.id == leader_id && actor.side == Side::Party && actor.alive()) {
+      occupied.push_back(feet_to_cell(actor.world));
+    }
+  }
+  for (Actor& actor : actors) {
+    if (actor.side != Side::Party || !actor.alive() || actor.id == leader_id) continue;
+    const GridPos current = feet_to_cell(actor.world);
+    bool overlap = false;
+    for (const Actor& other : actors) {
+      if (other.id == actor.id || other.side != Side::Party || !other.alive()) continue;
+      if ((other.id == leader_id || &other < &actor) && feet_to_cell(other.world) == current) {
+        overlap = true;
+        break;
+      }
+    }
+    if (overlap) {
+      actor.position = nearest_open_cell(map, current, occupied);
+      sync_world_from_grid(actor);
+      actor.explore_path.clear();
+    }
+    occupied.push_back(feet_to_cell(actor.world));
+  }
+}
+
+void separate_combatants(std::vector<Actor>& actors, const GridMap& map,
+                         const std::string& leader_id) {
+  std::vector<Actor*> order;
+  for (Actor& actor : actors) {
+    if (actor.in_combat && actor.alive() && actor.id == leader_id) order.push_back(&actor);
+  }
+  for (Actor& actor : actors) {
+    if (actor.in_combat && actor.alive() && actor.id != leader_id) order.push_back(&actor);
+  }
+  std::vector<GridPos> occupied;
+  for (Actor* actor : order) {
+    if (std::find(occupied.begin(), occupied.end(), actor->position) != occupied.end()) {
+      std::vector<GridPos> blocked = occupied;
+      for (const Actor& other : actors) {
+        if (&other != actor && other.alive()) blocked.push_back(other.position);
+      }
+      actor->position = nearest_open_cell(map, actor->position, blocked);
+      sync_world_from_grid(*actor);
+      actor->explore_path.clear();
+    }
+    occupied.push_back(actor->position);
+  }
+}
+
 void Encounter::start_exploration() {
   if (actors_.empty()) {
     throw Error("encounter has no actors");
@@ -91,6 +146,7 @@ void Encounter::start_exploration() {
       }
     }
   }
+  separate_party_for_exploration(actors_, map_, leader_id_);
   refresh_follow_targets();
   update_party_fog();
   detect_traps_passive();
@@ -402,41 +458,66 @@ void Encounter::evaluate_sub_areas() {
 }
 
 WorldPos Encounter::follow_slot(const Actor& follower, const Actor& target) const {
-  int index = 0;
-  for (const Actor& other : actors_) {
-    if (other.id == follower.id) {
-      break;
+  auto formation_slot = [&](const Actor& follower) -> WorldPos {
+    int index = 0;
+    for (const Actor& other : actors_) {
+      if (other.id == follower.id) {
+        break;
+      }
+      if (other.follow_target_id == target.id) {
+        ++index;
+      }
     }
-    if (other.follow_target_id == target.id) {
-      ++index;
+    float side = (index % 2 == 0) ? -1.0f : 1.0f;
+    float back = 4.0f + static_cast<float>(index / 2) * 3.0f;
+    float lateral = 3.5f;
+    if (formation_ == "column") {
+      back = 3.5f * static_cast<float>(index + 1);
+      lateral = 0.0f;
+    } else if (formation_ == "spread") {
+      back = 4.5f + static_cast<float>(index / 2) * 4.0f;
+      lateral = 5.5f;
     }
-  }
-  float side = (index % 2 == 0) ? -1.0f : 1.0f;
-  float back = 4.0f + static_cast<float>(index / 2) * 3.0f;
-  float lateral = 3.5f;
-  if (formation_ == "column") {
-    back = 3.5f * static_cast<float>(index + 1);
-    lateral = 0.0f;
-  } else if (formation_ == "spread") {
-    back = 4.5f + static_cast<float>(index / 2) * 4.0f;
-    lateral = 5.5f;
-  }
-  const WorldPos base = actor_world(target);
-  WorldPos slot = base;
-  slot.x += -target.facing_x * back + -target.facing_y * side * lateral;
-  slot.y += -target.facing_y * back + target.facing_x * side * lateral;
-  slot = clamp_to_map(map_, slot);
-  // Obstacle-safe fallback: pull toward leader if formation slot is blocked.
-  if (map_.is_blocked(feet_to_cell(slot))) {
-    for (float t = 0.75f; t >= 0.0f; t -= 0.25f) {
-      WorldPos candidate{base.x + (slot.x - base.x) * t, base.y + (slot.y - base.y) * t};
-      candidate = clamp_to_map(map_, candidate);
-      if (!map_.is_blocked(feet_to_cell(candidate))) {
-        return candidate;
+    const WorldPos base = actor_world(target);
+    WorldPos slot = base;
+    slot.x += -target.facing_x * back + -target.facing_y * side * lateral;
+    slot.y += -target.facing_y * back + target.facing_x * side * lateral;
+    slot = clamp_to_map(map_, slot);
+    // Obstacle-safe fallback: pull toward leader if formation slot is blocked.
+    if (map_.is_blocked(feet_to_cell(slot))) {
+      for (float t = 0.75f; t >= 0.0f; t -= 0.25f) {
+        WorldPos candidate{base.x + (slot.x - base.x) * t, base.y + (slot.y - base.y) * t};
+        candidate = clamp_to_map(map_, candidate);
+        if (!map_.is_blocked(feet_to_cell(candidate))) {
+          return candidate;
+        }
+      }
+    }
+    return slot;
+  };
+  std::vector<GridPos> occupied{feet_to_cell(actor_world(target))};
+  for (const TrapRuntime& trap : traps_) {
+    if (trap.detected && !trap.disarmed && !trap.triggered && !trap.crossing_allowed) {
+      for (const auto& cell : trap.def.cells) {
+        occupied.push_back(GridPos{cell.first, cell.second});
       }
     }
   }
-  return slot;
+  WorldPos result = formation_slot(follower);
+  for (const Actor& other : actors_) {
+    const bool current = other.id == follower.id;
+    if (!current && (other.follow_target_id != target.id || !other.conscious())) continue;
+    WorldPos slot = current ? result : formation_slot(other);
+    const GridPos cell = feet_to_cell(slot);
+    if (!map_.in_bounds(cell) || map_.is_blocked(cell) ||
+        std::find(occupied.begin(), occupied.end(), cell) != occupied.end()) {
+      slot = cell_center_feet(nearest_open_cell(map_, cell, occupied));
+    }
+    if (current) return slot;
+    occupied.push_back(feet_to_cell(slot));
+    if (other.id == follower.id) break;
+  }
+  return result;
 }
 
 void Encounter::refresh_follow_targets() {
@@ -1618,6 +1699,7 @@ void Encounter::enter_combat(const std::string& reason) {
     }
   }
 
+  separate_combatants(actors_, map_, leader_id_);
   std::vector<Combatant> combatants;
   for (const Actor& actor : actors_) {
     if (actor.in_combat && actor.alive()) {
@@ -1671,6 +1753,7 @@ void Encounter::apply_combat_grid(const GridMap& grid) {
       sync_world_from_grid(actor);
     }
   }
+  separate_combatants(actors_, map_, leader_id_);
 }
 
 void Encounter::enter_exploration_after_combat() {

@@ -692,23 +692,43 @@ void Encounter::move_along_path(Actor& actor, float feet) {
               }
             }
             const ContinuousPath detour = find_continuous_path(safe, actor.world, goal);
-            bool safe_first_step = true;
-            if (detour.ok && !detour.waypoints.empty()) {
-              const WorldPos first = detour.waypoints.front();
-              const float d = distance_feet(actor.world, first);
-              if (d > 0.001f) {
-                const float k = std::min(0.5f, d) / d;
-                const WorldPos probe{actor.world.x + (first.x - actor.world.x) * k,
-                                     actor.world.y + (first.y - actor.world.y) * k};
-                safe_first_step = known_trap_at(actor, feet_to_cell(probe)) == nullptr;
+            bool safe_first_step = detour.ok && !detour.waypoints.empty();
+            std::vector<WorldPos> detour_path = detour.waypoints;
+            if (safe_first_step) {
+              WorldPos cursor = actor.world;
+              bool clipped = false;
+              for (const WorldPos& point : detour_path) {
+                const float d = distance_feet(cursor, point);
+                const int samples = std::max(1, static_cast<int>(std::ceil(d * 4.0f)));
+                for (int i = 1; i <= samples && !clipped; ++i) {
+                  const float t = static_cast<float>(i) / static_cast<float>(samples);
+                  const WorldPos probe{cursor.x + (point.x - cursor.x) * t,
+                                       cursor.y + (point.y - cursor.y) * t};
+                  clipped = known_trap_at(actor, feet_to_cell(probe)) != nullptr;
+                }
+                cursor = point;
               }
-            } else {
-              safe_first_step = false;
+              if (clipped) {
+                // Return to the center of this cell so the detour follows cell
+                // centers instead of clipping the corner of the trap.
+                const WorldPos center = cell_center_feet(from_cell);
+                const ContinuousPath centered = find_continuous_path(safe, center, goal);
+                if (centered.ok && distance_feet(actor.world, center) > 0.001f) {
+                  detour_path = centered.waypoints;
+                  detour_path.insert(detour_path.begin(), center);
+                } else {
+                  safe_first_step = false;
+                }
+              }
             }
-            if (detour.ok && safe_first_step && trap_detours < 2) {
+            if (safe_first_step && trap_detours < 4) {
               ++trap_detours;
-              actor.explore_path = detour.waypoints;
+              actor.explore_path = std::move(detour_path);
               continue;
+            }
+            if (safe_first_step) {
+              actor.explore_path.clear();
+              break;
             }
             if (!trap->crossing_allowed) {
               trap->warned = true;

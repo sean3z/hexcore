@@ -707,6 +707,13 @@ void Encounter::move_along_path(Actor& actor, float feet) {
       if (other.id == actor.id || !other.conscious()) {
         continue;
       }
+      // Party members can slip past one another in narrow passages while
+      // catching up. Combat still gives each character a separate cell.
+      if (mode_ == PlayMode::Exploration && actor.follows() &&
+          actor.side == Side::Party && other.side == Side::Party &&
+          actor.follow_stuck_seconds > 0.2f) {
+        continue;
+      }
       const float new_d = distance_feet(candidate, other.world);
       const float old_d = distance_feet(from, other.world);
       if (new_d < 1.5f && new_d + 0.02f < old_d) {
@@ -867,7 +874,63 @@ void Encounter::advance_exploration(float seconds) {
     const float speed_fps =
         static_cast<float>(std::max(actor.speed, 20)) / kExploreWalkSecondsPerRound;
     const WorldPos before = actor.world;
-    move_along_path(actor, speed_fps * seconds);
+    const Actor* leader = actor.follows() ? find_actor(actor.follow_target_id) : nullptr;
+    float budget = speed_fps * seconds;
+    if (leader != nullptr && leader->conscious() && mode_ == PlayMode::Exploration) {
+      const float slot_gap = distance_feet(actor.world, follow_slot(actor, *leader));
+      float multiplier = 1.0f;
+      if (slot_gap > 8.0f) {
+        multiplier = std::min(3.0f, 1.3f + (slot_gap - 8.0f) / 20.0f);
+      }
+      if (actor.follow_stuck_seconds > 0.0f) {
+        GridMap safe = map_;
+        for (const TrapRuntime& trap : traps_) {
+          if (trap.detected && !trap.disarmed && !trap.triggered && !trap.crossing_allowed) {
+            for (const auto& cell : trap.def.cells) {
+              const GridPos pos{cell.first, cell.second};
+              if (safe.in_bounds(pos) && pos != feet_to_cell(actor.world)) {
+                safe.set_blocked(pos, true);
+              }
+            }
+          }
+        }
+        const WorldPos goal = follow_slot(actor, *leader);
+        const WorldPos center = cell_center_feet(feet_to_cell(actor.world));
+        if (walkable_feet(map_, center)) {
+          const ContinuousPath route = find_continuous_path(safe, center, goal);
+          if (route.ok) {
+            actor.explore_path = route.waypoints;
+            bool direct = !actor.explore_path.empty() && actor.follow_stuck_seconds > 0.2f;
+            if (direct) {
+              const WorldPos next = actor.explore_path.front();
+              const float length = distance_feet(actor.world, next);
+              const int samples = std::max(1, static_cast<int>(std::ceil(length * 4.0f)));
+              for (int i = 1; i <= samples && direct; ++i) {
+                const float t = static_cast<float>(i) / static_cast<float>(samples);
+                const WorldPos probe{actor.world.x + (next.x - actor.world.x) * t,
+                                     actor.world.y + (next.y - actor.world.y) * t};
+                direct = walkable_feet(safe, probe);
+              }
+            }
+            if (!direct && distance_feet(actor.world, center) > 0.001f) {
+              actor.explore_path.insert(actor.explore_path.begin(), center);
+            }
+          }
+        }
+        if (actor.explore_path.empty()) {
+          const GridPos target_cell = feet_to_cell(actor_world(*leader));
+          std::vector<GridPos> taken{target_cell};
+          const GridPos nearby = nearest_open_cell(safe, target_cell, taken);
+          const ContinuousPath route =
+              find_continuous_path(safe, actor.world, cell_center_feet(nearby));
+          if (route.ok) actor.explore_path = route.waypoints;
+        }
+        multiplier = std::max(multiplier, slot_gap > 8.0f ? 1.5f : 1.0f);
+      }
+      budget *= multiplier;
+      if (multiplier > 1.0f) budget = std::min(budget, std::max(speed_fps * seconds, slot_gap));
+    }
+    move_along_path(actor, budget);
     if (!actor.follows() || mode_ == PlayMode::Combat) {
       actor.follow_stuck_seconds = 0.0f;
       continue;
@@ -877,41 +940,16 @@ void Encounter::advance_exploration(float seconds) {
       actor.follow_stuck_seconds = 0.0f;
       continue;
     }
-    const float gap = distance_feet(actor.world, actor_world(*target));
+    const float gap = distance_feet(actor.world, follow_slot(actor, *target));
     const float moved = distance_feet(before, actor.world);
-    if (gap > 12.0f && moved < 0.05f) {
+    if (gap > 1.5f && moved < std::min(0.05f, speed_fps * seconds * 0.25f)) {
       actor.follow_stuck_seconds += seconds;
-    } else {
+    } else if (gap <= 1.5f) {
       actor.follow_stuck_seconds = 0.0f;
+    } else if (actor.follow_stuck_seconds > 0.0f) {
+      // Keep following the recovery route until the follower rejoins the party.
+      actor.follow_stuck_seconds = std::max(actor.follow_stuck_seconds, 0.21f);
     }
-    if (actor.follow_stuck_seconds < 3.0f && !(gap > 28.0f && actor.follow_stuck_seconds >= 1.5f)) {
-      continue;
-    }
-    // Path step clipped a blocked cell and the follower stopped. Catch up beside the leader.
-    std::vector<GridPos> occupied;
-    for (const Actor& other : actors_) {
-      if (other.id != actor.id && other.alive()) {
-        occupied.push_back(feet_to_cell(other.world));
-      }
-    }
-    const WorldPos slot = follow_slot(actor, *target);
-    GridPos dest = feet_to_cell(slot);
-    if (!map_.in_bounds(dest) || map_.is_blocked(dest)) {
-      dest = feet_to_cell(actor_world(*target));
-    }
-    for (const TrapRuntime& trap : traps_) {
-      if (trap.detected && !trap.disarmed && !trap.triggered && !trap.crossing_allowed) {
-        for (const auto& cell : trap.def.cells) {
-          occupied.push_back(GridPos{cell.first, cell.second});
-        }
-      }
-    }
-    dest = nearest_open_cell(map_, dest, occupied);
-    actor.position = dest;
-    sync_world_from_grid(actor);
-    actor.explore_path.clear();
-    actor.follow_stuck_seconds = 0.0f;
-    log_line(actor.name + " catches up to " + target->name);
   }
   update_party_fog();
   detect_traps_passive();

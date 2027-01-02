@@ -94,7 +94,9 @@ void Encounter::start_exploration() {
   refresh_follow_targets();
   update_party_fog();
   detect_traps_passive();
-  log_line("Exploration begins");
+  if (combat_log_.empty() || combat_log_.back().text != "Exploration begins") {
+    log_line("Exploration begins");
+  }
 }
 
 void Encounter::setup_single_player(const std::string& player_id,
@@ -559,8 +561,6 @@ IntentResult Encounter::resolve_explore_move(Actor& actor, const Intent& intent)
       }
     }
   }
-  log_line(actor.name + " walks toward (" + std::to_string(dest.x) + ", " +
-           std::to_string(dest.y) + ")");
   GameplayEvent step;
   step.key = "footstep";
   step.source_id = actor.id;
@@ -1482,7 +1482,11 @@ void Encounter::join_combatant(Actor& actor, const std::string& reason) {
   deferred_join_ids_.erase(
       std::remove(deferred_join_ids_.begin(), deferred_join_ids_.end(), actor.id),
       deferred_join_ids_.end());
-  log_line(actor.name + " joins combat (" + reason + ")");
+  if (reason == "entered join radius") {
+    log_line(actor.name + " joins combat");
+  } else {
+    log_line(actor.name + " joins combat (" + reason + ")");
+  }
   if (mode_ == PlayMode::Combat && started_ && !turn_order_.empty()) {
     if (actor.control.is_player()) {
       actor.joins_on_round = round_ + 1;
@@ -1580,7 +1584,7 @@ void Encounter::enter_combat(const std::string& reason) {
   lair_used_this_round_ = false;
   legendary_window_open_ = false;
   legendary_window_ended_id_.clear();
-  log_line("Combat starts (" + reason + ")");
+  log_line("Combat starts");
   emit_runtime_signal("combat.started", reason);
 
   std::vector<GridPos> occupied;
@@ -1638,7 +1642,6 @@ void Encounter::enter_combat(const std::string& reason) {
   for (const Actor& actor : actors_) {
     if (!actor.in_combat && actor.alive()) {
       deferred_join_ids_.push_back(actor.id);
-      log_line(actor.name + " stays in free roam outside the combat zone");
     }
   }
   refresh_zone_center();

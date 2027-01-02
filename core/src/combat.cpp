@@ -1335,7 +1335,6 @@ void Encounter::begin_turn() {
   }
 
   if (!actor->alive()) {
-    log_line(actor->name + " is dead and skips the turn");
     end_turn();
     return;
   }
@@ -2524,7 +2523,8 @@ void Encounter::apply_healing(Actor& target, int amount, const std::string& sour
   if (before <= 0 && target.hp > 0) {
     remove_condition(target.conditions, Condition::Incapacitated);
   }
-  log_line(source_id + " heals " + target.name + " for " +
+  const Actor* healer = find_actor(source_id);
+  log_line((healer != nullptr ? healer->name : source_id) + " heals " + target.name + " for " +
            std::to_string(target.hp - before) + " HP");
   GameplayEvent event;
   event.key = "heal";
@@ -2664,10 +2664,18 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   } else if (hg_mod < 0) {
     attack_log += " (" + std::to_string(hg_mod) + " low ground)";
   }
+  const Cover log_cover = cover_from_obstacles(map_, attacker.position, target.position);
+  if (log_cover == Cover::Half) {
+    attack_log += " (half cover +2)";
+  } else if (log_cover == Cover::ThreeQuarters) {
+    attack_log += " (three-quarters cover +5)";
+  }
   if (mode == RollMode::Advantage) {
-    attack_log += " (adv)";
+    attack_log += " (advantage)";
   } else if (mode == RollMode::Disadvantage) {
-    attack_log += " (dis)";
+    attack_log += has_condition(attacker.conditions, Condition::Prone)
+                      ? " (disadvantage: attacker prone)"
+                      : " (disadvantage)";
   }
   attack_log += hit ? " HIT" : " MISS";
   if (crit && hit) {
@@ -3298,6 +3306,20 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
              std::to_string(natural) + "+" +
              std::to_string(actor.spellcasting.attack_bonus + hg_mod) +
              "=" + std::to_string(total) + " vs AC " + std::to_string(ac) + hg_note +
+             [&]() -> std::string {
+               if (spell->ignore_cover) return "";
+               const Cover c = cover_from_obstacles(map_, actor.position, target->position);
+               if (c == Cover::Half) return " (half cover +2)";
+               if (c == Cover::ThreeQuarters) return " (three-quarters cover +5)";
+               return "";
+             }() +
+             (mode == RollMode::Advantage
+                  ? " (advantage)"
+                  : mode == RollMode::Disadvantage
+                        ? (has_condition(actor.conditions, Condition::Prone)
+                               ? " (disadvantage: attacker prone)"
+                               : " (disadvantage)")
+                        : "") +
              (hit ? " HIT" : " MISS"));
     dice_.tag_group(crit && hit ? "Critical!" : (hit ? "Hit vs AC " + std::to_string(ac) : "Miss"));
     {
@@ -4052,7 +4074,22 @@ void Encounter::maybe_drop_loot(Actor& target) {
   if (drop.items.empty() && drop.gold_copper <= 0) {
     return;
   }
-  log_line(target.name + " drops loot");
+  auto describe_drop = [&](const WorldDrop& d) {
+    std::string text;
+    auto append = [&](const std::string& part) {
+      if (!text.empty()) text += ", ";
+      text += part;
+    };
+    for (const ItemStack& stack : d.items) {
+      const ItemDef* def = find_item(items_, stack.item_id);
+      std::string name = def != nullptr && !def->name.empty() ? def->name : stack.item_id;
+      if (stack.quantity > 1) name += " x" + std::to_string(stack.quantity);
+      append(name);
+    }
+    if (d.gold_copper > 0) append(format_coins(d.gold_copper));
+    return text.empty() ? std::string("") : ": " + text;
+  };
+  log_line(target.name + " drops loot" + describe_drop(drop));
   drops_.push_back(std::move(drop));
 }
 
@@ -4355,7 +4392,22 @@ IntentResult Encounter::resolve_pickup_drop(Actor& actor, const Intent& intent) 
   if (it->gold_copper > 0) {
     split_gold_among_party(actor, it->gold_copper, "loot");
   }
-  log_line(actor.name + " picks up loot");
+  auto describe_drop = [&](const WorldDrop& d) {
+    std::string text;
+    auto append = [&](const std::string& part) {
+      if (!text.empty()) text += ", ";
+      text += part;
+    };
+    for (const ItemStack& stack : d.items) {
+      const ItemDef* def = find_item(items_, stack.item_id);
+      std::string name = def != nullptr && !def->name.empty() ? def->name : stack.item_id;
+      if (stack.quantity > 1) name += " x" + std::to_string(stack.quantity);
+      append(name);
+    }
+    if (d.gold_copper > 0) append(format_coins(d.gold_copper));
+    return text.empty() ? std::string("") : ": " + text;
+  };
+  log_line(actor.name + " picks up loot" + describe_drop(*it));
   GameplayEvent event;
   event.key = "loot";
   event.source_id = actor.id;

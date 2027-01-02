@@ -30,7 +30,7 @@ languages:
 challenge: "2"
 xp: 450
 model: acolyte
-model_scale: 0.55
+model_scale: 0.62
 model_width: 1.0
 traits:
   - name: Divine Eminence

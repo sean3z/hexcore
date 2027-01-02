@@ -1,6 +1,6 @@
 schema_version: 1
 id: black_knight
 name: Black Knight
-scale: 0.5
+scale: 0.62
 width: 1.12
 role: monster

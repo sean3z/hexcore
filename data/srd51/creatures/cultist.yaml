@@ -29,7 +29,7 @@ languages:
 challenge: "1/8"
 xp: 25
 model: cultist
-model_scale: 0.55
+model_scale: 0.62
 model_width: 1.0
 traits:
   - name: Dark Devotion

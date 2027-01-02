@@ -4526,9 +4526,42 @@ IntentResult Encounter::resolve_transfer_item(Actor& actor, const Intent& intent
   return result;
 }
 
+namespace {
+thread_local bool collecting_nearby_drops = false;
+}
+
 IntentResult Encounter::resolve_pickup_drop(Actor& actor, const Intent& intent) {
   if (mode_ == PlayMode::Combat && actor.in_combat) {
     return reject("inventory management is blocked during combat");
+  }
+  if (intent.target_id.empty() && intent.action_id == "collect_all") {
+    if (!actor.conscious()) return reject("You cannot collect loot right now.");
+    std::vector<std::string> ids;
+    for (const WorldDrop& drop : drops_) {
+      const GridPos cell{drop.x, drop.y};
+      const int distance = grid_distance_feet(actor.position, cell);
+      if (distance <= 30 &&
+          (distance <= 10 || line_of_sight(map_, actor.world, cell_center_feet(cell)))) {
+        ids.push_back(drop.id);
+      }
+    }
+    if (ids.empty()) return reject("There are no visible drops within 30 ft.");
+    collecting_nearby_drops = true;
+    IntentResult result;
+    result.ok = true;
+    for (const std::string& id : ids) {
+      Intent pickup;
+      pickup.type = IntentType::PickupDrop;
+      pickup.actor_id = actor.id;
+      pickup.target_id = id;
+      const IntentResult picked = resolve_pickup_drop(actor, pickup);
+      if (!picked.ok) {
+        result = picked;
+        break;
+      }
+    }
+    collecting_nearby_drops = false;
+    return result;
   }
   const std::string drop_id = intent.target_id.empty() ? intent.action_id : intent.target_id;
   auto it = std::find_if(drops_.begin(), drops_.end(),
@@ -4536,7 +4569,7 @@ IntentResult Encounter::resolve_pickup_drop(Actor& actor, const Intent& intent) 
   if (it == drops_.end()) {
     return reject("unknown loot drop");
   }
-  if (grid_distance_feet(actor.position, GridPos{it->x, it->y}) > 10) {
+  if (!collecting_nearby_drops && grid_distance_feet(actor.position, GridPos{it->x, it->y}) > 10) {
     return reject("loot is too far away");
   }
   for (const ItemStack& stack : it->items) {

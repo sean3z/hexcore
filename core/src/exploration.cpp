@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hexcore/combat.hpp"
+#include "enemy_names.hpp"
 #include "hexcore/signals.hpp"
 
 #include "hexcore/error.hpp"
@@ -118,6 +119,7 @@ void separate_combatants(std::vector<Actor>& actors, const GridMap& map,
 }
 
 void Encounter::start_exploration() {
+  number_duplicate_enemies(actors_);
   if (actors_.empty()) {
     throw Error("encounter has no actors");
   }
@@ -1694,6 +1696,7 @@ void Encounter::enter_combat(const std::string& reason) {
     }
   }
 
+  number_duplicate_enemies(actors_);
   mode_ = PlayMode::Combat;
   combat_from_exploration_ = true;
   for (Actor& actor : actors_) {

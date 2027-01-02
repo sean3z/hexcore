@@ -154,6 +154,14 @@ void Encounter::check_concentration_after_damage(Actor& target, int applied) {
 }
 
 void Encounter::apply_on_hit_rider(Actor& attacker, Actor& target, const WeaponAttack& attack) {
+  if (target.alive() && target.marked_by == attacker.id) {
+    dice_.set_roll_label("Hunter's Mark");
+    apply_damage(target, dice_.roll("1d6").total, DamageType::Force, false, attacker.id);
+  }
+  if (target.alive() && attacker.divine_favor) {
+    dice_.set_roll_label("Divine Favor");
+    apply_damage(target, dice_.roll("1d4").total, DamageType::Radiant, false, attacker.id);
+  }
   if (attack.on_hit_save.empty() || !target.conscious()) {
     return;
   }
@@ -182,14 +190,6 @@ void Encounter::apply_on_hit_rider(Actor& attacker, Actor& target, const WeaponA
       add_condition(target.conditions, condition);
       log_line(target.name + " is " + condition_name(condition));
     }
-  }
-  if (target.marked_by == attacker.id) {
-    dice_.set_roll_label("Hunter's Mark");
-    apply_damage(target, dice_.roll("1d6").total, DamageType::Force, false, attacker.id);
-  }
-  if (attacker.divine_favor) {
-    dice_.set_roll_label("Divine Favor");
-    apply_damage(target, dice_.roll("1d4").total, DamageType::Radiant, false, attacker.id);
   }
   (void)attacker;
 }
@@ -298,7 +298,14 @@ bool Encounter::offer_or_take_shield(Actor& target, Actor& attacker, int attack_
       !target.conscious()) {
     return false;
   }
-  if (static_cast<int>(target.slots_remaining.size()) <= 1 || target.slots_remaining[1] <= 0) {
+  bool has_slot = false;
+  for (std::size_t lvl = 1; lvl < target.slots_remaining.size(); ++lvl) {
+    if (target.slots_remaining[lvl] > 0) {
+      has_slot = true;
+      break;
+    }
+  }
+  if (!has_slot) {
     return false;
   }
   const int ac = effective_armor_class(attacker, target, false);
@@ -339,8 +346,11 @@ void Encounter::finish_pending_hit(bool shielded) {
   if (shielded) {
     target->shield_bonus = 5;
     target->reaction_available = false;
-    if (target->slots_remaining.size() > 1) {
-      target->slots_remaining[1] -= 1;
+    for (std::size_t lvl = 1; lvl < target->slots_remaining.size(); ++lvl) {
+      if (target->slots_remaining[lvl] > 0) {
+        target->slots_remaining[lvl] -= 1;
+        break;
+      }
     }
     log_line(target->name + " casts Shield (+5 AC until the start of their next turn)");
   }
@@ -356,7 +366,7 @@ void Encounter::finish_pending_hit(bool shielded) {
     return;
   }
   dice_.begin_roll_group(attacker->id);
-  const int damage = roll_damage_notation(paused_hit_.attack.damage, paused_hit_.crit);
+  const int damage = roll_weapon_damage(*attacker, paused_hit_.attack, paused_hit_.crit);
   apply_damage(*target, damage, paused_hit_.attack.damage_type, paused_hit_.crit, attacker->id);
   dice_.tag_group(paused_hit_.crit ? "Critical!" : "Hit vs AC " + std::to_string(ac));
   apply_on_hit_rider(*attacker, *target, paused_hit_.attack);
@@ -662,6 +672,13 @@ void Encounter::recharge_long_rest(Actor& actor) {
   seed_class_resources(actor);
   if (actor.has_feature("arcane_recovery")) {
     actor.arcane_recovery_available = true;
+  }
+  actor.temp_hp = 0;
+  if (actor.exhaustion > 0) {
+    actor.exhaustion -= 1;
+    if (actor.exhaustion == 0) {
+      remove_condition(actor.conditions, Condition::Exhaustion);
+    }
   }
   actor.surprised = false;
   actor.turned = false;

@@ -1309,6 +1309,8 @@ void Encounter::begin_turn() {
   actor->disengaged = false;
   actor->action_available = true;
   actor->bonus_available = true;
+  actor->bonus_spell_cast_this_turn = false;
+  actor->leveled_spell_cast_this_turn = false;
   actor->attacks_remaining = attacks_per_action(*actor);
   actor->sneak_attack_used = false;
   actor->reckless = false;
@@ -1374,6 +1376,9 @@ void Encounter::begin_turn() {
     if (natural == 20) {
       actor->hp = 1;
       refresh_death_state(*actor);
+      remove_condition(actor->conditions, Condition::Incapacitated);
+      actor->action_available = true;
+      actor->bonus_available = true;
       save_log += " — regain 1 HP";
     } else if (natural == 1) {
       actor->death_failures += 2;
@@ -2189,22 +2194,25 @@ RollMode Encounter::attack_roll_mode(const Actor& attacker, const Actor& target,
   if (has_condition(target.conditions, Condition::Invisible) || target.blurred) {
     disadvantage = true;
   }
-  if (target.slowed) {
-    advantage = true;
-  }
-  if (target.dodging && can_see(target, attacker)) {
+  const bool target_dodge_blocked =
+      has_condition(target.conditions, Condition::Incapacitated) ||
+      has_condition(target.conditions, Condition::Paralyzed) ||
+      has_condition(target.conditions, Condition::Stunned) ||
+      has_condition(target.conditions, Condition::Unconscious) ||
+      has_condition(target.conditions, Condition::Grappled) ||
+      has_condition(target.conditions, Condition::Restrained);
+  if (target.dodging && !target_dodge_blocked && can_see(target, attacker)) {
     disadvantage = true;
   }
 
   const LightLevel target_light = light_at_actor(target);
   const int sight_feet = grid_distance_feet(attacker.position, target.position);
   const bool blindsight = attacker.blindsight_feet > 0 && sight_feet <= attacker.blindsight_feet;
-  const bool attacker_sees = blindsight || can_see(attacker, target);
+  const bool target_invisible = has_condition(target.conditions, Condition::Invisible);
+  const bool attacker_sees =
+      blindsight || (!target_invisible && can_see(attacker, target));
   const bool target_sees = can_see(target, attacker);
   if (!blindsight && target_light == LightLevel::Darkness && attacker.darkvision_feet < sight_feet) {
-    disadvantage = true;
-  }
-  if (!blindsight && target_light == LightLevel::Dim && attacker.darkvision_feet < sight_feet) {
     disadvantage = true;
   }
   if (!attacker_sees) {
@@ -2213,8 +2221,12 @@ RollMode Encounter::attack_roll_mode(const Actor& attacker, const Actor& target,
   if (!target_sees) {
     advantage = true;
   }
+  if (attacker.guided) {
+    advantage = true;
+  }
 
-  const bool ranged = spell_attack || attack.kind == "ranged" ||
+  const bool ranged = attack.kind == "ranged" ||
+                      (spell_attack && attack.kind != "melee") ||
                       (attack.kind == "melee_or_ranged" &&
                        grid_distance_feet(attacker.position, target.position) > 5);
   if (ranged && adjacent_hostile(attacker)) {
@@ -2428,8 +2440,23 @@ void Encounter::apply_damage(Actor& target, int amount, DamageType type, bool cr
   }
 
   if (target.hp <= 0 && target.is_pc && target.alive()) {
+    if (applied <= 0) {
+      return;
+    }
+    remove_condition(target.conditions, Condition::Stable);
+    if (applied >= target.max_hp) {
+      add_condition(target.conditions, Condition::Dead);
+      log_line(target.name + " dies from instant death");
+      GameplayEvent death;
+      death.key = "death";
+      death.target_id = target.id;
+      death.x_feet = target.world.x;
+      death.y_feet = target.world.y;
+      emit_gameplay(std::move(death));
+      return;
+    }
     target.death_failures += critical ? 2 : 1;
-    log_line(target.name + " suffers a death save failure from damage");
+    log_line(target.name + " suffers " + std::string(critical ? "two death save failures" : "a death save failure") + " from damage");
     if (target.death_failures >= 3) {
       add_condition(target.conditions, Condition::Dead);
       log_line(target.name + " dies");
@@ -2465,11 +2492,17 @@ void Encounter::apply_damage(Actor& target, int amount, DamageType type, bool cr
       log_line(target.name + " casts Hellish Rebuke");
     }
   }
-  if (applied >= target.hp) {
-    const int leftover = applied - target.hp;
+  int hp_damage = applied;
+  if (hp_damage > 0 && target.temp_hp > 0) {
+    const int absorbed = std::min(target.temp_hp, hp_damage);
+    target.temp_hp -= absorbed;
+    hp_damage -= absorbed;
+  }
+  if (hp_damage >= target.hp && hp_damage > 0) {
+    const int leftover = hp_damage - target.hp;
     drop_to_zero(target, leftover, critical);
-  } else {
-    target.hp -= applied;
+  } else if (hp_damage > 0) {
+    target.hp -= hp_damage;
   }
   check_concentration_after_damage(target, applied);
 }
@@ -2563,6 +2596,9 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   if (protection_disadvantage) {
     mode = combine_mode(mode == RollMode::Advantage, true);
   }
+  attacker.mockery_disadvantage = false;
+  attacker.guided = false;
+  attacker.hidden = false;
   DiceExpr expr;
   expr.count = 1;
   expr.sides = 20;
@@ -2601,10 +2637,15 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
     total += dice_.roll("1d4").total;
   }
   const int crit_on = attacker.has_feature("improved_critical") ? 19 : 20;
-  const bool crit = natural >= crit_on;
   const bool fumble = natural == 1;
   const int ac = effective_armor_class(attacker, target, false);
-  const bool hit = !fumble && (crit || total >= ac);
+  const bool natural_crit = natural >= crit_on;
+  const bool hit = !fumble && (natural_crit || total >= ac);
+  const bool helpless_close =
+      (has_condition(target.conditions, Condition::Paralyzed) ||
+       has_condition(target.conditions, Condition::Unconscious)) &&
+      grid_distance_feet(attacker.position, target.position) <= 5;
+  const bool crit = hit && (natural_crit || helpless_close);
 
   if (hit && offer_or_take_shield(target, attacker, total, natural, opportunity, attack)) {
     dice_.end_roll_group();
@@ -2678,7 +2719,7 @@ void Encounter::resolve_weapon_hit(Actor& attacker, Actor& target,
   }
   dice_.set_roll_label(crit ? "Sneak Attack crit" : "Sneak Attack");
   damage += sneak_attack_bonus(attacker, target, attack, mode == RollMode::Advantage, ally_adjacent,
-                               dice_, crit);
+                               dice_, crit, mode == RollMode::Disadvantage);
   if (attacker.branding_smite_armed) {
     attacker.branding_smite_armed = false;
     dice_.set_roll_label("Branding Smite");
@@ -2832,9 +2873,16 @@ IntentResult Encounter::resolve_attack(Actor& actor, const Intent& intent,
 }
 
 IntentResult Encounter::resolve_dash(Actor& actor) {
+  int bonus_move = encumbered_speed(actor);
+  if (has_condition(actor.conditions, Condition::Grappled) ||
+      has_condition(actor.conditions, Condition::Restrained) || actor.exhaustion >= 5) {
+    bonus_move = 0;
+  } else if (actor.exhaustion >= 2 || actor.slowed) {
+    bonus_move /= 2;
+  }
   if (actor.has_feature("cunning_action") && actor.bonus_available && !actor.action_available) {
     actor.bonus_available = false;
-    actor.movement_remaining += actor.speed;
+    actor.movement_remaining += bonus_move;
     log_line(actor.name + " takes the Dash action as a bonus action (Cunning Action)");
     IntentResult result;
     result.ok = true;
@@ -2844,7 +2892,7 @@ IntentResult Encounter::resolve_dash(Actor& actor) {
     return reject("no action remaining");
   }
   actor.action_available = false;
-  actor.movement_remaining += actor.speed;
+  actor.movement_remaining += bonus_move;
   log_line(actor.name + " takes the Dash action");
   IntentResult result;
   result.ok = true;
@@ -3016,13 +3064,24 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     }
   }
   paused_cast_resume_ = false;
+  if (intent.ritual && mode_ == PlayMode::Combat) {
+    return reject("ritual casting takes 10 minutes and cannot be used in combat");
+  }
   const bool bonus = is_bonus_casting(*spell);
   if (bonus) {
     if (!actor.bonus_available) {
       return reject("no bonus action remaining");
     }
-  } else if (!actor.action_available) {
-    return reject("no action remaining");
+    if (actor.leveled_spell_cast_this_turn) {
+      return reject("cannot cast a bonus-action spell on the same turn as a leveled spell");
+    }
+  } else {
+    if (!actor.action_available) {
+      return reject("no action remaining");
+    }
+    if (actor.bonus_spell_cast_this_turn && spell->level > 0) {
+      return reject("only a cantrip can be cast after a bonus-action spell this turn");
+    }
   }
   int slot_level = 0;
   if (spell->level > 0 && !(intent.ritual && spell->ritual)) {
@@ -3031,9 +3090,6 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
         actor.slots_remaining[static_cast<std::size_t>(slot_level)] <= 0) {
       return reject("no spell slot remaining");
     }
-  }
-  if (spell->concentration && !actor.concentrating_spell.empty()) {
-    end_concentration(actor, "casting another concentration spell");
   }
 
   const std::string resolution = lower_copy(spell->resolution);
@@ -3195,6 +3251,8 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
     dummy.range_long = range_feet;
     const RollMode mode = attack_roll_mode(actor, *target, dummy, true);
     actor.mockery_disadvantage = false;
+    actor.guided = false;
+    actor.hidden = false;
     const int hg_mod = high_ground_modifier(actor, *target);
     DiceExpr expr;
     expr.count = 1;
@@ -3220,9 +3278,14 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       dice_.set_roll_label("Bless");
       total += dice_.roll("1d4").total;
     }
-    const bool crit = natural == 20;
     const int ac = effective_armor_class(actor, *target, spell->ignore_cover);
-    const bool hit = natural != 1 && (crit || total >= ac);
+    const bool natural_crit = natural == 20;
+    const bool hit = natural != 1 && (natural_crit || total >= ac);
+    const bool helpless_close =
+        (has_condition(target->conditions, Condition::Paralyzed) ||
+         has_condition(target->conditions, Condition::Unconscious)) &&
+        grid_distance_feet(actor.position, target->position) <= 5;
+    const bool crit = hit && (natural_crit || helpless_close);
     std::string hg_note;
     if (hg_mod > 0) {
       hg_note = " (+" + std::to_string(hg_mod) + " high ground)";
@@ -3399,39 +3462,64 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
       request.level = victim->level;
       request.proficient = victim->proficient_in_save(save_ability);
       request.source_id = victim->id;
+      bool save_adv = false;
+      bool save_disadv = false;
       if (victim->has_trait("Magic Resistance") || victim->has_trait("Gnome Cunning") ||
           victim->has_trait("gnome_cunning") || victim->has_trait("fey_ancestry") ||
           victim->has_trait("Fey Ancestry")) {
-        request.mode = RollMode::Advantage;
+        save_adv = true;
       }
       if (victim->countercharm_active) {
-        request.mode = RollMode::Advantage;
+        save_adv = true;
       }
       if (victim->has_trait("Brave") && has_condition(victim->conditions, Condition::Frightened)) {
-        request.mode = RollMode::Advantage;
+        save_adv = true;
       }
       if (victim->has_trait("Dwarven Resilience") && spell->damage_type == "poison") {
-        request.mode = RollMode::Advantage;
+        save_adv = true;
       }
+      if (save_ability == Ability::Dexterity) {
+        if (has_condition(victim->conditions, Condition::Restrained)) {
+          save_disadv = true;
+        }
+        const bool dodge_ok =
+            victim->dodging && victim->conscious() &&
+            !has_condition(victim->conditions, Condition::Incapacitated) &&
+            !has_condition(victim->conditions, Condition::Grappled) &&
+            !has_condition(victim->conditions, Condition::Restrained);
+        if (dodge_ok) {
+          save_adv = true;
+        }
+      }
+      request.mode = combine_mode(save_adv, save_disadv);
+      const bool auto_fail_physical =
+          (save_ability == Ability::Strength || save_ability == Ability::Dexterity) &&
+          (has_condition(victim->conditions, Condition::Paralyzed) ||
+           has_condition(victim->conditions, Condition::Stunned) ||
+           has_condition(victim->conditions, Condition::Unconscious));
       dice_.begin_roll_group(victim->id);
       dice_.set_roll_label("Save");
       CheckResult save = saving_throw(dice_, request, bus_);
-      if (!victim->blessed_by.empty()) {
-        dice_.set_roll_label("Bless");
-        save.total += dice_.roll("1d4").total;
-        save.success = save.total >= save.dc;
+      if (auto_fail_physical) {
+        save.success = false;
+      } else {
+        if (!victim->blessed_by.empty()) {
+          dice_.set_roll_label("Bless");
+          save.total += dice_.roll("1d4").total;
+          save.success = save.total >= save.dc;
+        }
+        apply_save_auras(*victim, save);
+        if (!spell->ignore_cover && save_ability == Ability::Dexterity) {
+          save.total += cover_save_bonus(
+              cover_from_obstacles(map_, actor.position, victim->position));
+          save.success = save.total >= save.dc;
+        }
       }
-      apply_save_auras(*victim, save);
+      apply_legendary_resistance(*victim, save);
       victim->last_save_failed = !save.success;
       victim->last_save_natural = save.natural;
       victim->last_save_total = save.total;
       victim->last_save_dc = save.dc;
-      if (!spell->ignore_cover && save_ability == Ability::Dexterity) {
-        save.total += cover_save_bonus(
-            cover_from_obstacles(map_, actor.position, victim->position));
-        save.success = save.total >= save.dc;
-      }
-      apply_legendary_resistance(*victim, save);
       log_line(victim->name + " " + ability_abbrev(save_ability) + " save vs " +
                spell->name + ": " + std::to_string(save.total) + " vs DC " +
                std::to_string(save.dc) + (save.success ? " SUCCESS" : " FAIL"));
@@ -3544,9 +3632,17 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
           grid_distance_feet(actor.position, target->position) > range_feet) {
         return reject("buff target is out of range");
       }
-      if (spell->id == "srd51.bless") {
-        target->blessed_by = actor.id;
-        actor.bless_targets.push_back(target->id);
+    }
+    if (spell->concentration && !actor.concentrating_spell.empty()) {
+      end_concentration(actor, "casting another concentration spell");
+    }
+    if (spell->id == "srd51.bless") {
+      for (const std::string& target_id : targets) {
+        Actor* target = find_actor(target_id);
+        if (target != nullptr) {
+          target->blessed_by = actor.id;
+          actor.bless_targets.push_back(target->id);
+        }
       }
     }
     emit_cast_start(targets);
@@ -3575,14 +3671,22 @@ IntentResult Encounter::resolve_cast(Actor& actor, const Intent& intent) {
   maybe_create_linger(actor, *spell, origin, aim, cells);
 
   if (spell->concentration) {
+    if (!actor.concentrating_spell.empty() && actor.concentrating_spell != spell->id) {
+      end_concentration(actor, "casting another concentration spell");
+    }
     actor.concentrating_spell = spell->id;
     log_line(actor.name + " is concentrating on " + spell->name);
   }
 
+  actor.hidden = false;
   if (bonus) {
     actor.bonus_available = false;
+    actor.bonus_spell_cast_this_turn = true;
   } else {
     actor.action_available = false;
+    if (spell->level > 0) {
+      actor.leveled_spell_cast_this_turn = true;
+    }
   }
   if (spell->level > 0 && slot_level > 0) {
     actor.slots_remaining[static_cast<std::size_t>(slot_level)] -= 1;

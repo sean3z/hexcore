@@ -254,7 +254,7 @@ IntentResult Encounter::resolve_hide(Actor& actor, bool hide) {
     result.ok = true;
     return result;
   }
-  const bool nimble = actor.has_trait("Nimble Escape");
+  const bool nimble = actor.has_trait("Nimble Escape") || actor.has_feature("cunning_action");
   const LightLevel light = light_at_actor(actor);
   const bool shadow_stealth =
       (actor.has_trait("Shadow Stealth") || actor.has_trait("shadow_stealth")) &&

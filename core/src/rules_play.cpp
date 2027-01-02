@@ -458,8 +458,11 @@ IntentResult Encounter::resolve_help(Actor& actor, const Intent& intent) {
     return reject("no action remaining");
   }
   Actor* target = find_actor(intent.target_id);
-  if (target == nullptr) {
+  if (target == nullptr || !target->alive()) {
     return reject("help needs a target");
+  }
+  if (grid_distance_feet(actor.position, target->position) > 5) {
+    return reject("target is out of reach");
   }
   actor.action_available = false;
   if (target->hp <= 0 && target->is_pc && target->alive()) {
@@ -468,6 +471,8 @@ IntentResult Encounter::resolve_help(Actor& actor, const Intent& intent) {
     request.ability = Ability::Wisdom;
     request.dc = 10;
     request.level = actor.level;
+    request.proficient = std::find(actor.skills.begin(), actor.skills.end(), "medicine") !=
+                         actor.skills.end();
     CheckResult check = ability_check(dice_, request, bus_);
     if (check.success) {
       add_condition(target->conditions, Condition::Stable);
@@ -498,12 +503,23 @@ IntentResult Encounter::resolve_ready(Actor& actor) {
 
 IntentResult Encounter::resolve_shove(Actor& actor, const Intent& intent) {
   Actor* target = find_actor(intent.target_id);
-  if (target == nullptr || !actor.action_available) {
+  if (target == nullptr || !target->alive() || !actor.action_available) {
     return reject("cannot shove");
   }
+  if (grid_distance_feet(actor.position, target->position) > 5) {
+    return reject("target is out of melee reach");
+  }
   actor.action_available = false;
-  const int attack = dice_.roll("1d20").total + actor.abilities.modifier(Ability::Strength) + actor.proficiency();
-  const int defense = 10 + target->abilities.modifier(Ability::Strength);
+  const bool ath = std::find(actor.skills.begin(), actor.skills.end(), "athletics") != actor.skills.end();
+  const int attack = dice_.roll("1d20").total + actor.abilities.modifier(Ability::Strength) +
+                     (ath ? actor.proficiency() : 0);
+  const int def_str = target->abilities.modifier(Ability::Strength) +
+                      (std::find(target->skills.begin(), target->skills.end(), "athletics") != target->skills.end()
+                           ? target->proficiency() : 0);
+  const int def_dex = target->abilities.modifier(Ability::Dexterity) +
+                      (std::find(target->skills.begin(), target->skills.end(), "acrobatics") != target->skills.end()
+                           ? target->proficiency() : 0);
+  const int defense = dice_.roll("1d20").total + std::max(def_str, def_dex);
   if (attack >= defense) {
     add_condition(target->conditions, Condition::Prone);
     log_line(actor.name + " shoves " + target->name + " prone");
@@ -517,16 +533,23 @@ IntentResult Encounter::resolve_shove(Actor& actor, const Intent& intent) {
 
 IntentResult Encounter::resolve_grapple(Actor& actor, const Intent& intent) {
   Actor* target = find_actor(intent.target_id);
-  if (target == nullptr || !actor.action_available) {
+  if (target == nullptr || !target->alive() || !actor.action_available) {
     return reject("cannot grapple");
   }
-  actor.action_available = false;
-  int bonus = actor.abilities.modifier(Ability::Strength) + actor.proficiency();
-  if (actor.has_feature("grappler")) {
-    bonus += 0;
+  if (grid_distance_feet(actor.position, target->position) > 5) {
+    return reject("target is out of melee reach");
   }
+  actor.action_available = false;
+  const bool ath = std::find(actor.skills.begin(), actor.skills.end(), "athletics") != actor.skills.end();
+  const int bonus = actor.abilities.modifier(Ability::Strength) + (ath ? actor.proficiency() : 0);
   const int attack = dice_.roll("1d20").total + bonus;
-  const int defense = 10 + target->abilities.modifier(Ability::Strength);
+  const int def_str = target->abilities.modifier(Ability::Strength) +
+                      (std::find(target->skills.begin(), target->skills.end(), "athletics") != target->skills.end()
+                           ? target->proficiency() : 0);
+  const int def_dex = target->abilities.modifier(Ability::Dexterity) +
+                      (std::find(target->skills.begin(), target->skills.end(), "acrobatics") != target->skills.end()
+                           ? target->proficiency() : 0);
+  const int defense = dice_.roll("1d20").total + std::max(def_str, def_dex);
   if (attack >= defense) {
     add_condition(target->conditions, Condition::Grappled);
     target->grappled_by = actor.id;

@@ -3801,7 +3801,7 @@ bool Encounter::run_ai_if_needed() {
     return result;
   };
   auto vulnerability = [&](const Actor& victim) {
-    double score = (20 - victim.armor_class) * 3.0;
+    double score = (20 - victim.armor_class) * 5.0;
     if (victim.max_hp > 0 && victim.hp < victim.max_hp) {
       score += 10.0 + 30.0 * static_cast<double>(victim.max_hp - victim.hp) /
                                  static_cast<double>(victim.max_hp);
@@ -3823,19 +3823,24 @@ bool Encounter::run_ai_if_needed() {
         melee_cost = cell.second;
       }
     }
-    const bool can_shoot = ranged_at(actor->position, other) != nullptr;
+    const WeaponAttack* shot = ranged_at(actor->position, other);
+    const bool can_shoot = shot != nullptr;
     double score = vulnerability(other);
     const int dist = grid_distance_feet(actor->position, other.position);
     if (melee_cost >= 0) {
-      score += 200.0 - melee_cost * 0.6;
+      double approach = 200.0 - melee_cost * 0.35;
+      if (shot != nullptr && shot->kind == "ranged" && melee_cost >= 15) {
+        approach = std::max(approach, 198.0);
+      }
+      score += approach;
     } else if (can_shoot) {
-      // Approach a target that can be shot now, retaining the existing advance.
-      score += 180.0 - dist * 0.6;
+      score += (shot->kind == "ranged" ? 198.0 : 180.0) -
+               (shot->kind == "ranged" ? 0.0 : dist * 0.35);
     } else {
-      score -= dist * 0.6;
+      score -= dist * 0.35;
     }
     if (engaged && melee_at(actor->position, other) == nullptr) {
-      score -= 15.0;  // Leaving melee can provoke an opportunity attack.
+      score -= 8.0;  // Leaving melee can provoke an opportunity attack.
     }
     if (!other.in_combat) score -= 100.0;
     if (!can_see(*actor, other)) score -= 30.0;
@@ -3908,7 +3913,23 @@ bool Encounter::run_ai_if_needed() {
     }
   }
   const WeaponAttack* chosen = melee_at(actor->position, *target);
-  if (chosen == nullptr) {
+  bool shoot_in_place = false;
+  if (chosen == nullptr && !engaged) {
+    const WeaponAttack* shot = ranged_at(actor->position, *target);
+    if (shot != nullptr && shot->kind == "ranged") {
+      bool more_vulnerable = false;
+      for (const Actor& other : actors_) {
+        if (&other == target || !hostile(*actor, other) || !other.alive() || other.hp <= 0) continue;
+        if (vulnerability(*target) >= vulnerability(other) + 8.0 &&
+            grid_distance_feet(actor->position, other.position) <
+                grid_distance_feet(actor->position, target->position)) {
+          more_vulnerable = true;
+        }
+      }
+      shoot_in_place = more_vulnerable;
+    }
+  }
+  if (chosen == nullptr && !shoot_in_place) {
     GridPos best = actor->position;
     int best_cost = -1;
     for (const auto& cell : cells) {

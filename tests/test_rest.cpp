@@ -7,6 +7,7 @@
 #include "hexcore/dice.hpp"
 #include "hexcore/pack.hpp"
 #include "hexcore/session.hpp"
+#include "hexcore/vision.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -240,4 +241,146 @@ void test_rest_interrupt_spawns_near_party() {
   if (far != nullptr) {
     CHECK(!far->in_combat);
   }
+}
+
+void test_door_return_to_origin() {
+  using namespace hexcore;
+  const std::string root = HEXCORE_SOURCE_DIR;
+  {
+    DiceEngine dice(11);
+    Encounter encounter(dice);
+    CampaignSession warmup(dice, encounter);
+    warmup.start(root + "/data", "srd51/campaigns/briarwatch_manor.yaml");
+  }
+  const std::filesystem::path mounted = active_mount().data_root;
+  std::ifstream in(mounted / "srd51/campaigns/briarwatch_manor.yaml");
+  std::stringstream buffer;
+  buffer << in.rdbuf();
+  std::string text = buffer.str();
+  const auto begin = text.find("doors:");
+  const auto end = text.find("ending:");
+  CHECK(begin != std::string::npos && end != std::string::npos);
+  if (begin == std::string::npos || end == std::string::npos) return;
+  const std::string doors = R"YAML(doors:
+  - id: village_enter
+    from_room: entry_hall
+    to_room: dining_hall
+    to_entry: from_hall
+    closed: false
+    locked: false
+    cells: [[2, 2]]
+    return_entry: from_dining
+  - id: vale_enter
+    from_room: west_gallery
+    to_room: dining_hall
+    to_entry: from_gallery
+    closed: false
+    locked: false
+    cells: [[15, 6]]
+  - id: up
+    from_room: dining_hall
+    to_room: servants_hall
+    to_entry: from_gallery
+    closed: false
+    locked: false
+    cells: [[3, 3]]
+  - id: down
+    from_room: servants_hall
+    to_room: dining_hall
+    to_entry: from_hall
+    closed: false
+    locked: false
+    cells: [[3, 3]]
+  - id: leave
+    from_room: dining_hall
+    to_room: entry_hall
+    to_entry: west_stairs
+    closed: false
+    locked: false
+    cells: [[4, 4]]
+    return_to_origin: true
+)YAML";
+  text.replace(begin, end - begin, doors);
+  const std::string old_id = "hexcore.campaign.briarwatch_manor";
+  text.replace(text.find(old_id), old_id.size(), "hexcore.campaign.return_origin");
+  // Use a peaceful encounter in every room so this check only exercises travel.
+  for (const char* room : {"entry_hall", "dining_hall", "west_gallery", "servants_hall"}) {
+    const std::string from = std::string("encounter: srd51/encounters/manor_") + room + ".yaml";
+    const auto pos = text.find(from);
+    CHECK(pos != std::string::npos);
+    if (pos != std::string::npos) text.replace(pos, from.size(), "encounter: srd51/encounters/manor_chapel.yaml");
+  }
+  const auto copy = mounted / "srd51/campaigns/return_origin.yaml";
+  {
+    std::ofstream out(copy);
+    out << text;
+  }
+
+  DiceEngine dice(11);
+  Encounter encounter(dice);
+  CampaignSession session(dice, encounter);
+  session.start(mounted.string(), "srd51/campaigns/return_origin.yaml");
+  std::filesystem::remove(copy);
+  auto initial = session.capture_save();
+  for (const auto& room : session.campaign().rooms) initial.cleared_encounters.push_back(room.id);
+  auto start_in = [&](const std::string& room) {
+    initial.current_room = room;
+    session.apply_save(initial);
+  };
+  auto take = [&](const std::string& id, const std::string& expected) {
+    for (const auto& door : session.campaign().doors) {
+      if (door.id != id) continue;
+      CHECK_EQ(session.current_room(), door.from_room);
+      Actor* leader = encounter.find_actor(encounter.leader_id());
+      CHECK(leader != nullptr);
+      if (leader != nullptr) {
+        leader->position = GridPos{door.cells.front().first, door.cells.front().second};
+        leader->world = cell_center_feet(leader->position);
+      }
+      session.advance_exploration(1.1f);
+      CHECK_EQ(session.current_room(), expected);
+      return;
+    }
+    CHECK(false);
+  };
+  auto at = [&](int x, int y) {
+    const Actor* leader = encounter.find_actor(encounter.leader_id());
+    CHECK(leader != nullptr);
+    if (leader != nullptr) {
+      CHECK_EQ(leader->position.x, x);
+      CHECK_EQ(leader->position.y, y);
+    }
+  };
+
+  start_in("entry_hall");
+  take("village_enter", "dining_hall");
+  CHECK_EQ(session.travel_origin().room, std::string("entry_hall"));
+  CHECK_EQ(session.travel_origin().door, std::string("village_enter"));
+  take("leave", "entry_hall");
+  at(1, 6);
+
+  start_in("west_gallery");
+  take("vale_enter", "dining_hall");
+  take("up", "servants_hall");
+  take("down", "dining_hall");
+  CHECK_EQ(session.travel_origin().room, std::string("west_gallery"));
+  CHECK_EQ(session.travel_origin().door, std::string("vale_enter"));
+  const auto saved = campaign_save_to_json(session.capture_save());
+  session.apply_save(campaign_save_from_json(saved));
+  CHECK_EQ(session.travel_origin().door, std::string("vale_enter"));
+  const auto legacy_base = campaign_save_from_json(saved);
+  take("leave", "west_gallery");
+  at(14, 6);
+
+  auto legacy = legacy_base;
+  legacy.travel_origin = {};
+  const auto legacy_json = campaign_save_to_json(legacy);
+  CHECK(legacy_json.find("travel_origin") == std::string::npos);
+  session.apply_save(campaign_save_from_json(saved));
+  session.apply_save(campaign_save_from_json(legacy_json));
+  CHECK(session.travel_origin().room.empty());
+  take("up", "servants_hall");
+  take("down", "dining_hall");
+  take("leave", "entry_hall");
+  at(1, 6);
 }

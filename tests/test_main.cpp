@@ -13,6 +13,7 @@ void test_models();
 void test_shop();
 void test_rest();
 void test_rest_clock();
+void test_door_return_to_origin();
 void test_rest_interrupt_spawns_near_party();
 void test_sounds();
 void test_doors();
@@ -62,6 +63,7 @@ int main() {
   test_shop();
   test_rest();
   test_rest_clock();
+  test_door_return_to_origin();
   test_rest_interrupt_spawns_near_party();
   test_doors();
   test_hxpak();

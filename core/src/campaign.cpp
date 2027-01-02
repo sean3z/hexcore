@@ -160,6 +160,8 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
     if (door.cells.empty()) {
       throw Error("door needs at least one cell");
     }
+    door.return_to_origin = yaml_io::optional_bool(child, "return_to_origin", false);
+    door.return_entry = yaml_io::optional_string(child, "return_entry");
     door.travel_hours = yaml_io::optional_int(child, "travel_hours", 0);
     if (door.travel_hours < 0) {
       yaml_io::fail(child, "doors.travel_hours", "travel_hours must not be negative");
@@ -253,6 +255,18 @@ CampaignDef campaign_from_tree(ryml::ConstNodeRef root) {
     }
     if (!entry_ok) {
       throw Error("door to_entry is missing from the destination room");
+    }
+    if (!door.return_entry.empty()) {
+      bool return_entry_ok = false;
+      for (const CampaignRoom& room : campaign.rooms) {
+        if (room.id != door.from_room) continue;
+        for (const CampaignEntry& entry : room.entries) {
+          if (entry.id == door.return_entry) return_entry_ok = true;
+        }
+      }
+      if (!return_entry_ok) {
+        throw Error("door return_entry is missing from the source room");
+      }
     }
   }
   return campaign;
@@ -521,6 +535,10 @@ std::string campaign_save_to_json(const CampaignSave& save) {
     out += "]";
   }
   out += "},\"hours_since_long_rest\":" + std::to_string(save.hours_since_long_rest);
+  if (!save.travel_origin.room.empty()) {
+    out += ",\"travel_origin\":{\"room\":" + json_escape(save.travel_origin.room) +
+           ",\"door\":" + json_escape(save.travel_origin.door) + "}";
+  }
   out += ",\"room_area_doors\":{";
   bool first_area_room = true;
   for (const auto& room : save.room_area_doors) {
@@ -882,6 +900,14 @@ CampaignSave campaign_save_from_json(const std::string& json) {
       save.world_seed = 0;
     }
   }
+  if (yaml_io::has_child(root, "travel_origin")) {
+    const auto origin = root["travel_origin"];
+    if (!origin.is_map()) {
+      throw Error("travel_origin must be a map");
+    }
+    save.travel_origin.room = yaml_io::optional_string(origin, "room");
+    save.travel_origin.door = yaml_io::optional_string(origin, "door");
+  }
   if (yaml_io::has_child(root, "procedural_seeds")) {
     const auto pseeds = root["procedural_seeds"];
     if (pseeds.is_map()) {
@@ -1108,6 +1134,7 @@ void CampaignSession::carry_party_to_entry(const std::vector<Actor>& party, Grid
 }
 
 void CampaignSession::dev_enter_room(const std::string& room_id) {
+  travel_origin_ = {};
   load_room(room_id, "start", {});
 }
 
@@ -1291,6 +1318,7 @@ void CampaignSession::start(const std::string& data_root, const std::string& cam
   room_area_doors_.clear();
   world_seed_ = dice_.seed() != 0 ? dice_.seed() : 42ULL;
   procedural_seeds_.clear();
+  travel_origin_ = {};
   ending_complete_ = false;
   ending_outcome_.clear();
   encounter_.narrative() = NarrativeState{};
@@ -1356,6 +1384,76 @@ IntentResult CampaignSession::submit(const Intent& intent) {
   return result;
 }
 
+CampaignDoorDestination CampaignSession::door_destination(const CampaignDoor& door) const {
+  CampaignDoorDestination result{door.to_room, door.to_entry};
+  if (!door.return_to_origin || travel_origin_.room.empty()) return result;
+  const CampaignRoom* room = find_room(travel_origin_.room);
+  const CampaignDoor* origin = nullptr;
+  for (const CampaignDoor& candidate : campaign_.doors) {
+    if (candidate.id == travel_origin_.door && candidate.from_room == travel_origin_.room) {
+      origin = &candidate;
+      break;
+    }
+  }
+  if (room == nullptr || origin == nullptr) return result;
+  if (!origin->return_entry.empty() && find_entry(*room, origin->return_entry) != nullptr) {
+    return {room->id, origin->return_entry};
+  }
+
+  // Prefer a named arrival point near the door used to enter. Do not arrive on
+  // another travel door when a safe entry is available.
+  const CampaignEntry* best = nullptr;
+  int best_score = 0;
+  for (const CampaignEntry& entry : room->entries) {
+    if (door_at(room->id, entry.x, entry.y) != nullptr) continue;
+    int distance = -1;
+    for (const auto& cell : origin->cells) {
+      const int d = std::max(std::abs(entry.x - cell.first), std::abs(entry.y - cell.second));
+      if (distance < 0 || d < distance) distance = d;
+    }
+    if (distance < 0) continue;
+    int score = distance * 4;
+    const bool reverse_entry = std::any_of(campaign_.doors.begin(), campaign_.doors.end(),
+        [&](const CampaignDoor& other) {
+          return other.to_room == room->id && other.to_entry == entry.id &&
+                 other.from_room == origin->to_room;
+        });
+    if (!reverse_entry) score += 1;
+    if (best == nullptr || score < best_score) {
+      best = &entry;
+      best_score = score;
+    }
+  }
+  if (best != nullptr) return {room->id, best->id};
+  return result;
+}
+
+namespace {
+// Rooms inside a building are connected by doors that do not return to an origin.
+// Only rooms containing a return exit, and rooms reachable from them, form such a building.
+bool internal_return_transition(const CampaignDef& campaign, const std::string& from,
+                                const std::string& to) {
+  for (const CampaignDoor& exit : campaign.doors) {
+    if (!exit.return_to_origin) continue;
+    std::unordered_set<std::string> seen{exit.from_room};
+    std::vector<std::string> pending{exit.from_room};
+    while (!pending.empty()) {
+      const std::string room = std::move(pending.back());
+      pending.pop_back();
+      for (const CampaignDoor& door : campaign.doors) {
+        if (!door.return_to_origin && door.from_room == room && seen.insert(door.to_room).second) {
+          pending.push_back(door.to_room);
+        }
+      }
+    }
+    if (seen.count(from) != 0) {
+      return seen.count(to) != 0;
+    }
+  }
+  return false;
+}
+}  // namespace
+
 bool CampaignSession::try_door_transition() {
   if (!campaign_active_ || in_initiative()) {
     return false;
@@ -1388,7 +1486,15 @@ bool CampaignSession::try_door_transition() {
   }
   snapshot_current_room();
   const std::vector<Actor> party = copy_party();
-  load_room(door->to_room, door->to_entry, party);
+  const CampaignDoorDestination destination = door_destination(*door);
+  CampaignTravelOrigin next_origin = travel_origin_;
+  if (door->return_to_origin) {
+    next_origin = {};
+  } else if (!internal_return_transition(campaign_, current_room_, door->to_room)) {
+    next_origin = {current_room_, door->id};
+  }
+  load_room(destination.room, destination.entry, party);
+  travel_origin_ = std::move(next_origin);
   if (door->travel_hours > 0) {
     encounter_.advance_time(door->travel_hours);
   }
@@ -1654,6 +1760,7 @@ CampaignSave CampaignSession::capture_save() const {
   save.hours_since_long_rest = encounter_.hours_since_long_rest();
   save.world_seed = world_seed_;
   save.procedural_seeds = procedural_seeds_;
+  save.travel_origin = travel_origin_;
   return save;
 }
 
@@ -1721,6 +1828,7 @@ void CampaignSession::apply_save(const CampaignSave& save) {
   room_area_doors_ = save.room_area_doors;
   world_seed_ = save.world_seed != 0 ? save.world_seed : (dice_.seed() != 0 ? dice_.seed() : 42ULL);
   procedural_seeds_ = save.procedural_seeds;
+  travel_origin_ = save.travel_origin;
   ending_complete_ = save.ending_complete;
   ending_outcome_ = save.ending_outcome;
   ending_title_ = campaign_.ending.title;

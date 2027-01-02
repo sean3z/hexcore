@@ -4759,6 +4759,14 @@ std::optional<GridPos> Encounter::spell_approach(const std::string& actor_id,
         penalty = 20;
       }
     }
+    if (!spell->ignore_cover) {
+      const Cover target_cover = cover_from_obstacles(map_, cell, target->position);
+      if (target_cover == Cover::Half) {
+        penalty += 10;
+      } else if (target_cover == Cover::ThreeQuarters) {
+        penalty += 25;
+      }
+    }
     if (blocked || cost + penalty >= best_score) {
       continue;
     }

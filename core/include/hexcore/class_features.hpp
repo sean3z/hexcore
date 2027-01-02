@@ -13,7 +13,8 @@ void seed_class_resources(Actor& actor);
 int attacks_per_action(const Actor& actor);
 int rage_damage_bonus(const Actor& actor);
 int sneak_attack_bonus(Actor& attacker, const Actor& target, const WeaponAttack& attack,
-                       bool advantage, bool ally_adjacent, DiceEngine& dice, bool critical);
+                       bool advantage, bool ally_adjacent, DiceEngine& dice, bool critical,
+                       bool disadvantage = false);
 void apply_rage_resistance(Actor& actor);
 void clear_rage_resistance(Actor& actor);
 int unarmored_defense_ac(const Actor& actor, bool wearing_armor, bool has_shield);

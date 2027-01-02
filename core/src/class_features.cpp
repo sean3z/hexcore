@@ -121,9 +121,10 @@ int rage_damage_bonus(const Actor& actor) {
 }
 
 int sneak_attack_bonus(Actor& attacker, const Actor& target, const WeaponAttack& attack,
-                       bool advantage, bool ally_adjacent, DiceEngine& dice, bool critical) {
+                       bool advantage, bool ally_adjacent, DiceEngine& dice, bool critical,
+                       bool disadvantage) {
   (void)target;
-  if (!attacker.has_feature("sneak_attack") || attacker.sneak_attack_used) {
+  if (!attacker.has_feature("sneak_attack") || attacker.sneak_attack_used || disadvantage) {
     return 0;
   }
   const bool finesse_or_ranged = attack.finesse || attack.kind == "ranged" ||

@@ -103,6 +103,8 @@ struct Actor {
   bool action_available = true;
   bool bonus_available = true;
   bool reaction_available = true;
+  bool bonus_spell_cast_this_turn = false;
+  bool leveled_spell_cast_this_turn = false;
   int movement_remaining = 30;
   bool dodging = false;
   bool disengaged = false;

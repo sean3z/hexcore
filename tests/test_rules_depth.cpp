@@ -347,4 +347,78 @@ void test_rules_depth() {
 
   CHECK_EQ(parse_hit_die_sides("3d10"), 10);
   CHECK_EQ(parse_hit_die_count("3d10"), 3);
+
+  // Targeted 5e combat rules regression checks.
+  {
+    DiceEngine d5e(11);
+    Encounter enc(d5e);
+    enc.load_from_data_root(data_root());
+    enc.start();
+    force_turn(enc, "cleric");
+    Actor* cleric = enc.find_actor("cleric");
+    Actor* fighter = enc.find_actor("fighter");
+    Actor* gob = enc.find_actor("goblin-1");
+    CHECK(cleric != nullptr && fighter != nullptr && gob != nullptr);
+
+    // Temp HP absorbs damage before HP.
+    force_turn(enc, "wizard");
+    Actor* wiz = enc.find_actor("wizard");
+    CHECK(wiz != nullptr);
+    wiz->position = GridPos{2, 2};
+    gob->position = GridPos{4, 2};
+    gob->temp_hp = 50;
+    const int gob_hp_before = gob->hp;
+    Intent mm = intent(IntentType::CastSpell, "wizard");
+    mm.action_id = "srd51.magic_missile";
+    mm.missile_targets = {"goblin-1", "goblin-1", "goblin-1"};
+    CHECK(enc.submit(mm).ok);
+    CHECK(gob->temp_hp < 50);
+    CHECK_EQ(gob->hp, gob_hp_before);
+    force_turn(enc, "cleric");
+
+    // Concentration is not broken when a new concentration spell is rejected for range.
+    cleric->position = GridPos{1, 1};
+    fighter->position = GridPos{2, 1};
+    gob->position = GridPos{1, 1};
+    Intent bless = intent(IntentType::CastSpell, "cleric");
+    bless.action_id = "srd51.bless";
+    bless.bless_targets = {"fighter"};
+    CHECK(enc.submit(bless).ok);
+    CHECK_EQ(cleric->concentrating_spell, std::string("srd51.bless"));
+    cleric->action_available = true;
+    cleric->leveled_spell_cast_this_turn = false;
+    fighter->position = GridPos{18, 18};
+    Intent bad_bless = intent(IntentType::CastSpell, "cleric");
+    bad_bless.action_id = "srd51.bless";
+    bad_bless.bless_targets = {"fighter"};
+    CHECK(!enc.submit(bad_bless).ok);
+    CHECK_EQ(cleric->concentrating_spell, std::string("srd51.bless"));
+
+    // Bonus-action spell rule: leveled action spell blocked after bonus-action spell.
+    fighter->position = GridPos{2, 1};
+    cleric->action_available = true;
+    cleric->bonus_available = true;
+    cleric->bonus_spell_cast_this_turn = false;
+    cleric->leveled_spell_cast_this_turn = false;
+    Intent hw = intent(IntentType::CastSpell, "cleric");
+    hw.action_id = "srd51.healing_word";
+    hw.target_id = "fighter";
+    CHECK(enc.submit(hw).ok);
+    Intent gb = intent(IntentType::CastSpell, "cleric");
+    gb.action_id = "srd51.guiding_bolt";
+    gb.target_id = "goblin-1";
+    CHECK(!enc.submit(gb).ok);
+
+    // Help and Shove enforce 5 ft melee reach.
+    force_turn(enc, "fighter");
+    fighter->position = GridPos{1, 1};
+    gob->position = GridPos{10, 10};
+    Intent far_shove = intent(IntentType::Shove, "fighter");
+    far_shove.target_id = "goblin-1";
+    CHECK(!enc.submit(far_shove).ok);
+    Intent far_help = intent(IntentType::Help, "fighter");
+    far_help.target_id = "cleric";
+    cleric->position = GridPos{10, 10};
+    CHECK(!enc.submit(far_help).ok);
+  }
 }

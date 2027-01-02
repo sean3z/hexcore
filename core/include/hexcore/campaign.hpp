@@ -49,6 +49,18 @@ struct CampaignDoor {
   std::string name;
   std::vector<std::pair<int, int>> cells;
   int travel_hours = 0;
+  bool return_to_origin = false;
+  std::string return_entry;
+};
+
+struct CampaignTravelOrigin {
+  std::string room;
+  std::string door;
+};
+
+struct CampaignDoorDestination {
+  std::string room;
+  std::string entry;
 };
 
 struct CampaignEndingVariant {
@@ -131,6 +143,7 @@ struct CampaignSave {
   bool modded = false;
   std::uint64_t world_seed = 0;
   std::unordered_map<std::string, std::uint64_t> procedural_seeds;
+  CampaignTravelOrigin travel_origin;
 };
 
 CampaignDef load_campaign_file(const std::string& path, const std::string& schema_path);
@@ -167,6 +180,8 @@ class CampaignSession {
   const std::string& current_room() const { return current_room_; }
   std::string current_room_name() const;
   void add_blocked_cells(const std::vector<GridPos>& cells);
+  CampaignDoorDestination door_destination(const CampaignDoor& door) const;
+  const CampaignTravelOrigin& travel_origin() const { return travel_origin_; }
   const std::string& campaign_id() const { return campaign_.id; }
   std::uint64_t world_seed() const { return world_seed_; }
   const std::unordered_map<std::string, std::uint64_t>& procedural_seeds() const { return procedural_seeds_; }
@@ -237,6 +252,7 @@ class CampaignSession {
   std::string ending_epilogue_;
   float door_rearm_cooldown_ = 0.0f;
   std::string arrival_door_id_;
+  CampaignTravelOrigin travel_origin_;
   std::uint64_t world_seed_ = 0;
   std::unordered_map<std::string, std::uint64_t> procedural_seeds_;
 };

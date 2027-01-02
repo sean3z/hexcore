@@ -128,6 +128,15 @@ hours. The
 dining hall west door starts locked; Pell's quest unlocks it into the west
 gallery. The chapel north door is hidden until a Perception check finds it.
 
+Set `return_to_origin: true` on an exit door to return to the map and door
+through which the party entered. Moving between rooms inside the building keeps
+that origin. A building consists of a room with such an exit and every room
+reachable from it through doors without this flag, so flag every exit from the
+building. An entrance door may name its arrival point with `return_entry`;
+otherwise the nearest entry to that entrance is used. The exit's fixed
+`to_room` and `to_entry` are used when no origin was recorded, including saves
+made before this feature.
+
 ## Campaign saves
 
 The C++ core writes a versioned JSON save to a host path chosen by the

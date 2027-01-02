@@ -61,6 +61,8 @@ required:
         hidden: bool
         perception_dc: int
         travel_hours: int
+        return_to_origin: bool
+        return_entry: string
 optional:
   theme: string
   palette: string

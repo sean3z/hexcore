@@ -618,10 +618,15 @@ Dictionary HexcoreEncounter::get_state() const {
       entry["closed"] = closed;
       entry["locked"] = locked;
       entry["revealed"] = revealed;
-      entry["to_room"] = String(def.to_room.c_str());
-      const std::string dest_name = room_display_name(def.to_room);
+      const hexcore::CampaignDoorDestination destination = campaign_->door_destination(def);
+      entry["to_room"] = String(destination.room.c_str());
+      const std::string dest_name = room_display_name(destination.room);
       entry["to_room_name"] = String(dest_name.c_str());
-      entry["name"] = String(def.name.empty() ? dest_name.c_str() : def.name.c_str());
+      std::string door_name = def.name.empty() ? dest_name : def.name;
+      if (destination.room != def.to_room && def.name == room_display_name(def.to_room)) {
+        door_name = dest_name;
+      }
+      entry["name"] = String(door_name.c_str());
       Array cells;
       for (const auto& cell : def.cells) {
         cells.push_back(Vector2i(cell.first, cell.second));
